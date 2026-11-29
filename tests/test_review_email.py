@@ -202,3 +202,15 @@ def test_correo_exitoso_marca_enviado(app, monkeypatch):
     assert solicitud.email_error is None
     assert len(enviados) == 1
     assert enviados[0]["To"] == "analista@csn.uchile.cl"
+
+
+def test_correo_avisa_si_la_solicitud_ya_esta_en_proceso(app):
+    solicitud = _solicitud()
+    solicitud.status = "en_proceso"
+    db.session.commit()
+
+    mensaje = notifications.construir_mensaje(
+        solicitud, base_url="http://localhost:8000"
+    )
+    cuerpo = mensaje.get_body(preferencelist=("plain",)).get_content()
+    assert "ya fue aceptada y se encuentra en proceso" in cuerpo

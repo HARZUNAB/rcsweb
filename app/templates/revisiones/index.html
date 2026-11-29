@@ -76,6 +76,7 @@
             <th>Creador</th>
             <th>Asignada a</th>
             <th>Estado</th>
+            <th>Correo</th>
             <th>Aceptada</th>
             <th>Cerrada</th>
             <th class="text-end"></th>
@@ -116,6 +117,21 @@
               <span class="badge {{ badges_estado.get(solicitud.status, 'text-bg-light text-dark') }}">
                 {{ etiquetas_estado.get(solicitud.status, solicitud.status) }}
               </span>
+            </td>
+            <td class="text-nowrap">
+              {% if solicitud.email_sent_at %}
+              <span class="badge text-bg-success">Enviado</span>
+              {% elif solicitud.status in ('notificada', 'en_proceso') %}
+              <span class="badge text-bg-secondary">Pendiente</span>
+              {% if solicitud.id in notificables %}
+              <a class="btn btn-sm btn-outline-primary ms-1"
+                 href="{{ url_for('revisiones.detalle', request_id=solicitud.id) }}#notificacion">
+                Notificar
+              </a>
+              {% endif %}
+              {% else %}
+              <span class="text-secondary">—</span>
+              {% endif %}
             </td>
             <td class="text-nowrap">
               {% if solicitud.accepted_at %}

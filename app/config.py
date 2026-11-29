@@ -85,9 +85,14 @@ class Config:
         "RCS_CATALOGO_COMPLETO_ACTIVO", True
     )
     # Durante desarrollo la notificación por correo parte desmarcada.
-    # Cambie a 1 para preseleccionar el envío cuando se solicite una revisión.
+    # Cambie a 1 para preseleccionar el envío final de la solicitud.
     RCS_NOTIFICAR_REVISION_DEFAULT = _bool(
         "RCS_NOTIFICAR_REVISION_DEFAULT", False
+    )
+    # En producción la solicitud siempre debe notificarse. Con 1 se oculta
+    # la opción de omitir el correo y el servidor la rechaza.
+    RCS_NOTIFICACION_OBLIGATORIA = _bool(
+        "RCS_NOTIFICACION_OBLIGATORIA", False
     )
     # correo: aviso autónomo con el detalle en el informe adjunto.
     # plataforma: formato anterior con enlace a la solicitud.

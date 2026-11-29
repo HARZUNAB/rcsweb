@@ -65,6 +65,7 @@ core sísmico está incorporado en `core/` y sus datos grandes en `core_data/`.
 | `RCS_NOTIFICAR_REVISION_DEFAULT` | Preselección del correo en solicitudes de revisión (`0` = No) | `0` |
 | `RCS_NOTIFICACION_MODO` | `correo` = aviso con informe adjunto; `plataforma` = enlace a la solicitud | `correo` |
 | `RCS_NOTIFICACION_COPIAS_OBLIGATORIAS` | Exige las copias disponibles al notificar (`0` = optativas) | `0` |
+| `RCS_NOTIFICACION_OBLIGATORIA` | Exige notificar al enviar una solicitud (`0` = se puede omitir) | `0` |
 | `ADMIN_USERNAME` | Administrador inicial | `admin` |
 | `ADMIN_PASSWORD` | Clave inicial del administrador | `admin` |
 
@@ -1825,6 +1826,9 @@ Visibilidad y permisos:
 - `puede_enviar` exige `revisiones.crear` y que el usuario sea creador o tenga
   alcance total. `puede_descartar` permite al creador liberar su borrador;
   además, `revisiones.eliminar` puede descartar cualquier borrador.
+- `puede_notificar` habilita la notificación posterior solo si la solicitud no
+  está cerrada, no tiene `email_sent_at` y el usuario es creador o tiene
+  alcance total con `revisiones.crear`.
 - El detalle muestra el PDF con **Ver/Revisar** (descarga en línea) y el
   formulario final con notificación, copias, adjunto y la casilla obligatoria
   `revisado`.
@@ -1832,19 +1836,30 @@ Visibilidad y permisos:
 Rutas:
 
 ```text
-POST /revisiones/<id>/enviar      # revisado, notificar, cc_1, cc_2, adjuntar_pdf
-POST /revisiones/<id>/descartar  # borra el PDF y libera los eventos
+POST /revisiones/<id>/enviar       # revisado, notificar, cc_1, cc_2, adjuntar_pdf
+POST /revisiones/<id>/notificar    # notificación pendiente: cc_1, cc_2, adjuntar_pdf
+POST /revisiones/<id>/descartar    # borra el PDF y libera los eventos
 GET  /revisiones/<id>/pdf?inline=1
 ```
 
 `enviar` valida `revisado`, interpreta `notificar` y llama a
-`review.leer_notificacion()` para copias y adjunto. Si notifica, asigna
-`email_cc` y `email_attach_report`, limpia `email_error` y ejecuta
+`review.leer_notificacion()` para copias y adjunto. Si
+`RCS_NOTIFICACION_OBLIGATORIA=1`, fuerza `notificar=True` y la plantilla oculta
+la opción de omitir el correo. Si notifica, asigna `email_cc` y
+`email_attach_report`, limpia `email_error` y ejecuta
 `notifications.enviar_solicitud()` de forma síncrona. Si el correo falla, el
 borrador permanece para reintentar y se registra `revision.enviar` con
 `ok=False`. Si tiene éxito, o si se elige no notificar, el estado pasa a
 `notificada`, se actualiza `notified_at` con la hora del envío y se registra el
 resultado. Sin correo se marca `email_skipped=True`.
+
+`notificar` envía el correo de una solicitud ya enviada y sin
+`email_sent_at`, mientras su estado sea `notificada` o `en_proceso`. Reutiliza
+`review.leer_notificacion()` y `notifications.enviar_solicitud()`. Si tiene
+éxito, limpia `email_skipped` y conserva el estado y `notified_at`; la fecha
+real del correo queda en `email_sent_at`. Si falla, guarda `email_error` y
+permite reintentar. El listado muestra **Pendiente** y el enlace **Notificar**
+solo a quien puede hacerlo.
 
 `notified_at` conserva la fecha de elaboración mientras la solicitud es
 borrador y se actualiza al enviar. El PDF usa esa fecha bajo la etiqueta
@@ -1861,7 +1876,14 @@ La elección se toma en el paso final y viaja en el formulario `enviar`. Se usa
 `RCS_NOTIFICAR_REVISION_DEFAULT` (`0` por defecto) solo si `notificar` falta.
 Si es falso, la solicitud pasa a `notificada` con `email_skipped=True` y se
 omite `notifications.enviar_solicitud()`. El detalle distingue ese caso de un
-error SMTP.
+error SMTP y ofrece **Enviar notificación** mientras la solicitud no esté
+cerrada.
+
+`RCS_NOTIFICACION_OBLIGATORIA=0` permite omitir el correo en desarrollo. Con
+`1`, el formulario de envío no ofrece la opción de omitirlo, el servidor fuerza
+la notificación y, en modo `correo`, exige el informe adjunto. Las solicitudes
+que ya quedaron pendientes pueden notificarse después aunque la variable esté
+activa; si la solicitud ya está en proceso, el cuerpo del correo lo advierte.
 
 - Si `MAIL_SUPPRESS_SEND=1`, guarda el correo en
   `workspace/<job>/revisiones/correo_<id>.eml` en vez de enviarlo.

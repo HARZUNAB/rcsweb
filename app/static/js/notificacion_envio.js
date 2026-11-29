@@ -17,8 +17,12 @@
     var radios = formulario.querySelectorAll('input[name="notificar"]');
     var modo = (raiz.dataset.modo || "correo").toLowerCase();
     var obligatorias = raiz.dataset.copiasObligatorias === "1";
+    var siempre = raiz.dataset.notificarSiempre === "1";
 
     function notificar() {
+      if (siempre) {
+        return true;
+      }
       var marcado = formulario.querySelector(
         'input[name="notificar"]:checked'
       );

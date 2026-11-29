@@ -196,3 +196,172 @@ def test_analista_no_puede_descartar_borrador_ajeno(app, client):
     respuesta = client.post(f"/revisiones/{solicitud.id}/descartar")
     assert respuesta.status_code == 403
     assert db.session.get(ReviewRequest, solicitud.id) is not None
+
+
+def _enviar_sin_correo(client, solicitud):
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/enviar",
+        data={"revisado": "1", "notificar": "0"},
+    )
+    assert respuesta.status_code == 302
+    db.session.refresh(solicitud)
+    assert solicitud.status == "notificada"
+    assert solicitud.email_skipped is True
+    assert solicitud.email_sent_at is None
+
+
+def test_notificar_despues_de_enviar_sin_correo(app, client, login):
+    admin, analista = _usuarios()
+    solicitud, _reporte = _borrador(admin, analista)
+    login()
+    _enviar_sin_correo(client, solicitud)
+    fecha_solicitud = solicitud.notified_at
+
+    listado = client.get("/revisiones")
+    html = listado.get_data(as_text=True)
+    assert "Pendiente" in html
+    assert "Notificar" in html
+    assert "#notificacion" in html
+
+    detalle = client.get(f"/revisiones/{solicitud.id}")
+    html = detalle.get_data(as_text=True)
+    assert 'id="notificacion"' in html
+    assert "Enviar notificación" in html
+    assert "La solicitud se envió sin correo" in html
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/notificar",
+        data={"adjuntar_pdf": "1"},
+        follow_redirects=True,
+    )
+    assert respuesta.status_code == 200
+    assert "Notificación enviada" in respuesta.get_data(as_text=True)
+
+    db.session.refresh(solicitud)
+    assert solicitud.status == "notificada"
+    assert solicitud.email_sent_at is not None
+    assert solicitud.email_skipped is False
+    assert solicitud.email_to == analista.email
+    assert solicitud.notified_at == fecha_solicitud
+    correo = (
+        crear_workspace(solicitud.job_id)
+        / "revisiones"
+        / f"correo_{solicitud.id}.eml"
+    )
+    assert correo.is_file()
+
+    detalle = client.get(f"/revisiones/{solicitud.id}")
+    html = detalle.get_data(as_text=True)
+    assert "Enviado a" in html
+    assert 'id="notificacion"' not in html
+
+
+def test_notificar_solicitud_en_proceso(app, client, login):
+    admin, analista = _usuarios()
+    solicitud, _reporte = _borrador(admin, analista)
+    login()
+    _enviar_sin_correo(client, solicitud)
+
+    _entrar_como(client, "borrador-analista")
+    respuesta = client.post(f"/revisiones/{solicitud.id}/aceptar")
+    assert respuesta.status_code == 302
+    db.session.refresh(solicitud)
+    assert solicitud.status == "en_proceso"
+
+    _entrar_como(client, "tester")
+    detalle = client.get(f"/revisiones/{solicitud.id}")
+    html = detalle.get_data(as_text=True)
+    assert "aviso tardío" in html
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/notificar",
+        data={"adjuntar_pdf": "1"},
+        follow_redirects=True,
+    )
+    assert respuesta.status_code == 200
+    db.session.refresh(solicitud)
+    assert solicitud.status == "en_proceso"
+    assert solicitud.email_sent_at is not None
+    assert solicitud.email_skipped is False
+
+
+def test_no_se_notifica_una_solicitud_cerrada(app, client, login):
+    admin, analista = _usuarios()
+    solicitud, _reporte = _borrador(admin, analista)
+    login()
+    _enviar_sin_correo(client, solicitud)
+    solicitud.status = "cerrada"
+    db.session.commit()
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/notificar",
+        data={"adjuntar_pdf": "1"},
+    )
+    assert respuesta.status_code == 403
+    db.session.refresh(solicitud)
+    assert solicitud.email_sent_at is None
+
+
+def test_otro_analista_no_puede_notificar(app, client, login):
+    admin, analista = _usuarios()
+    otro = User(username="borrador-otro-notifica", role="analista")
+    otro.set_password("secret")
+    db.session.add(otro)
+    db.session.commit()
+    solicitud, _reporte = _borrador(admin, analista)
+    login()
+    _enviar_sin_correo(client, solicitud)
+
+    _entrar_como(client, "borrador-otro-notifica")
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/notificar",
+        data={"adjuntar_pdf": "1"},
+    )
+    assert respuesta.status_code == 403
+    db.session.refresh(solicitud)
+    assert solicitud.email_sent_at is None
+
+
+def test_notificacion_obligatoria_fuerza_el_correo(app, client, login):
+    admin, analista = _usuarios()
+    solicitud, _reporte = _borrador(admin, analista)
+    login()
+    app.config["RCS_NOTIFICACION_OBLIGATORIA"] = True
+
+    detalle = client.get(f"/revisiones/{solicitud.id}")
+    html = detalle.get_data(as_text=True)
+    assert 'id="revision-enviar-notificar-no"' not in html
+    assert 'id="revision-enviar-notificar-si"' in html
+    assert "La notificación por correo es obligatoria" in html
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/enviar",
+        data={
+            "revisado": "1",
+            "notificar": "0",
+            "adjuntar_pdf": "1",
+        },
+    )
+    assert respuesta.status_code == 302
+    db.session.refresh(solicitud)
+    assert solicitud.status == "notificada"
+    assert solicitud.email_sent_at is not None
+    assert solicitud.email_skipped is False
+
+
+def test_notificacion_obligatoria_exige_adjunto(app, client, login):
+    admin, analista = _usuarios()
+    solicitud, _reporte = _borrador(admin, analista)
+    login()
+    app.config["RCS_NOTIFICACION_OBLIGATORIA"] = True
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/enviar",
+        data={"revisado": "1", "notificar": "0"},
+        follow_redirects=True,
+    )
+    assert respuesta.status_code == 200
+    assert "adjuntar el PDF" in respuesta.get_data(as_text=True)
+    db.session.refresh(solicitud)
+    assert solicitud.status == "borrador"
+    assert solicitud.email_sent_at is None

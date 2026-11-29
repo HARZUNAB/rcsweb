@@ -96,6 +96,24 @@ def _puede_descartar_borrador(solicitud: ReviewRequest) -> bool:
     )
 
 
+def _puede_notificar(solicitud: ReviewRequest) -> bool:
+    """Notificación posterior de una solicitud ya enviada y no cerrada."""
+    if solicitud.email_sent_at is not None:
+        return False
+    if solicitud.status not in {"notificada", "en_proceso"}:
+        return False
+    if not tiene_permiso(current_user, "revisiones.crear"):
+        return False
+    return (
+        alcance_total(current_user)
+        or solicitud.created_by_id == getattr(current_user, "id", None)
+    )
+
+
+def _volver_notificacion(solicitud: ReviewRequest) -> str:
+    return _volver(solicitud) + "#notificacion"
+
+
 def _solicitud(request_id: int) -> ReviewRequest:
     solicitud = db.session.get(ReviewRequest, request_id)
     if solicitud is None:
@@ -197,6 +215,11 @@ def index():
             ReviewRequest.assigned_to_id == analista_id
         )
     solicitudes = db.session.execute(consulta).scalars().all()
+    notificables = {
+        solicitud.id
+        for solicitud in solicitudes
+        if _puede_notificar(solicitud)
+    }
 
     return render_template(
         "revisiones/index.html",
@@ -208,6 +231,7 @@ def index():
         etiquetas_estado=ESTADOS_ETIQUETA,
         badges_estado=ESTADOS_BADGE,
         alcance_total=ver_todas,
+        notificables=notificables,
     )
 
 
@@ -218,6 +242,7 @@ def detalle(request_id: int):
     solicitud = _solicitud(request_id)
     puede_responder = tiene_permiso(current_user, "revisiones.responder")
     gestion_borrador = _puede_gestionar_borrador(solicitud)
+    puede_notificar = _puede_notificar(solicitud)
     return render_template(
         "revisiones/detail.html",
         solicitud=solicitud,
@@ -232,8 +257,11 @@ def detalle(request_id: int):
             and tiene_permiso(current_user, "revisiones.crear")
         ),
         puede_descartar=_puede_descartar_borrador(solicitud),
+        puede_notificar=puede_notificar,
         supervisores_copia=(
-            review.supervisores_con_correo() if gestion_borrador else []
+            review.supervisores_con_correo()
+            if gestion_borrador or puede_notificar
+            else []
         ),
         puede_aceptar=(
             puede_responder
@@ -300,9 +328,18 @@ def enviar(request_id: int):
         )
         return redirect(_volver(solicitud))
 
-    notificar = review.notificar_desde_formulario(
-        request.form.get("notificar"),
-        current_app.config.get("RCS_NOTIFICAR_REVISION_DEFAULT", False),
+    obligatoria = bool(
+        current_app.config.get("RCS_NOTIFICACION_OBLIGATORIA", False)
+    )
+    notificar = (
+        True
+        if obligatoria
+        else review.notificar_desde_formulario(
+            request.form.get("notificar"),
+            current_app.config.get(
+                "RCS_NOTIFICAR_REVISION_DEFAULT", False
+            ),
+        )
     )
     copias, adjuntar_pdf, error_notificacion = review.leer_notificacion(
         request.form, notificar
@@ -369,6 +406,71 @@ def enviar(request_id: int):
     )
     flash(mensaje, "success")
     return redirect(_volver(solicitud))
+
+
+@revisiones_bp.post("/<int:request_id>/notificar")
+@login_required
+@permiso_requerido("revisiones.ver")
+def notificar(request_id: int):
+    """Envía la notificación pendiente de una solicitud ya enviada."""
+    solicitud = _solicitud(request_id)
+    if not _puede_notificar(solicitud):
+        abort(403)
+
+    copias, adjuntar_pdf, error_notificacion = review.leer_notificacion(
+        request.form, True
+    )
+    if error_notificacion:
+        flash(error_notificacion, "danger")
+        return redirect(_volver_notificacion(solicitud))
+
+    solicitud.email_cc = ", ".join(copias) or None
+    solicitud.email_attach_report = bool(adjuntar_pdf)
+    solicitud.email_error = None
+    enviado = notifications.enviar_solicitud(
+        solicitud, base_url=request.host_url.rstrip("/")
+    )
+    if not enviado:
+        registrar(
+            "revision.notificar",
+            f"review:{solicitud.id}",
+            {
+                "ok": False,
+                "destinatario": solicitud.email_to or "",
+                "cc": solicitud.email_cc or "",
+                "adjunto": bool(solicitud.email_attach_report),
+                "error": solicitud.email_error or "",
+            },
+            user_id=current_user.id,
+        )
+        flash(
+            "No se pudo enviar la notificación: "
+            f"{solicitud.email_error or 'error desconocido'}. "
+            "Puede reintentarlo desde esta misma solicitud.",
+            "danger",
+        )
+        return redirect(_volver_notificacion(solicitud))
+
+    solicitud.email_skipped = False
+    db.session.commit()
+    registrar(
+        "revision.notificar",
+        f"review:{solicitud.id}",
+        {
+            "ok": True,
+            "destinatario": solicitud.email_to or "",
+            "cc": solicitud.email_cc or "",
+            "adjunto": bool(solicitud.email_attach_report),
+            "estado": solicitud.status,
+        },
+        user_id=current_user.id,
+    )
+    flash(
+        "Notificación enviada a "
+        f"{solicitud.email_to or 'el analista'}.",
+        "success",
+    )
+    return redirect(_volver_notificacion(solicitud))
 
 
 @revisiones_bp.post("/<int:request_id>/descartar")

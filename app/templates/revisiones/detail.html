@@ -82,13 +82,14 @@
     <hr>
     <form method="post"
           action="{{ url_for('revisiones.enviar', request_id=solicitud.id) }}"
-          onsubmit="return confirm('¿Está seguro de enviar la solicitud? Se registrará el envío y, si eligió notificar, se enviará el correo al analista.');">
+          onsubmit="return confirm('¿Está seguro de enviar la solicitud?{% if config.RCS_NOTIFICACION_OBLIGATORIA %} Se enviará el correo al analista.{% else %} Se registrará el envío y, si eligió notificar, se enviará el correo al analista.{% endif %}');">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
       <fieldset>
         <legend class="form-label small text-secondary">
           Notificación por correo
         </legend>
+        {% if not config.RCS_NOTIFICACION_OBLIGATORIA %}
         <div class="form-check">
           <input class="form-check-input" type="radio" name="notificar"
                  id="revision-enviar-notificar-no" value="0"
@@ -97,18 +98,24 @@
             No enviar correo; enviar la solicitud igualmente
           </label>
         </div>
+        {% endif %}
         <div class="form-check">
           <input class="form-check-input" type="radio" name="notificar"
                  id="revision-enviar-notificar-si" value="1"
-                 {% if config.RCS_NOTIFICAR_REVISION_DEFAULT %}checked{% endif %}>
+                 {% if config.RCS_NOTIFICAR_REVISION_DEFAULT or config.RCS_NOTIFICACION_OBLIGATORIA %}checked{% endif %}>
           <label class="form-check-label" for="revision-enviar-notificar-si">
             Sí, enviar correo al analista asignado
           </label>
         </div>
         <div class="form-text">
+          {% if config.RCS_NOTIFICACION_OBLIGATORIA %}
+          La notificación por correo es obligatoria en este entorno.
+          {% else %}
           La solicitud se envía igual; la elección solo cambia el correo.
+          {% endif %}
         </div>
         {% set prefijo = 'revision-enviar' %}
+        {% set notificar_siempre = config.RCS_NOTIFICACION_OBLIGATORIA %}
         {% include "panels/_notificacion_envio.html" %}
       </fieldset>
 
@@ -141,6 +148,48 @@
       </span>
     </form>
     {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if puede_notificar %}
+<div class="card border-0 shadow-sm mb-3" id="notificacion">
+  <div class="card-body">
+    <h2 class="h6 text-uppercase text-secondary mb-1">
+      Notificación pendiente
+    </h2>
+    {% if solicitud.status == 'en_proceso' %}
+    <div class="alert alert-warning small py-2" role="status">
+      El analista ya aceptó la solicitud y está en proceso. La notificación
+      llegará como aviso tardío.
+    </div>
+    {% endif %}
+    {% if solicitud.email_error %}
+    <div class="alert alert-danger small py-2" role="alert">
+      Último error de correo: {{ solicitud.email_error }}
+    </div>
+    {% elif solicitud.email_skipped %}
+    <p class="small text-secondary">
+      La solicitud se envió sin correo. Puede notificarla ahora al analista
+      asignado.
+    </p>
+    {% endif %}
+    <form method="post"
+          action="{{ url_for('revisiones.notificar', request_id=solicitud.id) }}"
+          onsubmit="return confirm('¿Está seguro de enviar la notificación por correo al analista?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <fieldset>
+        <legend class="form-label small text-secondary">
+          Destinatarios y adjunto
+        </legend>
+        {% set prefijo = 'revision-notificar' %}
+        {% set notificar_siempre = true %}
+        {% include "panels/_notificacion_envio.html" %}
+      </fieldset>
+      <button class="btn btn-primary mt-3" type="submit">
+        Enviar notificación
+      </button>
+    </form>
   </div>
 </div>
 {% endif %}
@@ -204,12 +253,13 @@
         {% if solicitud.email_sent_at %}
         Enviado a <strong>{{ solicitud.email_to }}</strong>
         el {{ solicitud.email_sent_at.strftime('%Y-%m-%d %H:%M') }}
+        {% elif solicitud.email_error %}
+        <span class="text-warning">{{ solicitud.email_error }}</span>
         {% elif solicitud.email_skipped %}
         <span class="text-secondary">
           No enviada: se creó la solicitud sin notificar por correo.
+          Puede notificarla más abajo.
         </span>
-        {% elif solicitud.email_error %}
-        <span class="text-warning">{{ solicitud.email_error }}</span>
         {% elif solicitud.status == 'borrador' %}
         <span class="text-secondary">
           Se elige al enviar la solicitud.

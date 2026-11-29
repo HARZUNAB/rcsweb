@@ -101,6 +101,11 @@ def construir_mensaje(
     modo = _modo(config)
     nota = _nota(solicitud)
     informe = _texto_informe(solicitud)
+    aviso_tardio = (
+        "Esta solicitud ya fue aceptada y se encuentra en proceso."
+        if solicitud.status == "en_proceso"
+        else ""
+    )
 
     asunto = f"[RCS Web] Nueva solicitud de revisión #{solicitud.id}"
     if modo == "plataforma":
@@ -115,6 +120,7 @@ def construir_mensaje(
                     f"{solicitud.job_id} ({solicitud.source_id})."
                 ),
                 "",
+                *([aviso_tardio, ""] if aviso_tardio else []),
                 (
                     "Ingrese a la plataforma para informarse de la solicitud "
                     "y aceptarla:"
@@ -140,6 +146,7 @@ def construir_mensaje(
             f"{'' if cantidad == 1 else 's'} del trabajo "
             f"<code>{html.escape(solicitud.job_id)}</code> "
             f"({html.escape(solicitud.source_id)}).</p>"
+            f"{f'<p>{html.escape(aviso_tardio)}</p>' if aviso_tardio else ''}"
             f"<p>Ingrese a la plataforma para informarse de la solicitud y "
             f"aceptarla:</p>"
             f"<p><a href=\"{html.escape(enlace)}\">{html.escape(enlace)}</a></p>"
@@ -161,6 +168,7 @@ def construir_mensaje(
                     f"{'' if cantidad == 1 else 's'}."
                 ),
                 "",
+                *([aviso_tardio, ""] if aviso_tardio else []),
                 "Comentarios de la solicitud:",
                 nota,
                 "",
@@ -183,6 +191,7 @@ def construir_mensaje(
             f"({html.escape(solicitud.source_id)}). Incluye "
             f"<strong>{cantidad}</strong> evento"
             f"{'' if cantidad == 1 else 's'}.</p>"
+            f"{f'<p>{html.escape(aviso_tardio)}</p>' if aviso_tardio else ''}"
             f"<p>Comentarios de la solicitud:<br>{nota_html}</p>"
             f"{informe_html}"
             f"<p>Quedo atento a sus comentarios. Muchas gracias.</p>"

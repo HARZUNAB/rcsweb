@@ -1117,7 +1117,8 @@ Administradores y supervisores ven todos. La revisión se solicita desde
    **He revisado el PDF**. Elija si desea notificar por correo, las copias y
    el adjunto, y pulse **Enviar solicitud**. La app pide confirmación y avisa
    cuando el envío terminó. El analista asignado no ve el borrador hasta que
-   se envía.
+   se envía. En producción la notificación es obligatoria y la opción **No**
+   no aparece; se controla con `RCS_NOTIFICACION_OBLIGATORIA=1`.
 5. La app genera un informe A4 horizontal con un bloque por evento:
    identificadores, fecha y hora, coordenadas, profundidad, magnitud y tipo,
    analista, cruce Eventquery, solución (sospechosa o normal), prioridad,
@@ -1139,9 +1140,16 @@ solicitud está activa, el evento no se puede volver a seleccionar. Si está
 cerrada, se
 puede volver a incluir en una solicitud nueva.
 
-Si eligió **No** notificar, la solicitud se crea igual y el detalle muestra
-**No enviada: se creó la solicitud sin notificar por correo**. La misma elección
-aparece en los formularios de **Publicación** y **Revisión local**.
+Si eligió **No** notificar, la solicitud se envía igual y el detalle muestra
+**No enviada: se creó la solicitud sin notificar por correo**. En el listado de
+**Revisiones** aparece un distintivo **Pendiente** y, si tiene permiso, un
+enlace **Notificar**. También puede abrir el detalle y usar **Enviar
+notificación** mientras la solicitud no esté cerrada. Si la solicitud ya está
+**En proceso**, el correo llegará como aviso tardío.
+
+Esto es útil en desarrollo y pruebas. En producción configure
+`RCS_NOTIFICACION_OBLIGATORIA=1` para que toda solicitud se notifique al
+enviarse.
 
 El menú **Revisiones** lista las solicitudes. Administradores y supervisores ven
 todas; los analistas ven solo las asignadas. El analista asignado pulsa

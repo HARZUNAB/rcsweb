@@ -1,9 +1,11 @@
 {% set pref = prefijo|default('notificacion') %}
 {% set copias_obligatorias = config.RCS_NOTIFICACION_COPIAS_OBLIGATORIAS %}
+{% set notificar_siempre = notificar_siempre|default(false) %}
 {% set agregar_marcado = copias_obligatorias or request.form.get('agregar_copias') %}
 <div class="mt-3"
      data-notificacion-envio
      data-modo="{{ config.RCS_NOTIFICACION_MODO|lower }}"
+     data-notificar-siempre="{{ '1' if notificar_siempre else '0' }}"
      data-copias-obligatorias="{{ '1' if copias_obligatorias else '0' }}">
   {% if supervisores_copia %}
   <div class="form-check">
