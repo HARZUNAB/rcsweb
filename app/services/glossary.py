@@ -348,6 +348,28 @@ TERMINOS = {
             "verá cuando se envíe la solicitud."
         ),
     },
+    "revision_solucion": {
+        "titulo": "Solución local",
+        "texto": (
+            "La solicitud revisa un evento de una fuente local. No tiene un "
+            "evento publicado como objeto principal."
+        ),
+    },
+    "revision_publicacion": {
+        "titulo": "Publicación",
+        "texto": (
+            "La solicitud revisa un evento publicado en Eventquery. Incluye la "
+            "solución local más cercana como antecedente y puede proponer "
+            "actualizar o despublicar."
+        ),
+    },
+    "revision_mixta": {
+        "titulo": "Mixta",
+        "texto": (
+            "La solicitud reúne eventos de solución local y de publicación para "
+            "el mismo responsable. El PDF distingue cada tipo."
+        ),
+    },
     "revision_notificada": {
         "titulo": "Notificada",
         "texto": "La solicitud fue enviada y está pendiente de aceptación.",

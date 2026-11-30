@@ -27,6 +27,9 @@ def test_glosario_tiene_los_terminos_clave():
         "cobertura_picks",
         "prioridad_picks",
         "radio_picks",
+        "revision_solucion",
+        "revision_publicacion",
+        "revision_mixta",
     }
     for clave in claves:
         dato = glossary.definicion(clave)
@@ -143,3 +146,13 @@ def test_barra_de_ayuda_no_se_enlaza_a_si_misma(client, login):
     login()
     html = client.get("/ayuda").get_data(as_text=True)
     assert 'href="/ayuda?volver=' not in html
+
+
+def test_revisiones_explica_etiquetas_de_tipo(client, login):
+    login()
+    html = client.get("/revisiones").get_data(as_text=True)
+
+    assert "¿Qué significan los estados y las etiquetas?" in html
+    assert "La solicitud revisa un evento de una fuente local" in html
+    assert "La solicitud revisa un evento publicado en Eventquery" in html
+    assert "La solicitud reúne eventos de solución local" in html

@@ -1190,6 +1190,19 @@ todas; los analistas ven solo las asignadas. El analista asignado pulsa
 los antecedentes de lo realizado y pulsa **Cerrar solicitud**; el texto es
 obligatorio.
 
+En la columna **Trabajo** pueden aparecer etiquetas de tipo:
+
+- **Publicación**: revisa un evento publicado en Eventquery, con la solución
+  local más cercana como antecedente.
+- **Mixta**: reúne eventos de solución local y de publicación para el mismo
+  responsable.
+- **Solución local**: revisa un evento de una fuente local, sin publicación
+  como objeto principal.
+
+El panel **¿Qué significan los estados y las etiquetas?** explica estos tipos
+junto con los estados **Borrador**, **Notificada**, **En proceso** y
+**Cerrada**.
+
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus
 eventos, el informe PDF/DOCX y la evidencia adjunta. Es una acción definitiva:
