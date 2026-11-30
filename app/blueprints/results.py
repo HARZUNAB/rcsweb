@@ -2082,6 +2082,41 @@ def _filtros_catalogo() -> dict[str, str]:
     return filtros
 
 
+def _form_filtros_catalogo() -> dict[str, str]:
+    """Valores iniciales del panel de filtros del catálogo."""
+    filtros = _filtros_catalogo()
+    direccion = request.args.get("dir", "asc")
+    if direccion not in ("asc", "desc"):
+        direccion = "asc"
+    valores = {
+        "q": request.args.get("q", "").strip(),
+        "sort": request.args.get("sort", "").strip(),
+        "dir": direccion,
+    }
+    for clave, prefijo in (
+        ("Fecha_Hora", "fecha"),
+        ("Latitud", "lat"),
+        ("Longitud", "lon"),
+        ("Prof.", "prof"),
+        ("Mag.", "mag"),
+    ):
+        rango = _rangos_de_filtros(
+            {clave: filtros.get(clave, "")}
+        ).get(clave, {})
+        valores[f"{prefijo}_min"] = rango.get("min", "")
+        valores[f"{prefijo}_max"] = rango.get("max", "")
+    for clave in (
+        "Tipo_mag.",
+        "Referencia",
+        "referencia",
+        "Analista",
+        "Analista probable",
+    ):
+        if clave in filtros:
+            valores[clave] = filtros[clave]
+    return valores
+
+
 def _params_catalogo(job_id: str, opcion: str) -> dict:
     params = {
         "job_id": job_id,
@@ -2236,6 +2271,9 @@ def catalogo(job_id: str, opcion: str):
         opcion=opcion,
         titulo=titulo,
         datos=datos,
+        columnas_filtro=datos.get("columnas_filtro", []),
+        filtros_form=_form_filtros_catalogo(),
+        filtros_texto=extra.get("filtros_texto", ""),
         version_mapas=catalog_export.VERSION_MAPAS,
         url_csv=url_for("results.catalogo_csv", **params),
         url_planta=lambda clave: url_for(

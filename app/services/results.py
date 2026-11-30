@@ -15,6 +15,7 @@ import math
 import re
 import sys
 import unicodedata
+from datetime import datetime
 from pathlib import Path
 
 from flask import current_app
@@ -690,14 +691,71 @@ def _es_numerica(valores) -> bool:
 
 RE_OPERADOR = re.compile(r"^(>=|<=|>|<|=)\s*(.+)$")
 RE_RANGO = re.compile(r"^\s*(-?\d+(?:[.,]\d+)?)\s*\.\.\s*(-?\d+(?:[.,]\d+)?)\s*$")
+RE_FECHA = re.compile(
+    r"^\d{4}-\d{2}-\d{2}"
+    r"(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$"
+)
+RE_RANGO_FECHAS = re.compile(
+    r"^\s*(\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?)"
+    r"\s*\.\.\s*"
+    r"(\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?)\s*$"
+)
 
 
 def _a_numero_filtro(texto: str):
     return _a_numero(str(texto).replace(",", "."))
 
 
+def _a_fecha_filtro(texto, fin: bool = False) -> datetime | None:
+    """Convierte una fecha ISO en ``datetime``; completa el día si es tope."""
+    limpio = str(texto or "").strip()
+    if not RE_FECHA.match(limpio):
+        return None
+    try:
+        valor = datetime.fromisoformat(limpio.replace("T", " "))
+    except ValueError:
+        return None
+    if fin and len(limpio) == 10:
+        valor = valor.replace(hour=23, minute=59, second=59, microsecond=999999)
+    return valor
+
+
+def _comparar_fechas(texto: str, patron: str) -> bool | None:
+    """Compara fechas ISO con ``..`` u operadores; ``None`` si no aplica."""
+    rango = RE_RANGO_FECHAS.match(patron)
+    if rango:
+        fecha = _a_fecha_filtro(texto)
+        inicio = _a_fecha_filtro(rango.group(1))
+        fin = _a_fecha_filtro(rango.group(2), fin=True)
+        if fecha is not None and inicio is not None and fin is not None:
+            return inicio <= fecha <= fin
+        return False
+
+    operador = RE_OPERADOR.match(patron)
+    if not operador:
+        return None
+    fecha = _a_fecha_filtro(texto)
+    if fecha is None:
+        return None
+    signo = operador.group(1)
+    objetivo = _a_fecha_filtro(
+        operador.group(2), fin=signo in ("<=", ">")
+    )
+    if objetivo is None:
+        return None
+    if signo == ">=":
+        return fecha >= objetivo
+    if signo == ">":
+        return fecha > objetivo
+    if signo == "<=":
+        return fecha <= objetivo
+    if signo == "<":
+        return fecha < objetivo
+    return fecha == objetivo
+
+
 def _pasa_filtro(valor, patron: str, numerica: bool) -> bool:
-    """Aplica un filtro de columna con sintaxis de texto o numérica."""
+    """Aplica un filtro de columna con sintaxis de texto, numérica o fecha."""
     patron = (patron or "").strip()
     if not patron:
         return True
@@ -734,6 +792,10 @@ def _pasa_filtro(valor, patron: str, numerica: bool) -> bool:
         if objetivo is not None:
             numero = _a_numero(texto)
             return numero is not None and abs(numero - objetivo) < 1e-9
+
+    comparacion = _comparar_fechas(texto, patron)
+    if comparacion is not None:
+        return comparacion
 
     return _normalizar(patron) in _normalizar(texto)
 

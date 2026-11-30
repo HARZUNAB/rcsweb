@@ -163,6 +163,39 @@ def test_filtros_numericos_y_de_texto(app, tmp_path):
     assert tabla["filas"][0]["Analista"] == "beto"
 
 
+def test_filtro_de_fecha_incluye_todo_el_dia_final(app, tmp_path):
+    workspace = tmp_path / "fechas"
+    (workspace / "resultados").mkdir(parents=True)
+    (workspace / "resultados" / "demo.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud\n"
+        "0,2026-10-01 08:00:00,-30.0,-71.0\n"
+        "1,2026-10-31 23:30:00,-31.0,-72.0\n",
+        encoding="utf-8",
+    )
+
+    tabla = leer_tabla(
+        workspace,
+        "demo.csv",
+        filtros={"Fecha_Hora": "2026-10-01..2026-10-31"},
+    )
+    assert tabla["total"] == 2
+
+    tabla = leer_tabla(
+        workspace, "demo.csv", filtros={"Fecha_Hora": "<=2026-10-31"}
+    )
+    assert tabla["total"] == 2
+
+    tabla = leer_tabla(
+        workspace, "demo.csv", filtros={"Fecha_Hora": ">=2026-10-31"}
+    )
+    assert tabla["total"] == 1
+
+    tabla = leer_tabla(
+        workspace, "demo.csv", filtros={"Fecha_Hora": ">2026-10-31"}
+    )
+    assert tabla["total"] == 0
+
+
 def test_filtros_se_combinan_con_busqueda_y_orden(app, tmp_path):
     workspace = _workspace_tabla(tmp_path)
 

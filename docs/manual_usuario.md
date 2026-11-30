@@ -1480,7 +1480,14 @@ aplicación.
 - **Exportar tabla** agrupa dos CSV de la tabla de Catálogos: **Filtrada (N)**
   respeta los filtros y **Completa** incluye todas las filas. Ninguno incluye
   arribos. Solo está disponible para administrador y supervisor.
-- **Abrir catálogo** abre una vista previa con mapas de planta por
+- **Abrir catálogo** incluye un panel de **Filtros** con búsqueda general,
+  **Cuadrante geográfico** (latitud y longitud mínima/máxima), rango de fechas,
+  profundidad y magnitud mínima/máxima, tipo de magnitud, referencia y analista
+  si la fuente lo tiene. **Aplicar filtros** actualiza el total, los mapas y las
+  descargas; **Limpiar filtros** vuelve al catálogo completo. **Fecha hasta**
+  incluye todo ese día aunque el evento tenga hora. El panel muestra el resumen
+  de los filtros activos.
+- **Abrir catálogo** abre además una vista previa con mapas de planta por
   territorio y dos variantes por perfil. **Ningún mapa se genera al abrir la
   página**: use **Ver** para abrirlo en un modal con indicador de actividad, o
   **Descargar** para obtener solo ese PNG. El panel **Generar todos los mapas**

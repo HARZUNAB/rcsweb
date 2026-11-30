@@ -2786,7 +2786,20 @@ El ZIP recibe `plantas=0|1`, `perfiles=solo|con_planta|ambos` y
 `leyenda_items=None` al renderizador y agregan `|sinleyenda` a la clave de
 caché, de modo que el PNG queda solo con los puntos, sin leyenda ni encabezado.
 `catalogo_mapas.js` agrega el parámetro a las URLs de **Ver** y **Descargar**
-según el interruptor global. `catalog_export` cachea el catálogo preparado por archivo y
+según el interruptor global.
+
+La vista `catalogo.html` incluye un formulario GET que envía `q`, `sort`, `dir`
+y filtros `f_<columna>_min` / `f_<columna>_max`. El cuadrante geográfico usa
+`f_Latitud_min`, `f_Latitud_max`, `f_Longitud_min` y `f_Longitud_max`; las
+fechas usan `f_Fecha_Hora_min` y `f_Fecha_Hora_max`. `_filtros()` normaliza los
+pares a rangos `min..max` u operadores `>=`/`<=`, y `_params_catalogo()` los
+propaga a mapas y descargas. `catalog_export._columnas_filtro()` publica en
+`datos["columnas_filtro"]` solo las columnas principales presentes en la
+fuente, excluyendo las de analista para usuarios restringidos. El motor de
+`_pasa_filtro()` acepta fechas ISO con `..`, `>=`, `<=`, `>` y `<`; una fecha
+final sin hora se interpreta como el final del día.
+
+`catalog_export` cachea el catálogo preparado por archivo y
 parámetros, y los PNG quedan cacheados en el workspace. Las URLs de mapas
 incluyen `v=<VERSION_MAPAS>`, los PNG de catálogo se envían con `max_age=0` y
 `catalogo_mapas.js` usa `cache: "no-store"` para que el navegador no muestre una

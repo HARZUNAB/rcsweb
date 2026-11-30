@@ -33,6 +33,43 @@ CAMPOS_CATALOGO = (
     ("Referencia", "Referencia geográfica"),
 )
 
+CAMPOS_FILTRO = (
+    ("Fecha_Hora", "Fecha y hora", "fecha"),
+    ("Latitud", "Latitud", "numero"),
+    ("Longitud", "Longitud", "numero"),
+    ("Prof.", "Prof. (km)", "numero"),
+    ("Mag.", "Mag.", "numero"),
+    ("Tipo_mag.", "Tipo mag.", "texto"),
+    ("Referencia", "Referencia geográfica", "texto"),
+    ("Analista", "Analista", "texto"),
+    ("Analista probable", "Analista probable", "texto"),
+)
+
+
+def _columnas_filtro(
+    columnas: list[str], excluir: set[str] | None = None
+) -> list[dict]:
+    """Columnas principales del catálogo que se pueden filtrar."""
+    disponibles = set(columnas)
+    excluidas = set(excluir or ())
+    resultado = []
+    for clave, titulo, tipo in CAMPOS_FILTRO:
+        if clave in excluidas:
+            continue
+        if clave in disponibles:
+            resultado.append(
+                {"clave": clave, "titulo": titulo, "tipo": tipo}
+            )
+        elif (
+            clave == "Referencia"
+            and "referencia" in disponibles
+            and "referencia" not in excluidas
+        ):
+            resultado.append(
+                {"clave": "referencia", "titulo": titulo, "tipo": tipo}
+            )
+    return resultado
+
 
 def _campos_salida(columnas: list[str]) -> list[tuple[str, str]]:
     disponibles = set(columnas)
@@ -239,6 +276,10 @@ def _preparar_catalogo(
             continue
     return {
         "campos": [titulo for _clave, titulo in campos],
+        "columnas_filtro": _columnas_filtro(
+            columnas,
+            set(campos_analista()) if ocultar_analista else None,
+        ),
         "filas": salida,
         "eventos": eventos,
         "perfiles": perfiles,

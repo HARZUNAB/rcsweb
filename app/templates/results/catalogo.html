@@ -26,6 +26,178 @@
   </div>
 </div>
 
+{% set claves_filtro = columnas_filtro|map(attribute='clave')|list %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h2 class="h6 text-uppercase text-secondary mb-0">Filtros</h2>
+      <span class="small text-secondary">{{ filtros_texto }}</span>
+    </div>
+    <form method="get"
+          action="{{ url_for('results.catalogo', job_id=job.id, opcion=opcion) }}">
+      <div class="row g-3 align-items-end">
+        <div class="col-12 col-lg-4">
+          <label class="form-label small" for="filtro-q">Buscar</label>
+          <input class="form-control form-control-sm" type="search"
+                 id="filtro-q" name="q" value="{{ filtros_form.q }}"
+                 placeholder="Buscar en todas las columnas…">
+        </div>
+        {% if 'Fecha_Hora' in claves_filtro %}
+        <div class="col-6 col-lg-2">
+          <label class="form-label small" for="filtro-fecha-min">
+            Fecha desde
+          </label>
+          <input class="form-control form-control-sm" type="date"
+                 id="filtro-fecha-min" name="f_Fecha_Hora_min"
+                 value="{{ filtros_form.fecha_min }}">
+        </div>
+        <div class="col-6 col-lg-2">
+          <label class="form-label small" for="filtro-fecha-max">
+            Fecha hasta
+          </label>
+          <input class="form-control form-control-sm" type="date"
+                 id="filtro-fecha-max" name="f_Fecha_Hora_max"
+                 value="{{ filtros_form.fecha_max }}">
+        </div>
+        {% endif %}
+        <div class="col-6 col-lg-2">
+          <label class="form-label small" for="filtro-sort">Orden</label>
+          <select class="form-select form-select-sm" id="filtro-sort"
+                  name="sort">
+            <option value="">Sin orden</option>
+            {% for columna in columnas_filtro %}
+            <option value="{{ columna.clave }}"
+                    {% if filtros_form.sort == columna.clave %}selected{% endif %}>
+              {{ columna.titulo }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-lg-2">
+          <label class="form-label small" for="filtro-dir">Dirección</label>
+          <select class="form-select form-select-sm" id="filtro-dir"
+                  name="dir">
+            <option value="asc"
+                    {% if filtros_form.dir == 'asc' %}selected{% endif %}>
+              Ascendente
+            </option>
+            <option value="desc"
+                    {% if filtros_form.dir == 'desc' %}selected{% endif %}>
+              Descendente
+            </option>
+          </select>
+        </div>
+      </div>
+
+      {% if 'Latitud' in claves_filtro and 'Longitud' in claves_filtro %}
+      <fieldset class="border rounded p-3 mt-3">
+        <legend class="float-none w-auto px-2 fs-6 text-secondary mb-0">
+          Cuadrante geográfico
+        </legend>
+        <div class="row g-3">
+          <div class="col-6 col-lg-3">
+            <label class="form-label small" for="filtro-lat-min">
+              Latitud mínima
+            </label>
+            <input class="form-control form-control-sm" type="number"
+                   step="any" id="filtro-lat-min" name="f_Latitud_min"
+                   value="{{ filtros_form.lat_min }}" placeholder="-56">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label small" for="filtro-lat-max">
+              Latitud máxima
+            </label>
+            <input class="form-control form-control-sm" type="number"
+                   step="any" id="filtro-lat-max" name="f_Latitud_max"
+                   value="{{ filtros_form.lat_max }}" placeholder="-17">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label small" for="filtro-lon-min">
+              Longitud mínima
+            </label>
+            <input class="form-control form-control-sm" type="number"
+                   step="any" id="filtro-lon-min" name="f_Longitud_min"
+                   value="{{ filtros_form.lon_min }}" placeholder="-76">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label small" for="filtro-lon-max">
+              Longitud máxima
+            </label>
+            <input class="form-control form-control-sm" type="number"
+                   step="any" id="filtro-lon-max" name="f_Longitud_max"
+                   value="{{ filtros_form.lon_max }}" placeholder="-66">
+          </div>
+        </div>
+      </fieldset>
+      {% endif %}
+
+      <div class="row g-3 mt-1">
+        {% if 'Prof.' in claves_filtro %}
+        <div class="col-6 col-lg-3">
+          <label class="form-label small" for="filtro-prof-min">
+            Profundidad mínima (km)
+          </label>
+          <input class="form-control form-control-sm" type="number"
+                 step="any" id="filtro-prof-min" name="f_Prof._min"
+                 value="{{ filtros_form.prof_min }}">
+        </div>
+        <div class="col-6 col-lg-3">
+          <label class="form-label small" for="filtro-prof-max">
+            Profundidad máxima (km)
+          </label>
+          <input class="form-control form-control-sm" type="number"
+                 step="any" id="filtro-prof-max" name="f_Prof._max"
+                 value="{{ filtros_form.prof_max }}">
+        </div>
+        {% endif %}
+        {% if 'Mag.' in claves_filtro %}
+        <div class="col-6 col-lg-3">
+          <label class="form-label small" for="filtro-mag-min">
+            Magnitud mínima
+          </label>
+          <input class="form-control form-control-sm" type="number"
+                 step="any" id="filtro-mag-min" name="f_Mag._min"
+                 value="{{ filtros_form.mag_min }}">
+        </div>
+        <div class="col-6 col-lg-3">
+          <label class="form-label small" for="filtro-mag-max">
+            Magnitud máxima
+          </label>
+          <input class="form-control form-control-sm" type="number"
+                 step="any" id="filtro-mag-max" name="f_Mag._max"
+                 value="{{ filtros_form.mag_max }}">
+        </div>
+        {% endif %}
+        {% for columna in columnas_filtro %}
+        {% if columna.tipo == 'texto' %}
+        {% set id_columna = columna.clave|replace(' ', '-')|replace('.', '-') %}
+        <div class="col-6 col-lg-3">
+          <label class="form-label small" for="filtro-{{ id_columna }}">
+            {{ columna.titulo }}
+          </label>
+          <input class="form-control form-control-sm" type="text"
+                 id="filtro-{{ id_columna }}"
+                 name="f_{{ columna.clave }}"
+                 value="{{ filtros_form.get(columna.clave, '') }}"
+                 placeholder="Filtrar">
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button class="btn btn-primary btn-sm" type="submit">
+          Aplicar filtros
+        </button>
+        <a class="btn btn-outline-secondary btn-sm"
+           href="{{ url_for('results.catalogo', job_id=job.id, opcion=opcion) }}">
+          Limpiar filtros
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
 {% if datos.total == 0 %}
 <div class="alert alert-warning">
   No hay eventos para los filtros actuales.
@@ -77,8 +249,8 @@
       {% endif %}
     </div>
     <p class="small text-secondary mb-0 mt-3">
-      Se aplican los filtros actuales. Para descargar todo el catálogo,
-      limpie los filtros.
+      Se aplican los filtros del panel superior. Para descargar todo el
+      catálogo, use <strong>Limpiar filtros</strong>.
     </p>
   </div>
 </div>

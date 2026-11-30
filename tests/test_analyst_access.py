@@ -317,6 +317,68 @@ def test_catalogo_no_genera_mapas_al_cargar_la_pagina(app, client):
     assert "Mapas sin leyenda" in html
 
 
+def test_catalogo_muestra_panel_de_filtros(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo"
+    ).get_data(as_text=True)
+
+    assert "Cuadrante geográfico" in html
+    assert 'name="f_Latitud_min"' in html
+    assert 'name="f_Latitud_max"' in html
+    assert 'name="f_Longitud_min"' in html
+    assert 'name="f_Longitud_max"' in html
+    assert 'name="f_Fecha_Hora_min"' in html
+    assert 'name="f_Fecha_Hora_max"' in html
+    assert 'name="f_Prof._min"' in html
+    assert 'name="f_Mag._max"' in html
+    assert "Tipo mag." in html
+    assert "Referencia geográfica" in html
+    assert "Aplicar filtros" in html
+    assert "Limpiar filtros" in html
+
+
+def test_catalogo_filtra_por_cuadrante_y_fecha(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+    url = f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo"
+
+    html = client.get(
+        url,
+        query_string={
+            "f_Latitud_min": "-30.5",
+            "f_Latitud_max": "-29.5",
+            "f_Longitud_min": "-71.5",
+            "f_Longitud_max": "-70.5",
+        },
+    ).get_data(as_text=True)
+    assert "1 evento" in html
+    assert "Latitud -30.5 a -29.5" in html
+
+    html = client.get(
+        url, query_string={"f_Fecha_Hora_min": "2026-10-02"}
+    ).get_data(as_text=True)
+    assert "1 evento" in html
+    assert "Fecha y hora &gt;= 2026-10-02" in html
+
+    csv = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo.csv",
+        query_string={
+            "f_Latitud_min": "-30.5",
+            "f_Latitud_max": "-29.5",
+            "f_Longitud_min": "-71.5",
+            "f_Longitud_max": "-70.5",
+        },
+    )
+    texto = csv.data.decode("utf-8-sig")
+    assert "Coquimbo" in texto
+    assert "Valparaíso" not in texto
+
+
 def test_catalogo_zip_respeta_opciones(app, client, monkeypatch):
     ana = _usuario("ana", "ana")
     job = _preparar(app, ana)
