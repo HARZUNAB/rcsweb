@@ -13,7 +13,7 @@ from flask import current_app
 from ..domain.catalogs import canonical
 from ..extensions import db
 from ..models import Job, User
-from ..security import tiene_rol
+from ..security import tiene_permiso, tiene_rol
 from . import indicios, plots, review, review_drafts
 from .audit import registrar
 from .detail import leer_filas
@@ -178,8 +178,11 @@ def ejecutar(report_id: str) -> dict:
         if job is None or assigned is None:
             raise RuntimeError("Trabajo o responsable no encontrado.")
         if kind in ("publicacion", "mixta"):
-            permitido = tiene_rol(assigned, "analista") or tiene_rol(
-                assigned, "supervisor"
+            permitido = tiene_permiso(
+                assigned, "revisiones.responder"
+            ) and (
+                tiene_rol(assigned, "analista")
+                or tiene_rol(assigned, "supervisor")
             )
         else:
             permitido = tiene_rol(assigned, "analista")

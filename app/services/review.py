@@ -9,7 +9,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from ..extensions import db
 from ..models import ReviewRequest, ReviewRequestEvent, User
-from ..security import tiene_rol
+from ..security import tiene_permiso, tiene_rol
 from .analysts import usuarios_analistas_activos
 
 ESTADOS_ACTIVOS = ("borrador", "notificada", "en_proceso")
@@ -17,6 +17,23 @@ ESTADOS_ACTIVOS = ("borrador", "notificada", "en_proceso")
 
 def usuarios_analistas() -> list[User]:
     return usuarios_analistas_activos()
+
+
+def usuarios_respondedores() -> list[User]:
+    """Usuarios activos capacitados para responder una revisión."""
+    usuarios = db.session.execute(
+        db.select(User).order_by(User.username)
+    ).scalars()
+    return [
+        usuario
+        for usuario in usuarios
+        if usuario.active
+        and tiene_permiso(usuario, "revisiones.responder")
+        and (
+            tiene_rol(usuario, "analista")
+            or tiene_rol(usuario, "supervisor")
+        )
+    ]
 
 
 def supervisores_con_correo() -> list[User]:

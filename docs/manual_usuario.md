@@ -1294,9 +1294,15 @@ La solicitud se asigna así:
 
 | Caso | Responsable |
 |---|---|
-| Hay candidato local con usuario activo | El analista del candidato |
-| No hay candidato | Un supervisor |
-| El analista del candidato no está activo | Un supervisor |
+| Hay candidato local con usuario activo | Se sugiere el analista del candidato; el revisor puede elegir otro usuario capacitado |
+| No hay candidato | El revisor elige entre los usuarios activos con rol de analista o supervisor |
+| El analista del candidato no está activo | El revisor elige entre los usuarios activos con rol de analista o supervisor |
+
+Pueden recibir la revisión los usuarios activos con permiso para responder y
+rol de **analista** o **supervisor**. Un administrador que además tenga uno de
+esos roles también puede recibirla. Un administrador que solo tiene rol `admin`
+no aparece en la lista, porque el permiso administrativo no implica estar
+calificado para revisar sismos.
 
 El PDF incluye el evento publicado, el antecedente local y una **acción
 solicitada**: revisar la publicación y, si corresponde, actualizarla con la
@@ -1351,7 +1357,8 @@ preferidos. La nota viene prellenada con la relación objetiva y la atribución,
 si existe, y puede editarse o dejarse vacía.
 
 El responsable no queda preseleccionado: el revisor debe elegir explícitamente
-al analista del evento local, a un supervisor u otro analista disponible.
+a un analista o supervisor disponible. Si el administrador tiene además rol de
+analista o supervisor, también aparece como opción.
 
 Si el evento ya está en una solicitud activa, el detalle muestra su estado y
 el enlace **Ver solicitud**. Si la revisión está cerrada, permite solicitar una
@@ -1378,8 +1385,8 @@ La separación por responsable se decide al agregar cada evento:
 - un evento local usa el analista del evento;
 - un evento de **Eventquery** usa el analista del candidato local más cercano,
   si ese analista tiene usuario activo;
-- si no hay candidato o el analista no está activo, la revisión de publicación
-  se asigna a un supervisor elegido en el formulario.
+- si no hay candidato o el analista no está activo, el revisor elige el
+  responsable entre los analistas y supervisores disponibles.
 
 Por eso dos eventos de analistas distintos generan dos borradores separados.
 Si un evento local y uno de Eventquery quedan con el mismo responsable, van

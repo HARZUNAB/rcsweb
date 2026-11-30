@@ -2950,13 +2950,19 @@ general de Paneles mantiene el mapa liviano de `app/static/js/paneles.js`.
   `con_cruce`, `ampliado` o `sin_evaluar` para el PDF. Cuando el candidato es
   ampliado, sugiere al analista del evento local pero **no lo preselecciona**;
   el formulario exige elegir responsable y precarga una nota editable con la
-  advertencia y la atribución a otra referencia, si existe.
+  relación objetiva y la atribución a otra referencia, si existe.
+- `review.usuarios_respondedores()` devuelve los usuarios activos con permiso
+  `revisiones.responder` y rol `analista` o `supervisor`. Excluye al
+  administrador que solo tiene rol `admin`; si el administrador además tiene
+  rol de analista o supervisor, sí se incluye. El formulario, la bandeja y
+  `review_reports` usan la misma regla.
 - El POST construye una fila `kind="publicacion"` con
   `fuente=<referencia>`, `fila_catalogo=<fila>` y `cruce` (candidato,
   diferencias, criterio), y encola `generar_informe_revision`.
 - `_resumen()` agrega **Tipo de solicitud**, **Solución local (antecedente)**,
   **Comparación**, **Criterio de cruce** y **Acción solicitada**.
-- `review_reports` acepta analista o supervisor para `kind="publicacion"`.
+- `review_reports` acepta usuarios activos con `revisiones.responder` y rol
+  de analista o supervisor para `kind="publicacion"` y `kind="mixta"`.
 - El modelo agrega `review_requests.kind` (migración
   `b3d7e9f1c2a4`), con `solucion` por defecto y `mixta` para la bandeja. El listado y el detalle muestran
   la etiqueta **Publicación**.

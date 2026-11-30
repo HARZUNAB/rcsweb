@@ -9,7 +9,7 @@ from werkzeug.datastructures import MultiDict
 
 from app.domain.catalogs import canonical
 from app.extensions import db
-from app.models import Job, User, nuevo_uuid
+from app.models import Job, User, UserRole, nuevo_uuid
 from app.services import indicios, review, review_reports
 from app.services.workspace import crear_workspace
 
@@ -547,3 +547,81 @@ def test_publicacion_ampliada_sin_preseccion_y_nota(
     estado = next(iter(estados.values()))
     assert estado["assigned_to_id"] == analista.id
     assert estado["nota"] == "Revisar posible relación"
+
+
+def test_usuarios_respondedores_excluye_admin_puro(app):
+    analista = User(username="resp-analista", role="analista")
+    supervisor = User(username="resp-supervisor", role="supervisor")
+    admin_analista = User(username="resp-admin-analista", role="admin")
+    inactivo = User(username="resp-inactivo", role="analista", active=False)
+    observador = User(username="resp-observador", role="observador")
+    for usuario in (analista, supervisor, admin_analista, inactivo, observador):
+        usuario.set_password("secret")
+    db.session.add_all([analista, supervisor, admin_analista, inactivo, observador])
+    db.session.flush()
+    db.session.add(
+        UserRole(user_id=admin_analista.id, role="analista")
+    )
+    db.session.commit()
+
+    nombres = {
+        usuario.username for usuario in review.usuarios_respondedores()
+    }
+
+    assert "resp-analista" in nombres
+    assert "resp-supervisor" in nombres
+    assert "resp-admin-analista" in nombres
+    assert "tester" not in nombres
+    assert "resp-inactivo" not in nombres
+    assert "resp-observador" not in nombres
+
+
+def test_publicacion_sin_candidato_permite_asignar_analista(
+    app, client, login, monkeypatch
+):
+    job = _job()
+    workspace = crear_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"), [_referencia()]
+    )
+    analista = User(
+        username="asignable", role="analista", analyst_code="asignable"
+    )
+    analista.set_password("secret")
+    db.session.add(analista)
+    db.session.commit()
+    login()
+    admin = User.query.filter_by(username="tester").one()
+
+    html = client.get(f"/jobs/{job.id}/paneles/publicacion/127").get_data(
+        as_text=True
+    )
+    assert "Seleccione un responsable" in html
+    assert f'<option value="{analista.id}"' in html
+    assert f'<option value="{admin.id}"' not in html
+
+    estados = {}
+    monkeypatch.setattr(
+        review_reports,
+        "guardar_estado",
+        lambda clave, datos: estados.__setitem__(clave, dict(datos)),
+    )
+    monkeypatch.setattr(
+        "tasks.reports.generar_informe_revision.delay",
+        lambda report_id: None,
+    )
+
+    rechazo = client.post(
+        f"/jobs/{job.id}/paneles/publicacion/127",
+        data={"asignado": str(admin.id), "formato": "pdf"},
+    )
+    assert rechazo.status_code == 400
+    assert not estados
+
+    respuesta = client.post(
+        f"/jobs/{job.id}/paneles/publicacion/127",
+        data={"asignado": str(analista.id), "formato": "pdf"},
+    )
+    assert respuesta.status_code == 302
+    estado = next(iter(estados.values()))
+    assert estado["assigned_to_id"] == analista.id

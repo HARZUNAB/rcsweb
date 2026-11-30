@@ -145,7 +145,7 @@
         </label>
         <select class="form-select" id="revision-asignado" name="asignado"
                 required>
-          {% if candidato_ampliado %}
+          {% if not sugerido or candidato_ampliado %}
           <option value="" selected disabled>Seleccione un responsable</option>
           {% endif %}
           {% if sugerido %}
@@ -160,31 +160,23 @@
             {% endif %}
           </option>
           {% endif %}
-          {% for usuario in supervisores %}
-          {% if not sugerido or usuario.id != sugerido.id %}
-          <option value="{{ usuario.id }}">
-            {{ usuario.username }} · supervisor
-          </option>
-          {% endif %}
-          {% endfor %}
-          {% if candidato_ampliado %}
-          {% for usuario in analistas %}
+          {% for usuario in responsables %}
           {% if not sugerido or usuario.id != sugerido.id %}
           <option value="{{ usuario.id }}">
             {{ usuario.username }}
             {% if usuario.analyst_code %}({{ usuario.analyst_code }}){% endif %}
-            · analista
+            · {{ etiquetas_usuario(usuario) }}
           </option>
           {% endif %}
           {% endfor %}
-          {% endif %}
         </select>
         <div class="form-text">
           {% if candidato_ampliado %}
           La relación es una sugerencia. Elija explícitamente al responsable.
+          {% elif not sugerido %}
+          Seleccione el analista o supervisor que responderá la revisión.
           {% else %}
-          Con candidato local se sugiere al analista. Sin candidato, la
-          revisión queda a cargo de un supervisor.
+          Se sugiere al analista del candidato. Puede elegir otro responsable.
           {% endif %}
         </div>
       </div>

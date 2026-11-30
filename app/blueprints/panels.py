@@ -480,15 +480,6 @@ def _usuario_por_codigo(codigo: str, analistas: list[User]) -> User | None:
     return None
 
 
-def _supervisores_activos() -> list[User]:
-    usuarios = db.session.execute(db.select(User)).scalars()
-    return [
-        usuario
-        for usuario in usuarios
-        if usuario.active and tiene_rol(usuario, "supervisor")
-    ]
-
-
 def _candidato_atribucion(
     workspace, fila: int, ref: dict
 ) -> tuple[dict | None, dict | None]:
@@ -624,17 +615,10 @@ def _contexto_publicacion(job: Job, fila: int):
             grupo = grupo_sin_cruce
             cruce = "ampliado"
             candidato_ampliado = True
-    analistas = review.usuarios_analistas()
+    responsables = review.usuarios_respondedores()
     sugerido = _usuario_por_codigo(
-        (candidato or {}).get("analista", ""), analistas
+        (candidato or {}).get("analista", ""), responsables
     )
-    supervisores = _supervisores_activos()
-    ids_supervisores = {usuario.id for usuario in supervisores}
-    otros_analistas = [
-        usuario
-        for usuario in analistas
-        if usuario.id not in ids_supervisores
-    ]
     nota_sugerida = ""
     if candidato_ampliado and candidato is not None:
         lineas = [
@@ -662,8 +646,7 @@ def _contexto_publicacion(job: Job, fila: int):
         "candidato_ampliado": candidato_ampliado,
         "cruce": cruce,
         "sugerido": sugerido,
-        "supervisores": supervisores,
-        "analistas": otros_analistas,
+        "responsables": responsables,
         "nota_sugerida": nota_sugerida,
         "supervisores_copia": review.supervisores_con_correo(),
     }
@@ -701,8 +684,7 @@ def revision_publicacion(job_id: str, fila: int):
                 candidato=candidato,
                 candidato_ampliado=contexto["candidato_ampliado"],
                 sugerido=contexto["sugerido"],
-                supervisores=contexto["supervisores"],
-                analistas=contexto["analistas"],
+                responsables=contexto["responsables"],
                 nota_sugerida=contexto["nota_sugerida"],
                 supervisores_copia=contexto["supervisores_copia"],
                 volver=volver,
@@ -729,10 +711,16 @@ def revision_publicacion(job_id: str, fila: int):
     if asignado is None:
         flash("Seleccione un responsable para la revisión.", "danger")
         return _render(400)
-    if not asignado.active or not (
+    if not asignado.active or not tiene_permiso(
+        asignado, "revisiones.responder"
+    ) or not (
         tiene_rol(asignado, "analista") or tiene_rol(asignado, "supervisor")
     ):
-        flash("El responsable asignado no está activo o no tiene rol.", "danger")
+        flash(
+            "El responsable debe estar activo y tener rol de analista o "
+            "supervisor para responder revisiones.",
+            "danger",
+        )
         return _render(400)
 
     conflictos = review.conflictos(
@@ -1188,8 +1176,14 @@ def bandeja_enviar(job_id: str):
                 "warning",
             )
             continue
-        if usuario is None or not usuario.active or not (
-            tiene_rol(usuario, "analista") or tiene_rol(usuario, "supervisor")
+        if (
+            usuario is None
+            or not usuario.active
+            or not tiene_permiso(usuario, "revisiones.responder")
+            or not (
+                tiene_rol(usuario, "analista")
+                or tiene_rol(usuario, "supervisor")
+            )
         ):
             flash(
                 f"{nombre} no está activo o no tiene rol para responder.",
