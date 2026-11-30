@@ -434,8 +434,12 @@ def test_catalogo_no_genera_mapas_al_cargar_la_pagina(app, client):
     assert "catalogo_mapas.js" in html
     assert "catalogo-actividad" in html
     assert 'id="mapas-sin-leyenda"' in html
-    assert "Mapas sin leyenda" in html
+    assert "Sin leyenda" in html
     assert 'id="mapas-zoom"' in html
+    assert "rcs-panel-opciones" in html
+    assert "rcs-panel-resumen" in html
+    assert "rcs-toolbar-mapas" in html
+    assert "rcs-acciones-mapa" in html
     assert 'id="mapa-zoom-menos"' in html
     assert 'id="mapa-zoom-mas"' in html
     assert 'id="mapa-zoom-restablecer"' in html
@@ -512,6 +516,44 @@ def test_catalogo_notifica_filtros_aplicados(app, client):
         url, query_string={"f_Latitud_min": "-30.5"}
     ).get_data(as_text=True)
     assert "Se aplicaron los filtros." not in html
+
+
+def test_catalogo_perfiles_como_tabla(app, client, monkeypatch):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+    datos = {
+        "total": 1,
+        "plantas": [],
+        "perfiles": ["P001"],
+        "perfiles_total": {"P001": 1},
+        "columnas_filtro": [],
+        "opciones_analista": [],
+        "opciones_tipo_mag": [],
+        "txt": "",
+        "filas": [],
+        "campos": [],
+    }
+    extra = {
+        "cache_key": "clave",
+        "resumen": {},
+        "filtros_texto": "Sin filtros",
+    }
+    monkeypatch.setattr(
+        "app.blueprints.results._datos_catalogo",
+        lambda *_args, **_kwargs: ("archivo.csv", "Seisan", datos, extra),
+    )
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo"
+    ).get_data(as_text=True)
+
+    assert "<th>Perfil</th>" in html
+    assert "<th>Eventos</th>" in html
+    assert "<th>Ver</th>" in html
+    assert "<th>Descargar</th>" in html
+    assert "P001" in html
+    assert "Planta/perfil" in html
 
 
 def test_catalogo_filtros_analista_y_tipo_por_defecto(app, client):

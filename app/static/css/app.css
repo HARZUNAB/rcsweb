@@ -757,3 +757,52 @@ footer {
   padding: 0.75rem;
 }
 
+/* Catálogo: paneles de mapas y descargas. */
+.rcs-panel-opciones,
+.rcs-panel-resumen {
+  height: 100%;
+  padding: 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.6rem;
+  background: var(--bs-tertiary-bg);
+}
+
+.rcs-toolbar-mapas {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+.rcs-acciones-mapa {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.rcs-accion-fila {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rcs-accion-etiqueta {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color);
+}
+
+.rcs-accion-fila .btn-group,
+.rcs-accion-fila .btn {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 575.98px) {
+  .rcs-accion-etiqueta {
+    flex-basis: 3.6rem;
+    width: 3.6rem;
+  }
+}
+
