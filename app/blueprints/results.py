@@ -2669,6 +2669,7 @@ def catalogo_planta_territorio(job_id: str, opcion: str, clave: str):
         resumen=_resumen_planta(
             titulo, planta, extra["filtros_texto"], job.id
         ),
+        sin_leyenda=_sin_leyenda_solicitada(),
     )
     if not png:
         abort(404)
@@ -2693,6 +2694,7 @@ def catalogo_planta(job_id: str, opcion: str):
         resumen=_resumen_planta(
             titulo, planta, extra["filtros_texto"], job.id
         ),
+        sin_leyenda=_sin_leyenda_solicitada(),
     )
     if not png:
         abort(404)
@@ -2736,14 +2738,27 @@ def catalogo_perfil(job_id: str, opcion: str, perfil_id: str):
         cache_key=extra["cache_key"],
         resumen=resumen,
         modo=modo,
+        sin_leyenda=_sin_leyenda_solicitada(),
     )
     if not png:
         abort(404)
     return send_file(BytesIO(png), mimetype="image/png", max_age=0)
 
 
-def _opciones_zip() -> tuple[bool, str]:
-    """Opciones del ZIP: mapas de planta y variante de perfiles."""
+def _sin_leyenda_solicitada() -> bool:
+    """True si el mapa se pide solo con puntos, sin leyenda ni encabezado."""
+    return request.args.get("sin_leyenda", "0").strip().lower() in (
+        "1",
+        "true",
+        "si",
+        "sí",
+        "yes",
+        "on",
+    )
+
+
+def _opciones_zip() -> tuple[bool, str, bool]:
+    """Opciones del ZIP: mapas de planta, variante de perfiles y leyenda."""
     incluir_plantas = request.args.get("plantas", "1") not in (
         "0",
         "false",
@@ -2752,7 +2767,7 @@ def _opciones_zip() -> tuple[bool, str]:
     perfiles = request.args.get("perfiles", "ambos")
     if perfiles not in ("solo", "con_planta", "ambos"):
         perfiles = "ambos"
-    return incluir_plantas, perfiles
+    return incluir_plantas, perfiles, _sin_leyenda_solicitada()
 
 
 @results_bp.get("/jobs/<job_id>/resultados/catalogos/<opcion>/catalogo.zip")
@@ -2761,7 +2776,7 @@ def _opciones_zip() -> tuple[bool, str]:
 def catalogo_zip(job_id: str, opcion: str):
     job = _job(job_id)
     _archivo, titulo, datos, extra = _datos_catalogo(job, opcion)
-    incluir_plantas, variante = _opciones_zip()
+    incluir_plantas, variante, sin_leyenda = _opciones_zip()
     buffer = BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archivo_zip:
         archivo_zip.writestr(
@@ -2777,6 +2792,7 @@ def catalogo_zip(job_id: str, opcion: str):
                     resumen=_resumen_planta(
                         titulo, planta, extra["filtros_texto"], job.id
                     ),
+                    sin_leyenda=sin_leyenda,
                 )
                 if png:
                     archivo_zip.writestr(
@@ -2804,6 +2820,7 @@ def catalogo_zip(job_id: str, opcion: str):
                     cache_key=extra["cache_key"],
                     resumen=resumen,
                     modo="perfil",
+                    sin_leyenda=sin_leyenda,
                 )
                 if solo:
                     archivo_zip.writestr(
@@ -2818,6 +2835,7 @@ def catalogo_zip(job_id: str, opcion: str):
                     cache_key=extra["cache_key"],
                     resumen=resumen,
                     modo="auto",
+                    sin_leyenda=sin_leyenda,
                 )
                 if contexto:
                     archivo_zip.writestr(

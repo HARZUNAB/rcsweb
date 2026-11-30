@@ -9,10 +9,24 @@
     ? actividad.querySelector(".spinner-border")
     : null;
   const formZip = document.getElementById("catalogo-zip");
+  const sinLeyendaEl = document.getElementById("mapas-sin-leyenda");
 
   let modal = null;
   let urlObjeto = null;
   let pendientes = 0;
+
+  function conSinLeyenda(url) {
+    if (!sinLeyendaEl || !sinLeyendaEl.checked || !url) {
+      return url;
+    }
+    try {
+      const destino = new URL(url, window.location.origin);
+      destino.searchParams.set("sin_leyenda", "1");
+      return destino.toString();
+    } catch (error) {
+      return url + (url.includes("?") ? "&" : "?") + "sin_leyenda=1";
+    }
+  }
 
   function iniciarActividad(texto) {
     if (!actividad || !actividadTexto) {
@@ -208,7 +222,7 @@
     if (ver) {
       evento.preventDefault();
       verMapa(
-        ver.dataset.url || ver.getAttribute("href"),
+        conSinLeyenda(ver.dataset.url || ver.getAttribute("href")),
         ver.dataset.titulo || "",
         ver.dataset.nombre || "mapa.png"
       );
@@ -218,7 +232,7 @@
     if (bajar) {
       evento.preventDefault();
       descargarMapa(
-        bajar.dataset.url || bajar.getAttribute("href"),
+        conSinLeyenda(bajar.dataset.url || bajar.getAttribute("href")),
         bajar.dataset.nombre || "mapa.png",
         bajar
       );
@@ -303,7 +317,10 @@
         partes.join(" y ") +
         ": " +
         total +
-        " PNG + catalogo.csv.";
+        " PNG + catalogo.csv." +
+        (sinLeyendaEl && sinLeyendaEl.checked
+          ? " Mapas sin leyenda ni encabezado."
+          : "");
     }
 
     formZip
@@ -344,6 +361,10 @@
       });
     }
 
+    if (sinLeyendaEl) {
+      sinLeyendaEl.addEventListener("change", actualizarResumen);
+    }
+
     actualizarResumen();
 
     formZip.addEventListener("submit", async function (evento) {
@@ -356,6 +377,9 @@
         plantas: plantas && plantas.checked ? "1" : "0",
         perfiles: variante ? variante.value : "ambos",
       });
+      if (sinLeyendaEl && sinLeyendaEl.checked) {
+        params.set("sin_leyenda", "1");
+      }
       const base = formZip.dataset.url || "";
       const url = base + (base.includes("?") ? "&" : "?") + params.toString();
       const total = cantidadMapas();

@@ -313,6 +313,8 @@ def test_catalogo_no_genera_mapas_al_cargar_la_pagina(app, client):
     assert "js-mapa-descargar" in html
     assert "catalogo_mapas.js" in html
     assert "catalogo-actividad" in html
+    assert 'id="mapas-sin-leyenda"' in html
+    assert "Mapas sin leyenda" in html
 
 
 def test_catalogo_zip_respeta_opciones(app, client, monkeypatch):
@@ -420,6 +422,69 @@ def test_catalogo_mapa_muestra_filtros_aplicados(app, client, monkeypatch):
     assert "Filtros aplicados" in subtitulo
     assert "Mag. >= 3" in subtitulo
     assert "Valparaiso" in subtitulo
+
+
+def test_catalogo_mapa_sin_leyenda_pasa_la_opcion(app, client, monkeypatch):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+    from app.services import catalog_export
+    from app.services.workspace import ruta_workspace
+
+    datos = catalog_export.preparar_catalogo(
+        ruta_workspace(job.id),
+        "resultados/catalogo_seisan.csv",
+        "seisan",
+    )
+    clave = datos["plantas"][0]["clave"]
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+    capturado = {}
+
+    def falso(*args, **kwargs):
+        capturado.update(kwargs)
+        return png
+
+    monkeypatch.setattr("app.services.catalog_export.mapa_planta", falso)
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo/planta/{clave}.png",
+        query_string={"sin_leyenda": "1"},
+    )
+
+    assert respuesta.status_code == 200
+    assert capturado["sin_leyenda"] is True
+
+
+def test_catalogo_zip_sin_leyenda_pasa_la_opcion(app, client, monkeypatch):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+    capturado = []
+
+    def falso(*args, **kwargs):
+        capturado.append(kwargs)
+        return png
+
+    monkeypatch.setattr(
+        "app.services.catalog_export.mapa_planta", falso
+    )
+    monkeypatch.setattr(
+        "app.services.catalog_export.mapa_perfil", falso
+    )
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo.zip",
+        query_string={
+            "plantas": "1",
+            "perfiles": "ambos",
+            "sin_leyenda": "1",
+        },
+    )
+
+    assert respuesta.status_code == 200
+    assert capturado
+    assert all(kwargs["sin_leyenda"] is True for kwargs in capturado)
 
 
 def test_catalogo_explica_descargas_y_completo_solo_admin(app, client):

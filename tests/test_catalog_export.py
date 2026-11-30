@@ -199,6 +199,65 @@ def test_mapa_perfil_sin_leyenda_y_con_percibidos_al_final(
     assert catalog_export.VERSION_MAPAS in args[4]
 
 
+def test_mapa_planta_sin_leyenda_quita_encabezado(monkeypatch, tmp_path):
+    llamadas = []
+
+    def falso(*args, **kwargs):
+        llamadas.append((args, kwargs))
+        return b"png"
+
+    monkeypatch.setattr(catalog_export.plots, "generar_mapa_grupo", falso)
+    planta = {
+        "clave": "nacional",
+        "titulo": "Chile continental",
+        "territorio": "Nacional",
+        "eventos": [{"id": 1, "percibido": "S"}],
+        "total": 1,
+    }
+
+    catalog_export.mapa_planta(
+        tmp_path,
+        planta,
+        "seisan",
+        cache_key="clave",
+        resumen={"titulo": "Catálogo"},
+        sin_leyenda=True,
+    )
+
+    args, kwargs = llamadas[0]
+    assert args[3] is None
+    assert args[4].endswith("|sinleyenda")
+    assert kwargs["leyenda"] is False
+    assert kwargs["leyenda_items"] is None
+
+
+def test_mapa_perfil_sin_leyenda_quita_encabezado(monkeypatch, tmp_path):
+    llamadas = []
+
+    def falso(*args, **kwargs):
+        llamadas.append((args, kwargs))
+        return b"png"
+
+    monkeypatch.setattr(catalog_export.plots, "generar_mapa_grupo", falso)
+    datos = {"eventos": [{"perfil": "P001", "percibido": "N"}]}
+
+    catalog_export.mapa_perfil(
+        tmp_path,
+        datos,
+        "seisan",
+        "P001",
+        cache_key="clave",
+        resumen={"titulo": "Catálogo"},
+        sin_leyenda=True,
+    )
+
+    args, kwargs = llamadas[0]
+    assert args[3] is None
+    assert args[4].endswith("|sinleyenda")
+    assert kwargs["leyenda"] is False
+    assert kwargs["leyenda_items"] is None
+
+
 def test_preparar_catalogo_usa_cache_por_archivo(monkeypatch, tmp_path):
     catalog_export.limpiar_cache()
     columnas = ["Fecha_Hora", "Latitud", "Longitud", "Prof.", "Mag.", "Tipo_mag."]

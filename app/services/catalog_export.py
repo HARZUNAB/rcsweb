@@ -328,6 +328,7 @@ def mapa_planta(
     *,
     cache_key: str,
     resumen: dict,
+    sin_leyenda: bool = False,
 ) -> bytes | None:
     if not planta["eventos"]:
         return None
@@ -339,22 +340,26 @@ def mapa_planta(
     sufijo_contexto = (
         f"|ctx:{contexto[0]:.3f},{contexto[1]:.3f}" if contexto else ""
     )
+    sufijo_leyenda = "|sinleyenda" if sin_leyenda else ""
     return plots.generar_mapa_grupo(
         workspace,
         _orden_para_mapa(planta["eventos"]),
         opcion,
-        resumen,
+        None if sin_leyenda else resumen,
         VERSION_MAPAS
         + "|"
         + cache_key
         + "|planta|"
         + planta["clave"]
-        + sufijo_contexto,
+        + sufijo_contexto
+        + sufijo_leyenda,
         modo="planta",
         territorio=planta["territorio"],
         leyenda=False,
         sospechosos=False,
-        leyenda_items=_leyenda_items(planta["eventos"]),
+        leyenda_items=(
+            None if sin_leyenda else _leyenda_items(planta["eventos"])
+        ),
         contexto=contexto,
     )
 
@@ -368,6 +373,7 @@ def mapa_perfil(
     cache_key: str,
     resumen: dict,
     modo: str = "auto",
+    sin_leyenda: bool = False,
 ) -> bytes | None:
     eventos = [
         evento
@@ -376,16 +382,24 @@ def mapa_perfil(
     ]
     if not eventos:
         return None
+    sufijo_leyenda = "|sinleyenda" if sin_leyenda else ""
     return plots.generar_mapa_grupo(
         workspace,
         _orden_para_mapa(eventos),
         opcion,
-        resumen,
-        VERSION_MAPAS + "|" + cache_key + "|perfil|" + perfil_id + "|" + modo,
+        None if sin_leyenda else resumen,
+        VERSION_MAPAS
+        + "|"
+        + cache_key
+        + "|perfil|"
+        + perfil_id
+        + "|"
+        + modo
+        + sufijo_leyenda,
         modo=modo,
         leyenda=False,
         sospechosos=False,
-        leyenda_items=_leyenda_items(eventos),
+        leyenda_items=None if sin_leyenda else _leyenda_items(eventos),
     )
 
 

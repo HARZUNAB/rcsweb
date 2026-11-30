@@ -2780,8 +2780,13 @@ magnitud: 200 km para M<4, 300 para M4, 400 para M5 y 500 para M6 o más.
 Los mapas de catálogo se solicitan a demanda desde
 `app/static/js/catalogo_mapas.js`: la vista previa no contiene imágenes y cada
 botón pide el PNG, muestra un indicador de actividad y lo presenta en un modal.
-El ZIP recibe `plantas=0|1` y `perfiles=solo|con_planta|ambos` para incluir solo
-lo seleccionado. `catalog_export` cachea el catálogo preparado por archivo y
+El ZIP recibe `plantas=0|1`, `perfiles=solo|con_planta|ambos` y
+`sin_leyenda=1` para incluir solo lo seleccionado. Con `sin_leyenda=1`,
+`catalog_export.mapa_planta()` y `mapa_perfil()` pasan `resumen=None` y
+`leyenda_items=None` al renderizador y agregan `|sinleyenda` a la clave de
+caché, de modo que el PNG queda solo con los puntos, sin leyenda ni encabezado.
+`catalogo_mapas.js` agrega el parámetro a las URLs de **Ver** y **Descargar**
+según el interruptor global. `catalog_export` cachea el catálogo preparado por archivo y
 parámetros, y los PNG quedan cacheados en el workspace. Las URLs de mapas
 incluyen `v=<VERSION_MAPAS>`, los PNG de catálogo se envían con `max_age=0` y
 `catalogo_mapas.js` usa `cache: "no-store"` para que el navegador no muestre una

@@ -1502,6 +1502,10 @@ aplicación.
   los eventos.
   Los eventos percibidos se dibujan sobre los no percibidos. El encabezado del
   PNG muestra los filtros aplicados, incluida la búsqueda de texto.
+  El interruptor **Mapas sin leyenda** genera los PNG solo con los puntos en
+  planta y perfil: quita la leyenda de colores y el encabezado del PNG. Afecta
+  a **Ver**, **Descargar PNG** y al ZIP. Sin el interruptor, los mapas se
+  generan con leyenda y encabezado como antes.
 - La planta se separa en **Chile continental**, **territorio insular**,
   **territorio antártico** y **Otros**. Los eventos fuera de Chile pasan a
   Otros cuando superan el radio de influencia según la magnitud: 200 km para
