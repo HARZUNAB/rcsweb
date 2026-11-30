@@ -462,6 +462,42 @@ def test_catalogo_muestra_panel_de_filtros(app, client):
     assert "Referencia geográfica" in html
     assert "Aplicar filtros" in html
     assert "Limpiar filtros" in html
+    assert 'name="aplicado" value="1"' in html
+    assert "limpiado=1" in html
+
+
+def test_catalogo_notifica_filtros_aplicados(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+    url = f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo"
+
+    html = client.get(
+        url,
+        query_string={
+            "aplicado": "1",
+            "f_Latitud_min": "-30.5",
+            "f_Latitud_max": "-29.5",
+            "f_Longitud_min": "-71.5",
+            "f_Longitud_max": "-70.5",
+        },
+    ).get_data(as_text=True)
+    assert "Se aplicaron los filtros. 1 evento coincide." in html
+
+    html = client.get(
+        url, query_string={"aplicado": "1", "f_Latitud_min": "10"}
+    ).get_data(as_text=True)
+    assert "Se aplicaron los filtros. 0 eventos coinciden." in html
+
+    html = client.get(
+        url, query_string={"limpiado": "1"}
+    ).get_data(as_text=True)
+    assert "Se limpiaron los filtros." in html
+
+    html = client.get(
+        url, query_string={"f_Latitud_min": "-30.5"}
+    ).get_data(as_text=True)
+    assert "Se aplicaron los filtros." not in html
 
 
 def test_catalogo_filtros_analista_y_tipo_por_defecto(app, client):

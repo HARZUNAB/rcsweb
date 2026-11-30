@@ -2803,7 +2803,10 @@ validación en el servidor y ajusta los filtros al período del trabajo.
 (inicio o fin del día si solo hay fecha). `_filtros()` normaliza los
 pares a rangos `min..max` u operadores `>=`/`<=`, y `_params_catalogo()` los
 propaga a mapas y descargas. `_texto_filtros_catalogo()` reemplaza `T` por
-espacio en el resumen. `catalog_export._columnas_filtro()` publica en
+espacio en el resumen. El formulario envía `aplicado=1` y el enlace de limpiar
+usa `limpiado=1`; la vista `catalogo()` responde con `flash()` para confirmar
+la acción con el total de eventos. Estos parámetros no se propagan a descargas,
+vistas previas ni enlaces de vuelta, por lo que el aviso aparece una sola vez. `catalog_export._columnas_filtro()` publica en
 `datos["columnas_filtro"]` solo las columnas principales presentes en la
 fuente, excluyendo las de analista para usuarios restringidos.
 `catalog_export._opciones_filtro()` lee la fuente completa con `leer_csv()` y

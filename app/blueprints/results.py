@@ -2338,6 +2338,20 @@ def catalogo(job_id: str, opcion: str):
     """Vista previa del catálogo sanitizado, sus mapas y descargas."""
     job = _job(job_id)
     _archivo, titulo, datos, extra = _datos_catalogo(job, opcion)
+    if request.args.get("aplicado") == "1":
+        total = datos["total"]
+        cantidad = f"{total} evento" + ("" if total == 1 else "s")
+        verbo = "coincide" if total == 1 else "coinciden"
+        flash(
+            f"Se aplicaron los filtros. {cantidad} {verbo}.",
+            "success",
+        )
+    elif request.args.get("limpiado") == "1":
+        flash(
+            "Se limpiaron los filtros. Se muestran todos los eventos "
+            "del catálogo.",
+            "info",
+        )
     params = _params_catalogo(job.id, opcion)
     return render_template(
         "results/catalogo.html",

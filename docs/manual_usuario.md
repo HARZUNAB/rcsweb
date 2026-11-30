@@ -1491,9 +1491,11 @@ aplicación.
   trabajo. Se pueden editar para acotar la generación, pero **Fecha desde** no
   puede ser anterior al inicio del trabajo y **Fecha hasta** no puede ser
   posterior al fin; el servidor acota cualquier valor fuera de ese período.
-  **Aplicar filtros** actualiza el total, los mapas y las descargas;
-  **Limpiar filtros** vuelve al catálogo completo. El panel muestra el resumen
-  de los filtros activos.
+  **Aplicar filtros** actualiza el total, los mapas y las descargas, y muestra
+  la confirmación **Se aplicaron los filtros** con el número de eventos que
+  coinciden. **Limpiar filtros** vuelve al catálogo completo y confirma
+  **Se limpiaron los filtros**. El panel muestra el resumen de los filtros
+  activos.
 - **Abrir catálogo** abre además una vista previa con mapas de planta por
   territorio y dos variantes por perfil. **Ningún mapa se genera al abrir la
   página**: use **Ver** para abrirlo en un modal con indicador de actividad, o
