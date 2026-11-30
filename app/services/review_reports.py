@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 
 import redis
 from flask import current_app
 
 from ..domain.catalogs import canonical
 from ..extensions import db
-from ..models import Job, User
+from ..models import Job, ReviewRequest, User
 from ..security import tiene_permiso, tiene_rol
 from . import indicios, plots, review, review_drafts
 from .audit import registrar
@@ -313,6 +315,7 @@ def ejecutar(report_id: str) -> dict:
                     "prioridad": fila.get("prioridad", ""),
                     "motivo": fila.get("motivo", ""),
                     "ondas": fila.get("ondas") or None,
+                    "fila": fila,
                 }
             )
 
@@ -407,3 +410,171 @@ def ejecutar(report_id: str) -> dict:
                     report_id,
                 )
         return {"estado": "error", "error": str(exc)}
+
+
+def _fila_evento(evento) -> dict:
+    """Snapshot original del evento o reconstrucción mínima desde el modelo."""
+    if evento.fila:
+        return dict(evento.fila)
+    return {
+        "fuente": evento.source_id,
+        "evento": evento.event_id,
+        "id_evento_fuente": evento.source_event_id or "",
+        "fila_catalogo": evento.fila_catalogo,
+        "fecha_hora": evento.event_time or "",
+        "latitud": evento.latitude,
+        "longitud": evento.longitude,
+        "profundidad_km": evento.depth_km,
+        "magnitud": evento.magnitude,
+        "magnitud_tipo": evento.magnitude_type or "",
+        "analista": evento.analyst or "",
+        "prioridad": evento.priority or "",
+        "motivo": evento.motive or "",
+        "ondas": evento.ondas,
+    }
+
+
+def regenerar_solicitud(
+    solicitud: ReviewRequest,
+    *,
+    formato: str,
+    assigned: User,
+    nota: str,
+    base_url: str = "",
+) -> dict:
+    """Regenera el informe de un borrador y devuelve el archivo resultante.
+
+    El archivo anterior se conserva hasta que el nuevo se genera correctamente.
+    El llamador actualiza la solicitud y confirma la transacción.
+    """
+    if not solicitud.events:
+        raise RuntimeError("El borrador no tiene eventos.")
+    formato = "docx" if str(formato).lower() == "docx" else "pdf"
+    workspace = ruta_workspace(solicitud.job_id)
+    indice = cargar_indice(workspace)
+    catalogos = indice.get("catalogos") or {}
+    canonicos: dict[str, dict[str, dict]] = {}
+    archivos: dict[str, tuple[str, list[dict]]] = {}
+    eventos = []
+    sin_snapshot = False
+    for evento in solicitud.events:
+        if not evento.fila:
+            sin_snapshot = True
+        fila = _fila_evento(evento)
+        fuente = _texto(fila.get("fuente") or evento.source_id)
+        if not fuente:
+            raise RuntimeError(
+                f"No se pudo determinar la fuente del evento {evento.event_id}."
+            )
+        if fuente not in archivos:
+            info = catalogos.get(fuente)
+            if not info or not info.get("archivo"):
+                raise RuntimeError(
+                    f"No se encontró el catálogo de la fuente {fuente}."
+                )
+            leido = leer_filas(workspace, info["archivo"])
+            if leido is None:
+                raise RuntimeError(
+                    f"No se pudo leer el catálogo de la fuente {fuente}."
+                )
+            _columnas, filas_catalogo = leido
+            archivos[fuente] = (info["archivo"], filas_catalogo)
+        archivo, filas_catalogo = archivos[fuente]
+        if fuente not in canonicos:
+            canonicos[fuente] = _evento_canonico(workspace, fuente)
+        indice_fila = fila.get("fila_catalogo")
+        if indice_fila in (None, ""):
+            raise RuntimeError(
+                f"El evento {evento.event_id} no tiene fila de catálogo."
+            )
+        try:
+            indice_fila = int(indice_fila)
+        except (TypeError, ValueError):
+            raise RuntimeError(
+                f"La fila del evento {evento.event_id} no es válida."
+            ) from None
+        if indice_fila < 0 or indice_fila >= len(filas_catalogo):
+            raise RuntimeError(
+                f"La fila del evento {evento.event_id} no existe en el catálogo."
+            )
+        eventos.append(
+            _datos_evento(
+                workspace,
+                solicitud.job_id,
+                fuente,
+                fila,
+                canonicos[fuente].get(
+                    _texto(fila.get("evento") or evento.event_id), {}
+                ),
+                archivo,
+                filas_catalogo,
+                base_url,
+            )
+        )
+    if not eventos:
+        raise RuntimeError("No se pudo preparar ningún evento.")
+    elaborado = ""
+    if solicitud.notified_at is not None:
+        elaborado = solicitud.notified_at.strftime("%Y-%m-%d %H:%M")
+    datos_informe = {
+        "job_id": solicitud.job_id,
+        "source": solicitud.source_id,
+        "creado_por": (
+            solicitud.created_by.username
+            if solicitud.created_by is not None
+            else ""
+        ),
+        "asignado": assigned.username,
+        "nota": nota,
+        "elaborado": elaborado,
+        "eventos": eventos,
+    }
+    carpeta = workspace / "revisiones"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    extension = formato
+    temporal = carpeta / (
+        f".tmp_{solicitud.id}_{uuid4().hex}.{extension}"
+    )
+    aviso = ""
+    try:
+        try:
+            if extension == "pdf":
+                generar_pdf(datos_informe, temporal)
+            else:
+                generar_docx(datos_informe, temporal)
+        except Exception:  # noqa: BLE001 - respaldo DOCX
+            if extension != "pdf":
+                raise
+            log.exception(
+                "No se pudo regenerar el PDF de la solicitud %s; "
+                "se intenta DOCX",
+                solicitud.id,
+            )
+            temporal.unlink(missing_ok=True)
+            extension = "docx"
+            temporal = carpeta / (
+                f".tmp_{solicitud.id}_{uuid4().hex}.docx"
+            )
+            generar_docx(datos_informe, temporal)
+            aviso = "No se pudo generar el PDF. Se generó el informe en DOCX."
+        final = carpeta / (
+            f"borrador_{solicitud.id}_{uuid4().hex}.{extension}"
+        )
+        os.replace(temporal, final)
+    except Exception:
+        temporal.unlink(missing_ok=True)
+        raise
+    if sin_snapshot:
+        aviso = (
+            (aviso + " ") if aviso else ""
+        ) + (
+            "El borrador no tiene el snapshot completo; el informe se "
+            "regeneró con los datos disponibles."
+        )
+    return {
+        "path": str(final.relative_to(workspace)),
+        "name": final.name,
+        "format": extension,
+        "aviso": aviso,
+        "old_path": solicitud.report_path,
+    }

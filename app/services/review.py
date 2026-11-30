@@ -297,6 +297,7 @@ def crear_solicitud(
                 priority=evento.get("prioridad", ""),
                 motive=evento.get("motivo", ""),
                 ondas=evento.get("ondas") or None,
+                fila=evento.get("fila") or None,
             )
         )
     db.session.flush()

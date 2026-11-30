@@ -30,8 +30,9 @@ from ..security import (
     permiso_requerido,
     puede_ver_trabajo,
     tiene_permiso,
+    tiene_rol,
 )
-from ..services import formatting, notifications, review
+from ..services import formatting, notifications, review, review_reports
 from ..services.analysts import usuarios_analistas_activos
 from ..services.audit import registrar
 from ..services.workspace import guardar_archivo_limitado, ruta_workspace
@@ -101,6 +102,17 @@ def _puede_notificar(solicitud: ReviewRequest) -> bool:
     if solicitud.email_sent_at is not None:
         return False
     if solicitud.status not in {"notificada", "en_proceso"}:
+        return False
+    if not tiene_permiso(current_user, "revisiones.crear"):
+        return False
+    return (
+        alcance_total(current_user)
+        or solicitud.created_by_id == getattr(current_user, "id", None)
+    )
+
+
+def _puede_editar_borrador(solicitud: ReviewRequest) -> bool:
+    if solicitud.status != "borrador":
         return False
     if not tiene_permiso(current_user, "revisiones.crear"):
         return False
@@ -243,6 +255,7 @@ def detalle(request_id: int):
     puede_responder = tiene_permiso(current_user, "revisiones.responder")
     gestion_borrador = _puede_gestionar_borrador(solicitud)
     puede_notificar = _puede_notificar(solicitud)
+    puede_editar = _puede_editar_borrador(solicitud)
     return render_template(
         "revisiones/detail.html",
         solicitud=solicitud,
@@ -258,6 +271,10 @@ def detalle(request_id: int):
         ),
         puede_descartar=_puede_descartar_borrador(solicitud),
         puede_notificar=puede_notificar,
+        puede_editar=puede_editar,
+        responsables_edicion=(
+            review.usuarios_respondedores() if puede_editar else []
+        ),
         supervisores_copia=(
             review.supervisores_con_correo()
             if gestion_borrador or puede_notificar
@@ -405,6 +422,109 @@ def enviar(request_id: int):
         user_id=current_user.id,
     )
     flash(mensaje, "success")
+    return redirect(_volver(solicitud))
+
+
+@revisiones_bp.post("/<int:request_id>/editar")
+@login_required
+@permiso_requerido("revisiones.ver")
+def editar(request_id: int):
+    """Actualiza nota, formato y responsable de un borrador y regenera el PDF."""
+    solicitud = _solicitud(request_id)
+    if not _puede_editar_borrador(solicitud):
+        abort(403)
+
+    formato = request.form.get("formato", "pdf").strip().lower()
+    if formato not in ("pdf", "docx"):
+        formato = "pdf"
+    valor = request.form.get("asignado", "").strip()
+    try:
+        asignado = db.session.get(User, int(valor))
+    except (TypeError, ValueError):
+        asignado = None
+    if (
+        asignado is None
+        or not asignado.active
+        or not tiene_permiso(asignado, "revisiones.responder")
+        or not (
+            tiene_rol(asignado, "analista")
+            or tiene_rol(asignado, "supervisor")
+        )
+    ):
+        flash(
+            "Seleccione un responsable activo con rol de analista o "
+            "supervisor.",
+            "danger",
+        )
+        return redirect(_volver(solicitud))
+    nota = request.form.get("nota", "").strip()
+    try:
+        resultado = review_reports.regenerar_solicitud(
+            solicitud,
+            formato=formato,
+            assigned=asignado,
+            nota=nota,
+            base_url=request.host_url.rstrip("/"),
+        )
+    except Exception as exc:  # noqa: BLE001 - se informa en el detalle
+        current_app.logger.exception(
+            "No se pudo regenerar el borrador %s", solicitud.id
+        )
+        flash(
+            f"No se pudo regenerar el informe: {exc}",
+            "danger",
+        )
+        return redirect(_volver(solicitud))
+
+    anterior = solicitud.report_path
+    solicitud.note = nota or None
+    solicitud.assigned_to_id = asignado.id
+    solicitud.report_path = resultado["path"]
+    solicitud.report_name = resultado["name"]
+    solicitud.report_format = resultado["format"]
+    try:
+        db.session.commit()
+    except Exception:  # noqa: BLE001 - se conserva el borrador anterior
+        db.session.rollback()
+        try:
+            (
+                ruta_workspace(solicitud.job_id) / resultado["path"]
+            ).unlink(missing_ok=True)
+        except OSError:
+            current_app.logger.warning(
+                "No se pudo borrar el informe nuevo de la solicitud %s",
+                solicitud.id,
+            )
+        current_app.logger.exception(
+            "No se pudo guardar el borrador %s", solicitud.id
+        )
+        flash("No se pudo guardar el borrador editado.", "danger")
+        return redirect(_volver(solicitud))
+
+    if anterior and anterior != resultado["path"]:
+        try:
+            (ruta_workspace(solicitud.job_id) / anterior).unlink(
+                missing_ok=True
+            )
+        except OSError:
+            current_app.logger.warning(
+                "No se pudo borrar el informe anterior %s", anterior
+            )
+    registrar(
+        "revision.editar",
+        f"review:{solicitud.id}",
+        {
+            "job": solicitud.job_id,
+            "formato": resultado["format"],
+            "asignado": asignado.id,
+            "nota": nota,
+            "report": resultado["name"],
+        },
+        user_id=current_user.id,
+    )
+    flash("Borrador actualizado y PDF regenerado.", "success")
+    if resultado.get("aviso"):
+        flash(resultado["aviso"], "warning")
     return redirect(_volver(solicitud))
 
 

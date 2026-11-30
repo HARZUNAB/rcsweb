@@ -152,6 +152,80 @@
 </div>
 {% endif %}
 
+{% if puede_editar %}
+<div class="card border-0 shadow-sm mb-3" id="editar-borrador">
+  <div class="card-body">
+    <h2 class="h6 text-uppercase text-secondary mb-1">Editar borrador</h2>
+    <p class="small text-secondary">
+      Puede ajustar la nota, el formato y el responsable. Al guardar se
+      regenerará el informe y deberá revisarlo nuevamente antes de enviarlo.
+    </p>
+    <form method="post"
+          action="{{ url_for('revisiones.editar', request_id=solicitud.id) }}"
+          onsubmit="var b=this.querySelector('button[type=submit]'); if (b) { b.disabled=true; b.textContent='Regenerando…'; }">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label small" for="editar-nota">Nota</label>
+          <textarea class="form-control" id="editar-nota" name="nota"
+                    rows="5"
+                    placeholder="Nota que se incluye en el informe y en el correo.">{{ solicitud.note or '' }}</textarea>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label small" for="editar-formato">Formato</label>
+          <select class="form-select" id="editar-formato" name="formato">
+            <option value="pdf" {% if solicitud.report_format == 'pdf' %}selected{% endif %}>PDF</option>
+            <option value="docx" {% if solicitud.report_format == 'docx' %}selected{% endif %}>DOCX</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-8">
+          <label class="form-label small" for="editar-asignado">
+            Responsable
+          </label>
+          {% if responsables_edicion %}
+          <select class="form-select" id="editar-asignado" name="asignado"
+                  required>
+            {% set ns = namespace(encontrado=false) %}
+            {% for usuario in responsables_edicion %}
+            {% if usuario.id == solicitud.assigned_to_id %}
+            {% set ns.encontrado = true %}
+            {% endif %}
+            <option value="{{ usuario.id }}"
+                    {% if usuario.id == solicitud.assigned_to_id %}selected{% endif %}>
+              {{ usuario.username }}
+              {% if usuario.analyst_code %}({{ usuario.analyst_code }}){% endif %}
+              · {{ etiquetas_usuario(usuario) }}
+            </option>
+            {% endfor %}
+            {% if solicitud.assigned_to and not ns.encontrado %}
+            <option value="{{ solicitud.assigned_to_id }}" selected disabled>
+              {{ solicitud.assigned_to.username }} · actual, no válido
+            </option>
+            {% endif %}
+          </select>
+          <div class="form-text">
+            Debe ser un usuario activo con rol de analista o supervisor.
+          </div>
+          {% else %}
+          <div class="alert alert-warning small py-2 mb-0" role="status">
+            No hay usuarios capacitados para responder revisiones.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3" type="submit"
+              {% if not responsables_edicion %}disabled{% endif %}>
+        Guardar y regenerar
+      </button>
+      <div class="form-text mt-2">
+        La regeneración puede tardar unos segundos. El informe anterior se
+        reemplaza al terminar.
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
 {% if puede_notificar %}
 <div class="card border-0 shadow-sm mb-3" id="notificacion">
   <div class="card-body">

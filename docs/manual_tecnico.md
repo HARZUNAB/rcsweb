@@ -1841,18 +1841,32 @@ Visibilidad y permisos:
 - `puede_notificar` habilita la notificación posterior solo si la solicitud no
   está cerrada, no tiene `email_sent_at` y el usuario es creador o tiene
   alcance total con `revisiones.crear`.
+- `puede_editar` exige estado `borrador`, `revisiones.crear` y que el usuario
+  sea creador o tenga alcance total.
 - El detalle muestra el PDF con **Ver/Revisar** (descarga en línea) y el
   formulario final con notificación, copias, adjunto y la casilla obligatoria
-  `revisado`.
+  `revisado`. Para un borrador agrega **Editar borrador** con nota, formato y
+  responsable.
 
 Rutas:
 
 ```text
 POST /revisiones/<id>/enviar       # revisado, notificar, cc_1, cc_2, adjuntar_pdf
+POST /revisiones/<id>/editar       # nota, formato, asignado; regenera el informe
 POST /revisiones/<id>/notificar    # notificación pendiente: cc_1, cc_2, adjuntar_pdf
 POST /revisiones/<id>/descartar    # borra el PDF y libera los eventos
 GET  /revisiones/<id>/pdf?inline=1
 ```
+
+`editar` valida el responsable con la misma regla de `revisiones.responder` y
+rol analista/supervisor. Actualiza `note`, `report_format` y `assigned_to_id`
+solo después de regenerar correctamente. `review_reports.regenerar_solicitud()`
+usa el snapshot JSON `review_request_events.fila` (migración
+`b6f1c8d2a4e7`) para reconstruir los eventos con sus antecedentes. Genera en un
+archivo temporal, lo reemplaza al terminar y conserva el anterior si falla. La
+operación es síncrona y se registra como `revision.editar`. Los borradores
+anteriores sin snapshot se regeneran con los datos disponibles y muestran un
+aviso.
 
 `enviar` valida `revisado`, interpreta `notificar` y llama a
 `review.leer_notificacion()` para copias y adjunto. Si

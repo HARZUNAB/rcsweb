@@ -1122,7 +1122,9 @@ Administradores y supervisores ven todos. La revisión se solicita desde
    el adjunto, y pulse **Enviar solicitud**. La app pide confirmación y avisa
    cuando el envío terminó. El analista asignado no ve el borrador hasta que
    se envía. En producción la notificación es obligatoria y la opción **No**
-   no aparece; se controla con `RCS_NOTIFICACION_OBLIGATORIA=1`.
+   no aparece; se controla con `RCS_NOTIFICACION_OBLIGATORIA=1`. Si necesita
+   corregir la nota, el formato o el responsable, use **Editar borrador** antes
+   de enviar.
 5. La app genera un informe A4 horizontal con un bloque por evento:
    identificadores, fecha y hora, coordenadas, profundidad, magnitud y tipo,
    analista, cruce Eventquery, solución (sospechosa o normal), prioridad,
@@ -1150,6 +1152,33 @@ Si eligió **No** notificar, la solicitud se envía igual y el detalle muestra
 enlace **Notificar**. También puede abrir el detalle y usar **Enviar
 notificación** mientras la solicitud no esté cerrada. Si la solicitud ya está
 **En proceso**, el correo llegará como aviso tardío.
+
+### Editar un borrador y regenerar el PDF
+
+Mientras la solicitud está en estado **Borrador**, el detalle ofrece **Editar
+borrador** con:
+
+- **Nota**: se incluye en el informe y en el correo.
+- **Formato**: PDF o DOCX.
+- **Responsable**: analista o supervisor que pueda responder revisiones.
+
+Al pulsar **Guardar y regenerar**:
+
+1. Se actualiza el borrador.
+2. Se regenera el informe con la nota y el responsable nuevos.
+3. Se reemplaza el archivo anterior.
+4. La solicitud sigue en **Borrador**.
+5. Debe marcar nuevamente **He revisado el PDF** antes de enviarla.
+
+La regeneración es síncrona: la pantalla espera unos segundos y muestra el
+informe actualizado. Si falla, se conserva el informe anterior.
+
+No se pueden editar los datos sísmicos del evento, el cruce ni los antecedentes.
+Si el evento o sus antecedentes están mal, descarte el borrador y vuelva a
+generarlo desde el origen.
+
+La edición no está disponible para solicitudes ya enviadas, en proceso o
+cerradas.
 
 Esto es útil en desarrollo y pruebas. En producción configure
 `RCS_NOTIFICACION_OBLIGATORIA=1` para que toda solicitud se notifique al

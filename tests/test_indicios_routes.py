@@ -8,6 +8,8 @@ import json
 import re
 import zipfile
 
+from docx import Document
+
 from app.domain.catalogs import canonical
 from app.extensions import db
 from app.models import (
@@ -1295,3 +1297,151 @@ def test_solicitar_revision_agrega_a_la_bandeja(
         assert items[0]["fila"]["evento"] == "seiscomp:000001"
         assert items[0]["assigned_to_id"] == analista.id
         assert items[0]["kind"] == "solucion"
+
+
+def test_editar_borrador_regenera_docx_y_cambia_responsable(
+    app, client, login, monkeypatch
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    analista = User(
+        username="mdur",
+        role="analista",
+        analyst_code="mdur",
+        email="mdur@csn.uchile.cl",
+    )
+    analista.set_password("secret")
+    nuevo = User(
+        username="nuevo-responsable",
+        role="analista",
+        analyst_code="nuevo",
+        email="nuevo@csn.uchile.cl",
+    )
+    nuevo.set_password("secret")
+    db.session.add_all([analista, nuevo])
+    db.session.commit()
+    login()
+
+    estados = {}
+    monkeypatch.setattr(
+        review_reports,
+        "guardar_estado",
+        lambda key, datos: estados.__setitem__(key, dict(datos)),
+    )
+    monkeypatch.setattr(
+        review_reports, "leer_estado", lambda key: estados.get(key)
+    )
+    monkeypatch.setattr(
+        "tasks.reports.generar_informe_revision.delay", lambda report_id: None
+    )
+    respuesta = client.post(
+        f"/jobs/{job.id}/indicios/revision",
+        data={
+            "fuente": "seiscomp",
+            "eventos": ["0"],
+            "formato": "pdf",
+        },
+    )
+    report_id = respuesta.get_json()["report_id"]
+    assert review_reports.ejecutar(report_id)["estado"] == "listo"
+    solicitud = ReviewRequest.query.filter_by(job_id=job.id).one()
+    workspace = crear_workspace(job.id)
+    anterior = workspace / solicitud.report_path
+    assert anterior.is_file()
+    assert anterior.suffix == ".pdf"
+
+    detalle = client.get(f"/revisiones/{solicitud.id}").get_data(as_text=True)
+    assert "Editar borrador" in detalle
+    assert 'name="nota"' in detalle
+    assert 'name="formato"' in detalle
+    assert 'name="asignado"' in detalle
+    assert f'<option value="{nuevo.id}"' in detalle
+    assert "Guardar y regenerar" in detalle
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/editar",
+        data={
+            "nota": "Nota editada del revisor",
+            "formato": "docx",
+            "asignado": str(nuevo.id),
+        },
+    )
+    assert respuesta.status_code == 302
+    db.session.refresh(solicitud)
+    assert solicitud.status == "borrador"
+    assert solicitud.note == "Nota editada del revisor"
+    assert solicitud.assigned_to_id == nuevo.id
+    assert solicitud.report_format == "docx"
+    actual = workspace / solicitud.report_path
+    assert actual.is_file()
+    assert actual.suffix == ".docx"
+    assert not anterior.exists()
+
+    documento = Document(actual)
+    textos = [parrafo.text for parrafo in documento.paragraphs]
+    for tabla in documento.tables:
+        for fila in tabla.rows:
+            for celda in fila.cells:
+                textos.append(celda.text)
+    assert "Nota editada del revisor" in "\n".join(textos)
+    assert "nuevo-responsable" in "\n".join(textos)
+
+
+def test_no_se_edita_una_solicitud_ya_enviada(
+    app, client, login, monkeypatch
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    analista = User(
+        username="mdur",
+        role="analista",
+        analyst_code="mdur",
+        email="mdur@csn.uchile.cl",
+    )
+    analista.set_password("secret")
+    db.session.add(analista)
+    db.session.commit()
+    login()
+
+    estados = {}
+    monkeypatch.setattr(
+        review_reports,
+        "guardar_estado",
+        lambda key, datos: estados.__setitem__(key, dict(datos)),
+    )
+    monkeypatch.setattr(
+        review_reports, "leer_estado", lambda key: estados.get(key)
+    )
+    monkeypatch.setattr(
+        "tasks.reports.generar_informe_revision.delay", lambda report_id: None
+    )
+    respuesta = client.post(
+        f"/jobs/{job.id}/indicios/revision",
+        data={
+            "fuente": "seiscomp",
+            "eventos": ["0"],
+            "formato": "pdf",
+        },
+    )
+    report_id = respuesta.get_json()["report_id"]
+    assert review_reports.ejecutar(report_id)["estado"] == "listo"
+    solicitud = ReviewRequest.query.filter_by(job_id=job.id).one()
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/enviar",
+        data={"revisado": "1", "notificar": "0"},
+    )
+    assert respuesta.status_code == 302
+    db.session.refresh(solicitud)
+    assert solicitud.status == "notificada"
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/editar",
+        data={
+            "nota": "No debería cambiar",
+            "formato": "docx",
+            "asignado": str(analista.id),
+        },
+    )
+    assert respuesta.status_code == 403
+    db.session.refresh(solicitud)
+    assert solicitud.note != "No debería cambiar"
