@@ -3073,7 +3073,9 @@ general de Paneles mantiene el mapa liviano de `app/static/js/paneles.js`.
   `fuente=<referencia>`, `fila_catalogo=<fila>` y `cruce` (candidato,
   diferencias, criterio), y encola `generar_informe_revision`.
 - `_resumen()` agrega **Tipo de solicitud**, **Solución local (antecedente)**,
-  **Comparación**, **Criterio de cruce** y **Acción solicitada**.
+  **Comparación**, **Criterio de cruce** y **Acción solicitada**. Si el
+  candidato tiene `fuente="eventquery"`, la etiqueta cambia a
+  **Referencia Eventquery (antecedente)**.
 - `review_reports` acepta usuarios activos con `revisiones.responder` y rol
   de analista o supervisor para `kind="publicacion"` y `kind="mixta"`.
 - El modelo agrega `review_requests.kind` (migración
@@ -3087,6 +3089,15 @@ resumen de formas de onda y el caso sin cruce; arma una fila
 `kind="solucion"` y la encola igual que `solicitar_revision`. La asignación es
 el analista del evento (`_usuario_por_codigo` sobre `analyst_code`); si no hay
 usuario activo, el formulario queda bloqueado.
+
+`indicios.atribucion_eventquery()` busca la fila inversa en
+`datos/atribucion_<fuente>.csv` con `_atribucion_evento()` y construye el
+cruce: candidato `eventquery:<fila>`, fecha, coordenadas, profundidad,
+magnitud, `Δt`, distancia y diferencias. `revision_local` lo usa para
+`cruce_eventquery="con_cruce"` y para el bloque `cruce` del informe, aunque el
+evento no esté en `indicios_<fuente>.csv` ni en `sin_cruce`.
+`review_reports.regenerar_solicitud()` repite esa búsqueda al regenerar
+borradores antiguos que no traían el cruce en el snapshot.
 
 #### Revisión desde Paneles y tablas de resultados
 

@@ -877,6 +877,9 @@ def revision_local(job_id: str):
         ),
         None,
     )
+    atribucion_cruce = indicios.atribucion_eventquery(
+        workspace, fuente, ref
+    )
     analistas = review.usuarios_analistas()
     codigo = (indice or {}).get("analista") or ref.get("analyst") or ""
     sugerido = _usuario_por_codigo(codigo, analistas)
@@ -894,6 +897,7 @@ def revision_local(job_id: str):
                 indice=indice,
                 ondas=ondas,
                 grupo=grupo,
+                atribucion_cruce=atribucion_cruce,
                 candidato=(grupo or {}).get("candidato"),
                 sugerido=sugerido,
                 supervisores_copia=review.supervisores_con_correo(),
@@ -955,7 +959,10 @@ def revision_local(job_id: str):
         }
     fila_informe["kind"] = "solucion"
     fila_informe["ondas"] = ondas or {}
-    if grupo:
+    if atribucion_cruce is not None:
+        fila_informe["cruce_eventquery"] = "con_cruce"
+        fila_informe["cruce"] = atribucion_cruce
+    elif grupo:
         fila_informe["cruce"] = {
             "candidato": grupo.get("candidato"),
             "diferencias": grupo.get("diferencias") or {},

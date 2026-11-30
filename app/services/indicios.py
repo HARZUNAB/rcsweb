@@ -1616,6 +1616,51 @@ def _resumen_atribucion(fila: dict) -> dict:
     }
 
 
+def atribucion_eventquery(
+    workspace: Path, source_id: str, evento: dict
+) -> dict | None:
+    """Cruce de un evento local con Eventquery según la atribución."""
+    fila = _atribucion_evento(workspace, source_id, evento)
+    if fila is None:
+        return None
+    resumen = _resumen_atribucion(fila)
+    dt = _numero(fila.get("dt_seg"))
+    dist = _numero(fila.get("dist_km"))
+    local_prof = _numero(evento.get("depth_km"))
+    local_mag = _numero(evento.get("magnitude"))
+    diferencias = {}
+    if local_prof is not None and resumen["profundidad"] is not None:
+        diferencias["profundidad"] = round(
+            local_prof - resumen["profundidad"], 3
+        )
+    if local_mag is not None and resumen["magnitud"] is not None:
+        diferencias["magnitud"] = round(
+            local_mag - resumen["magnitud"], 3
+        )
+    return {
+        "candidato": {
+            "fuente": "eventquery",
+            "etiqueta": "Eventquery",
+            "evento_local": resumen["evento"],
+            "fila_local": resumen["fila"],
+            "fecha_local": resumen["fecha"],
+            "lat": resumen["lat"],
+            "lon": resumen["lon"],
+            "profundidad": resumen["profundidad"],
+            "magnitud": resumen["magnitud"],
+            "tipo_mag": resumen["tipo_mag"],
+            "dt_seg": dt,
+            "dist_km": dist,
+            "clasificacion": "con_cruce",
+            "motivo_clasificacion": "Atribución de Eventquery.",
+        },
+        "diferencias": diferencias,
+        "criterio": {
+            "texto": "Cruce según la atribución de Eventquery.",
+        },
+    }
+
+
 def _candidato_local(
     referencia: dict,
     locales: list[dict],

@@ -466,6 +466,25 @@ def regenerar_solicitud(
             raise RuntimeError(
                 f"No se pudo determinar la fuente del evento {evento.event_id}."
             )
+        if solicitud.kind in ("solucion", "mixta"):
+            cruce_actual = fila.get("cruce")
+            if not isinstance(cruce_actual, dict):
+                cruce_actual = {}
+            if not cruce_actual.get("candidato"):
+                atribucion = indicios.atribucion_eventquery(
+                    workspace,
+                    fuente,
+                    {
+                        "event_time": fila.get("fecha_hora"),
+                        "latitude": fila.get("latitud"),
+                        "longitude": fila.get("longitud"),
+                        "depth_km": fila.get("profundidad_km"),
+                        "magnitude": fila.get("magnitud"),
+                    },
+                )
+                if atribucion is not None:
+                    fila["cruce_eventquery"] = "con_cruce"
+                    fila["cruce"] = atribucion
         if fuente not in archivos:
             info = catalogos.get(fuente)
             if not info or not info.get("archivo"):

@@ -137,9 +137,14 @@ def _cruce_antecedente(fila: dict, kind: str):
     candidato = cruce.get("candidato") or {}
     filas = []
     if candidato:
+        etiqueta = (
+            "Referencia Eventquery (antecedente)"
+            if str(candidato.get("fuente") or "") == "eventquery"
+            else "Solución local (antecedente)"
+        )
         filas.append(
             (
-                "Solución local (antecedente)",
+                etiqueta,
                 " · ".join(
                     [
                         _texto(candidato.get("evento_local")),

@@ -175,6 +175,37 @@ def test_resumen_publicacion_con_candidato():
     assert "actualizarla" in datos["Acción solicitada"]
 
 
+def test_resumen_solucion_local_con_referencia_eventquery():
+    evento = _evento()
+    evento["fila"].update(
+        {
+            "kind": "solucion",
+            "cruce_eventquery": "con_cruce",
+            "cruce": {
+                "candidato": {
+                    "fuente": "eventquery",
+                    "evento_local": "eventquery:001013",
+                    "fecha_local": "2026-11-26 07:26:24",
+                    "etiqueta": "Eventquery",
+                    "dt_seg": 0.0,
+                    "dist_km": 0.1,
+                },
+                "diferencias": {"profundidad": 0.0, "magnitud": 0.0},
+                "criterio": {
+                    "texto": "Cruce según la atribución de Eventquery."
+                },
+            },
+        }
+    )
+
+    datos = dict(review_report._resumen(evento))
+
+    assert datos["Cruce Eventquery"] == "Con cruce"
+    assert "eventquery:001013" in datos["Referencia Eventquery (antecedente)"]
+    assert "Δt 0.0 s" in datos["Comparación"]
+    assert datos["Criterio de cruce"].startswith("Cruce según la atribución")
+
+
 def test_resumen_publicacion_sin_candidato():
     evento = _evento()
     evento["fila"].update({"kind": "publicacion", "cruce": {"candidato": None}})

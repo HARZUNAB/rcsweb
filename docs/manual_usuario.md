@@ -1360,7 +1360,10 @@ Los eventos locales del grupo también muestran **Solicitar revisión**. El
 formulario resume prioridad, cruce Eventquery, fuerza y patrón de fases, Wadati
 y formas de onda. La solicitud se asigna al analista del evento; si no tiene
 usuario activo, no se puede crear hasta asignarlo. El PDF incluye esos mismos
-antecedentes.
+antecedentes. Si el evento local tiene una fila en
+`atribucion_<fuente>.csv`, el informe muestra la **Referencia Eventquery**
+como antecedente, con `Δt`, distancia y diferencias de profundidad y magnitud,
+aunque el evento no aparezca en el listado de indicios.
 
 ### Revisión desde el índice de Paneles y otras tablas
 

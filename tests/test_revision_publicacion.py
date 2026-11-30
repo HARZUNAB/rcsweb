@@ -317,6 +317,73 @@ def test_revision_local_muestra_formulario_y_encola(
     assert estado["filas"][0]["kind"] == "solucion"
 
 
+def test_revision_local_usa_atribucion_para_el_cruce(
+    app, client, login, monkeypatch
+):
+    job = _job()
+    workspace = crear_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"), [_evento_local()]
+    )
+    datos = workspace / "datos"
+    datos.mkdir(parents=True, exist_ok=True)
+    (datos / "atribucion_seiscomp.csv").write_text(
+        "n_fila_eventquery,fecha_eventquery,lat_eventquery,"
+        "lon_eventquery,prof_eventquery,mag_eventquery,"
+        "tipo_mag_eventquery,percibido,fecha_local,lat_local,lon_local,"
+        "prof_local,mag_local,tipo_mag_local,analista,dt_seg,dlat,dlon,"
+        "dist_km,n_candidatos,fuente\n"
+        "127,2026-11-03 11:51:23,-22.59,-68.8,42.0,2.6,MLv,N,"
+        "2026-11-03 11:51:19,-22.63,-68.687,82.9,2.5,MLv,tana,"
+        "4.0,-0.04,0.113,12.4,1,seiscomp\n",
+        encoding="utf-8",
+    )
+    analista = User(username="tana2", role="analista", analyst_code="tana")
+    analista.set_password("secret")
+    db.session.add(analista)
+    db.session.commit()
+    login()
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/paneles/revision-local",
+        query_string={"fuente": "seiscomp", "evento": "seiscomp:000280"},
+    )
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    assert "Cruce con Eventquery" in html
+    assert "eventquery:000127" in html
+
+    estados = {}
+    monkeypatch.setattr(
+        review_reports,
+        "guardar_estado",
+        lambda clave, datos: estados.__setitem__(clave, dict(datos)),
+    )
+    monkeypatch.setattr(
+        "tasks.reports.generar_informe_revision.delay",
+        lambda report_id: None,
+    )
+    respuesta = client.post(
+        f"/jobs/{job.id}/paneles/revision-local",
+        data={
+            "fuente": "seiscomp",
+            "evento": "seiscomp:000280",
+            "formato": "pdf",
+            "nota": "Revisar",
+        },
+    )
+    assert respuesta.status_code == 302
+    fila = next(iter(estados.values()))["filas"][0]
+    assert fila["cruce_eventquery"] == "con_cruce"
+    candidato = fila["cruce"]["candidato"]
+    assert candidato["evento_local"] == "eventquery:000127"
+    assert candidato["fecha_local"] == "2026-11-03 11:51:23"
+    assert candidato["dt_seg"] == 4.0
+    assert candidato["dist_km"] == 12.4
+    assert fila["cruce"]["diferencias"]["profundidad"] == 40.9
+    assert fila["cruce"]["diferencias"]["magnitud"] == -0.1
+
+
 class _FakeRedis:
     def __init__(self):
         self.datos = {}

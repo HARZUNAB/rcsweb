@@ -68,7 +68,9 @@
           </dd>
           <dt class="col-5 text-secondary fw-normal">Cruce Eventquery</dt>
           <dd class="col-7">
-            {% if indice and indice.cruce_eventquery %}
+            {% if atribucion_cruce %}
+            Con cruce
+            {% elif indice and indice.cruce_eventquery %}
             {{ indice.cruce_eventquery }}
             {% else %}
             —
@@ -103,7 +105,16 @@
             {% endif %}
           </dd>
         </dl>
-        {% if grupo %}
+        {% if atribucion_cruce %}
+        <div class="alert alert-light border small mt-3 mb-0" role="status">
+          <strong>Cruce con Eventquery.</strong>
+          Referencia {{ atribucion_cruce.candidato.evento_local }} del
+          {{ atribucion_cruce.candidato.fecha_local }}.
+          Δt {{ "%.1f"|format(atribucion_cruce.candidato.dt_seg or 0) }} s
+          · distancia
+          {{ "%.1f"|format(atribucion_cruce.candidato.dist_km or 0) }} km.
+        </div>
+        {% elif grupo %}
         <div class="alert alert-light border small mt-3 mb-0" role="status">
           <strong>Sin cruce con Eventquery.</strong>
           La referencia {{ grupo.evento }} del {{ grupo.fecha }} no cruzó en el
