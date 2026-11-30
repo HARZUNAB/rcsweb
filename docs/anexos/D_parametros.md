@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 68 variables de entorno, 98 constantes y 17 parámetros de scripts.
+Resumen: 68 variables de entorno, 99 constantes y 17 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -248,7 +248,7 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 |---|---|---|---|---|
 | `CERCA_KM` | `app/services/station_review.py:23` | `50.0` | operación | Radio para resaltar estaciones cercanas, en km. |
 | `PER_PAGE` | `app/blueprints/admin.py:33` | `50` | operación | Filas por página en administración. |
-| `_CACHE_MAXIMO` | `app/services/catalog_export.py:24` | `16` | operación | Máximo de entradas en la caché de mapas. |
+| `_CACHE_MAXIMO` | `app/services/catalog_export.py:27` | `16` | operación | Máximo de entradas en la caché de mapas. |
 
 **Perfiles y mapas**
 
@@ -265,6 +265,7 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `LON_MAX` | `app/services/borders.py:11` | `-60.0` | operación | Longitud máxima del mapa de Chile. |
 | `LON_MIN` | `app/services/borders.py:10` | `-82.0` | operación | Longitud mínima del mapa de Chile. |
 | `MARGEN_BORDE_KM` | `core/asigna_perfiles.py:105` | `0.0` | operación | Margen de borde para asignar perfil, en km. |
+| `MARGEN_CONTEXTO_PERFIL` | `app/services/catalog_export.py:23` | `(2.0, 1.5)` | operación | Contexto mínimo (longitud, latitud) del panel de planta en planta/perfil. |
 | `UMBRAL_DIST_KM` | `core/asigna_perfiles.py:90` | `110.0` | operación | Distancia máxima para asignar un perfil, en km. |
 | `UMBRAL_PERP_KM` | `core/asigna_perfiles.py:97` | `None` | operación | Umbral de distancia perpendicular; None lo desactiva. |
 

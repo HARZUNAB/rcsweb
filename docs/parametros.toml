@@ -1142,6 +1142,17 @@ descripcion = "Máximo de entradas en la caché de mapas."
 seccion = "D.2"
 
 [[parametros]]
+nombre = "MARGEN_CONTEXTO_PERFIL"
+tipo = "constante"
+modulo = "app/services/catalog_export.py"
+simbolo = "MARGEN_CONTEXTO_PERFIL"
+defecto = "(2.0, 1.5)"
+ambito = "operación"
+grupo = "Perfiles y mapas"
+descripcion = "Contexto mínimo (longitud, latitud) del panel de planta en planta/perfil."
+seccion = "D.2"
+
+[[parametros]]
 nombre = "CRUCE_AMPLIO_GRADOS"
 tipo = "constante"
 modulo = "app/services/indicios.py"

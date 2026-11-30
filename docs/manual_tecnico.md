@@ -2777,6 +2777,12 @@ magnitud: 200 km para M<4, 300 para M4, 400 para M5 y 500 para M6 o más.
 - `auto`: planta + perfil;
 - `perfil`: recorta el panel derecho del renderizador.
 
+`catalog_export.mapa_perfil()` usa `MARGEN_CONTEXTO_PERFIL = (2.0, 1.5)`
+cuando `modo="auto"`. `_centro_eventos()` calcula el promedio `(lon, lat)` y lo
+pasa como `contexto`; `plot_cli.extender_extent()` garantiza ese contexto
+mínimo antes de aplicar el zoom. Así el panel de planta de **planta/perfil** no
+queda pegado a la caja de los eventos. En `modo="perfil"` no se pasa contexto.
+
 El payload acepta `zoom` entre 0.5 y 2.0. `plot_cli.py` lo aplica en
 `_extent_con_contexto()` mediante `extent.aplicar_zoom()`, centrado en los
 eventos: menos de 1 amplía la extensión y más de 1 la reduce. El zoom entra en

@@ -1504,9 +1504,11 @@ aplicación.
   contexto y más de 100 % acerca la vista. El zoom es real: el PNG se regenera
   y la descarga y el ZIP usan la misma imagen. En el visor, **Acercar**,
   **Alejar** y **Restablecer** ajustan el mismo valor, y **Descargar PNG** baja
-  la versión visible. El panel **Generar todos los mapas**
-  permite incluir o no las plantas y elegir las variantes de perfil antes de
-  descargar el ZIP. La interfaz indica cuántos PNG se incluirán y ofrece
+  la versión visible. En **planta/perfil**, el panel de planta usa un contexto
+  regional mínimo de 2° de longitud y 1.5° de latitud alrededor de los eventos,
+  para que el cuadrante no quede demasiado cerca. El panel **Generar todos los
+  mapas** permite incluir o no las plantas y elegir las variantes de perfil
+  antes de descargar el ZIP. La interfaz indica cuántos PNG se incluirán y ofrece
   **Seleccionar todo**, que marca las plantas y las dos variantes de perfil.
   **Descargar CSV** y **Descargar TXT** obtienen solo ese archivo;
   **Ver** abre una vista previa de solo lectura con las primeras 100 filas o

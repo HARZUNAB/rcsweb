@@ -262,6 +262,82 @@ def test_mapa_perfil_sin_leyenda_quita_encabezado(monkeypatch, tmp_path):
     assert kwargs["zoom"] == 1.0
 
 
+def test_mapa_perfil_auto_usa_contexto_regional(monkeypatch, tmp_path):
+    llamadas = []
+
+    def falso(*args, **kwargs):
+        llamadas.append((args, kwargs))
+        return b"png"
+
+    monkeypatch.setattr(catalog_export.plots, "generar_mapa_grupo", falso)
+    datos = {
+        "eventos": [
+            {
+                "perfil": "P001",
+                "latitud": -30.0,
+                "longitud": -71.0,
+                "percibido": "N",
+            },
+            {
+                "perfil": "P001",
+                "latitud": -32.0,
+                "longitud": -73.0,
+                "percibido": "N",
+            },
+        ]
+    }
+
+    catalog_export.mapa_perfil(
+        tmp_path,
+        datos,
+        "seisan",
+        "P001",
+        cache_key="clave",
+        resumen={},
+        modo="auto",
+    )
+
+    args, kwargs = llamadas[0]
+    assert kwargs["contexto"] == (-72.0, -31.0)
+    assert kwargs["contexto_margen"] == (2.0, 1.5)
+    assert "|ctxperfil" in args[4]
+
+
+def test_mapa_perfil_solo_no_usa_contexto(monkeypatch, tmp_path):
+    llamadas = []
+
+    def falso(*args, **kwargs):
+        llamadas.append((args, kwargs))
+        return b"png"
+
+    monkeypatch.setattr(catalog_export.plots, "generar_mapa_grupo", falso)
+    datos = {
+        "eventos": [
+            {
+                "perfil": "P001",
+                "latitud": -30.0,
+                "longitud": -71.0,
+                "percibido": "N",
+            }
+        ]
+    }
+
+    catalog_export.mapa_perfil(
+        tmp_path,
+        datos,
+        "seisan",
+        "P001",
+        cache_key="clave",
+        resumen={},
+        modo="perfil",
+    )
+
+    args, kwargs = llamadas[0]
+    assert kwargs["contexto"] is None
+    assert kwargs["contexto_margen"] is None
+    assert "|ctxperfil" not in args[4]
+
+
 def test_txt_catalogo_formato_exacto(tmp_path):
     filas = [
         {

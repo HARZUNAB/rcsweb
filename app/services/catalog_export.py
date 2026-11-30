@@ -20,6 +20,7 @@ PLANTAS = (
 )
 
 VERSION_MAPAS = "catalogo-v14"
+MARGEN_CONTEXTO_PERFIL = (2.0, 1.5)
 
 _CACHE: dict[tuple, dict] = {}
 _CACHE_LOCK = threading.Lock()
@@ -578,6 +579,21 @@ def _contexto_otros(eventos: list[dict]) -> tuple[float, float] | None:
     return ubicacion.punto_cercano_chile(lat, lon)
 
 
+def _centro_eventos(eventos: list[dict]) -> tuple[float, float] | None:
+    """Centro ``(lon, lat)`` de los eventos con coordenadas válidas."""
+    lons = []
+    lats = []
+    for evento in eventos:
+        try:
+            lons.append(float(evento["longitud"]))
+            lats.append(float(evento["latitud"]))
+        except (TypeError, ValueError, KeyError):
+            continue
+    if not lons:
+        return None
+    return (sum(lons) / len(lons), sum(lats) / len(lats))
+
+
 def mapa_planta(
     workspace: Path,
     planta: dict,
@@ -643,7 +659,12 @@ def mapa_perfil(
     ]
     if not eventos:
         return None
+    contexto = _centro_eventos(eventos) if modo == "auto" else None
+    contexto_margen = (
+        MARGEN_CONTEXTO_PERFIL if contexto is not None else None
+    )
     sufijo_leyenda = "|sinleyenda" if sin_leyenda else ""
+    sufijo_contexto = "|ctxperfil" if contexto is not None else ""
     return plots.generar_mapa_grupo(
         workspace,
         _orden_para_mapa(eventos),
@@ -657,11 +678,14 @@ def mapa_perfil(
         + "|"
         + modo
         + sufijo_leyenda
+        + sufijo_contexto
         + f"|zoom:{zoom:.2f}",
         modo=modo,
         leyenda=False,
         sospechosos=False,
         leyenda_items=None if sin_leyenda else _leyenda_items(eventos),
+        contexto=contexto,
+        contexto_margen=contexto_margen,
         zoom=zoom,
     )
 
