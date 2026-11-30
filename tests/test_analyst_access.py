@@ -333,12 +333,38 @@ def test_catalogo_muestra_panel_de_filtros(app, client):
     assert 'name="f_Longitud_max"' in html
     assert 'name="f_Fecha_Hora_min"' in html
     assert 'name="f_Fecha_Hora_max"' in html
+    assert 'type="datetime-local"' in html
+    assert 'step="1"' in html
+    assert "AAAA-MM-DD HH:MM:SS" in html
     assert 'name="f_Prof._min"' in html
     assert 'name="f_Mag._max"' in html
     assert "Tipo mag." in html
     assert "Referencia geográfica" in html
     assert "Aplicar filtros" in html
     assert "Limpiar filtros" in html
+
+
+def test_catalogo_filtros_analista_y_tipo_por_defecto(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "tester")
+    url = f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo"
+
+    html = client.get(url).get_data(as_text=True)
+    assert 'name="f_Analista"' in html
+    assert 'name="f_Tipo_mag."' in html
+    assert html.count('<option value="">Todos</option>') >= 2
+    assert 'value="ana"' in html
+    assert 'value="beto"' in html
+    assert 'value="ML"' in html
+    assert "2 eventos" in html
+
+    filtrado = client.get(
+        url, query_string={"f_Analista": "beto"}
+    ).get_data(as_text=True)
+    assert "1 evento" in filtrado
+    assert 'value="ana"' in filtrado
+    assert 'value="beto"' in filtrado
 
 
 def test_catalogo_filtra_por_cuadrante_y_fecha(app, client):
@@ -360,10 +386,11 @@ def test_catalogo_filtra_por_cuadrante_y_fecha(app, client):
     assert "Latitud -30.5 a -29.5" in html
 
     html = client.get(
-        url, query_string={"f_Fecha_Hora_min": "2026-10-02"}
+        url, query_string={"f_Fecha_Hora_min": "2026-10-02T00:00:00"}
     ).get_data(as_text=True)
     assert "1 evento" in html
-    assert "Fecha y hora &gt;= 2026-10-02" in html
+    assert "Fecha y hora &gt;= 2026-10-02 00:00:00" in html
+    assert 'value="2026-10-02T00:00:00"' in html
 
     csv = client.get(
         f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo.csv",

@@ -8,7 +8,7 @@ from pathlib import Path
 from . import panels, plots, ubicacion
 from .analysts import campos_analista
 from .colores import COLOR_NO_PERCIBIDO, COLOR_PERCIBIDO
-from .results import exportar_filas, leer_todo
+from .results import exportar_filas, leer_csv, leer_todo
 
 PLANTAS = (
     ("nacional", "Chile continental", "Nacional"),
@@ -69,6 +69,39 @@ def _columnas_filtro(
                 {"clave": "referencia", "titulo": titulo, "tipo": tipo}
             )
     return resultado
+
+
+def _opciones_filtro(
+    workspace: Path, archivo: str, ocultar_analista: bool
+) -> tuple[list[str], list[str]]:
+    """Analistas y tipos de magnitud de la fuente completa."""
+    raiz = workspace.resolve()
+    ruta = (
+        (raiz / archivo).resolve()
+        if "/" in archivo
+        else (raiz / "resultados" / archivo).resolve()
+    )
+    if not ruta.is_file() or not ruta.is_relative_to(raiz):
+        return [], []
+    ocultas = set(campos_analista()) if ocultar_analista else set()
+    columnas, filas = leer_csv(ruta)
+    disponibles = set(columnas)
+    claves_analista = [
+        clave
+        for clave in ("Analista", "Analista probable")
+        if clave in disponibles and clave not in ocultas
+    ]
+    analistas = set()
+    tipos = set()
+    for fila in filas:
+        for clave in claves_analista:
+            valor = str(fila.get(clave, "")).strip()
+            if valor:
+                analistas.add(valor)
+        tipo = str(fila.get("Tipo_mag.", "")).strip()
+        if tipo:
+            tipos.add(tipo)
+    return sorted(analistas), sorted(tipos)
 
 
 def _campos_salida(columnas: list[str]) -> list[tuple[str, str]]:
@@ -274,12 +307,17 @@ def _preparar_catalogo(
             ids_filtrados.append(f"{opcion}:{int(indice):06d}")
         except (TypeError, ValueError):
             continue
+    opciones_analista, opciones_tipo_mag = _opciones_filtro(
+        workspace, archivo, ocultar_analista
+    )
     return {
         "campos": [titulo for _clave, titulo in campos],
         "columnas_filtro": _columnas_filtro(
             columnas,
             set(campos_analista()) if ocultar_analista else None,
         ),
+        "opciones_analista": opciones_analista,
+        "opciones_tipo_mag": opciones_tipo_mag,
         "filas": salida,
         "eventos": eventos,
         "perfiles": perfiles,

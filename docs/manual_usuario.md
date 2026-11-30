@@ -1483,10 +1483,13 @@ aplicación.
 - **Abrir catálogo** incluye un panel de **Filtros** con búsqueda general,
   **Cuadrante geográfico** (latitud y longitud mínima/máxima), rango de fechas,
   profundidad y magnitud mínima/máxima, tipo de magnitud, referencia y analista
-  si la fuente lo tiene. **Aplicar filtros** actualiza el total, los mapas y las
-  descargas; **Limpiar filtros** vuelve al catálogo completo. **Fecha hasta**
-  incluye todo ese día aunque el evento tenga hora. El panel muestra el resumen
-  de los filtros activos.
+  si la fuente lo tiene. **Tipo de magnitud** y **Analista** son desplegables
+  con **Todos** como valor por defecto; la lista de analistas se toma de la
+  fuente completa. Los campos vacíos equivalen a **todos** o **sin límite**.
+  Las fechas usan el formato **AAAA-MM-DD HH:MM:SS**; **Fecha hasta** incluye
+  todo ese día si no se indica hora. **Aplicar filtros** actualiza el total,
+  los mapas y las descargas; **Limpiar filtros** vuelve al catálogo completo.
+  El panel muestra el resumen de los filtros activos.
 - **Abrir catálogo** abre además una vista previa con mapas de planta por
   territorio y dos variantes por perfil. **Ningún mapa se genera al abrir la
   página**: use **Ver** para abrirlo en un modal con indicador de actividad, o

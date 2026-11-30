@@ -2082,6 +2082,18 @@ def _filtros_catalogo() -> dict[str, str]:
     return filtros
 
 
+def _completar_fecha_filtro(valor: str, fin: bool) -> str:
+    """Completa una fecha ISO con hora y segundos para el formulario."""
+    limpio = str(valor or "").strip().replace("T", " ")
+    if not limpio:
+        return ""
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", limpio):
+        return limpio + (" 23:59:59" if fin else " 00:00:00")
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", limpio):
+        return limpio + ":00"
+    return limpio
+
+
 def _form_filtros_catalogo() -> dict[str, str]:
     """Valores iniciales del panel de filtros del catálogo."""
     filtros = _filtros_catalogo()
@@ -2103,8 +2115,13 @@ def _form_filtros_catalogo() -> dict[str, str]:
         rango = _rangos_de_filtros(
             {clave: filtros.get(clave, "")}
         ).get(clave, {})
-        valores[f"{prefijo}_min"] = rango.get("min", "")
-        valores[f"{prefijo}_max"] = rango.get("max", "")
+        minimo = rango.get("min", "")
+        maximo = rango.get("max", "")
+        if clave == "Fecha_Hora":
+            minimo = _completar_fecha_filtro(minimo, fin=False)
+            maximo = _completar_fecha_filtro(maximo, fin=True)
+        valores[f"{prefijo}_min"] = minimo
+        valores[f"{prefijo}_max"] = maximo
     for clave in (
         "Tipo_mag.",
         "Referencia",
@@ -2152,7 +2169,7 @@ def _texto_filtros_catalogo(q: str, filtros: dict[str, str]) -> str:
         partes.append(f'Búsqueda: "{q}"')
     for clave, valor in filtros.items():
         titulo = titulo_columna(clave)
-        mostrado = str(valor).replace("..", " a ")
+        mostrado = str(valor).replace("T", " ").replace("..", " a ")
         mostrado = re.sub(r"^(>=|<=|>|<|=)\s*", r"\1 ", mostrado)
         partes.append(f"{titulo} {mostrado}".strip())
     return "Filtros aplicados: " + " · ".join(partes)

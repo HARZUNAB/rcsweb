@@ -33,6 +33,10 @@
       <h2 class="h6 text-uppercase text-secondary mb-0">Filtros</h2>
       <span class="small text-secondary">{{ filtros_texto }}</span>
     </div>
+    <p class="small text-secondary mb-3">
+      Los campos vacíos equivalen a <strong>todos</strong> o
+      <strong>sin límite</strong>.
+    </p>
     <form method="get"
           action="{{ url_for('results.catalogo', job_id=job.id, opcion=opcion) }}">
       <div class="row g-3 align-items-end">
@@ -47,17 +51,19 @@
           <label class="form-label small" for="filtro-fecha-min">
             Fecha desde
           </label>
-          <input class="form-control form-control-sm" type="date"
-                 id="filtro-fecha-min" name="f_Fecha_Hora_min"
-                 value="{{ filtros_form.fecha_min }}">
+          <input class="form-control form-control-sm" type="datetime-local"
+                 step="1" id="filtro-fecha-min" name="f_Fecha_Hora_min"
+                 value="{{ filtros_form.fecha_min|replace(' ', 'T') }}"
+                 title="AAAA-MM-DD HH:MM:SS">
         </div>
         <div class="col-6 col-lg-2">
           <label class="form-label small" for="filtro-fecha-max">
             Fecha hasta
           </label>
-          <input class="form-control form-control-sm" type="date"
-                 id="filtro-fecha-max" name="f_Fecha_Hora_max"
-                 value="{{ filtros_form.fecha_max }}">
+          <input class="form-control form-control-sm" type="datetime-local"
+                 step="1" id="filtro-fecha-max" name="f_Fecha_Hora_max"
+                 value="{{ filtros_form.fecha_max|replace(' ', 'T') }}"
+                 title="AAAA-MM-DD HH:MM:SS">
         </div>
         {% endif %}
         <div class="col-6 col-lg-2">
@@ -87,6 +93,9 @@
             </option>
           </select>
         </div>
+      </div>
+      <div class="form-text mt-1">
+        Fechas en formato AAAA-MM-DD HH:MM:SS. Vacío = sin límite.
       </div>
 
       {% if 'Latitud' in claves_filtro and 'Longitud' in claves_filtro %}
@@ -171,15 +180,42 @@
         {% for columna in columnas_filtro %}
         {% if columna.tipo == 'texto' %}
         {% set id_columna = columna.clave|replace(' ', '-')|replace('.', '-') %}
+        {% set valor_actual = filtros_form.get(columna.clave, '') %}
         <div class="col-6 col-lg-3">
           <label class="form-label small" for="filtro-{{ id_columna }}">
             {{ columna.titulo }}
           </label>
+          {% if columna.clave == 'Tipo_mag.' %}
+          <select class="form-select form-select-sm"
+                  id="filtro-{{ id_columna }}"
+                  name="f_{{ columna.clave }}">
+            <option value="">Todos</option>
+            {% for opcion in datos.opciones_tipo_mag %}
+            <option value="{{ opcion }}"
+                    {% if valor_actual == opcion %}selected{% endif %}>
+              {{ opcion }}
+            </option>
+            {% endfor %}
+          </select>
+          {% elif columna.clave in ('Analista', 'Analista probable') %}
+          <select class="form-select form-select-sm"
+                  id="filtro-{{ id_columna }}"
+                  name="f_{{ columna.clave }}">
+            <option value="">Todos</option>
+            {% for opcion in datos.opciones_analista %}
+            <option value="{{ opcion }}"
+                    {% if valor_actual == opcion %}selected{% endif %}>
+              {{ opcion }}
+            </option>
+            {% endfor %}
+          </select>
+          {% else %}
           <input class="form-control form-control-sm" type="text"
                  id="filtro-{{ id_columna }}"
                  name="f_{{ columna.clave }}"
-                 value="{{ filtros_form.get(columna.clave, '') }}"
-                 placeholder="Filtrar">
+                 value="{{ valor_actual }}"
+                 placeholder="Todas">
+          {% endif %}
         </div>
         {% endif %}
         {% endfor %}
