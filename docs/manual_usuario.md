@@ -1469,10 +1469,10 @@ aplicación.
 - **Analista** ve todas las fuentes y usa los filtros, pero no ve las columnas
   **Analista** ni **Analista probable**, y no puede abrir **Ver** ni
   **Ver miniaturas**. Tampoco puede usar las descargas completas. Su única vía
-  es **Abrir catálogo**, que abre la vista del catálogo; no accede a las
+  es **Explorar catálogo**, que abre la vista del catálogo; no accede a las
   descargas de resultados.
 - **Observador y Catálogos** ven el catálogo completo, con **Ver** y
-  **Ver miniaturas**, y pueden usar **Abrir catálogo**. No acceden a las
+  **Ver miniaturas**, y pueden usar **Explorar catálogo**. No acceden a las
   descargas de resultados.
 - El enlace **Web** al catálogo público ya no está en las tablas: aparece en el
   detalle del evento cuando corresponde, usando la fecha del evento de
@@ -1480,7 +1480,7 @@ aplicación.
 - **Exportar tabla** agrupa dos CSV de la tabla de Catálogos: **Filtrada (N)**
   respeta los filtros y **Completa** incluye todas las filas. Ninguno incluye
   arribos. Solo está disponible para administrador y supervisor.
-- **Abrir catálogo** incluye un panel de **Filtros** con búsqueda general,
+- **Explorar catálogo** incluye un panel de **Filtros** con búsqueda general,
   **Cuadrante geográfico** (latitud y longitud mínima/máxima), rango de fechas,
   profundidad y magnitud mínima/máxima, tipo de magnitud, referencia y analista
   si la fuente lo tiene. **Tipo de magnitud** y **Analista** son desplegables
@@ -1496,7 +1496,7 @@ aplicación.
   coinciden. **Limpiar filtros** vuelve al catálogo completo y confirma
   **Se limpiaron los filtros**. El panel muestra el resumen de los filtros
   activos.
-- **Abrir catálogo** abre además una vista previa con mapas de planta por
+- **Explorar catálogo** abre además una vista previa con mapas de planta por
   territorio y dos variantes por perfil. **Ningún mapa se genera al abrir la
   página**: use **Ver** para abrirlo en un modal con indicador de actividad, o
   **Descargar** para obtener solo ese PNG. El selector **Zoom de mapas**

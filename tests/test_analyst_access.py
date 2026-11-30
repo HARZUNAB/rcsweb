@@ -151,7 +151,7 @@ def test_catalogos_analista_global_sin_columnas_de_analista(app, client):
     assert "Coquimbo" in html
     assert "Valparaíso" in html
     assert 'name="f_Analista"' not in html
-    assert "Abrir catálogo" in html
+    assert "Explorar catálogo" in html
     assert "Exportar tabla" not in html
     assert "Descargar todo" not in html
     assert "Descargar filtrado" not in html
@@ -173,7 +173,7 @@ def test_catalogos_admin_mantiene_columnas_y_botones(app, client):
     ).get_data(as_text=True)
 
     assert 'name="f_Analista"' in html
-    assert "Abrir catálogo" in html
+    assert "Explorar catálogo" in html
     assert "Exportar tabla" in html
     assert "Filtrada (" in html
     assert "Completa" in html
@@ -222,7 +222,7 @@ def test_catalogos_descarga_catalogo_sin_exportar(app, client):
         query_string={"catalogo": "seisan"},
     ).get_data(as_text=True)
 
-    assert "Abrir catálogo" in html
+    assert "Explorar catálogo" in html
     assert "Exportar tabla" not in html
     assert "Descargar todo" not in html
     assert "Descargar filtrado" not in html
