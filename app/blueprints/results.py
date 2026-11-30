@@ -12,6 +12,7 @@ import zipfile
 from datetime import datetime
 from io import BytesIO, StringIO
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from flask import (
@@ -3412,6 +3413,9 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         for item in contexto.get("grupo") or []:
             _agregar_web_publicado((item.get("fila") or {}).get("fecha_hora"))
 
+    trabajo_url = url_for("jobs.detalle", job_id=job.id)
+    volver_es_trabajo = urlsplit(volver).path == urlsplit(trabajo_url).path
+
     return render_template(
         "results/event.html",
         job=job,
@@ -3423,6 +3427,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         columnas=columnas,
         volver=volver,
         volver_etiqueta=volver_etiqueta,
+        volver_es_trabajo=volver_es_trabajo,
         desde_indicios=desde_indicios,
         archivo=archivo,
         url_mapa=url_mapa,

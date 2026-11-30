@@ -416,12 +416,12 @@
                 <td class="text-end text-nowrap">
                   {% if evento.fila is not none %}
                   <a class="btn btn-sm btn-outline-primary"
-                     href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id) ~ '#sin-cruce-detalle', volver_etiqueta='Volver al trabajo') }}">
+                     href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id) ~ '#sin-cruce-detalle', volver_etiqueta='Volver a Sin cruce') }}">
                     Ver
                   </a>
                   {% if puede('revisiones.crear') %}
                   <a class="btn btn-sm btn-outline-secondary ms-1"
-                     href="{{ url_for('results.revisar_evento', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id) ~ '#sin-cruce-detalle', volver_etiqueta='Volver al trabajo') }}">
+                     href="{{ url_for('results.revisar_evento', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id) ~ '#sin-cruce-detalle', volver_etiqueta='Volver a Sin cruce') }}">
                     Solicitar revisión
                   </a>
                   {% endif %}

@@ -770,6 +770,7 @@ def test_detalle_muestra_posible_relacion_ampliada(client, login, monkeypatch):
     assert "sin-cruce-detalle" in html
     assert "Ver mapa comparativo" in html
     assert f"/jobs/{job.id}/indicios/sin-cruce/956/mapa.png" in html
+    assert "volver_etiqueta=Volver+a+Sin+cruce" in html
 
     from app.blueprints import results as results_bp
 

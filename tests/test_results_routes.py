@@ -1141,3 +1141,51 @@ def test_detalle_eventquery_muestra_revision_existente(client, login):
     assert "Este evento está en una solicitud de revisión" in html
     assert "Ver solicitud" in html
     assert "Solicitar revisión" not in html
+
+
+def test_detalle_oculta_volver_al_trabajo_si_el_retorno_es_el_trabajo(
+    client, login
+):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"),
+        [
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000000",
+                "source_event_id": "0",
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 10.0,
+                "magnitude": 2.5,
+                "magnitude_type": "ML",
+                "analyst": "ana",
+                "raw_index": 0,
+                "raw": {},
+            }
+        ],
+    )
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/no_publicados/seisan/0",
+        query_string={
+            "volver": f"/jobs/{job.id}#sin-cruce-detalle",
+            "volver_etiqueta": "Volver a Sin cruce",
+        },
+    ).get_data(as_text=True)
+
+    assert ">Volver a Sin cruce</a>" in html
+    assert ">Volver al trabajo</a>" not in html
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/no_publicados/seisan/0",
+        query_string={
+            "volver": f"/jobs/{job.id}/resultados/no-publicados?fuente=seisan",
+            "volver_etiqueta": "Volver a la tabla",
+        },
+    ).get_data(as_text=True)
+
+    assert ">Volver al trabajo</a>" in html
+    assert ">Volver a la tabla</a>" in html

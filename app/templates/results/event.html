@@ -53,8 +53,10 @@
       Web {{ item.fecha }}
     </a>
     {% endfor %}
+    {% if not volver_es_trabajo %}
     <a class="btn btn-outline-secondary"
        href="{{ url_for('jobs.detalle', job_id=job.id) }}">Volver al trabajo</a>
+    {% endif %}
     <a class="btn btn-outline-primary" href="{{ volver }}">{{ volver_etiqueta|default('Volver a la tabla') }}</a>
   </div>
 </div>
