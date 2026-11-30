@@ -274,7 +274,8 @@
     if (
       enlace.dataset.url ||
       enlace.classList.contains("js-mapa-ver") ||
-      enlace.classList.contains("js-mapa-descargar")
+      enlace.classList.contains("js-mapa-descargar") ||
+      enlace.classList.contains("js-ver-archivo")
     ) {
       return false;
     }

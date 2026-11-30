@@ -35,6 +35,13 @@
       window.location.href = url;
       return;
     }
+    const avisoPagina = document.getElementById("cargando-pagina");
+    if (avisoPagina) {
+      avisoPagina.classList.add("d-none");
+      window.setTimeout(function () {
+        avisoPagina.classList.add("d-none");
+      }, 250);
+    }
     if (!modalArchivo) {
       modalArchivo = new window.bootstrap.Modal(modalArchivoEl);
     }
