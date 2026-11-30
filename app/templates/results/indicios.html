@@ -673,7 +673,8 @@
                   <button type="button"
                           class="btn btn-link btn-sm p-0 align-baseline text-success js-senal-detalle"
                           data-senal-estaciones="{{ fila.picks_senal_estaciones or '' }}"
-                          title="Ver estaciones y bandas de la señal">
+                          data-senal-distancias='{{ fila.picks_distancias|tojson }}'
+                          title="Ver estaciones, bandas y distancia de la señal">
                     {{ fila.picks_senal_n }} con señal
                     <span aria-hidden="true">ⓘ</span>
                   </button>

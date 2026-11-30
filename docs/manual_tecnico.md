@@ -1516,9 +1516,11 @@ modifica la selección ni el flujo de **Agregar a la bandeja**.
 
 La celda **N con señal** incluye un botón `.js-senal-detalle` con
 `data-senal-estaciones`, el mismo texto de `picks_senal_estaciones`
-(`ETIQUETA (bandas); ...`). `senal_picks.js` inicializa un popover de Bootstrap
-que separa por `;` y muestra cada estación en una lista; si el campo está
-vacío, indica «Sin detalle disponible».
+(`ETIQUETA (bandas); ...`), y `data-senal-distancias`, un JSON con
+`{etiqueta: km}` derivado de `picks_detalle`. `senal_picks.js` inicializa un
+popover de Bootstrap que separa por `;`, muestra cada estación en una lista y
+agrega `· 35.2 km` si la etiqueta tiene distancia. Si el campo está vacío,
+indica «Sin detalle disponible»; si falta la distancia, no se inventa.
 
 Al terminar un lote o una corrida, `senal_picks.js` muestra un aviso fijo con
 `position-fixed` y recarga la misma URL después de 2,5 s para reflejar el nuevo

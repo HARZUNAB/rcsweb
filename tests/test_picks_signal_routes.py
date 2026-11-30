@@ -36,7 +36,7 @@ def _job() -> Job:
     return job
 
 
-def _reporte(job: Job, *, estado: str = "pendiente") -> None:
+def _reporte(job: Job, *, estado: str = "pendiente", detalle=None) -> None:
     destino = picks_coverage.ruta(ruta_workspace(job.id), "seiscomp")
     destino.parent.mkdir(parents=True, exist_ok=True)
     with destino.open("w", encoding="utf-8", newline="") as archivo:
@@ -52,7 +52,7 @@ def _reporte(job: Job, *, estado: str = "pendiente") -> None:
                 "sin_picar_n": 1,
                 "no_usadas_n": 0,
                 "senal_estado": estado,
-                "detalle": "[]",
+                "detalle": json.dumps(detalle or [], ensure_ascii=False),
             }
         )
     resumen = indicios.ruta_resumen(ruta_workspace(job.id))
@@ -527,9 +527,25 @@ def test_revision_no_marca_grupo_si_ya_esta_analizado(
     assert 'data-senal-pendiente="1"' not in html
 
 
+def test_distancias_picks_desde_detalle():
+    from app.blueprints.results import _distancias_picks
+
+    assert _distancias_picks(
+        '[{"network": "C1", "station": "A", "distance_km": 12.34}]'
+    ) == {"C1.A": 12.3}
+    assert _distancias_picks("[]") == {}
+    assert _distancias_picks("") == {}
+
+
 def test_revision_muestra_conteo_de_senal(app, client, login):
     job = _job()
-    _reporte(job)
+    _reporte(
+        job,
+        detalle=[
+            {"network": "C1", "station": "A", "distance_km": 35.2},
+            {"network": "C1", "station": "B", "distance_km": 42.1},
+        ],
+    )
     workspace = ruta_workspace(job.id)
     picks_coverage.actualizar_senal(
         workspace,
@@ -547,6 +563,9 @@ def test_revision_muestra_conteo_de_senal(app, client, login):
     assert "2 con señal" in html
     assert "js-senal-detalle" in html
     assert 'data-senal-estaciones="C1.A; C1.B"' in html
+    assert "data-senal-distancias=" in html
+    assert "C1.A" in html
+    assert "35.2" in html
     assert "No hay eventos pendientes de señal en este filtro." in html
 
 

@@ -11,6 +11,20 @@
       .replace(/'/g, "&#39;");
   }
 
+  function distanciasSenal(elemento) {
+    var texto = elemento.getAttribute("data-senal-distancias") || "{}";
+    try {
+      var datos = JSON.parse(texto);
+      return datos && typeof datos === "object" ? datos : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function etiquetaSenal(parte) {
+    return String(parte).split("(")[0].trim();
+  }
+
   function contenidoSenal(elemento) {
     var texto = elemento.getAttribute("data-senal-estaciones") || "";
     var partes = texto
@@ -24,11 +38,22 @@
     if (!partes.length) {
       return "Sin detalle disponible";
     }
+    var distancias = distanciasSenal(elemento);
     return (
+      "<div class='text-secondary mb-1'>" +
+      "Bandas donde se confirmó la señal (Hz)</div>" +
       "<ul class='mb-0 ps-3'>" +
       partes
         .map(function (parte) {
-          return "<li>" + escaparSenal(parte) + "</li>";
+          var distancia = distancias[etiquetaSenal(parte)];
+          var sufijo = "";
+          if (distancia !== undefined && distancia !== null) {
+            var numero = Number(distancia);
+            if (Number.isFinite(numero)) {
+              sufijo = " · " + numero.toFixed(1) + " km";
+            }
+          }
+          return "<li>" + escaparSenal(parte) + sufijo + "</li>";
         })
         .join("") +
       "</ul>"

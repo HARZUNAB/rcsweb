@@ -608,6 +608,33 @@ def overview(job_id: str):
     return redirect(url_for("jobs.detalle", job_id=job.id) + "#resultados")
 
 
+def _distancias_picks(detalle) -> dict[str, float]:
+    """Distancias por estación a partir del detalle de cobertura."""
+    if isinstance(detalle, str):
+        try:
+            detalle = json.loads(detalle)
+        except (TypeError, ValueError):
+            return {}
+    if not isinstance(detalle, list):
+        return {}
+    distancias = {}
+    for item in detalle:
+        if not isinstance(item, dict):
+            continue
+        red = str(item.get("network") or "").strip()
+        estacion = str(item.get("station") or "").strip()
+        etiqueta = f"{red}.{estacion}" if red else estacion
+        distancia = item.get("distance_km")
+        if not etiqueta or distancia is None:
+            continue
+        try:
+            valor = float(distancia)
+        except (TypeError, ValueError):
+            continue
+        distancias[etiqueta] = round(valor, 1)
+    return distancias
+
+
 def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
     """Agrega a la revisión las estaciones cercanas que no aportaron."""
     if not fuente:
@@ -642,6 +669,9 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
             "picks_orden": orden,
             "picks_estaciones": pick.get("estaciones") or "",
             "picks_detalle": pick.get("detalle") or [],
+            "picks_distancias": _distancias_picks(
+                pick.get("detalle")
+            ),
             "picks_senal_n": int(pick.get("senal_n") or 0),
             "picks_senal_estaciones": pick.get("senal_estaciones") or "",
             "picks_senal_estado": pick.get("senal_estado") or "pendiente",
