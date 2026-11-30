@@ -326,10 +326,12 @@
         </h2>
         <p class="small text-secondary mb-3">
           Eventos de Eventquery sin ninguna solución local atribuida. El
-          candidato local más cercano se muestra solo si está dentro de 120 s y
-          50 km; <strong>Compatible</strong> indica además una diferencia de
-          hasta 6 s. Si no hay candidato, el evento no tiene contraparte local
-          comparable.
+          candidato local más cercano se muestra dentro de 120 s y 50 km;
+          <strong>Compatible</strong> indica además una diferencia de hasta
+          6 s. Si no hay candidato estricto, se muestra una
+          <strong>Posible relación</strong> dentro de 600 s y 300 km, solo como
+          sugerencia para revisión manual. Si no hay ninguna, el evento no tiene
+          contraparte local comparable.
         </p>
         <div class="table-responsive">
           <table class="table table-sm align-middle mb-0">
@@ -349,6 +351,8 @@
             </thead>
             <tbody>
               {% for evento in sin_cruce %}
+              {% set candidato = evento.candidato or evento.candidato_ampliado %}
+              {% set es_ampliado = not evento.candidato and evento.candidato_ampliado %}
               <tr>
                 <td class="text-nowrap">{{ evento.fecha or '—' }}</td>
                 <td>
@@ -383,14 +387,21 @@
                 <td>{{ evento.region or '—' }}</td>
                 <td>{{ evento.percibido or '—' }}</td>
                 <td>
-                  {% if evento.candidato %}
+                  {% if candidato %}
                   <span class="text-nowrap">
-                    {{ evento.candidato.evento_local or evento.candidato.fecha_local }}
+                    {{ candidato.evento_local or candidato.fecha_local }}
                   </span>
-                  <span class="badge {% if evento.candidato.clasificacion == 'compatible' %}text-bg-warning text-dark{% else %}text-bg-light text-dark{% endif %}"
-                        title="{{ evento.candidato.motivo_clasificacion or 'Compatible: Δt, distancia, profundidad y magnitud dentro de los márgenes.' }}">
-                    {% if evento.candidato.clasificacion == 'compatible' %}Compatible{% else %}Cercano{% endif %}
+                  {% if es_ampliado %}
+                  <span class="badge text-bg-info text-dark"
+                        title="{{ candidato.motivo_clasificacion }}">
+                    Posible
                   </span>
+                  {% else %}
+                  <span class="badge {% if candidato.clasificacion == 'compatible' %}text-bg-warning text-dark{% else %}text-bg-light text-dark{% endif %}"
+                        title="{{ candidato.motivo_clasificacion or 'Compatible: Δt, distancia, profundidad y magnitud dentro de los márgenes.' }}">
+                    {% if candidato.clasificacion == 'compatible' %}Compatible{% else %}Cercano{% endif %}
+                  </span>
+                  {% endif %}
                   <button class="btn btn-sm btn-link p-0 ms-1" type="button"
                           data-bs-toggle="collapse"
                           data-bs-target="#comparar-{{ loop.index }}"
@@ -398,18 +409,27 @@
                           aria-controls="comparar-{{ loop.index }}">
                     Comparar
                   </button>
+                  {% if es_ampliado %}
+                  <div class="small text-secondary mt-1">
+                    Fuera de 120 s / 50 km.
+                    {% if candidato.atribuido_a %}
+                    Ya atribuido a {{ candidato.atribuido_a.evento }}
+                    ({{ candidato.atribuido_a.fecha or '—' }}).
+                    {% endif %}
+                  </div>
+                  {% endif %}
                   {% else %}
                   <span class="text-secondary">{{ evento.motivo }}</span>
                   {% endif %}
                 </td>
                 <td class="text-end">
-                  {{ "%.1f"|format(evento.candidato.dt_seg) if evento.candidato and evento.candidato.dt_seg is not none else '—' }}
+                  {{ "%.1f"|format(candidato.dt_seg) if candidato and candidato.dt_seg is not none else '—' }}
                 </td>
                 <td class="text-end">
-                  {{ "%.1f"|format(evento.candidato.dist_km) if evento.candidato and evento.candidato.dist_km is not none else '—' }}
+                  {{ "%.1f"|format(candidato.dist_km) if candidato and candidato.dist_km is not none else '—' }}
                 </td>
               </tr>
-              {% if evento.candidato %}
+              {% if candidato %}
               <tr class="collapse" id="comparar-{{ loop.index }}">
                 <td colspan="10" class="p-0">
                   <div class="bg-light border-top p-3">
@@ -418,16 +438,41 @@
                         Comparación · {{ evento.evento or ('fila ' ~ evento.fila) }}
                       </div>
                       <div class="d-flex flex-wrap align-items-center gap-2">
-                        <span class="badge {% if evento.candidato.clasificacion == 'compatible' %}text-bg-warning text-dark{% else %}text-bg-light text-dark{% endif %}">
-                          {% if evento.candidato.clasificacion == 'compatible' %}Compatible{% else %}Cercano{% endif %}
+                        {% if es_ampliado %}
+                        <span class="badge text-bg-info text-dark">Posible</span>
+                        {% else %}
+                        <span class="badge {% if candidato.clasificacion == 'compatible' %}text-bg-warning text-dark{% else %}text-bg-light text-dark{% endif %}">
+                          {% if candidato.clasificacion == 'compatible' %}Compatible{% else %}Cercano{% endif %}
                         </span>
-                        {% if evento.candidato.motivo_clasificacion %}
+                        {% endif %}
+                        {% if candidato.motivo_clasificacion %}
                         <span class="small text-secondary">
-                          {{ evento.candidato.motivo_clasificacion }}
+                          {{ candidato.motivo_clasificacion }}
                         </span>
                         {% endif %}
                       </div>
                     </div>
+                    {% if es_ampliado %}
+                    <div class="alert alert-warning small py-2 mb-2" role="status">
+                      Fuera de los criterios automáticos de 120 s / 50 km.
+                      Es una posible relación para revisión manual. La fuente
+                      local puede tener orígenes alternativos no preferidos y
+                      fases mezcladas de otro evento.
+                      {% if candidato.atribuido_a %}
+                      <div class="mt-1">
+                        Ya atribuido a
+                        {% if candidato.atribuido_a.fila is not none %}
+                        <a href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=candidato.atribuido_a.fila, volver=url_for('jobs.detalle', job_id=job.id), volver_etiqueta='Volver al trabajo') }}">
+                          {{ candidato.atribuido_a.evento }}
+                        </a>
+                        {% else %}
+                        {{ candidato.atribuido_a.evento }}
+                        {% endif %}
+                        ({{ candidato.atribuido_a.fecha or '—' }}).
+                      </div>
+                      {% endif %}
+                    </div>
+                    {% endif %}
                     {% if evento.criterio and evento.criterio.texto %}
                     <div class="small text-secondary mb-2">
                       {{ evento.criterio.texto }}
@@ -447,9 +492,9 @@
                           <tr>
                             <td>Fecha y hora</td>
                             <td class="text-nowrap">{{ evento.fecha or '—' }}</td>
-                            <td class="text-nowrap">{{ evento.candidato.fecha_local or '—' }}</td>
+                            <td class="text-nowrap">{{ candidato.fecha_local or '—' }}</td>
                             <td class="text-end text-nowrap">
-                              {{ "%.1f"|format(evento.candidato.dt_seg) if evento.candidato.dt_seg is not none else '—' }} s
+                              {{ "%.1f"|format(candidato.dt_seg) if candidato.dt_seg is not none else '—' }} s
                             </td>
                           </tr>
                           <tr>
@@ -459,8 +504,8 @@
                               {{ "%.2f"|format(evento.lon) if evento.lon is not none else '—' }}
                             </td>
                             <td class="text-nowrap">
-                              {{ "%.2f"|format(evento.candidato.lat) if evento.candidato.lat is not none else '—' }},
-                              {{ "%.2f"|format(evento.candidato.lon) if evento.candidato.lon is not none else '—' }}
+                              {{ "%.2f"|format(candidato.lat) if candidato.lat is not none else '—' }},
+                              {{ "%.2f"|format(candidato.lon) if candidato.lon is not none else '—' }}
                             </td>
                             <td class="text-end">—</td>
                           </tr>
@@ -470,7 +515,7 @@
                               {{ "%.1f"|format(evento.profundidad) if evento.profundidad is not none else '—' }} km
                             </td>
                             <td>
-                              {{ "%.1f"|format(evento.candidato.profundidad) if evento.candidato.profundidad is not none else '—' }} km
+                              {{ "%.1f"|format(candidato.profundidad) if candidato.profundidad is not none else '—' }} km
                             </td>
                             <td class="text-end text-nowrap">
                               {% if evento.diferencias.get('profundidad') is not none %}
@@ -490,8 +535,8 @@
                               {% endif %}
                             </td>
                             <td class="text-nowrap">
-                              {% if evento.candidato.magnitud is not none %}
-                              {{ evento.candidato.tipo_mag }} {{ "%.1f"|format(evento.candidato.magnitud) }}
+                              {% if candidato.magnitud is not none %}
+                              {{ candidato.tipo_mag }} {{ "%.1f"|format(candidato.magnitud) }}
                               {% else %}
                               —
                               {% endif %}
@@ -507,28 +552,28 @@
                           <tr>
                             <td>Región</td>
                             <td>{{ evento.region or '—' }}</td>
-                            <td>{{ evento.candidato.region or '—' }}</td>
+                            <td>{{ candidato.region or '—' }}</td>
                             <td class="text-end">—</td>
                           </tr>
                           <tr>
                             <td>Analista</td>
                             <td>—</td>
-                            <td>{{ evento.candidato.analista or '—' }}</td>
+                            <td>{{ candidato.analista or '—' }}</td>
                             <td class="text-end">—</td>
                           </tr>
                           <tr>
                             <td>Distancia entre epicentros</td>
                             <td colspan="2">
-                              {{ "%.1f"|format(evento.candidato.dist_km) if evento.candidato.dist_km is not none else '—' }} km
+                              {{ "%.1f"|format(candidato.dist_km) if candidato.dist_km is not none else '—' }} km
                             </td>
                             <td class="text-end"></td>
                           </tr>
                         </tbody>
                       </table>
                     </div>
-                    {% if evento.candidato.nota_magnitud %}
+                    {% if candidato.nota_magnitud %}
                     <div class="small text-secondary mb-2">
-                      {{ evento.candidato.nota_magnitud }}
+                      {{ candidato.nota_magnitud }}
                     </div>
                     {% endif %}
                     <div class="d-flex flex-wrap gap-2">
@@ -536,9 +581,9 @@
                          href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id), volver_etiqueta='Volver al trabajo') }}">
                         Abrir en Eventquery
                       </a>
-                      {% if evento.candidato.fila_local is not none %}
+                      {% if candidato.fila_local is not none %}
                       <a class="btn btn-sm btn-outline-primary"
-                         href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion=evento.candidato.fuente, fila=evento.candidato.fila_local, volver=url_for('jobs.detalle', job_id=job.id), volver_etiqueta='Volver al trabajo') }}">
+                         href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion=candidato.fuente, fila=candidato.fila_local, volver=url_for('jobs.detalle', job_id=job.id), volver_etiqueta='Volver al trabajo') }}">
                         Abrir evento local
                       </a>
                       {% endif %}

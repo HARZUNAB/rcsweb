@@ -62,6 +62,28 @@
         <h2 class="h6 text-uppercase text-secondary mb-3">
           Antecedente local
         </h2>
+        {% if candidato_ampliado %}
+        <div class="alert alert-warning small py-2" role="status">
+          <strong>Posible relación.</strong>
+          El evento local está fuera de los criterios automáticos. La fuente
+          local puede tener orígenes alternativos no preferidos y fases
+          mezcladas de otro evento. Revise la fuente antes de decidir.
+          {% set atribuido = candidato.get('atribuido_a') %}
+          {% if atribuido %}
+          <div class="mt-1">
+            Ya atribuido a
+            {% if atribuido.get('fila') is not none %}
+            <a href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=atribuido.get('fila'), volver=request.full_path, volver_etiqueta='Volver a la revisión') }}">
+              {{ atribuido.get('evento') }}
+            </a>
+            {% else %}
+            {{ atribuido.get('evento') }}
+            {% endif %}
+            ({{ atribuido.get('fecha') or '—' }}).
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
         {% if candidato %}
         <dl class="row mb-2 small">
           <dt class="col-5 text-secondary fw-normal">Solución</dt>
@@ -124,11 +146,19 @@
         </label>
         <select class="form-select" id="revision-asignado" name="asignado"
                 required>
+          {% if candidato_ampliado %}
+          <option value="" selected disabled>Seleccione un responsable</option>
+          {% endif %}
           {% if sugerido %}
-          <option value="{{ sugerido.id }}" selected>
+          <option value="{{ sugerido.id }}"
+                  {% if not candidato_ampliado %}selected{% endif %}>
             {{ sugerido.username }}
             {% if sugerido.analyst_code %}({{ sugerido.analyst_code }}){% endif %}
+            {% if candidato_ampliado %}
+            · sugerido por la posible relación
+            {% else %}
             · sugerido
+            {% endif %}
           </option>
           {% endif %}
           {% for usuario in supervisores %}
@@ -138,10 +168,25 @@
           </option>
           {% endif %}
           {% endfor %}
+          {% if candidato_ampliado %}
+          {% for usuario in analistas %}
+          {% if not sugerido or usuario.id != sugerido.id %}
+          <option value="{{ usuario.id }}">
+            {{ usuario.username }}
+            {% if usuario.analyst_code %}({{ usuario.analyst_code }}){% endif %}
+            · analista
+          </option>
+          {% endif %}
+          {% endfor %}
+          {% endif %}
         </select>
         <div class="form-text">
+          {% if candidato_ampliado %}
+          La relación es una sugerencia. Elija explícitamente al responsable.
+          {% else %}
           Con candidato local se sugiere al analista. Sin candidato, la
           revisión queda a cargo de un supervisor.
+          {% endif %}
         </div>
       </div>
       <div class="col-12 col-lg-3">
@@ -156,8 +201,8 @@
           Nota (opcional)
         </label>
         <textarea class="form-control" id="revision-nota" name="nota"
-                  rows="3"
-                  placeholder="Indique qué debe revisarse de la publicación."></textarea>
+                  rows="5"
+                  placeholder="Indique qué debe revisarse de la publicación.">{{ nota_sugerida|default('') }}</textarea>
       </div>
     </div>
     <div class="alert alert-light border small mt-3 mb-0" role="status">

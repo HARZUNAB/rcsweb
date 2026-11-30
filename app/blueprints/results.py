@@ -3054,7 +3054,9 @@ def mapa_sin_cruce(job_id: str, fila: int):
     datos = indicios.leer_detalle_cruce(workspace)
     eventos = (datos.get("sin_cruce") or {}).get("eventos") or []
     evento = next((item for item in eventos if item.get("fila") == fila), None)
-    candidato = (evento or {}).get("candidato")
+    candidato = (evento or {}).get("candidato") or (
+        evento or {}
+    ).get("candidato_ampliado")
     if not evento or not candidato:
         abort(404)
     resumen = _resumen_mapa_cruce(job.id, evento, candidato)

@@ -815,10 +815,13 @@ El resumen distingue estos conteos:
 - **Eventos sin cruce:** eventos de Eventquery sin ninguna solución local
   atribuida. Un botón **Ver sin cruce** muestra sus datos y enlaza al evento en
   el catálogo Eventquery. Para explicar la ausencia, se muestra el candidato
-  local más cercano solo si está dentro de **120 s y 50 km**; se marca
+  local más cercano si está dentro de **120 s y 50 km**; se marca
   **Compatible** solo si además la diferencia es de hasta **6 s**, la
   profundidad difiere en **≤ 20 km** y la magnitud en **≤ 0.5**. Si algún valor
-  falta o no cumple, se marca **Cercano** con el motivo. El botón
+  falta o no cumple, se marca **Cercano** con el motivo. Si no hay candidato
+  estricto, se muestra una **Posible relación** con el evento local más cercano
+  dentro de **600 s y 300 km**, indicando que está fuera de los criterios
+  automáticos y si ya está atribuido a otra referencia. El botón
   **Comparar** despliega bajo la misma fila una tabla con ambos eventos lado a
   lado: fecha, coordenadas, profundidad, magnitud, región y analista, con sus
   diferencias. Los enlaces **Abrir en Eventquery** y **Abrir evento local**
@@ -1328,6 +1331,27 @@ Para **No actualizados** y **Repetidos publicados**, el formulario muestra el
 candidato local de la atribución aunque el par esté fuera de los umbrales
 automáticos. Así se puede revisar manualmente un evento publicado que no entró
 en la lista de No actualizados por sus diferencias.
+
+### Posible relación en Sin cruce
+
+Si un evento publicado no tiene candidato local dentro de 120 s y 50 km, la
+lista **Sin cruce** puede mostrar una **Posible relación** con el evento local
+más cercano dentro de 600 s y 300 km.
+
+Esa relación:
+
+- no es un cruce automático;
+- no cambia la clasificación de No actualizado;
+- se muestra como sugerencia para revisión manual;
+- indica Δt, distancia y si el evento local ya está atribuido a otra referencia.
+
+Al pulsar **Solicitar revisión**, el formulario de publicación muestra el
+antecedente y advierte que la fuente local puede tener orígenes alternativos no
+preferidos y fases mezcladas de otro evento. La nota viene prellenada con esa
+advertencia y puede editarse.
+
+El responsable no queda preseleccionado: el revisor debe elegir explícitamente
+al analista del evento local, a un supervisor u otro analista disponible.
 
 Si el evento ya está en una solicitud activa, el detalle muestra su estado y
 el enlace **Ver solicitud**. Si la revisión está cerrada, permite solicitar una

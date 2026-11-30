@@ -1323,9 +1323,11 @@ def resumen_visible(
 
 
 CRUCE_EVENTQUERY = "cruce_eventquery.json"
-VERSION_CRUCE = 4
+VERSION_CRUCE = 5
 VENTANA_CANDIDATO_SEG = 120.0
 VENTANA_CANDIDATO_KM = 50.0
+VENTANA_AMPLIADA_SEG = 600.0
+VENTANA_AMPLIADA_KM = 300.0
 VENTANA_COMPATIBLE_SEG = 6.0
 VENTANA_COMPATIBLE_PROF_KM = 20.0
 VENTANA_COMPATIBLE_MAG = 0.5
@@ -1560,7 +1562,68 @@ def _eventos_locales(workspace: Path) -> list[dict]:
     return eventos
 
 
-def _candidato_local(referencia: dict, locales: list[dict]) -> dict | None:
+def _atribucion_evento(
+    workspace: Path, source_id: str, evento: dict
+) -> dict | None:
+    """Fila de atribución de un evento local, si ya está asociado."""
+    ruta = Path(workspace) / "datos" / f"atribucion_{source_id}.csv"
+    if not ruta.is_file():
+        return None
+    clave = _clave_tiempo(evento.get("event_time"))
+    lat = _numero(evento.get("latitude"))
+    lon = _numero(evento.get("longitude"))
+    if not clave:
+        return None
+    try:
+        with ruta.open(encoding="utf-8-sig", newline="") as archivo:
+            for fila in csv.DictReader(archivo):
+                if _clave_tiempo(fila.get("fecha_local")) != clave:
+                    continue
+                otra_lat = _numero(fila.get("lat_local"))
+                otra_lon = _numero(fila.get("lon_local"))
+                if (
+                    lat is not None
+                    and lon is not None
+                    and otra_lat is not None
+                    and otra_lon is not None
+                    and (
+                        abs(lat - otra_lat) > 0.01
+                        or abs(lon - otra_lon) > 0.01
+                    )
+                ):
+                    continue
+                return dict(fila)
+    except OSError:
+        return None
+    return None
+
+
+def _resumen_atribucion(fila: dict) -> dict:
+    numero = _texto(fila.get("n_fila_eventquery"))
+    return {
+        "fila": int(numero) if numero.isdigit() else None,
+        "evento": (
+            f"eventquery:{int(numero):06d}"
+            if numero.isdigit()
+            else numero
+        ),
+        "fecha": _texto(fila.get("fecha_eventquery")),
+        "lat": _numero(fila.get("lat_eventquery")),
+        "lon": _numero(fila.get("lon_eventquery")),
+        "profundidad": _numero(fila.get("prof_eventquery")),
+        "magnitud": _numero(fila.get("mag_eventquery")),
+        "tipo_mag": _texto(fila.get("tipo_mag_eventquery")),
+    }
+
+
+def _candidato_local(
+    referencia: dict,
+    locales: list[dict],
+    *,
+    max_seg: float = VENTANA_CANDIDATO_SEG,
+    max_km: float = VENTANA_CANDIDATO_KM,
+    ampliado: bool = False,
+) -> dict | None:
     instante = _instante_evento(referencia.get("event_time"))
     lat = _numero(referencia.get("latitude"))
     lon = _numero(referencia.get("longitude"))
@@ -1572,7 +1635,7 @@ def _candidato_local(referencia: dict, locales: list[dict]) -> dict | None:
         if otro is None:
             continue
         dt = abs((otro - instante).total_seconds())
-        if dt > VENTANA_CANDIDATO_SEG:
+        if dt > max_seg:
             continue
         distancia = distancia_km(
             lat,
@@ -1580,9 +1643,9 @@ def _candidato_local(referencia: dict, locales: list[dict]) -> dict | None:
             evento.get("latitude"),
             evento.get("longitude"),
         )
-        if distancia is None or distancia > VENTANA_CANDIDATO_KM:
+        if distancia is None or distancia > max_km:
             continue
-        puntaje = dt / VENTANA_CANDIDATO_SEG + distancia / VENTANA_CANDIDATO_KM
+        puntaje = dt / max_seg + distancia / max_km
         if mejor is None or puntaje < mejor[0]:
             mejor = (
                 puntaje,
@@ -1615,6 +1678,17 @@ def _candidato_local(referencia: dict, locales: list[dict]) -> dict | None:
     nota_tipo = ""
     if tipo_ref and tipo_local and tipo_ref != tipo_local:
         nota_tipo = f"tipo de magnitud distinto ({tipo_ref} / {tipo_local})"
+    if ampliado:
+        motivo = (
+            "Posible relación fuera de los criterios automáticos "
+            f"({VENTANA_CANDIDATO_SEG:g} s / {VENTANA_CANDIDATO_KM:g} km)"
+        )
+        if motivos:
+            motivo += ": " + " · ".join(motivos)
+        clasificacion = "ampliado"
+    else:
+        motivo = " · ".join(motivos)
+        clasificacion = "compatible" if not motivos else "cercano"
     return {
         "fuente": source_id,
         "etiqueta": fuentes_manifest.etiqueta(source_id),
@@ -1630,9 +1704,10 @@ def _candidato_local(referencia: dict, locales: list[dict]) -> dict | None:
         "region": _texto(raw.get("Referencia")),
         "dt_seg": round(dt, 2),
         "dist_km": round(distancia, 2),
-        "clasificacion": "compatible" if not motivos else "cercano",
-        "motivo_clasificacion": " · ".join(motivos),
+        "clasificacion": clasificacion,
+        "motivo_clasificacion": motivo,
         "nota_magnitud": nota_tipo,
+        "atribuido_a": None,
     }
 
 
@@ -1698,22 +1773,46 @@ def _eventos_sin_cruce(workspace: Path) -> list[dict]:
     salida = []
     for evento in faltantes:
         candidato = _candidato_local(evento, locales)
+        candidato_ampliado = None
+        if candidato is None:
+            candidato_ampliado = _candidato_local(
+                evento,
+                locales,
+                max_seg=VENTANA_AMPLIADA_SEG,
+                max_km=VENTANA_AMPLIADA_KM,
+                ampliado=True,
+            )
+            if candidato_ampliado is not None:
+                atribucion = _atribucion_evento(
+                    workspace,
+                    candidato_ampliado["fuente"],
+                    {
+                        "event_time": candidato_ampliado["fecha_local"],
+                        "latitude": candidato_ampliado["lat"],
+                        "longitude": candidato_ampliado["lon"],
+                    },
+                )
+                if atribucion is not None:
+                    candidato_ampliado["atribuido_a"] = _resumen_atribucion(
+                        atribucion
+                    )
+        mostrado = candidato or candidato_ampliado
         raw = evento.get("raw") or {}
         diferencias = {}
         criterio = None
-        if candidato is not None:
+        if mostrado is not None:
             for clave, propio, otro in (
-                ("lat", evento.get("latitude"), candidato.get("lat")),
-                ("lon", evento.get("longitude"), candidato.get("lon")),
+                ("lat", evento.get("latitude"), mostrado.get("lat")),
+                ("lon", evento.get("longitude"), mostrado.get("lon")),
                 (
                     "profundidad",
                     evento.get("depth_km"),
-                    candidato.get("profundidad"),
+                    mostrado.get("profundidad"),
                 ),
                 (
                     "magnitud",
                     evento.get("magnitude"),
-                    candidato.get("magnitud"),
+                    mostrado.get("magnitud"),
                 ),
             ):
                 if propio is None or otro is None:
@@ -1722,9 +1821,9 @@ def _eventos_sin_cruce(workspace: Path) -> list[dict]:
                     diferencias[clave] = round(float(otro) - float(propio), 3)
                 except (TypeError, ValueError):
                     continue
-        if candidato is not None:
+        if mostrado is not None:
             criterio = _criterio_cruce(
-                float(candidato["dt_seg"]),
+                float(mostrado["dt_seg"]),
                 diferencias.get("lat"),
                 diferencias.get("lon"),
             )
@@ -1741,13 +1840,23 @@ def _eventos_sin_cruce(workspace: Path) -> list[dict]:
                 "region": _texto(raw.get("Referencia")),
                 "percibido": _texto(raw.get("Percep.")),
                 "candidato": candidato,
+                "candidato_ampliado": candidato_ampliado,
                 "criterio": criterio,
                 "diferencias": diferencias,
-                "motivo": "" if candidato else MOTIVO_SIN_CANDIDATO,
+                "motivo": "" if mostrado else MOTIVO_SIN_CANDIDATO,
             }
         )
     salida.sort(key=lambda item: (item["fecha"], item["fila"]))
     return salida
+
+
+def _parametros_cruce() -> dict:
+    return {
+        "candidato_seg": VENTANA_CANDIDATO_SEG,
+        "candidato_km": VENTANA_CANDIDATO_KM,
+        "ampliado_seg": VENTANA_AMPLIADA_SEG,
+        "ampliado_km": VENTANA_AMPLIADA_KM,
+    }
 
 
 def detalle_cruce(workspace: Path) -> dict:
@@ -1758,6 +1867,7 @@ def detalle_cruce(workspace: Path) -> dict:
         "version": VERSION_CRUCE,
         "generado": datetime.now(UTC).isoformat(),
         "huella": _huella_atribuciones(workspace),
+        "parametros": _parametros_cruce(),
         "extras": {
             "total": sum(grupo["extra"] for grupo in extras),
             "grupos": extras,
@@ -1773,6 +1883,7 @@ def leer_detalle_cruce(workspace: Path) -> dict:
     """Lee el artefacto o lo calcula una vez si falta o cambió."""
     ruta = ruta_cruce_eventquery(workspace)
     huella = _huella_atribuciones(workspace)
+    parametros = _parametros_cruce()
     if ruta.is_file():
         try:
             datos = json.loads(ruta.read_text(encoding="utf-8"))
@@ -1782,6 +1893,7 @@ def leer_detalle_cruce(workspace: Path) -> dict:
             isinstance(datos, dict)
             and datos.get("version") == VERSION_CRUCE
             and datos.get("huella") == huella
+            and datos.get("parametros") == parametros
         ):
             return datos
     datos = detalle_cruce(workspace)

@@ -610,24 +610,64 @@ def _contexto_publicacion(job: Job, fila: int):
         ),
         None,
     )
-    candidato = (grupo or {}).get("candidato")
-    cruce = "sin_cruce" if grupo is not None else "sin_evaluar"
+    grupo_sin_cruce = grupo
+    candidato = (grupo_sin_cruce or {}).get("candidato")
+    cruce = "sin_cruce" if grupo_sin_cruce is not None else "sin_evaluar"
+    candidato_ampliado = False
     if candidato is None:
         candidato, grupo = _candidato_atribucion(workspace, fila, ref)
         if candidato is not None:
             cruce = "con_cruce"
+    if candidato is None:
+        candidato = (grupo_sin_cruce or {}).get("candidato_ampliado")
+        if candidato is not None:
+            grupo = grupo_sin_cruce
+            cruce = "ampliado"
+            candidato_ampliado = True
     analistas = review.usuarios_analistas()
     sugerido = _usuario_por_codigo(
         (candidato or {}).get("analista", ""), analistas
     )
+    supervisores = _supervisores_activos()
+    ids_supervisores = {usuario.id for usuario in supervisores}
+    otros_analistas = [
+        usuario
+        for usuario in analistas
+        if usuario.id not in ids_supervisores
+    ]
+    nota_sugerida = ""
+    if candidato_ampliado and candidato is not None:
+        lineas = [
+            (
+                "Revisar posible origen alternativo del evento local "
+                f"{candidato.get('evento_local') or candidato.get('fecha_local')}."
+            ),
+            (
+                "La solución publicada no coincide con la solución local "
+                "preferida y supera los márgenes automáticos."
+            ),
+        ]
+        atribuido = candidato.get("atribuido_a") or {}
+        if atribuido.get("evento"):
+            lineas.append(
+                f"Ya atribuido a {atribuido['evento']} "
+                f"({atribuido.get('fecha') or 'fecha no disponible'})."
+            )
+        lineas.append(
+            "Verificar posibles fases mezcladas con el evento cercano."
+        )
+        nota_sugerida = "\n".join(lineas)
     return {
         "referencia": referencia,
         "ref": ref,
         "grupo": grupo,
         "candidato": candidato,
+        "candidato_ampliado": candidato_ampliado,
         "cruce": cruce,
         "sugerido": sugerido,
-        "supervisores": _supervisores_activos(),
+        "supervisores": supervisores,
+        "analistas": otros_analistas,
+        "nota_sugerida": nota_sugerida,
         "supervisores_copia": review.supervisores_con_correo(),
     }
 
@@ -662,8 +702,11 @@ def revision_publicacion(job_id: str, fila: int):
                 ref=ref,
                 grupo=grupo,
                 candidato=candidato,
+                candidato_ampliado=contexto["candidato_ampliado"],
                 sugerido=contexto["sugerido"],
                 supervisores=contexto["supervisores"],
+                analistas=contexto["analistas"],
+                nota_sugerida=contexto["nota_sugerida"],
                 supervisores_copia=contexto["supervisores_copia"],
                 volver=volver,
                 volver_etiqueta=volver_etiqueta,
@@ -684,7 +727,7 @@ def revision_publicacion(job_id: str, fila: int):
             asignado = db.session.get(User, int(valor))
         except (TypeError, ValueError):
             asignado = None
-    if asignado is None:
+    if asignado is None and not contexto["candidato_ampliado"]:
         asignado = contexto["sugerido"]
     if asignado is None:
         flash("Seleccione un responsable para la revisión.", "danger")

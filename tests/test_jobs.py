@@ -676,3 +676,101 @@ def test_detalle_explica_pasos_omitidos(client, login):
     assert "sin excluidos" in html
     assert "no aplica" in html
     assert "sin residuales" in html
+
+
+def test_detalle_muestra_posible_relacion_ampliada(client, login, monkeypatch):
+    login()
+    job = Job(
+        id=nuevo_uuid(),
+        period_start=datetime(2026, 11, 1, tzinfo=UTC),
+        period_end=datetime(2026, 11, 30, tzinfo=UTC),
+        status="done",
+    )
+    db.session.add(job)
+    db.session.commit()
+    workspace = crear_workspace(job.id)
+    carpeta = workspace / "resultados" / "indicios"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "resumen.json").write_text(
+        json.dumps(
+            {
+                "esquema": 8,
+                "fuentes": {"seiscomp": {"eventos": 1}},
+                "total": {
+                    "eventos_referencia": 1,
+                    "referencias_con_cruce": 0,
+                    "referencias_sin_cruce": 1,
+                    "soluciones_con_cruce": 0,
+                    "coincidencias_extra": 0,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    datos = workspace / "datos"
+    datos.mkdir(parents=True, exist_ok=True)
+    (datos / "atribucion_seiscomp.csv").write_text(
+        "n_fila_eventquery,fecha_eventquery,lat_eventquery,lon_eventquery,"
+        "prof_eventquery,mag_eventquery,tipo_mag_eventquery,percibido,"
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,"
+        "analista,dt_seg,dlat,dlon,dist_km,n_candidatos,fuente\n"
+        "955,2026-11-24 20:27:56,-30.980,-71.430,51.2,4.4,Mw,N,"
+        "2026-11-24 20:27:57,-30.972,-71.426,49.7,4.4,MLv,tark,"
+        "1.0,0.008,0.004,0.968,1,seiscomp\n",
+        encoding="utf-8",
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000956",
+                "event_time": "2026-11-24 20:28:18",
+                "latitude": -32.59,
+                "longitude": -71.22,
+                "depth_km": 50.0,
+                "magnitude": 3.5,
+                "magnitude_type": "ML",
+                "raw_index": 956,
+                "raw": {"Referencia": "15.68 km al S de La Ligua"},
+            }
+        ],
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"),
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000957",
+                "event_time": "2026-11-24 20:27:57",
+                "latitude": -30.972,
+                "longitude": -71.426,
+                "depth_km": 49.7,
+                "magnitude": 4.4,
+                "magnitude_type": "MLv",
+                "analyst": "tark",
+                "raw_index": 957,
+                "raw": {},
+            }
+        ],
+    )
+
+    html = client.get(f"/jobs/{job.id}").get_data(as_text=True)
+
+    assert "Posible" in html
+    assert "Fuera de 120 s / 50 km" in html
+    assert "Ya atribuido a eventquery:000955" in html
+    assert "Comparar" in html
+    assert "Ver mapa comparativo" in html
+    assert f"/jobs/{job.id}/indicios/sin-cruce/956/mapa.png" in html
+
+    from app.blueprints import results as results_bp
+
+    monkeypatch.setattr(
+        results_bp,
+        "mapa_comparacion_cruce",
+        lambda *args, **kwargs: b"\x89PNG\r\n\x1a\n",
+    )
+    imagen = client.get(f"/jobs/{job.id}/indicios/sin-cruce/956/mapa.png")
+    assert imagen.status_code == 200
+    assert imagen.data.startswith(b"\x89PNG")

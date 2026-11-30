@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 68 variables de entorno, 96 constantes y 17 parámetros de scripts.
+Resumen: 68 variables de entorno, 98 constantes y 17 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -211,10 +211,10 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Constante | Módulo | Valor | Ámbito | Efecto |
 |---|---|---|---|---|
-| `CRUCE_AMPLIO_GRADOS` | `app/services/indicios.py:1335` | `2.0` | regla | Tolerancia geográfica del cruce amplio, en grados. |
-| `CRUCE_AMPLIO_SEG` | `app/services/indicios.py:1334` | `6.0` | regla | Tolerancia temporal del cruce amplio, en segundos. |
-| `CRUCE_ESTRICTO_GRADOS` | `app/services/indicios.py:1333` | `1.0` | regla | Tolerancia geográfica del cruce estricto, en grados. |
-| `CRUCE_ESTRICTO_SEG` | `app/services/indicios.py:1332` | `3.0` | regla | Tolerancia temporal del cruce estricto, en segundos. |
+| `CRUCE_AMPLIO_GRADOS` | `app/services/indicios.py:1337` | `2.0` | regla | Tolerancia geográfica del cruce amplio, en grados. |
+| `CRUCE_AMPLIO_SEG` | `app/services/indicios.py:1336` | `6.0` | regla | Tolerancia temporal del cruce amplio, en segundos. |
+| `CRUCE_ESTRICTO_GRADOS` | `app/services/indicios.py:1335` | `1.0` | regla | Tolerancia geográfica del cruce estricto, en grados. |
+| `CRUCE_ESTRICTO_SEG` | `app/services/indicios.py:1334` | `3.0` | regla | Tolerancia temporal del cruce estricto, en segundos. |
 | `ESQUEMA_INDICIOS` | `app/services/indicios.py:47` | `8` | regla | Versión del esquema de indicios. |
 | `FACTOR_RESIDUAL_EXTREMO` | `app/services/indicios.py:39` | `10.0` | regla | Factor para clasificar residual extremo. |
 | `MAX_PARES_DETALLE` | `app/services/indicios.py:46` | `40` | regla | Máximo de pares guardados en el detalle. |
@@ -233,12 +233,14 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `UMBRAL_SISTEMATICO_MEDIANA` | `app/services/indicios.py:42` | `2.0` | regla | Residual mediano para un sesgo sistemático. |
 | `UMBRAL_SISTEMATICO_PROPORCION` | `app/services/indicios.py:41` | `0.7` | regla | Proporción mínima para un sesgo sistemático. |
 | `UMBRAL_TIEMPO_FUERA_DE_ORDEN_S` | `app/services/indicios.py:34` | `2.0` | regla | Diferencia temporal fuera de orden, en segundos. |
+| `VENTANA_AMPLIADA_KM` | `app/services/indicios.py:1330` | `300.0` | regla | Ventana geográfica para sugerir una posible relación local, en km. |
+| `VENTANA_AMPLIADA_SEG` | `app/services/indicios.py:1329` | `600.0` | regla | Ventana temporal para sugerir una posible relación local, en segundos. |
 | `VENTANA_CANDIDATO_KM` | `app/services/indicios.py:1328` | `50.0` | regla | Ventana geográfica para buscar candidato, en km. |
 | `VENTANA_CANDIDATO_SEG` | `app/services/indicios.py:1327` | `120.0` | regla | Ventana temporal para buscar candidato, en segundos. |
-| `VENTANA_COMPATIBLE_MAG` | `app/services/indicios.py:1331` | `0.5` | regla | Diferencia de magnitud compatible. |
-| `VENTANA_COMPATIBLE_PROF_KM` | `app/services/indicios.py:1330` | `20.0` | regla | Diferencia de profundidad compatible, en km. |
-| `VENTANA_COMPATIBLE_SEG` | `app/services/indicios.py:1329` | `6.0` | regla | Diferencia temporal para considerar compatible, en segundos. |
-| `VERSION_CRUCE` | `app/services/indicios.py:1326` | `4` | regla | Versión del cruce con Eventquery. |
+| `VENTANA_COMPATIBLE_MAG` | `app/services/indicios.py:1333` | `0.5` | regla | Diferencia de magnitud compatible. |
+| `VENTANA_COMPATIBLE_PROF_KM` | `app/services/indicios.py:1332` | `20.0` | regla | Diferencia de profundidad compatible, en km. |
+| `VENTANA_COMPATIBLE_SEG` | `app/services/indicios.py:1331` | `6.0` | regla | Diferencia temporal para considerar compatible, en segundos. |
+| `VERSION_CRUCE` | `app/services/indicios.py:1326` | `5` | regla | Versión del cruce con Eventquery. |
 
 **Interfaz**
 
@@ -338,12 +340,14 @@ Los valores que definen una regla de negocio se listan también en D.2. Esta tab
 | Indicios y prioridad | `UMBRAL_SISTEMATICO_MEDIANA` | `2.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `UMBRAL_SISTEMATICO_PROPORCION` | `0.7` | `app/services/indicios.py` |
 | Indicios y prioridad | `UMBRAL_TIEMPO_FUERA_DE_ORDEN_S` | `2.0` | `app/services/indicios.py` |
+| Indicios y prioridad | `VENTANA_AMPLIADA_KM` | `300.0` | `app/services/indicios.py` |
+| Indicios y prioridad | `VENTANA_AMPLIADA_SEG` | `600.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `VENTANA_CANDIDATO_KM` | `50.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `VENTANA_CANDIDATO_SEG` | `120.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `VENTANA_COMPATIBLE_MAG` | `0.5` | `app/services/indicios.py` |
 | Indicios y prioridad | `VENTANA_COMPATIBLE_PROF_KM` | `20.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `VENTANA_COMPATIBLE_SEG` | `6.0` | `app/services/indicios.py` |
-| Indicios y prioridad | `VERSION_CRUCE` | `4` | `app/services/indicios.py` |
+| Indicios y prioridad | `VERSION_CRUCE` | `5` | `app/services/indicios.py` |
 | Wadati | `MIN_PARES` | `3` | `app/services/wadati.py` |
 | Wadati | `MIN_PARES_CONSISTENTE` | `4` | `app/services/wadati.py` |
 | Wadati | `UMBRAL_DISPERSION` | `0.5` | `app/services/wadati.py` |

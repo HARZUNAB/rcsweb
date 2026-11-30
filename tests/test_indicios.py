@@ -957,7 +957,7 @@ def test_sin_cruce_incluye_candidato_compatible(tmp_path):
     assert evento["motivo"] == ""
 
 
-def test_sin_cruce_omite_candidato_fuera_de_ventana(tmp_path):
+def test_sin_cruce_sugiere_candidato_fuera_de_ventana_estricta(tmp_path):
     workspace = tmp_path / "ws"
     canonical.escribir_registros(
         canonical.ruta_canonica(workspace, "eventquery"),
@@ -985,12 +985,71 @@ def test_sin_cruce_omite_candidato_fuera_de_ventana(tmp_path):
             )
         ],
     )
+    _atribucion_extra(
+        workspace,
+        "atribucion_seiscomp.csv",
+        [
+            {
+                "n_fila_eventquery": "4",
+                "fecha_eventquery": "2026-11-03 11:50:00",
+                "fecha_local": "2026-11-03 11:52:23",
+                "lat_local": "-21.87",
+                "lon_local": "-68.8",
+                "analista": "ana",
+                "dt_seg": "1.0",
+                "dist_km": "1.0",
+                "fuente": "seiscomp",
+            }
+        ],
+    )
+
+    datos = indicios.detalle_cruce(workspace)
+
+    evento = datos["sin_cruce"]["eventos"][0]
+    assert evento["candidato"] is None
+    ampliado = evento["candidato_ampliado"]
+    assert ampliado is not None
+    assert ampliado["clasificacion"] == "ampliado"
+    assert ampliado["evento_local"] == "seiscomp:000007"
+    assert ampliado["atribuido_a"]["evento"] == "eventquery:000004"
+    assert evento["motivo"] == ""
+
+
+def test_sin_cruce_omite_candidato_fuera_de_ventana_ampliada(tmp_path):
+    workspace = tmp_path / "ws"
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            _evento_canonico(
+                "eventquery",
+                "eventquery:000005",
+                "2026-11-03 11:51:23",
+                -22.59,
+                -68.8,
+                5,
+            )
+        ],
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"),
+        [
+            _evento_canonico(
+                "seiscomp",
+                "seiscomp:000007",
+                "2026-11-03 12:08:03",
+                -22.59,
+                -68.8,
+                7,
+            )
+        ],
+    )
     _atribucion_extra(workspace, "atribucion_seiscomp.csv", [])
 
     datos = indicios.detalle_cruce(workspace)
 
     evento = datos["sin_cruce"]["eventos"][0]
     assert evento["candidato"] is None
+    assert evento["candidato_ampliado"] is None
     assert "120 s y 50 km" in evento["motivo"]
 
 

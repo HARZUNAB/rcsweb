@@ -1681,19 +1681,28 @@ En cualquier otro caso dentro de la ventana se marca `cercano` y
 `Δmagnitud`, `sin profundidad comparable`, `sin magnitud comparable`). Si los
 tipos de magnitud difieren, `nota_magnitud` lo indica sin bloquear la
 compatibilidad.
-Fuera de la ventana no se muestra candidato y se guarda `MOTIVO_SIN_CANDIDATO`
-(«Sin evento local dentro de 120 s y 50 km»). El evento de referencia conserva
-`fila`, `evento`, `fecha`, coordenadas, profundidad, magnitud, tipo, región y
-percibido. El candidato agrega `lat`, `lon`, `profundidad`, `magnitud`,
-`tipo_mag`, `analista` y `region`. El evento guarda además `diferencias` (lat,
-lon, profundidad, magnitud) calculadas solo cuando ambos valores existen; se
-usa la convención candidato − referencia.
+Fuera de la ventana estricta no se descarta el evento: se busca un
+`candidato_ampliado` con `VENTANA_AMPLIADA_SEG=600` y
+`VENTANA_AMPLIADA_KM=300`, usando el mismo puntaje normalizado. Ese candidato
+se marca `clasificacion="ampliado"` y `motivo_clasificacion` indica que es una
+posible relación fuera de los criterios automáticos. Si el evento local ya
+tiene una fila en `atribucion_<fuente>.csv`, se agrega `atribuido_a` con la fila
+Eventquery, fecha y parámetros. Si tampoco hay candidato ampliado, se guarda
+`MOTIVO_SIN_CANDIDATO` («Sin evento local dentro de 120 s y 50 km»).
+
+El evento de referencia conserva `fila`, `evento`, `fecha`, coordenadas,
+profundidad, magnitud, tipo, región y percibido. El candidato agrega `lat`,
+`lon`, `profundidad`, `magnitud`, `tipo_mag`, `analista` y `region`. El evento
+guarda además `diferencias` (lat, lon, profundidad, magnitud) calculadas solo
+cuando ambos valores existen; se usa la convención candidato − referencia.
 
 La huella incluye el `tamaño-mtime` de cada `atribucion_*.csv`, del
 `catalogo/<referencia>/eventos.jsonl` **y** del catálogo local de cada fuente con
-atribución, porque el candidato depende de esos eventos. Si no coincide, o si
-`version` es distinta de `VERSION_CRUCE` (4), `leer_detalle_cruce()` recalcula y
-reescribe el artefacto. Se genera al final de `generar_indicios` y
+atribución, porque el candidato depende de esos eventos. El artefacto guarda
+también `parametros` con las ventanas estricta y ampliada. Si no coincide la
+huella, la versión, o cambian los parámetros, `leer_detalle_cruce()` recalcula y
+reescribe el artefacto. La versión actual es `VERSION_CRUCE=5`. Se genera al
+final de `generar_indicios` y
 también de forma perezosa la primera vez que se abre el detalle de un trabajo
 anterior. Leerlo cuesta ~0.1 ms; recalcular, ~40–55 ms.
 
@@ -2936,9 +2945,12 @@ general de Paneles mantiene el mapa liviano de `app/static/js/paneles.js`.
   `_candidato_atribucion()` busca el candidato en
   `referencias.soluciones_locales()`; así **No actualizados** y **Repetidos
   publicados** muestran el antecedente local aunque estén fuera de los
-  umbrales. Si hay candidato, sugiere al analista activo; si no, ofrece
-  supervisores. El contexto marca `cruce` como `sin_cruce`, `con_cruce` o
-  `sin_evaluar` para el PDF.
+  umbrales. Si no hay candidato estricto ni de atribución, usa
+  `candidato_ampliado`. El contexto marca `cruce` como `sin_cruce`,
+  `con_cruce`, `ampliado` o `sin_evaluar` para el PDF. Cuando el candidato es
+  ampliado, sugiere al analista del evento local pero **no lo preselecciona**;
+  el formulario exige elegir responsable y precarga una nota editable con la
+  advertencia y la atribución a otra referencia, si existe.
 - El POST construye una fila `kind="publicacion"` con
   `fuente=<referencia>`, `fila_catalogo=<fila>` y `cruce` (candidato,
   diferencias, criterio), y encola `generar_informe_revision`.
@@ -2987,6 +2999,17 @@ El detalle resuelve también la solicitud activa de un evento Eventquery con
 `solicitud_de_evento(job, referencia.id, event_id)`. Así muestra el estado y el
 enlace **Ver solicitud** aunque la fila publicada no tenga un evento local con
 indicios.
+
+`indicios._eventos_sin_cruce()` mantiene el candidato estricto y agrega
+`candidato_ampliado` cuando no existe uno dentro de 120 s / 50 km. La ventana
+ampliada es `VENTANA_AMPLIADA_SEG=600` y `VENTANA_AMPLIADA_KM=300`. El candidato
+ampliado incluye `clasificacion="ampliado"` y, si el evento local ya tiene
+atribución, `atribuido_a` con la fila Eventquery, fecha y parámetros. No se
+considera un cruce ni modifica `_referencias_cruzadas()`.
+
+`VERSION_CRUCE` sube a 5 y `cruce_eventquery.json` guarda `parametros` con las
+ventanas estricta y ampliada. `leer_detalle_cruce()` invalida el artefacto si
+cambian la versión, la huella o los parámetros.
 
 La tabla del grupo en Paneles agrega la columna **Cruce / prioridad** con datos
 de `indicios_<fuente>.csv` y del artefacto de cruce, cargados una vez por

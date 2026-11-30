@@ -33,6 +33,7 @@ def _primero(*valores):
 CRUCE_TEXTO = {
     "con_cruce": "Con cruce",
     "sin_cruce": "Sin cruce",
+    "ampliado": "Posible relación",
     "sin_evaluar": "Sin evaluar",
 }
 

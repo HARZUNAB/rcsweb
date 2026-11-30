@@ -123,8 +123,9 @@ def _referencia() -> dict:
 
 def _cruce() -> dict:
     return {
-        "version": 4,
+        "version": indicios.VERSION_CRUCE,
         "huella": {},
+        "parametros": indicios._parametros_cruce(),
         "extras": {"total": 0, "grupos": []},
         "sin_cruce": {
             "total": 1,
@@ -436,3 +437,112 @@ def test_bandeja_agrupa_por_responsable_y_envia(
         for report_id in estados:
             review_drafts.quitar_enviados(job.id, admin.id, report_id)
         assert review_drafts.listar(job.id, admin.id) == []
+
+
+def test_publicacion_ampliada_sin_preseccion_y_nota(
+    app, client, login, monkeypatch
+):
+    job = _job()
+    workspace = crear_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000956",
+                "source_event_id": "956",
+                "event_time": "2026-11-24 20:28:18",
+                "latitude": -32.59,
+                "longitude": -71.22,
+                "depth_km": 50.0,
+                "magnitude": 3.5,
+                "magnitude_type": "ML",
+                "analyst": "",
+                "raw_index": 956,
+                "raw": {
+                    "Referencia": "15.68 km al S de La Ligua",
+                    "Percep.": "N",
+                },
+            }
+        ],
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"),
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000957",
+                "source_event_id": "957",
+                "event_time": "2026-11-24 20:27:57",
+                "latitude": -30.972,
+                "longitude": -71.426,
+                "depth_km": 49.7,
+                "magnitude": 4.4,
+                "magnitude_type": "MLv",
+                "analyst": "tark",
+                "raw_index": 957,
+                "raw": {},
+            }
+        ],
+    )
+    carpeta = workspace / "datos"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "atribucion_seiscomp.csv").write_text(
+        "n_fila_eventquery,fecha_eventquery,lat_eventquery,lon_eventquery,"
+        "prof_eventquery,mag_eventquery,tipo_mag_eventquery,percibido,"
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,"
+        "analista,dt_seg,dlat,dlon,dist_km,n_candidatos,fuente\n"
+        "955,2026-11-24 20:27:56,-30.980,-71.430,51.2,4.4,Mw,N,"
+        "2026-11-24 20:27:57,-30.972,-71.426,49.7,4.4,MLv,tark,"
+        "1.0,0.008,0.004,0.968,1,seiscomp\n",
+        encoding="utf-8",
+    )
+    analista = User(username="tark", role="analista", analyst_code="tark")
+    analista.set_password("secret")
+    db.session.add(analista)
+    db.session.commit()
+    login()
+
+    respuesta = client.get(f"/jobs/{job.id}/paneles/publicacion/956")
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    assert "Posible relación" in html
+    assert "Seleccione un responsable" in html
+    assert "sugerido por la posible relación" in html
+    assert "Ya atribuido a eventquery:000955" in html
+    assert "Revisar posible origen alternativo" in html
+    assert f'<option value="{analista.id}"' in html
+    assert f'<option value="{analista.id}" selected' not in html
+
+    estados = {}
+    monkeypatch.setattr(
+        review_reports,
+        "guardar_estado",
+        lambda clave, datos: estados.__setitem__(clave, dict(datos)),
+    )
+    monkeypatch.setattr(
+        "tasks.reports.generar_informe_revision.delay",
+        lambda report_id: None,
+    )
+
+    sin_responsable = client.post(
+        f"/jobs/{job.id}/paneles/publicacion/956",
+        data={"formato": "pdf", "nota": "Revisar posible relación"},
+        follow_redirects=True,
+    )
+    assert sin_responsable.status_code == 400
+    assert "Seleccione un responsable" in sin_responsable.get_data(as_text=True)
+    assert not estados
+
+    respuesta = client.post(
+        f"/jobs/{job.id}/paneles/publicacion/956",
+        data={
+            "asignado": str(analista.id),
+            "formato": "pdf",
+            "nota": "Revisar posible relación",
+        },
+    )
+    assert respuesta.status_code == 302
+    estado = next(iter(estados.values()))
+    assert estado["assigned_to_id"] == analista.id
+    assert estado["nota"] == "Revisar posible relación"
