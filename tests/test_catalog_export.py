@@ -393,7 +393,8 @@ def test_mapa_perfil_auto_usa_contexto_regional(monkeypatch, tmp_path):
     )
 
     args, kwargs = llamadas[0]
-    assert kwargs["contexto"] == (-72.0, -31.0)
+    # extender_extent recibe (lat, lon), no (lon, lat).
+    assert kwargs["contexto"] == (-31.0, -72.0)
     assert kwargs["contexto_margen"] == (2.0, 1.5)
     assert "|ctxperfil" in args[4]
 

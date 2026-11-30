@@ -712,7 +712,9 @@ def mapa_perfil(
     ]
     if not eventos:
         return None
-    contexto = _centro_eventos(eventos) if modo == "auto" else None
+    centro = _centro_eventos(eventos) if modo == "auto" else None
+    # extender_extent() espera (lat, lon); _centro_eventos() devuelve (lon, lat).
+    contexto = (centro[1], centro[0]) if centro is not None else None
     contexto_margen = (
         MARGEN_CONTEXTO_PERFIL if contexto is not None else None
     )
