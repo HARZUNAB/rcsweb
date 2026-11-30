@@ -292,7 +292,8 @@
       const resumen = resumenZip();
       const total = resumen.plantas + resumen.perfiles;
       if (!total) {
-        resumenEl.textContent = "El ZIP incluirá solo el CSV.";
+        resumenEl.textContent =
+          "El ZIP incluirá catalogo.csv, catalogo.txt y LEEME.txt.";
         return;
       }
       const partes = [];
@@ -317,7 +318,7 @@
         partes.join(" y ") +
         ": " +
         total +
-        " PNG + catalogo.csv." +
+        " PNG + catalogo.csv + catalogo.txt + LEEME.txt." +
         (sinLeyendaEl && sinLeyendaEl.checked
           ? " Mapas sin leyenda ni encabezado."
           : "");

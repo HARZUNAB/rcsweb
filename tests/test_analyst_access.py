@@ -27,7 +27,7 @@ def _job(creador_id):
     job = Job(
         id=nuevo_uuid(),
         period_start=datetime(2026, 10, 1, tzinfo=UTC),
-        period_end=datetime(2026, 10, 31, tzinfo=UTC),
+        period_end=datetime(2026, 10, 31, 23, 59, 59, tzinfo=UTC),
         status="done",
         created_by_id=creador_id,
     )
@@ -233,6 +233,25 @@ def test_catalogos_descarga_catalogo_sin_exportar(app, client):
     ).status_code == 403
 
 
+def test_catalogo_txt_descarga_filtrada(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "tester")
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo.txt",
+        query_string={"f_Analista": "beto"},
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.mimetype == "text/plain"
+    texto = respuesta.data.decode("utf-8")
+    assert "\t" in texto
+    assert "Valparaíso" in texto
+    assert "Coquimbo" not in texto
+    assert respuesta.headers["Content-Disposition"].startswith("attachment;")
+
+
 def test_catalogo_zip_incluye_csv_y_mapa(app, client, monkeypatch):
     ana = _usuario("ana", "ana")
     _usuario("beto", "beto")
@@ -259,10 +278,15 @@ def test_catalogo_zip_incluye_csv_y_mapa(app, client, monkeypatch):
 
     with zipfile.ZipFile(io.BytesIO(respuesta.data)) as archivo:
         assert "catalogo.csv" in archivo.namelist()
+        assert "catalogo.txt" in archivo.namelist()
+        assert "LEEME.txt" in archivo.namelist()
         assert "planta_nacional.png" in archivo.namelist()
         csv = archivo.read("catalogo.csv").decode("utf-8-sig")
         assert "ana" not in csv
         assert "beto" not in csv
+        leeme = archivo.read("LEEME.txt").decode("utf-8")
+        assert "-- significa dato no disponible" in leeme
+        assert "localidad más cercana" in leeme
 
 
 def test_analista_sin_codigo_no_accede_a_catalogos(app, client):
@@ -315,6 +339,9 @@ def test_catalogo_no_genera_mapas_al_cargar_la_pagina(app, client):
     assert "catalogo-actividad" in html
     assert 'id="mapas-sin-leyenda"' in html
     assert "Mapas sin leyenda" in html
+    assert "Descargar TXT" in html
+    assert "catalogo.txt" in html
+    assert "LEEME.txt" in html
 
 
 def test_catalogo_muestra_panel_de_filtros(app, client):
@@ -390,14 +417,59 @@ def test_catalogo_filtra_por_cuadrante_y_fecha(app, client):
         url, query_string={"f_Fecha_Hora_min": "2026-10-02T00:00:00"}
     ).get_data(as_text=True)
     assert "1 evento" in html
-    assert "Fecha y hora &gt;= 2026-10-02 00:00:00" in html
+    assert (
+        "Fecha y hora 2026-10-02 00:00:00 a 2026-10-31 23:59:59"
+        in html
+    )
     assert 'value="2026-10-02 00:00:00"' in html
+    assert 'value="2026-10-31 23:59:59"' in html
 
     html = client.get(
         url, query_string={"f_Fecha_Hora_max": "2026-10-01"}
     ).get_data(as_text=True)
     assert "1 evento" in html
+    assert 'value="2026-10-01 00:00:00"' in html
     assert 'value="2026-10-01 23:59:59"' in html
+
+
+def test_catalogo_fechas_por_defecto_del_trabajo(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+    url = f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo"
+
+    html = client.get(url).get_data(as_text=True)
+
+    assert 'data-fecha-min="2026-10-01 00:00:00"' in html
+    assert 'data-fecha-max="2026-10-31 23:59:59"' in html
+    assert 'value="2026-10-01 00:00:00"' in html
+    assert 'value="2026-10-31 23:59:59"' in html
+
+
+def test_catalogo_acota_fechas_al_periodo_del_trabajo(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+    url = f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo"
+
+    html = client.get(
+        url, query_string={"f_Fecha_Hora_min": "2020-01-01T00:00:00"}
+    ).get_data(as_text=True)
+    assert "2 eventos" in html
+    assert 'value="2026-10-01 00:00:00"' in html
+    assert 'value="2020-01-01' not in html
+
+    html = client.get(
+        url, query_string={"f_Fecha_Hora_max": "2030-01-01T00:00:00"}
+    ).get_data(as_text=True)
+    assert "2 eventos" in html
+    assert 'value="2026-10-31 23:59:59"' in html
+    assert 'value="2030-01-01' not in html
+
+    html = client.get(
+        url, query_string={"f_Fecha_Hora_min": "2027-01-01T00:00:00"}
+    ).get_data(as_text=True)
+    assert "0 eventos" in html
 
     csv = client.get(
         f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo.csv",
@@ -465,17 +537,15 @@ def test_catalogo_zip_respeta_opciones(app, client, monkeypatch):
         with zipfile.ZipFile(io.BytesIO(respuesta.data)) as archivo:
             return set(archivo.namelist())
 
-    assert nombres({"plantas": "0", "perfiles": "solo"}) == {
-        "catalogo.csv",
+    base = {"catalogo.csv", "catalogo.txt", "LEEME.txt"}
+    assert nombres({"plantas": "0", "perfiles": "solo"}) == base | {
         "perfil_P001.png",
     }
-    assert nombres({"plantas": "1", "perfiles": "con_planta"}) == {
-        "catalogo.csv",
+    assert nombres({"plantas": "1", "perfiles": "con_planta"}) == base | {
         "planta_nacional.png",
         "perfil_P001_planta.png",
     }
-    assert nombres({"plantas": "1", "perfiles": "ambos"}) == {
-        "catalogo.csv",
+    assert nombres({"plantas": "1", "perfiles": "ambos"}) == base | {
         "planta_nacional.png",
         "perfil_P001.png",
         "perfil_P001_planta.png",

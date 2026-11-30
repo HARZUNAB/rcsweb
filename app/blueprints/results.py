@@ -2094,9 +2094,62 @@ def _completar_fecha_filtro(valor: str, fin: bool) -> str:
     return limpio
 
 
-def _form_filtros_catalogo() -> dict[str, str]:
+def _limites_fechas_job(job: Job) -> tuple[str, str]:
+    """Desde y hasta del trabajo en el formato de los filtros."""
+    inicio = (
+        job.period_start.strftime("%Y-%m-%d %H:%M:%S")
+        if job.period_start
+        else ""
+    )
+    fin = (
+        job.period_end.strftime("%Y-%m-%d %H:%M:%S")
+        if job.period_end
+        else ""
+    )
+    return inicio, fin
+
+
+def _acotar_fechas_catalogo(
+    filtros: dict[str, str], job: Job
+) -> dict[str, str]:
+    """Limita los filtros de fecha al período del trabajo."""
+    if "Fecha_Hora" not in filtros:
+        return filtros
+    inicio_job, fin_job = _limites_fechas_job(job)
+    if not inicio_job and not fin_job:
+        return filtros
+    rango = _rangos_de_filtros(
+        {"Fecha_Hora": filtros.get("Fecha_Hora", "")}
+    ).get("Fecha_Hora", {})
+    minimo = _completar_fecha_filtro(rango.get("min", ""), fin=False)
+    maximo = _completar_fecha_filtro(rango.get("max", ""), fin=True)
+    if inicio_job:
+        if not minimo or minimo < inicio_job:
+            minimo = inicio_job
+        if maximo and maximo < inicio_job:
+            maximo = inicio_job
+    if fin_job:
+        if not maximo or maximo > fin_job:
+            maximo = fin_job
+        if minimo and minimo > fin_job:
+            minimo = fin_job
+    if minimo and maximo and minimo > maximo:
+        minimo, maximo = maximo, minimo
+    if minimo and maximo:
+        filtros["Fecha_Hora"] = f"{minimo}..{maximo}"
+    elif minimo:
+        filtros["Fecha_Hora"] = f">={minimo}"
+    elif maximo:
+        filtros["Fecha_Hora"] = f"<={maximo}"
+    else:
+        filtros.pop("Fecha_Hora", None)
+    return filtros
+
+
+def _form_filtros_catalogo(job: Job) -> dict[str, str]:
     """Valores iniciales del panel de filtros del catálogo."""
-    filtros = _filtros_catalogo()
+    filtros = _acotar_fechas_catalogo(_filtros_catalogo(), job)
+    inicio_job, fin_job = _limites_fechas_job(job)
     direccion = request.args.get("dir", "asc")
     if direccion not in ("asc", "desc"):
         direccion = "asc"
@@ -2118,6 +2171,10 @@ def _form_filtros_catalogo() -> dict[str, str]:
         minimo = rango.get("min", "")
         maximo = rango.get("max", "")
         if clave == "Fecha_Hora":
+            if not minimo:
+                minimo = inicio_job
+            if not maximo:
+                maximo = fin_job
             minimo = _completar_fecha_filtro(minimo, fin=False)
             maximo = _completar_fecha_filtro(maximo, fin=True)
         valores[f"{prefijo}_min"] = minimo
@@ -2188,7 +2245,7 @@ def _datos_catalogo(job: Job, opcion: str) -> tuple[str, str, dict, dict]:
     direccion = request.args.get("dir", "asc")
     if direccion not in ("asc", "desc"):
         direccion = "asc"
-    filtros = _filtros_catalogo()
+    filtros = _acotar_fechas_catalogo(_filtros_catalogo(), job)
     q = request.args.get("q", "").strip()
     sort = request.args.get("sort", "").strip()
     datos = catalog_export.preparar_catalogo(
@@ -2289,10 +2346,13 @@ def catalogo(job_id: str, opcion: str):
         titulo=titulo,
         datos=datos,
         columnas_filtro=datos.get("columnas_filtro", []),
-        filtros_form=_form_filtros_catalogo(),
+        filtros_form=_form_filtros_catalogo(job),
         filtros_texto=extra.get("filtros_texto", ""),
+        fecha_min_job=_limites_fechas_job(job)[0],
+        fecha_max_job=_limites_fechas_job(job)[1],
         version_mapas=catalog_export.VERSION_MAPAS,
         url_csv=url_for("results.catalogo_csv", **params),
+        url_txt=url_for("results.catalogo_txt", **params),
         url_planta=lambda clave: url_for(
             "results.catalogo_planta_territorio",
             clave=clave,
@@ -2336,6 +2396,28 @@ def catalogo_csv(job_id: str, opcion: str):
     return send_file(
         BytesIO(datos_csv),
         mimetype="text/csv",
+        as_attachment=True,
+        download_name=nombre,
+    )
+
+
+@results_bp.get(
+    "/jobs/<job_id>/resultados/catalogos/<opcion>/catalogo.txt"
+)
+@login_required
+@permiso_requerido("catalogos.ver")
+def catalogo_txt(job_id: str, opcion: str):
+    job = _job(job_id)
+    _archivo, _titulo, datos, _extra = _datos_catalogo(job, opcion)
+    nombre = f"catalogo_{opcion}_{job.inicio14[:8]}_{job.fin14[:8]}.txt"
+    registrar(
+        "download",
+        entity=nombre,
+        meta={"catalogo": opcion, "filas": datos["total"]},
+    )
+    return send_file(
+        BytesIO(str(datos.get("txt", "")).encode("utf-8")),
+        mimetype="text/plain; charset=utf-8",
         as_attachment=True,
         download_name=nombre,
     )
@@ -2836,6 +2918,16 @@ def catalogo_zip(job_id: str, opcion: str):
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archivo_zip:
         archivo_zip.writestr(
             "catalogo.csv", catalog_export.csv_catalogo(datos)
+        )
+        archivo_zip.writestr("catalogo.txt", datos.get("txt", ""))
+        archivo_zip.writestr(
+            "LEEME.txt",
+            catalog_export.leeme_catalogo(
+                titulo,
+                datos["total"],
+                extra["filtros_texto"],
+                job.id,
+            ),
         )
         if incluir_plantas:
             for planta in datos["plantas"]:

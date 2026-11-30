@@ -57,7 +57,10 @@
                  placeholder="AAAA-MM-DD HH:MM:SS"
                  pattern="\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"
                  title="Formato: AAAA-MM-DD HH:MM:SS"
-                 data-fecha-filtro data-fecha-fin="0" autocomplete="off">
+                 data-fecha-filtro data-fecha-fin="0"
+                 data-fecha-min="{{ fecha_min_job }}"
+                 data-fecha-max="{{ fecha_max_job }}"
+                 autocomplete="off">
         </div>
         <div class="col-6 col-lg-2">
           <label class="form-label small" for="filtro-fecha-max">
@@ -69,7 +72,10 @@
                  placeholder="AAAA-MM-DD HH:MM:SS"
                  pattern="\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"
                  title="Formato: AAAA-MM-DD HH:MM:SS"
-                 data-fecha-filtro data-fecha-fin="1" autocomplete="off">
+                 data-fecha-filtro data-fecha-fin="1"
+                 data-fecha-min="{{ fecha_min_job }}"
+                 data-fecha-max="{{ fecha_max_job }}"
+                 autocomplete="off">
         </div>
         {% endif %}
         <div class="col-6 col-lg-2">
@@ -101,7 +107,10 @@
         </div>
       </div>
       <div class="form-text mt-1">
-        Fechas en formato AAAA-MM-DD HH:MM:SS. Vacío = sin límite.
+        Fechas en formato AAAA-MM-DD HH:MM:SS. Por defecto se usan las del
+        trabajo:
+        {% if fecha_min_job %}{{ fecha_min_job }}{% endif %}
+        {% if fecha_max_job %}a {{ fecha_max_job }}{% endif %}.
       </div>
 
       {% if 'Latitud' in claves_filtro and 'Longitud' in claves_filtro %}
@@ -249,7 +258,7 @@
   <div class="card-body">
     <h2 class="h6 text-uppercase text-secondary mb-3">Descargas</h2>
     <div class="row g-3">
-      <div class="col-12 col-lg-4">
+      <div class="col-12 col-md-6 col-xl-3">
         <a class="btn btn-outline-primary w-100" href="{{ url_csv }}">
           Descargar CSV
         </a>
@@ -257,16 +266,26 @@
           Solo la tabla de eventos filtrada. No incluye arribos.
         </p>
       </div>
-      <div class="col-12 col-lg-4">
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="btn btn-outline-primary w-100" href="{{ url_txt }}">
+          Descargar TXT
+        </a>
+        <p class="small text-secondary mt-2 mb-0">
+          Una línea por evento, separada por tabulaciones, sin encabezado.
+          Usa <code>--</code> cuando el dato no está en la fuente.
+        </p>
+      </div>
+      <div class="col-12 col-md-6 col-xl-3">
         <a class="btn btn-outline-primary w-100" href="#catalogo-zip">
           Descargar ZIP
         </a>
         <p class="small text-secondary mt-2 mb-0">
-          Tabla de eventos + mapas de planta y perfiles. No incluye arribos.
+          CSV + TXT tabulado + LEEME + mapas de planta y perfiles.
+          No incluye arribos.
         </p>
       </div>
       {% if puede_catalogo_completo and catalogo_completo_activo %}
-      <div class="col-12 col-lg-4">
+      <div class="col-12 col-md-6 col-xl-3">
         <a class="btn btn-outline-primary w-100 js-catalogo-completo"
            href="{{ url_completo }}"
            download
@@ -365,9 +384,10 @@
       </div>
     </form>
     <p class="small text-secondary mb-0 mt-2">
-      El ZIP siempre incluye el CSV. Los PNG se generan solo al solicitarlos y
-      la primera generación puede tardar varios minutos; después quedan en
-      caché.
+      El ZIP siempre incluye <code>catalogo.csv</code>,
+      <code>catalogo.txt</code> y <code>LEEME.txt</code>. Los PNG se generan
+      solo al solicitarlos y la primera generación puede tardar varios minutos;
+      después quedan en caché.
     </p>
   </div>
 </div>

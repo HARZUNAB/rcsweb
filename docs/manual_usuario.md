@@ -1487,9 +1487,13 @@ aplicación.
   con **Todos** como valor por defecto; la lista de analistas se toma de la
   fuente completa. Los campos vacíos equivalen a **todos** o **sin límite**.
   Las fechas usan el formato **AAAA-MM-DD HH:MM:SS**; **Fecha hasta** incluye
-  todo ese día si no se indica hora. **Aplicar filtros** actualiza el total,
-  los mapas y las descargas; **Limpiar filtros** vuelve al catálogo completo.
-  El panel muestra el resumen de los filtros activos.
+  todo ese día si no se indica hora. Por defecto se cargan las fechas del
+  trabajo. Se pueden editar para acotar la generación, pero **Fecha desde** no
+  puede ser anterior al inicio del trabajo y **Fecha hasta** no puede ser
+  posterior al fin; el servidor acota cualquier valor fuera de ese período.
+  **Aplicar filtros** actualiza el total, los mapas y las descargas;
+  **Limpiar filtros** vuelve al catálogo completo. El panel muestra el resumen
+  de los filtros activos.
 - **Abrir catálogo** abre además una vista previa con mapas de planta por
   territorio y dos variantes por perfil. **Ningún mapa se genera al abrir la
   página**: use **Ver** para abrirlo en un modal con indicador de actividad, o
@@ -1497,15 +1501,24 @@ aplicación.
   permite incluir o no las plantas y elegir las variantes de perfil antes de
   descargar el ZIP. La interfaz indica cuántos PNG se incluirán y ofrece
   **Seleccionar todo**, que marca las plantas y las dos variantes de perfil.
-  Permite obtener:
+  **Descargar CSV** y **Descargar TXT** obtienen solo ese archivo;
+  **Descargar ZIP** incluye ambos, el LEEME y los mapas. Permite obtener:
   - `catalogo.csv`, con fecha y hora, latitud, longitud, profundidad, magnitud,
     tipo de magnitud y referencia geográfica si la fuente la tiene;
+  - `catalogo.txt`, con una línea por evento y ocho campos separados por
+    tabulación: fecha y hora, latitud, longitud, profundidad, magnitud, tipo,
+    percibido y referencia. No lleva encabezado. Usa `--` cuando el dato no
+    está en la fuente; el percibido no se estima. Si falta la referencia, se
+    calcula con la localidad más cercana;
+  - `LEEME.txt`, con el detalle del formato, los filtros y los datos
+    calculados;
   - `planta_nacional.png`, `planta_insular.png`, `planta_antartico.png` y
     `planta_otros.png`, cada uno solo si tiene eventos;
   - `perfil_<id>.png` (solo perfil) y `perfil_<id>_planta.png` (perfil + planta)
     por cada perfil, agrupados en **Ver** y **Descargar** con las dos variantes
     **Planta/perfil** y **Perfil**;
-  - un ZIP con todo lo seleccionado.
+  - un ZIP con `catalogo.csv`, `catalogo.txt`, `LEEME.txt` y los mapas
+    seleccionados.
   El CSV no incluye el nombre del analista. Los mapas de esta vista llevan una
   leyenda mínima: amarillo para no percibidos y rojo solo si hay percibidos.
   En el mapa de solo perfil, la leyenda queda debajo del gráfico para no tapar

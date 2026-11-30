@@ -258,6 +258,86 @@ def test_mapa_perfil_sin_leyenda_quita_encabezado(monkeypatch, tmp_path):
     assert kwargs["leyenda_items"] is None
 
 
+def test_txt_catalogo_formato_exacto(tmp_path):
+    filas = [
+        {
+            "Fecha_Hora": "2026-07-15  00:19:57",
+            "Latitud": "-32.600",
+            "Longitud": "-71.800",
+            "Prof.": "27.9",
+            "Mag.": "3.1",
+            "Tipo_mag.": "MLv",
+            "Percep.": "N",
+            "Referencia": "31.95 km al NO de Quintero",
+        }
+    ]
+
+    texto = catalog_export.txt_catalogo(filas, tmp_path)
+
+    assert texto == (
+        "2026-07-15 00:19:57\t-32.600\t-71.800\t27.9\t3.1\tMLv\tN\t"
+        "31.95 km al NO de Quintero\n"
+    )
+
+
+def test_txt_catalogo_calcula_referencia_y_usa_guiones(tmp_path):
+    (tmp_path / "localidades.csv").write_text(
+        "Nombre,Lon,Lat\nQuintero,-71.530,-32.780\n",
+        encoding="utf-8",
+    )
+    filas = [
+        {
+            "Fecha_Hora": "2026-07-15 00:19:57",
+            "Latitud": "-32.600",
+            "Longitud": "-71.800",
+            "Prof.": "27.9",
+            "Mag.": "3.1",
+            "Tipo_mag.": "MLv",
+        }
+    ]
+
+    texto = catalog_export.txt_catalogo(filas, tmp_path)
+
+    campos = texto.rstrip("\n").split("\t")
+    assert len(campos) == 8
+    assert campos[6] == "--"
+    assert campos[7].endswith(" km al NO de Quintero")
+    distancia = campos[7].split(" ", 1)[0]
+    assert distancia.replace(".", "", 1).isdigit()
+
+
+def test_txt_catalogo_sin_localidad_usa_guiones(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        catalog_export, "_localidades_catalogo", lambda _workspace: []
+    )
+    filas = [
+        {
+            "Fecha_Hora": "2026-07-15 00:19:57",
+            "Latitud": "-32.600",
+            "Longitud": "-71.800",
+            "Prof.": "27.9",
+            "Mag.": "3.1",
+            "Tipo_mag.": "MLv",
+        }
+    ]
+
+    texto = catalog_export.txt_catalogo(filas, tmp_path)
+
+    assert texto.rstrip("\n").split("\t")[7] == "--"
+
+
+def test_leeme_catalogo_explica_el_txt():
+    texto = catalog_export.leeme_catalogo(
+        "Seisan", 12, "Sin filtros", "job-1"
+    )
+
+    assert "catalogo.txt" in texto
+    assert "una línea por evento" in texto
+    assert "-- significa dato no disponible" in texto
+    assert "localidad más cercana" in texto
+    assert "AAAA-MM-DD HH:MM:SS" in texto
+
+
 def test_preparar_catalogo_usa_cache_por_archivo(monkeypatch, tmp_path):
     catalog_export.limpiar_cache()
     columnas = ["Fecha_Hora", "Latitud", "Longitud", "Prof.", "Mag.", "Tipo_mag."]

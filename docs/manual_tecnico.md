@@ -2794,9 +2794,13 @@ y filtros `f_<columna>_min` / `f_<columna>_max`. El cuadrante geográfico usa
 fechas usan `f_Fecha_Hora_min` y `f_Fecha_Hora_max` con campos de texto,
 `pattern` y `placeholder` `AAAA-MM-DD HH:MM:SS`.
 `catalogo_filtros.js` completa la hora (`00:00:00` o `23:59:59`) y los
-segundos, y valida el formato antes de enviar. `_completar_fecha_filtro()`
-normaliza los valores del servidor a `AAAA-MM-DD HH:MM:SS` (inicio o fin del
-día si solo hay fecha). `_filtros()` normaliza los
+segundos, y valida el formato antes de enviar. `_limites_fechas_job()` toma
+`period_start` y `period_end` del trabajo; `_form_filtros_catalogo()` los usa
+como valores por defecto y agrega `data-fecha-min` / `data-fecha-max` para que
+el navegador impida salir del período. `_acotar_fechas_catalogo()` repite la
+validación en el servidor y ajusta los filtros al período del trabajo.
+`_completar_fecha_filtro()` normaliza los valores a `AAAA-MM-DD HH:MM:SS`
+(inicio o fin del día si solo hay fecha). `_filtros()` normaliza los
 pares a rangos `min..max` u operadores `>=`/`<=`, y `_params_catalogo()` los
 propaga a mapas y descargas. `_texto_filtros_catalogo()` reemplaza `T` por
 espacio en el resumen. `catalog_export._columnas_filtro()` publica en
@@ -2834,6 +2838,19 @@ Se generan dos PNG por perfil: `perfil_<id>.png` (solo perfil) y
 perfil. En el PNG de solo perfil la leyenda se dibuja debajo del panel y se
 incluye en el recorte final, fuera del área donde se plotean los eventos. El CSV contiene fecha y hora, coordenadas, profundidad, magnitud, tipo
 de magnitud y referencia geográfica cuando existe; nunca incluye al analista.
+
+`catalog_export.txt_catalogo()` genera `catalogo.txt` sin encabezado, con una
+línea por evento y ocho campos separados por tabulación: fecha y hora,
+latitud, longitud, profundidad, magnitud, tipo, percibido y referencia. La
+fecha se normaliza a `AAAA-MM-DD HH:MM:SS`, las coordenadas usan 3 decimales y
+la profundidad y magnitud 1 decimal. Los datos ausentes se escriben como `--`;
+el percibido no se estima. Si la fuente no trae referencia, se calcula con
+`_referencia_localidad()` usando `localidades.csv` del workspace o, como
+respaldo, `core_data/localidades.csv`; el formato es
+`31.95 km al NO de Quintero`. `catalog_export.leeme_catalogo()` produce el
+`LEEME.txt` del ZIP con el formato, los filtros y las notas sobre `--` y la
+referencia calculada. La ruta `catalogo.txt` descarga solo ese archivo y el ZIP
+incluye `catalogo.csv`, `catalogo.txt`, `LEEME.txt` y los PNG seleccionados.
 
 Administrador y supervisor no se filtran. Sin código asignado, un analista o
 consulta no accede a eventos, incluido Catálogos.

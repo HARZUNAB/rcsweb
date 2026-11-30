@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 import threading
+from datetime import datetime
 from pathlib import Path
 
 from . import panels, plots, ubicacion
@@ -102,6 +104,181 @@ def _opciones_filtro(
         if tipo:
             tipos.add(tipo)
     return sorted(analistas), sorted(tipos)
+
+
+def _texto_txt(valor) -> str:
+    texto = str(valor or "").strip()
+    return texto if texto else "--"
+
+
+def _primer_valor(fila: dict, claves: tuple[str, ...]) -> str:
+    for clave in claves:
+        valor = str(fila.get(clave, "") or "").strip()
+        if valor and valor not in {"--", "-", "N/A", "NA"}:
+            return valor
+    return ""
+
+
+def _a_float(valor) -> float | None:
+    texto = str(valor or "").strip().replace(",", ".")
+    if not texto:
+        return None
+    try:
+        numero = float(texto)
+    except ValueError:
+        return None
+    return numero if math.isfinite(numero) else None
+
+
+def _numero_txt(valor, decimales: int) -> str:
+    numero = _a_float(valor)
+    if numero is None:
+        return "--"
+    return f"{numero:.{decimales}f}"
+
+
+def _fecha_txt(valor) -> str:
+    texto = " ".join(str(valor or "").replace("T", " ").split())
+    if not texto:
+        return "--"
+    try:
+        fecha = datetime.fromisoformat(texto)
+    except ValueError:
+        return "--"
+    return fecha.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _localidades_catalogo(workspace: Path) -> list[dict]:
+    rutas = (
+        workspace / "localidades.csv",
+        Path(__file__).resolve().parents[2] / "core_data" / "localidades.csv",
+    )
+    for ruta in rutas:
+        if not ruta.is_file():
+            continue
+        try:
+            _columnas, filas = leer_csv(ruta)
+        except OSError:
+            continue
+        localidades = []
+        for fila in filas:
+            try:
+                localidades.append(
+                    {
+                        "nombre": str(fila.get("Nombre", "")).strip(),
+                        "lon": float(fila.get("Lon", "")),
+                        "lat": float(fila.get("Lat", "")),
+                    }
+                )
+            except (TypeError, ValueError):
+                continue
+        if localidades:
+            return localidades
+    return []
+
+
+def _referencia_localidad(lon: float, lat: float, localidades: list[dict]) -> str:
+    if not localidades:
+        return "--"
+    mejor = None
+    mejor_dist = None
+    for localidad in localidades:
+        lat_med = math.radians((lat + localidad["lat"]) / 2.0)
+        dx = (lon - localidad["lon"]) * 111.0 * math.cos(lat_med)
+        dy = (lat - localidad["lat"]) * 111.0
+        distancia = math.hypot(dx, dy)
+        if mejor_dist is None or distancia < mejor_dist:
+            mejor = localidad
+            mejor_dist = distancia
+    if mejor is None or mejor_dist is None:
+        return "--"
+    lat_med = math.radians((lat + mejor["lat"]) / 2.0)
+    dx = (lon - mejor["lon"]) * 111.0 * math.cos(lat_med)
+    dy = (lat - mejor["lat"]) * 111.0
+    direccion = ""
+    if dx != 0.0 or dy != 0.0:
+        angulo = math.degrees(math.atan2(dx, dy)) % 360.0
+        puntos = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
+        direccion = puntos[int((angulo + 22.5) // 45.0) % 8]
+    if direccion:
+        return f"{mejor_dist:.2f} km al {direccion} de {mejor['nombre']}"
+    return f"{mejor_dist:.2f} km de {mejor['nombre']}"
+
+
+def txt_catalogo(filas: list[dict], workspace: Path) -> str:
+    """TXT tabulado sin encabezado, una línea por evento."""
+    localidades = None
+    lineas = []
+    for fila in filas:
+        lat = _a_float(fila.get("Latitud"))
+        lon = _a_float(fila.get("Longitud"))
+        referencia = _primer_valor(fila, ("Referencia", "referencia"))
+        if not referencia:
+            if localidades is None:
+                localidades = _localidades_catalogo(workspace)
+            if lat is not None and lon is not None:
+                referencia = _referencia_localidad(lon, lat, localidades)
+            else:
+                referencia = "--"
+        percibido = _texto_txt(
+            _primer_valor(
+                fila,
+                ("Percep.", "Percibido", "percibido", "percep"),
+            )
+        )
+        lineas.append(
+            "\t".join(
+                (
+                    _fecha_txt(fila.get("Fecha_Hora")),
+                    _numero_txt(fila.get("Latitud"), 3),
+                    _numero_txt(fila.get("Longitud"), 3),
+                    _numero_txt(fila.get("Prof."), 1),
+                    _numero_txt(fila.get("Mag."), 1),
+                    _texto_txt(fila.get("Tipo_mag.")),
+                    percibido,
+                    referencia or "--",
+                )
+            )
+        )
+    return "\n".join(lineas) + ("\n" if lineas else "")
+
+
+def leeme_catalogo(
+    titulo: str,
+    total: int,
+    filtros_texto: str,
+    job_id: str,
+) -> str:
+    """Texto de ayuda incluido en el ZIP del catálogo."""
+    return "\n".join(
+        (
+            f"Catálogo {titulo}",
+            f"Trabajo {job_id}",
+            f"Eventos: {total}",
+            filtros_texto,
+            "",
+            "Contenido del ZIP:",
+            "- catalogo.csv: tabla de eventos filtrada.",
+            "- catalogo.txt: una línea por evento, sin encabezado, "
+            "campos separados por tabulación.",
+            "- planta_*.png, perfil_*.png, perfil_*_planta.png: mapas "
+            "del catálogo, según las opciones seleccionadas.",
+            "",
+            "Formato de catalogo.txt:",
+            "fecha y hora, latitud, longitud, profundidad, magnitud, "
+            "tipo, percibido, referencia.",
+            "Fecha: AAAA-MM-DD HH:MM:SS.",
+            "Latitud y longitud: 3 decimales.",
+            "Profundidad y magnitud: 1 decimal.",
+            "",
+            "Notas:",
+            "- -- significa dato no disponible en la fuente.",
+            "- El percibido no se estima: si la fuente no lo informa, "
+            "se escribe --.",
+            "- Si la referencia no viene en la fuente, se calcula con la "
+            "localidad más cercana.",
+        )
+    ) + "\n"
 
 
 def _campos_salida(columnas: list[str]) -> list[tuple[str, str]]:
@@ -318,6 +495,7 @@ def _preparar_catalogo(
         ),
         "opciones_analista": opciones_analista,
         "opciones_tipo_mag": opciones_tipo_mag,
+        "txt": txt_catalogo(filas, workspace),
         "filas": salida,
         "eventos": eventos,
         "perfiles": perfiles,
@@ -487,8 +665,10 @@ __all__ = [
     "PLANTAS",
     "VERSION_MAPAS",
     "csv_catalogo",
+    "leeme_catalogo",
     "mapa_perfil",
     "mapa_planta",
     "preparar_catalogo",
     "resumen_mapa",
+    "txt_catalogo",
 ]

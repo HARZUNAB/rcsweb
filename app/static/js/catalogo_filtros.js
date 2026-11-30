@@ -26,9 +26,17 @@
       if (normalizado !== campo.value) {
         campo.value = normalizado;
       }
-      campo.setCustomValidity(
-        campo.value && !RE_FECHA_HORA.test(campo.value) ? MENSAJE : ""
-      );
+      const minimo = campo.dataset.fechaMin || "";
+      const maximo = campo.dataset.fechaMax || "";
+      let mensaje = "";
+      if (campo.value && !RE_FECHA_HORA.test(campo.value)) {
+        mensaje = MENSAJE;
+      } else if (campo.value && minimo && campo.value < minimo) {
+        mensaje = "La fecha no puede ser anterior a " + minimo + ".";
+      } else if (campo.value && maximo && campo.value > maximo) {
+        mensaje = "La fecha no puede ser posterior a " + maximo + ".";
+      }
+      campo.setCustomValidity(mensaje);
     }
 
     campo.addEventListener("blur", aplicar);
