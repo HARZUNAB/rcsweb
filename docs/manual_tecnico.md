@@ -2791,10 +2791,12 @@ según el interruptor global.
 La vista `catalogo.html` incluye un formulario GET que envía `q`, `sort`, `dir`
 y filtros `f_<columna>_min` / `f_<columna>_max`. El cuadrante geográfico usa
 `f_Latitud_min`, `f_Latitud_max`, `f_Longitud_min` y `f_Longitud_max`; las
-fechas usan `f_Fecha_Hora_min` y `f_Fecha_Hora_max` con controles
-`datetime-local` y `step="1"`. `_completar_fecha_filtro()` normaliza los
-valores a `AAAA-MM-DD HH:MM:SS` (inicio o fin del día si solo hay fecha) y la
-plantilla cambia el espacio por `T` para el control. `_filtros()` normaliza los
+fechas usan `f_Fecha_Hora_min` y `f_Fecha_Hora_max` con campos de texto,
+`pattern` y `placeholder` `AAAA-MM-DD HH:MM:SS`.
+`catalogo_filtros.js` completa la hora (`00:00:00` o `23:59:59`) y los
+segundos, y valida el formato antes de enviar. `_completar_fecha_filtro()`
+normaliza los valores del servidor a `AAAA-MM-DD HH:MM:SS` (inicio o fin del
+día si solo hay fecha). `_filtros()` normaliza los
 pares a rangos `min..max` u operadores `>=`/`<=`, y `_params_catalogo()` los
 propaga a mapas y descargas. `_texto_filtros_catalogo()` reemplaza `T` por
 espacio en el resumen. `catalog_export._columnas_filtro()` publica en

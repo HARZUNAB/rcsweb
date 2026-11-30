@@ -333,9 +333,10 @@ def test_catalogo_muestra_panel_de_filtros(app, client):
     assert 'name="f_Longitud_max"' in html
     assert 'name="f_Fecha_Hora_min"' in html
     assert 'name="f_Fecha_Hora_max"' in html
-    assert 'type="datetime-local"' in html
-    assert 'step="1"' in html
-    assert "AAAA-MM-DD HH:MM:SS" in html
+    assert 'placeholder="AAAA-MM-DD HH:MM:SS"' in html
+    assert 'pattern="\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"' in html
+    assert "data-fecha-filtro" in html
+    assert "catalogo_filtros.js" in html
     assert 'name="f_Prof._min"' in html
     assert 'name="f_Mag._max"' in html
     assert "Tipo mag." in html
@@ -390,7 +391,13 @@ def test_catalogo_filtra_por_cuadrante_y_fecha(app, client):
     ).get_data(as_text=True)
     assert "1 evento" in html
     assert "Fecha y hora &gt;= 2026-10-02 00:00:00" in html
-    assert 'value="2026-10-02T00:00:00"' in html
+    assert 'value="2026-10-02 00:00:00"' in html
+
+    html = client.get(
+        url, query_string={"f_Fecha_Hora_max": "2026-10-01"}
+    ).get_data(as_text=True)
+    assert "1 evento" in html
+    assert 'value="2026-10-01 23:59:59"' in html
 
     csv = client.get(
         f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo.csv",

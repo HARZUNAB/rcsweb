@@ -51,19 +51,25 @@
           <label class="form-label small" for="filtro-fecha-min">
             Fecha desde
           </label>
-          <input class="form-control form-control-sm" type="datetime-local"
-                 step="1" id="filtro-fecha-min" name="f_Fecha_Hora_min"
-                 value="{{ filtros_form.fecha_min|replace(' ', 'T') }}"
-                 title="AAAA-MM-DD HH:MM:SS">
+          <input class="form-control form-control-sm" type="text"
+                 id="filtro-fecha-min" name="f_Fecha_Hora_min"
+                 value="{{ filtros_form.fecha_min }}"
+                 placeholder="AAAA-MM-DD HH:MM:SS"
+                 pattern="\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"
+                 title="Formato: AAAA-MM-DD HH:MM:SS"
+                 data-fecha-filtro data-fecha-fin="0" autocomplete="off">
         </div>
         <div class="col-6 col-lg-2">
           <label class="form-label small" for="filtro-fecha-max">
             Fecha hasta
           </label>
-          <input class="form-control form-control-sm" type="datetime-local"
-                 step="1" id="filtro-fecha-max" name="f_Fecha_Hora_max"
-                 value="{{ filtros_form.fecha_max|replace(' ', 'T') }}"
-                 title="AAAA-MM-DD HH:MM:SS">
+          <input class="form-control form-control-sm" type="text"
+                 id="filtro-fecha-max" name="f_Fecha_Hora_max"
+                 value="{{ filtros_form.fecha_max }}"
+                 placeholder="AAAA-MM-DD HH:MM:SS"
+                 pattern="\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"
+                 title="Formato: AAAA-MM-DD HH:MM:SS"
+                 data-fecha-filtro data-fecha-fin="1" autocomplete="off">
         </div>
         {% endif %}
         <div class="col-6 col-lg-2">
@@ -511,5 +517,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/catalogo_filtros.js', v=version_mapas) }}"></script>
 <script src="{{ url_for('static', filename='js/catalogo_mapas.js', v=version_mapas) }}"></script>
 {% endblock %}
