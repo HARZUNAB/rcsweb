@@ -440,6 +440,10 @@ def test_catalogo_no_genera_mapas_al_cargar_la_pagina(app, client):
     assert "rcs-panel-resumen" in html
     assert "rcs-toolbar-mapas" in html
     assert "rcs-acciones-mapa" in html
+    assert "Descargas de datos" in html
+    assert "El ZIP con mapas se genera en" in html
+    assert html.count("Descargar ZIP") == 1
+    assert html.count("Ver contenido") == 1
     assert 'id="mapa-zoom-menos"' in html
     assert 'id="mapa-zoom-mas"' in html
     assert 'id="mapa-zoom-restablecer"' in html

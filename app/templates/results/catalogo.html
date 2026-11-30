@@ -257,9 +257,14 @@
 {% else %}
 <div class="card border-0 shadow-sm mb-4">
   <div class="card-body">
-    <h2 class="h6 text-uppercase text-secondary mb-3">Descargas</h2>
+    <h2 class="h6 text-uppercase text-secondary mb-1">
+      Descargas de datos
+    </h2>
+    <p class="small text-secondary mb-3">
+      CSV y TXT del catálogo filtrado.
+    </p>
     <div class="row g-3">
-      <div class="col-12 col-md-6 col-xl-3">
+      <div class="col-12 col-md-6 col-xl-4">
         <div class="d-flex gap-2">
           <a class="btn btn-outline-primary flex-fill" href="{{ url_csv }}">
             Descargar CSV
@@ -273,7 +278,7 @@
           Solo la tabla de eventos filtrada. No incluye arribos.
         </p>
       </div>
-      <div class="col-12 col-md-6 col-xl-3">
+      <div class="col-12 col-md-6 col-xl-4">
         <div class="d-flex gap-2">
           <a class="btn btn-outline-primary flex-fill" href="{{ url_txt }}">
             Descargar TXT
@@ -288,23 +293,8 @@
           Usa <code>--</code> cuando el dato no está en la fuente.
         </p>
       </div>
-      <div class="col-12 col-md-6 col-xl-3">
-        <div class="d-flex gap-2">
-          <a class="btn btn-outline-primary flex-fill" href="#catalogo-zip">
-            Descargar ZIP
-          </a>
-          <a class="btn btn-outline-secondary" href="{{ url_ver_zip }}"
-             target="_blank" rel="noopener">
-            Ver contenido
-          </a>
-        </div>
-        <p class="small text-secondary mt-2 mb-0">
-          CSV + TXT tabulado + LEEME + mapas de planta y perfiles.
-          No incluye arribos.
-        </p>
-      </div>
       {% if puede_catalogo_completo and catalogo_completo_activo %}
-      <div class="col-12 col-md-6 col-xl-3">
+      <div class="col-12 col-md-6 col-xl-4">
         <a class="btn btn-outline-primary w-100 js-catalogo-completo"
            href="{{ url_completo }}"
            download
@@ -329,8 +319,9 @@
       {% endif %}
     </div>
     <p class="small text-secondary mb-0 mt-3">
-      Se aplican los filtros del panel superior. Para descargar todo el
-      catálogo, use <strong>Limpiar filtros</strong>.
+      Se aplican los filtros del panel superior. El ZIP con mapas se genera en
+      <a href="#catalogo-zip">Generar todos los mapas</a>. Para descargar todo
+      el catálogo, use <strong>Limpiar filtros</strong>.
     </p>
   </div>
 </div>
