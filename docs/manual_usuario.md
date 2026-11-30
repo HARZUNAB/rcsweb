@@ -1306,6 +1306,33 @@ y formas de onda. La solicitud se asigna al analista del evento; si no tiene
 usuario activo, no se puede crear hasta asignarlo. El PDF incluye esos mismos
 antecedentes.
 
+### Revisión desde el índice de Paneles y otras tablas
+
+El botón **Solicitar revisión** también está disponible en:
+
+- el listado de eventos del índice de Paneles;
+- el panel **Evento seleccionado**;
+- las tablas **No publicados**, **No actualizados** y **Repetidos**;
+- la lista **Sin cruce** del detalle del trabajo;
+- el detalle de cualquier evento, aunque no tenga indicios locales.
+
+La app elige el formulario según el origen:
+
+- **Eventquery** abre una revisión de publicación;
+- una fuente local abre una revisión de solución local;
+- **No actualizados** y **Repetidos publicados** intentan abrir la revisión de
+  publicación de la fila Eventquery;
+- si esa fila no se puede resolver, **No actualizados** usa la revisión local.
+
+Para **No actualizados** y **Repetidos publicados**, el formulario muestra el
+candidato local de la atribución aunque el par esté fuera de los umbrales
+automáticos. Así se puede revisar manualmente un evento publicado que no entró
+en la lista de No actualizados por sus diferencias.
+
+Si el evento ya está en una solicitud activa, el detalle muestra su estado y
+el enlace **Ver solicitud**. Si la revisión está cerrada, permite solicitar una
+nueva.
+
 ### Bandeja de revisión
 
 En los formularios de revisión puede elegir **Agregar a la bandeja** en vez de
@@ -1321,6 +1348,19 @@ enviar de inmediato. La bandeja:
   correo, las copias y el adjunto se eligen en ese paso final;
 - permite quitar eventos o vaciarla;
 - dura 12 horas y luego se descarta sola.
+
+La separación por responsable se decide al agregar cada evento:
+
+- un evento local usa el analista del evento;
+- un evento de **Eventquery** usa el analista del candidato local más cercano,
+  si ese analista tiene usuario activo;
+- si no hay candidato o el analista no está activo, la revisión de publicación
+  se asigna a un supervisor elegido en el formulario.
+
+Por eso dos eventos de analistas distintos generan dos borradores separados.
+Si un evento local y uno de Eventquery quedan con el mismo responsable, van
+juntos en un borrador mixto. La bandeja no vuelve a atribuir los eventos al
+enviar: usa el responsable guardado al agregarlos.
 
 El enlace **Bandeja (N)** está en el encabezado de cada grupo de Paneles y
 **Ver bandeja** en el listado de Revisión. El botón de regreso de la bandeja

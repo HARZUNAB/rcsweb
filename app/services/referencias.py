@@ -193,6 +193,14 @@ def soluciones_locales(
                             "evento_local": evento_local,
                             "fila_local": fila_local,
                             "event_time": event_time,
+                            "fecha_local": fecha_local,
+                            "lat_local": lat_local,
+                            "lon_local": lon_local,
+                            "prof_local": _numero(fila.get("prof_local")),
+                            "mag_local": _numero(fila.get("mag_local")),
+                            "tipo_mag_local": _texto(
+                                fila.get("tipo_mag_local")
+                            ),
                             "analista": analista
                             or (
                                 _texto(evento.get("analyst"))

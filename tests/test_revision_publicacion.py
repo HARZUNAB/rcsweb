@@ -294,6 +294,7 @@ def test_revision_local_muestra_formulario_y_encola(
         lambda report_id: None,
     )
 
+    volver = f"/jobs/{job.id}/resultados/no_publicados/seiscomp/0"
     respuesta = client.post(
         f"/jobs/{job.id}/paneles/revision-local",
         data={
@@ -301,9 +302,12 @@ def test_revision_local_muestra_formulario_y_encola(
             "evento": "seiscomp:000280",
             "formato": "pdf",
             "nota": "Revisar",
+            "volver": volver,
+            "volver_etiqueta": "Volver al evento",
         },
     )
     assert respuesta.status_code == 302
+    assert respuesta.headers["Location"].endswith(volver)
     estado = next(iter(estados.values()))
     assert estado["kind"] == "solucion"
     assert estado["assigned_to_id"] == analista.id

@@ -8,7 +8,15 @@ from datetime import UTC, datetime, timedelta
 
 from app.domain.catalogs import canonical
 from app.extensions import db
-from app.models import Job, JobSource, nuevo_uuid
+from app.models import (
+    Job,
+    JobSource,
+    ReviewRequest,
+    ReviewRequestEvent,
+    User,
+    nuevo_uuid,
+    utcnow,
+)
 from app.services.workspace import crear_workspace, ruta_workspace
 
 
@@ -85,9 +93,10 @@ def test_detalle_no_publicado_envia_a_ver_revision(client, login):
         f"/jobs/{job.id}/resultados/no_publicados/seisan/0"
     ).get_data(as_text=True)
 
-    assert "Este evento no forma parte del listado de selección de revisiones" in html
-    assert f"/jobs/{job.id}/indicios" in html
-    assert "Ver revisión" in html
+    assert "Solicitar revisión" in html
+    assert (
+        f"/jobs/{job.id}/resultados/no_publicados/seisan/0/revisar" in html
+    )
 
 
 def test_tabla_filtra_y_muestra_total(client, login):
@@ -842,3 +851,293 @@ def test_repetidos_vacio_explica_el_alcance(client, login):
     assert "Sin repetidos en el período." in html
     assert "Duplicados internos por catálogo, no entre fuentes." in html
     assert "No hay eventos con estos filtros." not in html
+
+
+def _evento_eventquery(raw_index=0):
+    return {
+        "source_id": "eventquery",
+        "event_id": f"eventquery:{raw_index:06d}",
+        "source_event_id": str(raw_index),
+        "event_time": "2026-10-01 00:00:00",
+        "latitude": -30.0,
+        "longitude": -71.0,
+        "depth_km": 10.0,
+        "magnitude": 2.5,
+        "magnitude_type": "ML",
+        "analyst": "",
+        "raw_index": raw_index,
+        "raw": {"Referencia": "Prueba"},
+    }
+
+
+def _destino(respuesta):
+    from urllib.parse import parse_qs, urlparse
+
+    partes = urlparse(respuesta.headers["Location"])
+    return partes.path, parse_qs(partes.query)
+
+
+def test_revisar_no_publicado_redirige_a_revision_local(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"),
+        [
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000000",
+                "source_event_id": "0",
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 10.0,
+                "magnitude": 2.5,
+                "magnitude_type": "ML",
+                "analyst": "ana",
+                "raw_index": 0,
+                "raw": {},
+            }
+        ],
+    )
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/no_publicados/seisan/0/revisar"
+    )
+
+    assert respuesta.status_code == 302
+    ruta, query = _destino(respuesta)
+    assert ruta == f"/jobs/{job.id}/paneles/revision-local"
+    assert query["fuente"] == ["seisan"]
+    assert query["evento"] == ["seisan:000000"]
+    assert query["volver_etiqueta"] == ["Volver a la tabla"]
+
+
+def test_revisar_eventquery_desde_catalogo_redirige_a_publicacion(
+    client, login
+):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    (workspace / "datos").mkdir(parents=True, exist_ok=True)
+    (workspace / "datos" / "eventquery.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Referencia\n"
+        "0,2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,Prueba\n",
+        encoding="utf-8",
+    )
+    indice = json.loads((workspace / "resultados" / "indice.json").read_text())
+    indice["catalogos"]["eventquery"] = {
+        "archivo": "datos/eventquery.csv",
+        "filas": 1,
+    }
+    (workspace / "resultados" / "indice.json").write_text(json.dumps(indice))
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [_evento_eventquery()],
+    )
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/eventquery/0/revisar"
+    )
+
+    assert respuesta.status_code == 302
+    ruta, query = _destino(respuesta)
+    assert ruta == f"/jobs/{job.id}/paneles/publicacion/0"
+    assert query["volver_etiqueta"] == ["Volver a la tabla"]
+
+
+def test_revisar_no_actualizado_redirige_a_publicacion(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    (workspace / "resultados" / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,"
+        "tipo_mag_local,fecha_eventquery,lat_eventquery,lon_eventquery,"
+        "prof_eventquery,mag_eventquery,tipo_mag_eventquery,analista,"
+        "dt_seg,dlat,dlon,dist_km,publicacion_probable,revision,"
+        "revision_motivo,revision_orden,discrepancias\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,"
+        "2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,ana,"
+        "0.0,0.0,0.0,0.0,Esta fuente,Alta,,1,\n",
+        encoding="utf-8",
+    )
+    indice = json.loads((workspace / "resultados" / "indice.json").read_text())
+    indice["no_actualizados"]["seisan"] = {
+        "archivo": "no_actualizados_seisan.csv",
+        "filas": 1,
+    }
+    (workspace / "resultados" / "indice.json").write_text(json.dumps(indice))
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [_evento_eventquery()],
+    )
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/no_actualizados/seisan/0/revisar"
+    )
+
+    assert respuesta.status_code == 302
+    ruta, _query = _destino(respuesta)
+    assert ruta == f"/jobs/{job.id}/paneles/publicacion/0"
+
+
+def test_revisar_repetido_publicado_redirige_a_publicacion(client, login):
+    job = _job_repetidos(login)
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [_evento_eventquery()],
+    )
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/repetidos/publica_amplio/0/revisar"
+    )
+
+    assert respuesta.status_code == 302
+    ruta, _query = _destino(respuesta)
+    assert ruta == f"/jobs/{job.id}/paneles/publicacion/0"
+
+
+def test_revisar_sin_evento_resoluble_vuelve_a_la_tabla(client, login):
+    job = _job_con_tabla(login)
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/no_publicados/seisan/0/revisar",
+        follow_redirects=True,
+    )
+
+    assert respuesta.status_code == 200
+    assert "No se pudo determinar el evento que se revisará" in (
+        respuesta.get_data(as_text=True)
+    )
+
+
+def test_detalle_eventquery_sin_indicios_ofrece_revision(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    (workspace / "datos").mkdir(parents=True, exist_ok=True)
+    (workspace / "datos" / "eventquery.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Referencia\n"
+        "0,2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,Prueba\n",
+        encoding="utf-8",
+    )
+    indice = json.loads((workspace / "resultados" / "indice.json").read_text())
+    indice["catalogos"]["eventquery"] = {
+        "archivo": "datos/eventquery.csv",
+        "filas": 1,
+    }
+    (workspace / "resultados" / "indice.json").write_text(json.dumps(indice))
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [_evento_eventquery()],
+    )
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/eventquery/0"
+    ).get_data(as_text=True)
+
+    assert "Solicitar revisión" in html
+    assert (
+        f"/jobs/{job.id}/resultados/catalogos/eventquery/0/revisar" in html
+    )
+
+
+def test_revisar_no_actualizado_sin_publicado_usa_revision_local(
+    client, login
+):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    (workspace / "resultados" / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,"
+        "tipo_mag_local,fecha_eventquery,lat_eventquery,lon_eventquery,"
+        "prof_eventquery,mag_eventquery,tipo_mag_eventquery,analista,"
+        "dt_seg,dlat,dlon,dist_km,publicacion_probable,revision,"
+        "revision_motivo,revision_orden,discrepancias\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,"
+        "2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,ana,"
+        "0.0,0.0,0.0,0.0,Esta fuente,Alta,,1,\n",
+        encoding="utf-8",
+    )
+    indice = json.loads((workspace / "resultados" / "indice.json").read_text())
+    indice["no_actualizados"]["seisan"] = {
+        "archivo": "no_actualizados_seisan.csv",
+        "filas": 1,
+    }
+    (workspace / "resultados" / "indice.json").write_text(json.dumps(indice))
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"),
+        [
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000000",
+                "source_event_id": "0",
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 10.0,
+                "magnitude": 2.5,
+                "magnitude_type": "ML",
+                "analyst": "ana",
+                "raw_index": 0,
+                "raw": {},
+            }
+        ],
+    )
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/no_actualizados/seisan/0/revisar"
+    )
+
+    assert respuesta.status_code == 302
+    ruta, query = _destino(respuesta)
+    assert ruta == f"/jobs/{job.id}/paneles/revision-local"
+    assert query["fuente"] == ["seisan"]
+    assert query["evento"] == ["seisan:000000"]
+
+
+def test_detalle_eventquery_muestra_revision_existente(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    (workspace / "datos").mkdir(parents=True, exist_ok=True)
+    (workspace / "datos" / "eventquery.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Referencia\n"
+        "0,2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,Prueba\n",
+        encoding="utf-8",
+    )
+    indice = json.loads((workspace / "resultados" / "indice.json").read_text())
+    indice["catalogos"]["eventquery"] = {
+        "archivo": "datos/eventquery.csv",
+        "filas": 1,
+    }
+    (workspace / "resultados" / "indice.json").write_text(json.dumps(indice))
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [_evento_eventquery()],
+    )
+    admin = User.query.filter_by(username="tester").one()
+    solicitud = ReviewRequest(
+        job_id=job.id,
+        source_id="eventquery",
+        created_by_id=admin.id,
+        assigned_to_id=admin.id,
+        status="notificada",
+        notified_at=utcnow(),
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    db.session.add(
+        ReviewRequestEvent(
+            request_id=solicitud.id,
+            source_id="eventquery",
+            event_id="eventquery:000000",
+            source_event_id="0",
+            fila_catalogo=0,
+            event_time="2026-10-01 00:00:00",
+        )
+    )
+    db.session.commit()
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/eventquery/0"
+    ).get_data(as_text=True)
+
+    assert "Este evento está en una solicitud de revisión" in html
+    assert "Ver solicitud" in html
+    assert "Solicitar revisión" not in html

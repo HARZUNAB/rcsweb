@@ -36,6 +36,7 @@ from ..services import (
     indicios,
     panels,
     plots,
+    referencias,
     review,
     review_drafts,
     review_reports,
@@ -202,6 +203,7 @@ def _eventos_vista(
     volver_etiqueta: str = "Volver al listado",
 ) -> list[dict]:
     por_fecha, por_referencia, canonicos = antecedentes or ({}, {}, {})
+    puede_solicitar = tiene_permiso(current_user, "revisiones.crear")
     vista = []
     for evento in eventos:
         origen = evento.get("origen") or {}
@@ -228,6 +230,7 @@ def _eventos_vista(
                     evento.get("lon"),
                 )
         url = None
+        revision_url = None
         if tabla and fila is not None:
             separador = "&" if "?" in volver else "?"
             volver_evento = (
@@ -242,6 +245,16 @@ def _eventos_vista(
                 volver=volver_evento,
                 volver_etiqueta=volver_etiqueta,
             )
+            if puede_solicitar:
+                revision_url = url_for(
+                    "results.revisar_evento",
+                    job_id=job.id,
+                    tabla=tabla,
+                    opcion=origen.get("opcion"),
+                    fila=fila,
+                    volver=volver_evento,
+                    volver_etiqueta=volver_etiqueta,
+                )
         vista.append(
             {
                 "id": evento["id"],
@@ -264,6 +277,7 @@ def _eventos_vista(
                 "sospechoso": evento["sospechoso"],
                 "territorio": evento["territorio"],
                 "url": url,
+                "revision_url": revision_url,
                 "fila_catalogo": fila,
                 "evento_id": (canonico or {}).get("event_id", ""),
                 "analista_canonico": (canonico or {}).get("analyst", ""),
@@ -434,6 +448,9 @@ def _leyenda_grupo(puntos: list[dict]) -> list[dict]:
 
 
 def _volver_panel(job: Job, valores) -> str:
+    volver = str(valores.get("volver") or "").strip()
+    if volver.startswith("/") and not volver.startswith("//"):
+        return volver
     dataset = str(valores.get("dataset") or "").strip()
     grupo = str(valores.get("grupo") or "").strip()
     ident = str(valores.get("ident") or "").strip()
@@ -446,6 +463,11 @@ def _volver_panel(job: Job, valores) -> str:
             ident=ident,
         )
     return url_for("panels.index", job_id=job.id)
+
+
+def _volver_etiqueta(valores, defecto: str = "Volver al listado") -> str:
+    etiqueta = str(valores.get("volver_etiqueta") or "").strip()
+    return (etiqueta or defecto)[:80]
 
 
 def _usuario_por_codigo(codigo: str, analistas: list[User]) -> User | None:
@@ -465,6 +487,108 @@ def _supervisores_activos() -> list[User]:
         for usuario in usuarios
         if usuario.active and tiene_rol(usuario, "supervisor")
     ]
+
+
+def _candidato_atribucion(
+    workspace, fila: int, ref: dict
+) -> tuple[dict | None, dict | None]:
+    """Candidato local desde la atribución, aunque no esté en ``sin_cruce``."""
+    candidatos = referencias.soluciones_locales(
+        workspace,
+        fila,
+        (ref.get("raw") or {}).get("Analista probable", ""),
+    )
+    if not candidatos:
+        return None, None
+    item = candidatos[0]
+    fuente = str(item.get("fuente") or "")
+    evento = None
+    if fuente:
+        evento = next(
+            (
+                candidato
+                for candidato in canonical.leer_canonico(workspace, fuente)
+                if candidato.get("event_id")
+                == item.get("evento_local")
+            ),
+            None,
+        )
+    raw = (evento or {}).get("raw") or {}
+    candidato = {
+        "fuente": fuente,
+        "etiqueta": (
+            item.get("fuente_etiqueta")
+            or fuentes_manifest.etiqueta(fuente)
+        ),
+        "evento_local": item.get("evento_local") or "",
+        "fila_local": item.get("fila_local"),
+        "fecha_local": (
+            (evento or {}).get("event_time")
+            or item.get("event_time")
+            or item.get("fecha_local")
+            or ""
+        ),
+        "lat": (
+            (evento or {}).get("latitude")
+            if evento
+            else item.get("lat_local")
+        ),
+        "lon": (
+            (evento or {}).get("longitude")
+            if evento
+            else item.get("lon_local")
+        ),
+        "profundidad": (
+            (evento or {}).get("depth_km")
+            if evento
+            else item.get("prof_local")
+        ),
+        "magnitud": (
+            (evento or {}).get("magnitude")
+            if evento
+            else item.get("mag_local")
+        ),
+        "tipo_mag": (
+            (evento or {}).get("magnitude_type")
+            or item.get("tipo_mag_local")
+            or ""
+        ),
+        "analista": (
+            item.get("analista")
+            or (evento or {}).get("analyst")
+            or ""
+        ),
+        "region": raw.get("Referencia", ""),
+        "dt_seg": item.get("dt_seg"),
+        "dist_km": item.get("dist_km"),
+        "clasificacion": "cercano",
+        "motivo_clasificacion": (
+            "Candidato local según la atribución de Eventquery."
+        ),
+        "nota_magnitud": "",
+    }
+    diferencias = {}
+    for clave, propio, otro in (
+        ("profundidad", ref.get("depth_km"), candidato["profundidad"]),
+        ("magnitud", ref.get("magnitude"), candidato["magnitud"]),
+    ):
+        if propio is None or otro is None:
+            continue
+        try:
+            diferencias[clave] = round(float(otro) - float(propio), 3)
+        except (TypeError, ValueError):
+            continue
+    grupo = {
+        "candidato": candidato,
+        "diferencias": diferencias,
+        "criterio": {
+            "texto": (
+                "Candidato local según la atribución de Eventquery. "
+                "Revise si la publicación requiere actualización."
+            )
+        },
+    }
+    return candidato, grupo
 
 
 def _contexto_publicacion(job: Job, fila: int):
@@ -487,6 +611,11 @@ def _contexto_publicacion(job: Job, fila: int):
         None,
     )
     candidato = (grupo or {}).get("candidato")
+    cruce = "sin_cruce" if grupo is not None else "sin_evaluar"
+    if candidato is None:
+        candidato, grupo = _candidato_atribucion(workspace, fila, ref)
+        if candidato is not None:
+            cruce = "con_cruce"
     analistas = review.usuarios_analistas()
     sugerido = _usuario_por_codigo(
         (candidato or {}).get("analista", ""), analistas
@@ -496,6 +625,7 @@ def _contexto_publicacion(job: Job, fila: int):
         "ref": ref,
         "grupo": grupo,
         "candidato": candidato,
+        "cruce": cruce,
         "sugerido": sugerido,
         "supervisores": _supervisores_activos(),
         "supervisores_copia": review.supervisores_con_correo(),
@@ -520,6 +650,7 @@ def revision_publicacion(job_id: str, fila: int):
     candidato = contexto["candidato"]
     grupo = contexto["grupo"]
     volver = _volver_panel(job, request.values)
+    volver_etiqueta = _volver_etiqueta(request.values)
 
     def _render(estado_http: int = 200):
         return (
@@ -535,6 +666,7 @@ def revision_publicacion(job_id: str, fila: int):
                 supervisores=contexto["supervisores"],
                 supervisores_copia=contexto["supervisores_copia"],
                 volver=volver,
+                volver_etiqueta=volver_etiqueta,
                 dataset=request.values.get("dataset", ""),
                 grupo_panel=request.values.get("grupo", ""),
                 ident=request.values.get("ident", ""),
@@ -594,7 +726,7 @@ def revision_publicacion(job_id: str, fila: int):
         "magnitud": ref.get("magnitude"),
         "magnitud_tipo": ref.get("magnitude_type", ""),
         "analista": (candidato or {}).get("analista", ""),
-        "cruce_eventquery": "sin_cruce" if candidato else "sin_evaluar",
+        "cruce_eventquery": contexto.get("cruce", "sin_evaluar"),
         "sospechoso": "Desconocido",
         "prioridad": "Publicación",
         "motivo": "publicacion",
@@ -721,6 +853,7 @@ def revision_local(job_id: str):
     codigo = (indice or {}).get("analista") or ref.get("analyst") or ""
     sugerido = _usuario_por_codigo(codigo, analistas)
     volver = _volver_panel(job, request.values)
+    volver_etiqueta = _volver_etiqueta(request.values)
 
     def _render(estado_http: int = 200):
         return (
@@ -737,6 +870,7 @@ def revision_local(job_id: str):
                 sugerido=sugerido,
                 supervisores_copia=review.supervisores_con_correo(),
                 volver=volver,
+                volver_etiqueta=volver_etiqueta,
                 dataset=request.values.get("dataset", ""),
                 grupo_panel=request.values.get("grupo", ""),
                 ident=request.values.get("ident", ""),

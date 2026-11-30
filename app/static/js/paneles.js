@@ -343,11 +343,21 @@
         ? '<span class="badge text-bg-danger">Sí</span>'
         : "No") +
       "</dd></dl>";
-    if (evento.url) {
-      html +=
-        '<a class="btn btn-sm btn-primary mt-2" href="' +
-        esc(evento.url) +
-        '">Ver detalle</a>';
+    if (evento.url || evento.revision_url) {
+      html += '<div class="d-flex flex-wrap gap-2 mt-2">';
+      if (evento.url) {
+        html +=
+          '<a class="btn btn-sm btn-primary" href="' +
+          esc(evento.url) +
+          '">Ver detalle</a>';
+      }
+      if (evento.revision_url) {
+        html +=
+          '<a class="btn btn-sm btn-outline-primary" href="' +
+          esc(evento.revision_url) +
+          '">Solicitar revisión</a>';
+      }
+      html += "</div>";
     }
     return html;
   }
@@ -424,11 +434,22 @@
           evento.prof === null || evento.prof === undefined
             ? "—"
             : Number(evento.prof).toFixed(1);
-        const accion = evento.url
-          ? '<a class="btn btn-sm btn-outline-primary" href="' +
-            esc(evento.url) +
-            '">Ver</a>'
-          : "";
+        const acciones = [];
+        if (evento.url) {
+          acciones.push(
+            '<a class="btn btn-sm btn-outline-primary" href="' +
+              esc(evento.url) +
+              '">Ver</a>'
+          );
+        }
+        if (evento.revision_url) {
+          acciones.push(
+            '<a class="btn btn-sm btn-outline-secondary ms-1" href="' +
+              esc(evento.revision_url) +
+              '">Solicitar revisión</a>'
+          );
+        }
+        const accion = acciones.join("");
         return (
           '<tr class="fila-evento" data-id="' +
           esc(evento.id) +

@@ -147,14 +147,9 @@
               <a class="btn btn-sm btn-outline-primary"
                  href="{{ evento.url }}">Ver</a>
               {% endif %}
-              {% if puede_solicitar and evento.es_referencia and evento.fila_catalogo is not none %}
+              {% if evento.revision_url %}
               <a class="btn btn-sm btn-outline-secondary"
-                 href="{{ url_for('panels.revision_publicacion', job_id=job.id, fila=evento.fila_catalogo, dataset=dataset, grupo=grupo_panel, ident=ident) }}">
-                Solicitar revisión
-              </a>
-              {% elif puede_solicitar and not evento.es_referencia and evento.evento_id %}
-              <a class="btn btn-sm btn-outline-secondary"
-                 href="{{ url_for('panels.revision_local', job_id=job.id, fuente=evento.fuente, evento=evento.evento_id, dataset=dataset, grupo=grupo_panel, ident=ident) }}">
+                 href="{{ evento.revision_url }}">
                 Solicitar revisión
               </a>
               {% endif %}

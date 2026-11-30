@@ -59,6 +59,59 @@
   </div>
 </div>
 
+{% if revision_solicitud or puede_crear_revision %}
+<div class="card border-0 shadow-sm mb-3" id="revision-evento">
+  <div class="card-body d-flex flex-wrap justify-content-between
+              align-items-center gap-3">
+    <div>
+      {% if revision_solicitud %}
+      <div class="fw-semibold">Este evento está en una solicitud de revisión</div>
+      <div class="small text-secondary mt-1">
+        {% if revision_solicitud.estado == 'notificada' %}
+        <span class="badge text-bg-warning text-dark">Notificada</span>
+        {% elif revision_solicitud.estado == 'en_proceso' %}
+        <span class="badge text-bg-primary">En proceso</span>
+        {% else %}
+        <span class="badge text-bg-success">Cerrada</span>
+        {% endif %}
+        {% if revision_solicitud.asignada %}
+        · {{ revision_solicitud.asignada }}
+        {% endif %}
+        {% if revision_solicitud.notificada %}
+        · {{ revision_solicitud.notificada.strftime('%Y-%m-%d %H:%M') }}
+        {% endif %}
+      </div>
+      {% if revision_solicitud.estado == 'cerrada' %}
+      <div class="small text-secondary mt-1">
+        La revisión está cerrada. Puede solicitar una nueva revisión.
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="fw-semibold">Revisión de este evento</div>
+      <div class="small text-secondary mt-1">
+        Puede solicitar una revisión y agregarla a la bandeja para agruparla
+        con otros eventos del mismo responsable.
+      </div>
+      {% endif %}
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if revision_solicitud and revision_visible %}
+      <a class="btn btn-sm btn-outline-primary"
+         href="{{ url_for('revisiones.detalle', request_id=revision_solicitud.id) }}">
+        Ver solicitud
+      </a>
+      {% endif %}
+      {% if puede_crear_revision and (not revision_solicitud or revision_solicitud.estado == 'cerrada') %}
+      <a class="btn btn-sm btn-primary"
+         href="{{ url_for('results.revisar_evento', job_id=job.id, tabla=tabla, opcion=opcion, fila=indice_fila, volver=request.full_path, volver_etiqueta='Volver al evento') }}">
+        {% if revision_solicitud %}Solicitar nueva revisión{% else %}Solicitar revisión{% endif %}
+      </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {% if tabla == 'no_actualizados' %}
 <div class="card border-0 shadow-sm mb-3">
   <div class="card-body">
@@ -454,49 +507,6 @@
     </details>
     {% endif %}
 
-    {% if revision_solicitud %}
-    <div class="alert alert-info small mb-0" role="status">
-      Este evento está en una solicitud de revisión:
-      {% if revision_solicitud.estado == 'notificada' %}
-      <span class="badge text-bg-warning text-dark">Notificada</span>
-      {% elif revision_solicitud.estado == 'en_proceso' %}
-      <span class="badge text-bg-primary">En proceso</span>
-      {% else %}
-      <span class="badge text-bg-success">Cerrada</span>
-      {% endif %}
-      {% if revision_solicitud.asignada %}
-      · {{ revision_solicitud.asignada }}
-      {% endif %}
-      {% if revision_solicitud.notificada %}
-      · {{ revision_solicitud.notificada.strftime('%Y-%m-%d %H:%M') }}
-      {% endif %}
-      {% if revision_visible %}
-      <a class="ms-1"
-         href="{{ url_for('revisiones.detalle', request_id=revision_solicitud.id) }}">
-        Ver solicitud
-      </a>
-      {% endif %}
-      {% if revision_solicitud.estado == 'cerrada' %}
-      <div class="mt-1">
-        La revisión está cerrada. Puede volver a incluirse en una nueva
-        solicitud desde el listado.
-      </div>
-      {% endif %}
-    </div>
-    {% elif puede_crear_revision %}
-    <div class="alert alert-light border small mb-0" role="status">
-      {% if desde_indicios %}
-      La solicitud de revisión se crea desde
-      <a href="{{ volver }}">Ver revisión</a>. Vuelva al listado para
-      seleccionar varios eventos del mismo analista y generar el informe.
-      {% else %}
-      Este evento no forma parte del listado de selección de revisiones.
-      Las solicitudes se crean desde
-      <a href="{{ url_revision }}">Ver revisión</a>, seleccionando eventos
-      con indicios del mismo analista.
-      {% endif %}
-    </div>
-    {% endif %}
   </div>
 </div>
 {% endif %}

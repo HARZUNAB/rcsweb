@@ -19,6 +19,7 @@ from flask import (
     abort,
     after_this_request,
     current_app,
+    flash,
     jsonify,
     redirect,
     render_template,
@@ -1917,8 +1918,8 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
             **{parametro: opcion},
         )
 
-    def url_detalle(fila: int) -> str:
-        actual = url_for(
+    def url_actual() -> str:
+        return url_for(
             endpoint,
             job_id=job.id,
             **{parametro: opcion},
@@ -1928,13 +1929,26 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
             page=tabla_datos["page"],
             **_filtros_query(),
         )
+
+    def url_detalle(fila: int) -> str:
         return url_for(
             "results.detalle",
             job_id=job.id,
             tabla=tabla,
             opcion=opcion,
             fila=fila,
-            volver=actual,
+            volver=url_actual(),
+        )
+
+    def url_revisar(fila: int) -> str:
+        return url_for(
+            "results.revisar_evento",
+            job_id=job.id,
+            tabla=tabla,
+            opcion=opcion,
+            fila=fila,
+            volver=url_actual(),
+            volver_etiqueta="Volver a la tabla",
         )
 
     def url_miniatura(fila: int) -> str:
@@ -2003,6 +2017,7 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
         url_exportar_todo=url_exportar_todo,
         url_exportar_seleccionados=url_exportar_seleccionados,
         url_detalle=url_detalle,
+        url_revisar=url_revisar,
         url_miniatura=url_miniatura,
         url_catalogo=url_catalogo,
         restringido=restringido,
@@ -3289,6 +3304,24 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         revision_solicitud = review.solicitud_de_evento(
             job.id, source_id, evento_canonico.get("event_id")
         )
+    if (
+        revision_solicitud is None
+        and tabla == "catalogos"
+        and opcion == fuentes_manifest.referencia().id
+    ):
+        referencia = fuentes_manifest.referencia()
+        evento_publicado = resolver_evento(
+            ruta_workspace(job.id),
+            referencia.id,
+            "catalogos",
+            contexto["fila"],
+        )
+        if evento_publicado is not None:
+            revision_solicitud = review.solicitud_de_evento(
+                job.id,
+                referencia.id,
+                evento_publicado.get("event_id"),
+            )
     historico_activo = request.args.get("historico") == "1"
     historico = historico_datos(perfil_datos) if historico_activo else None
     leyenda = leyenda_detalle(
@@ -3410,6 +3443,189 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         urls_web_publicado=urls_web_publicado,
         puede_crear_revision=tiene_permiso(current_user, "revisiones.crear"),
         **contexto,
+    )
+
+
+def _destino_revision(valor: str, defecto: str) -> str:
+    valor = str(valor or "").strip()
+    if valor.startswith("/") and not valor.startswith("//"):
+        return valor
+    return defecto
+
+
+def _evento_publicado(workspace, fecha, lat, lon) -> dict | None:
+    referencia = fuentes_manifest.referencia()
+    return resolver_evento(
+        workspace,
+        referencia.id,
+        "catalogos",
+        {
+            "Fecha_Hora": fecha,
+            "Latitud": lat,
+            "Longitud": lon,
+        },
+    )
+
+
+def _objetivo_revision(
+    job: Job, tabla: str, opcion: str, fila: int, row: dict
+):
+    """Determina qué formulario de revisión corresponde a una fila."""
+    workspace = ruta_workspace(job.id)
+    referencia = fuentes_manifest.referencia()
+
+    if tabla == "catalogos" and opcion == referencia.id:
+        evento = resolver_evento(workspace, referencia.id, "catalogos", row)
+        if evento is None:
+            return None
+        indice = evento.get("raw_index")
+        return (
+            "publicacion",
+            {
+                "fila": fila if indice is None else indice,
+                "evento": evento["event_id"],
+            },
+        )
+
+    if tabla == "no_actualizados":
+        evento = _evento_publicado(
+            workspace,
+            row.get("fecha_eventquery"),
+            row.get("lat_eventquery"),
+            row.get("lon_eventquery"),
+        )
+        if evento is not None and evento.get("raw_index") is not None:
+            return (
+                "publicacion",
+                {
+                    "fila": evento["raw_index"],
+                    "evento": evento["event_id"],
+                },
+            )
+
+    if tabla == "repetidos":
+        fuente = fuente_de_fila(tabla, opcion)
+        if fuente == referencia.id:
+            evento = _evento_publicado(
+                workspace,
+                row.get("fecha_hora"),
+                row.get("latitud"),
+                row.get("longitud"),
+            )
+            if evento is None or evento.get("raw_index") is None:
+                return None
+            return (
+                "publicacion",
+                {
+                    "fila": evento["raw_index"],
+                    "evento": evento["event_id"],
+                },
+            )
+
+    fuente = fuente_de_fila(tabla, opcion)
+    if fuente is None:
+        return None
+    evento = resolver_evento(workspace, fuente, tabla, row)
+    if evento is None:
+        return None
+    return (
+        "local",
+        {"fuente": fuente, "evento": evento["event_id"]},
+    )
+
+
+@results_bp.get(
+    "/jobs/<job_id>/resultados/<tabla>/<opcion>/<int:fila>/revisar"
+)
+@login_required
+@permiso_requerido("revisiones.crear")
+def revisar_evento(job_id: str, tabla: str, opcion: str, fila: int):
+    """Abre el formulario de revisión adecuado para una fila de resultados."""
+    job = _job(job_id)
+    if tabla not in TABLAS:
+        abort(404)
+    if tabla == "catalogos" and not tiene_permiso(
+        current_user, "catalogos.ver"
+    ):
+        abort(403)
+    if tabla != "catalogos" and not tiene_permiso(
+        current_user, "resultados.ver"
+    ):
+        abort(403)
+    opciones = _opciones(tabla, job)
+    if opcion not in [clave for clave, _titulo in opciones]:
+        abort(404)
+    archivo = _archivo_tabla(tabla, opcion, job)
+    if not archivo:
+        abort(404)
+    leido = leer_filas(ruta_workspace(job.id), archivo)
+    if leido is None:
+        abort(404)
+    _columnas, filas = leido
+    if fila < 0 or fila >= len(filas):
+        abort(404)
+    row = filas[fila]
+    if usuario_restringido(current_user) and not evento_visible(
+        row, current_user
+    ):
+        abort(403)
+
+    defecto = url_for(
+        ENDPOINTS[tabla],
+        job_id=job.id,
+        **{PARAMETROS[tabla]: opcion},
+    )
+    volver = _destino_revision(request.args.get("volver"), defecto)
+    etiqueta = str(
+        request.args.get("volver_etiqueta") or "Volver a la tabla"
+    ).strip()[:80]
+    objetivo = _objetivo_revision(job, tabla, opcion, fila, row)
+    if objetivo is None:
+        flash(
+            "No se pudo determinar el evento que se revisará. "
+            "Abra el detalle del evento e intente desde allí.",
+            "warning",
+        )
+        return redirect(volver)
+
+    tipo, datos = objetivo
+    if tipo == "publicacion":
+        conflictos = review.conflictos(
+            job.id,
+            fuentes_manifest.referencia().id,
+            [datos["evento"]],
+        )
+        if conflictos:
+            flash(
+                "El evento publicado ya está en una solicitud activa.",
+                "warning",
+            )
+            return redirect(volver)
+        return redirect(
+            url_for(
+                "panels.revision_publicacion",
+                job_id=job.id,
+                fila=datos["fila"],
+                volver=volver,
+                volver_etiqueta=etiqueta,
+            )
+        )
+
+    conflictos = review.conflictos(
+        job.id, datos["fuente"], [datos["evento"]]
+    )
+    if conflictos:
+        flash("El evento ya está en una solicitud activa.", "warning")
+        return redirect(volver)
+    return redirect(
+        url_for(
+            "panels.revision_local",
+            job_id=job.id,
+            fuente=datos["fuente"],
+            evento=datos["evento"],
+            volver=volver,
+            volver_etiqueta=etiqueta,
+        )
     )
 
 

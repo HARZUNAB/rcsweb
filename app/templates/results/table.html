@@ -287,6 +287,12 @@
               <td class="text-end text-nowrap">
                 <a class="btn btn-sm btn-outline-primary"
                    href="{{ url_detalle(fila.get('_fila')) }}">Ver</a>
+                {% if puede('revisiones.crear') and clave in ('no_publicados', 'no_actualizados', 'repetidos') %}
+                <a class="btn btn-sm btn-outline-secondary ms-1"
+                   href="{{ url_revisar(fila.get('_fila')) }}">
+                  Solicitar revisión
+                </a>
+                {% endif %}
               </td>
               {% endif %}
             </tr>

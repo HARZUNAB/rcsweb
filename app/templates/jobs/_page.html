@@ -356,6 +356,12 @@
                   <a href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id), volver_etiqueta='Volver al trabajo') }}">
                     {{ evento.fila }}
                   </a>
+                  {% if puede('revisiones.crear') %}
+                  <a class="btn btn-sm btn-outline-secondary ms-1"
+                     href="{{ url_for('results.revisar_evento', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id) ~ '#sin-cruce-detalle', volver_etiqueta='Volver al trabajo') }}">
+                    Solicitar revisión
+                  </a>
+                  {% endif %}
                   {% else %}
                   —
                   {% endif %}

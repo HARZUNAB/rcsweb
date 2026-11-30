@@ -16,7 +16,7 @@
   </div>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-secondary"
-       href="{{ url_for('panels.bandeja', job_id=job.id, volver=volver, volver_etiqueta='Volver al listado') }}">Bandeja</a>
+       href="{{ url_for('panels.bandeja', job_id=job.id, volver=volver, volver_etiqueta=volver_etiqueta|default('Volver al listado')) }}">Bandeja</a>
     <a class="btn btn-outline-secondary" href="{{ volver }}">Volver</a>
   </div>
 </div>
@@ -127,6 +127,9 @@
   <input type="hidden" name="dataset" value="{{ dataset }}">
   <input type="hidden" name="grupo" value="{{ grupo_panel }}">
   <input type="hidden" name="ident" value="{{ ident }}">
+  <input type="hidden" name="volver" value="{{ volver }}">
+  <input type="hidden" name="volver_etiqueta"
+         value="{{ volver_etiqueta|default('Volver al listado') }}">
   <div class="card-body">
     <h2 class="h6 text-uppercase text-secondary mb-3">
       Datos de la solicitud

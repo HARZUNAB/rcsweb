@@ -256,8 +256,10 @@ def test_lista_y_detalle_de_indicios(app, client, login):
     assert "Evidencia" in html
     assert "244.2" in html
     assert "¿Qué significan estos términos?" in html
-    assert "Este evento no forma parte del listado de selección de revisiones" in html
-    assert "Ver revisión" in html
+    assert "Solicitar revisión" in html
+    assert (
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/0/revisar" in html
+    )
     assert "Pedir revisión" not in html
     assert "data-sortable" in html
     assert "tabla_orden.js" in html

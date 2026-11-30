@@ -6,6 +6,7 @@ import json
 import re
 from datetime import UTC, datetime
 
+from app.domain.catalogs import canonical
 from app.extensions import db
 from app.models import Job, nuevo_uuid
 from app.services import panels, plots
@@ -177,6 +178,8 @@ def test_ruta_paneles_renderiza_el_resumen(client, login, monkeypatch):
     assert 'data-job-id=' in html
     assert '"slab_lon"' in html
     assert '"lat"' in html
+    assert '"revision_url"' in html
+    assert "/resultados/no_publicados/seisan/0/revisar" in html
 
 
 def test_filtrar_recalcula_resumenes():
@@ -725,6 +728,8 @@ def test_ruta_detalle_grupo_perfil(client, login, monkeypatch):
     assert "data-lista-mapa" in html
     assert "data-clave=" in html
     assert "volver_etiqueta=Volver+al+listado" in html
+    assert "Solicitar revisión" in html
+    assert "/revisar" in html
     enlaces_ver = re.findall(r'<a[^>]*>\s*Ver\s*</a>', html)
     assert enlaces_ver
     assert all("target=" not in enlace for enlace in enlaces_ver)
@@ -875,3 +880,84 @@ def test_ruta_detalle_grupo_respeta_mapa_offline(client, login, monkeypatch):
     assert 'id="mapa-datos"' in html
     assert 'id="perfil-datos"' in html
     assert "mapa_detalle.js" in html
+
+
+def test_volver_panel_acepta_destino_validado(app):
+    from app.blueprints.panels import _volver_etiqueta, _volver_panel
+
+    job = _job()
+    assert (
+        _volver_panel(job, {"volver": "/jobs/x/resultados"})
+        == "/jobs/x/resultados"
+    )
+    assert _volver_panel(job, {"volver": "//evil.example"}).endswith(
+        f"/jobs/{job.id}/paneles"
+    )
+    assert (
+        _volver_etiqueta({"volver_etiqueta": "Volver al evento"})
+        == "Volver al evento"
+    )
+
+
+def test_contexto_publicacion_usa_atribucion_fuera_de_sin_cruce(app):
+    from app.blueprints.panels import _contexto_publicacion
+
+    job = _job()
+    workspace = ruta_workspace(job.id)
+    (workspace / "datos").mkdir(parents=True, exist_ok=True)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000000",
+                "source_event_id": "0",
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 10.0,
+                "magnitude": 2.5,
+                "magnitude_type": "ML",
+                "analyst": "",
+                "raw_index": 0,
+                "raw": {"Referencia": "Prueba"},
+            }
+        ],
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"),
+        [
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000000",
+                "source_event_id": "0",
+                "event_time": "2026-10-01 00:00:04",
+                "latitude": -30.02,
+                "longitude": -71.02,
+                "depth_km": 18.0,
+                "magnitude": 3.0,
+                "magnitude_type": "ML",
+                "analyst": "ana",
+                "raw_index": 0,
+                "raw": {},
+            }
+        ],
+    )
+    (workspace / "datos" / "atribucion_seisan.csv").write_text(
+        "n_fila_eventquery,fecha_eventquery,lat_eventquery,lon_eventquery,"
+        "prof_eventquery,mag_eventquery,tipo_mag_eventquery,percibido,"
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,"
+        "analista,dt_seg,dlat,dlon,dist_km,n_candidatos,fuente\n"
+        "0,2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,N,"
+        "2026-10-01 00:00:04,-30.02,-71.02,18.0,3.0,ML,ana,"
+        "4.0,0.02,0.02,2.9,1,seisan\n",
+        encoding="utf-8",
+    )
+
+    contexto = _contexto_publicacion(job, 0)
+
+    assert contexto is not None
+    assert contexto["candidato"]["evento_local"] == "seisan:000000"
+    assert contexto["candidato"]["analista"] == "ana"
+    assert contexto["cruce"] == "con_cruce"
+    assert "atribución" in contexto["grupo"]["criterio"]["texto"]

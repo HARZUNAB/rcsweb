@@ -2932,8 +2932,13 @@ general de Paneles mantiene el mapa liviano de `app/static/js/paneles.js`.
 `revisiones.crear`.
 
 - `_contexto_publicacion()` lee el evento de referencia por `raw_index` y busca
-  su grupo en `cruce_eventquery.json`. Si hay candidato, sugiere al analista
-  activo; si no, ofrece supervisores.
+  su grupo en `cruce_eventquery.json`. Si no está en `sin_cruce`,
+  `_candidato_atribucion()` busca el candidato en
+  `referencias.soluciones_locales()`; así **No actualizados** y **Repetidos
+  publicados** muestran el antecedente local aunque estén fuera de los
+  umbrales. Si hay candidato, sugiere al analista activo; si no, ofrece
+  supervisores. El contexto marca `cruce` como `sin_cruce`, `con_cruce` o
+  `sin_evaluar` para el PDF.
 - El POST construye una fila `kind="publicacion"` con
   `fuente=<referencia>`, `fila_catalogo=<fila>` y `cruce` (candidato,
   diferencias, criterio), y encola `generar_informe_revision`.
@@ -2951,6 +2956,37 @@ resumen de formas de onda y el caso sin cruce; arma una fila
 `kind="solucion"` y la encola igual que `solicitar_revision`. La asignación es
 el analista del evento (`_usuario_por_codigo` sobre `analyst_code`); si no hay
 usuario activo, el formulario queda bloqueado.
+
+#### Revisión desde Paneles y tablas de resultados
+
+`_eventos_vista()` agrega `revision_url` a cada evento de Paneles cuando el
+usuario tiene `revisiones.crear`. La URL apunta a:
+
+```text
+GET /jobs/<job>/resultados/<tabla>/<opcion>/<fila>/revisar
+```
+
+`results.revisar_evento` valida la tabla, la opción, la fila, la visibilidad
+del usuario y los conflictos activos; luego redirige al formulario de Paneles:
+
+- `catalogos/eventquery` → `panels.revision_publicacion`;
+- `no_publicados`, `catalogos` local y `repetidos` local →
+  `panels.revision_local`;
+- `no_actualizados` → publicación de la fila Eventquery resuelta por fecha y
+  coordenadas; si no se resuelve, revisión local;
+- `repetidos_publica_*` → publicación de la fila Eventquery resuelta.
+
+La misma ruta se usa desde las tablas **No publicados**, **No actualizados**,
+**Repetidos**, la lista **Sin cruce** y la tarjeta de revisión del detalle.
+`url_revisar()` conserva filtros, orden y página en `volver`. Los formularios
+de Paneles reciben `volver` y `volver_etiqueta`; `_volver_panel()` acepta solo
+rutas internas y los conserva en campos ocultos para volver al origen después
+del POST.
+
+El detalle resuelve también la solicitud activa de un evento Eventquery con
+`solicitud_de_evento(job, referencia.id, event_id)`. Así muestra el estado y el
+enlace **Ver solicitud** aunque la fila publicada no tenga un evento local con
+indicios.
 
 La tabla del grupo en Paneles agrega la columna **Cruce / prioridad** con datos
 de `indicios_<fuente>.csv` y del artefacto de cruce, cargados una vez por
@@ -3022,6 +3058,14 @@ aviso. Los grupos enviados se marcan `enviando` con su `report_id`;
 la generación falla. El estado `bandeja: true` viaja en el estado de Redis para
 ese cierre. La notificación, las copias y el adjunto se eligen después en el
 detalle de cada borrador; la bandeja solo genera el PDF y la solicitud.
+
+La asignación se fija al agregar el ítem, no al generar los borradores. Una
+fuente local usa el usuario activo cuyo `analyst_code` coincide con el analista
+del evento; si no existe, el formulario local queda bloqueado. Eventquery usa
+el analista del candidato local (de `sin_cruce` o de la atribución); si no hay
+candidato o el usuario no está activo, el formulario de publicación exige
+elegir un supervisor. Por eso dos analistas distintos producen dos borradores,
+mientras un local y un publicado con el mismo responsable producen uno mixto.
 
 En la vista general, el detalle del evento seleccionado se dibuja en
 `#panel-evento-detalle`, debajo de los mini mapas. La vista de detalle mantiene
