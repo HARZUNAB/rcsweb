@@ -1131,10 +1131,11 @@ Administradores y supervisores ven todos. La revisión se solicita desde
    de enviar.
 5. La app genera un informe A4 horizontal con un bloque por evento:
    identificadores, fecha y hora, coordenadas, profundidad, magnitud y tipo,
-   analista, cruce Eventquery, solución (sospechosa o normal), prioridad,
-   motivo de prioridad, una línea **Wadati** cuando hay al menos 3 pares P/S,
-   una línea **Formas de onda** cuando el evento tiene consulta de
-   disponibilidad y el mapa de planta y perfil. La línea Wadati es descriptiva
+   analista, cruce Eventquery, solución (sospechosa o normal), una línea
+   **Wadati** cuando hay al menos 3 pares P/S, una línea **Formas de onda**
+   cuando el evento tiene consulta de disponibilidad y el mapa de planta y
+   perfil. El informe **no incluye la prioridad ni su motivo**; esos datos
+   siguen visibles en la app para el análisis interno. La línea Wadati es descriptiva
    (`N`, `Vp/Vs`, `R²`, dispersión y calidad) y no cambia la prioridad. La línea
    de formas de onda resume las estaciones consultadas que estaban grabando y
    no se usaron, y queda fijada en la solicitud aunque después se vuelva a
@@ -1359,8 +1360,8 @@ solución local. La solicitud aparece en **Revisiones** con la etiqueta
 Los eventos locales del grupo también muestran **Solicitar revisión**. El
 formulario resume prioridad, cruce Eventquery, fuerza y patrón de fases, Wadati
 y formas de onda. La solicitud se asigna al analista del evento; si no tiene
-usuario activo, no se puede crear hasta asignarlo. El PDF incluye esos mismos
-antecedentes. Si el evento local tiene una fila en
+usuario activo, no se puede crear hasta asignarlo. El PDF incluye el evento,
+el cruce y el antecedente, pero omite la prioridad y su motivo. Si el evento local tiene una fila en
 `atribucion_<fuente>.csv`, el informe muestra la **Referencia Eventquery**
 como antecedente, con `Δt`, distancia y diferencias de profundidad y magnitud,
 aunque el evento no aparezca en el listado de indicios.

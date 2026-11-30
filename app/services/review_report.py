@@ -61,18 +61,6 @@ def _solucion(valor) -> str:
     return texto
 
 
-def _motivo_prioridad(fila: dict) -> str:
-    texto = _texto(fila.get("motivo_prioridad"), "")
-    if texto:
-        return texto
-    motivo = _texto(fila.get("motivo"), "")
-    return {
-        "sospechosa": "Localización",
-        "fase": "Fases",
-        "ambas": "Localización + fases",
-    }.get(motivo, "")
-
-
 def _wadati(fila: dict) -> str:
     """Línea descriptiva del análisis Wadati, sin recalcular nada."""
     try:
@@ -217,11 +205,7 @@ def _resumen(evento: dict) -> list[tuple[str, str]]:
         ),
         ("Cruce Eventquery", _cruce(fila.get("cruce_eventquery"))),
         ("Solución", _solucion(fila.get("sospechoso"))),
-        ("Prioridad", _texto(fila.get("prioridad"))),
     ]
-    motivo = _motivo_prioridad(fila)
-    if motivo:
-        resumen.append(("Motivo de prioridad", motivo))
     wadati = _wadati(fila)
     if wadati:
         resumen.append(("Wadati", wadati))
@@ -271,10 +255,10 @@ def generar_docx(datos: dict, ruta: Path) -> None:
 
     documento.add_paragraph("")
     documento.add_heading("Índice de eventos", level=1)
-    indice = documento.add_table(rows=1, cols=3)
+    indice = documento.add_table(rows=1, cols=2)
     indice.style = "Table Grid"
     for celda, titulo in zip(
-        indice.rows[0].cells, ("Fecha y hora", "ID de fuente", "Prioridad")
+        indice.rows[0].cells, ("Fecha y hora", "ID de fuente")
     ):
         celda.text = titulo
     for evento in datos.get("eventos") or []:
@@ -282,7 +266,6 @@ def generar_docx(datos: dict, ruta: Path) -> None:
         celdas = indice.add_row().cells
         celdas[0].text = _texto(fila.get("fecha_hora"))
         celdas[1].text = _identificador(evento)
-        celdas[2].text = _texto(fila.get("prioridad"))
 
     for evento in datos.get("eventos") or []:
         documento.add_page_break()
@@ -384,7 +367,6 @@ def generar_pdf(datos: dict, ruta: Path) -> None:
         [
             Paragraph("Fecha y hora", estilos["RevisionCell"]),
             Paragraph("ID de fuente", estilos["RevisionCell"]),
-            Paragraph("Prioridad", estilos["RevisionCell"]),
         ]
     ]
     for evento in datos.get("eventos") or []:
@@ -398,13 +380,9 @@ def generar_pdf(datos: dict, ruta: Path) -> None:
                 Paragraph(
                     escape(_identificador(evento)), estilos["RevisionCell"]
                 ),
-                Paragraph(
-                    escape(_texto(fila.get("prioridad"))),
-                    estilos["RevisionCell"],
-                ),
             ]
         )
-    tabla_indice = Table(indice, colWidths=[5 * cm, 10 * cm, 4 * cm])
+    tabla_indice = Table(indice, colWidths=[6 * cm, 13 * cm])
     tabla_indice.setStyle(
         TableStyle(
             [

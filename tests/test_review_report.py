@@ -37,7 +37,8 @@ def test_resumen_compacto():
     datos = dict(review_report._resumen(_evento()))
 
     assert datos["Solución"] == "Sospechosa"
-    assert datos["Motivo de prioridad"] == "Localización"
+    assert "Prioridad" not in datos
+    assert "Motivo de prioridad" not in datos
     assert "residuo" not in datos["Solución"]
     for clave in (
         "Perfil",
@@ -50,14 +51,14 @@ def test_resumen_compacto():
         assert clave not in datos
 
 
-def test_resumen_traduce_solucion_y_motivo():
+def test_resumen_traduce_solucion():
     evento = _evento()
     evento["fila"]["sospechoso"] = "No"
     evento["fila"]["motivo_prioridad"] = ""
     evento["fila"]["motivo"] = "fase"
     datos = dict(review_report._resumen(evento))
     assert datos["Solución"] == "Normal"
-    assert datos["Motivo de prioridad"] == "Fases"
+    assert "Motivo de prioridad" not in datos
 
     evento["fila"]["sospechoso"] = "Desconocido"
     datos = dict(review_report._resumen(evento))
@@ -87,7 +88,8 @@ def test_docx_no_imprime_evidencia_ni_enlace(tmp_path):
 
     assert "Solución" in unido
     assert "Sospechosa" in unido
-    assert "Motivo de prioridad" in unido
+    assert "Prioridad" not in unido
+    assert "Motivo de prioridad" not in unido
     assert "Evidencia de fases" not in unido
     assert "Sin inconsistencia de fases." not in unido
     assert "residuo" not in unido

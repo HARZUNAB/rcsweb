@@ -3075,7 +3075,10 @@ general de Paneles mantiene el mapa liviano de `app/static/js/paneles.js`.
 - `_resumen()` agrega **Tipo de solicitud**, **Solución local (antecedente)**,
   **Comparación**, **Criterio de cruce** y **Acción solicitada**. Si el
   candidato tiene `fuente="eventquery"`, la etiqueta cambia a
-  **Referencia Eventquery (antecedente)**.
+  **Referencia Eventquery (antecedente)**. No incluye **Prioridad** ni
+  **Motivo de prioridad**; el índice de eventos del PDF/DOCX usa solo
+  **Fecha y hora** e **ID de fuente**. La prioridad sigue calculándose y
+  visible en la app.
 - `review_reports` acepta usuarios activos con `revisiones.responder` y rol
   de analista o supervisor para `kind="publicacion"` y `kind="mixta"`.
 - El modelo agrega `review_requests.kind` (migración
