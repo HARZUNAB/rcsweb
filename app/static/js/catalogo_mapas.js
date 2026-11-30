@@ -3,6 +3,13 @@
   "use strict";
 
   const modalEl = document.getElementById("modalMapaCatalogo");
+  const modalArchivoEl = document.getElementById("modalArchivoCatalogo");
+  const modalArchivoTitulo = document.getElementById(
+    "modal-archivo-titulo"
+  );
+  const modalArchivoIframe = document.getElementById(
+    "modal-archivo-iframe"
+  );
   const actividad = document.getElementById("catalogo-actividad");
   const actividadTexto = document.getElementById("catalogo-actividad-texto");
   const actividadSpinner = actividad
@@ -18,9 +25,33 @@
   const vistaLocal = document.getElementById("mapa-vista-local");
 
   let modal = null;
+  let modalArchivo = null;
   let urlObjeto = null;
   let pendientes = 0;
   let mapaActual = null;
+
+  function abrirArchivo(url, titulo) {
+    if (!modalArchivoEl || !window.bootstrap || !modalArchivoIframe) {
+      window.location.href = url;
+      return;
+    }
+    if (!modalArchivo) {
+      modalArchivo = new window.bootstrap.Modal(modalArchivoEl);
+    }
+    if (modalArchivoTitulo) {
+      modalArchivoTitulo.textContent = titulo || "Vista previa";
+    }
+    let destino = url;
+    try {
+      const partes = new URL(url, window.location.origin);
+      partes.searchParams.set("embed", "1");
+      destino = partes.toString();
+    } catch (error) {
+      destino = url + (url.includes("?") ? "&" : "?") + "embed=1";
+    }
+    modalArchivoIframe.src = destino;
+    modalArchivo.show();
+  }
 
   function conOpcionesMapa(url) {
     if (!url) {
@@ -391,6 +422,15 @@
   }
 
   document.addEventListener("click", function (evento) {
+    const archivo = evento.target.closest(".js-ver-archivo");
+    if (archivo) {
+      evento.preventDefault();
+      abrirArchivo(
+        archivo.getAttribute("href") || archivo.dataset.url || "",
+        archivo.dataset.titulo || "Vista previa"
+      );
+      return;
+    }
     const completo = evento.target.closest(".js-catalogo-completo");
     if (completo) {
       evento.preventDefault();
@@ -435,6 +475,14 @@
         descarga.href = "#";
         descarga.classList.add("disabled");
         descarga.setAttribute("aria-disabled", "true");
+      }
+    });
+  }
+
+  if (modalArchivoEl) {
+    modalArchivoEl.addEventListener("hidden.bs.modal", function () {
+      if (modalArchivoIframe) {
+        modalArchivoIframe.src = "about:blank";
       }
     });
   }

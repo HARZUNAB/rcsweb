@@ -2889,6 +2889,13 @@ catálogo apuntan a esta ruta con los mismos filtros; el botón **Ver contenido*
 del formulario agrega `plantas`, `perfiles` y `sin_leyenda` desde JavaScript.
 La muestra es solo de 100 filas o líneas; la descarga sigue completa.
 
+Con `embed=1`, la ruta renderiza `results/catalogo_ver_embed.html`, una página
+mínima sin navegación ni pie. `catalogo_mapas.js` intercepta `.js-ver-archivo`
+y carga esa página dentro del modal `#modalArchivoCatalogo` con un iframe; al
+cerrar, el iframe queda en `about:blank`. Los enlaces conservan su `href` como
+respaldo sin JavaScript y ya no usan `target="_blank"`, para no acumular
+pestañas. El contenido compartido vive en `_catalogo_ver_contenido.html`.
+
 Administrador y supervisor no se filtran. Sin código asignado, un analista o
 consulta no accede a eventos, incluido Catálogos.
 

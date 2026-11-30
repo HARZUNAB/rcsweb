@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vista previa · {{ nombre_archivo }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="bg-white">
+<main class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+      <div class="text-secondary small text-uppercase mb-1">
+        Vista previa · solo lectura
+      </div>
+      <h1 class="h5 mb-1">{{ nombre_archivo }}</h1>
+      <p class="small text-secondary mb-0">{{ filtros_texto }}</p>
+    </div>
+    <a class="btn btn-primary btn-sm" href="{{ url_descarga }}">
+      Descargar
+    </a>
+  </div>
+  {% include "results/_catalogo_ver_contenido.html" %}
+</main>
+</body>
+</html>

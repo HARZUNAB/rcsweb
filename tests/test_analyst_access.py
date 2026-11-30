@@ -254,6 +254,22 @@ def test_catalogo_ver_csv_respeta_filtros(app, client):
     assert "Volver" in html
 
 
+def test_catalogo_ver_csv_embed(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+    url = f"/jobs/{job.id}/resultados/catalogos/seisan/ver/csv"
+
+    respuesta = client.get(url, query_string={"embed": "1"})
+
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    assert "Vista previa · solo lectura" in html
+    assert "Descargar" in html
+    assert "<nav" not in html
+    assert "navbar" not in html
+
+
 def test_catalogo_ver_txt_respeta_filtros(app, client):
     ana = _usuario("ana", "ana")
     job = _preparar(app, ana)
@@ -444,6 +460,9 @@ def test_catalogo_no_genera_mapas_al_cargar_la_pagina(app, client):
     assert "El ZIP con mapas se genera en" in html
     assert html.count("Descargar ZIP") == 1
     assert html.count("Ver contenido") == 1
+    assert 'id="modalArchivoCatalogo"' in html
+    assert "js-ver-archivo" in html
+    assert 'target="_blank"' not in html
     assert 'id="mapa-zoom-menos"' in html
     assert 'id="mapa-zoom-mas"' in html
     assert 'id="mapa-zoom-restablecer"' in html

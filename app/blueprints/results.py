@@ -2618,7 +2618,12 @@ def catalogo_ver(job_id: str, opcion: str, formato: str):
             }
         )
 
-    return render_template("results/catalogo_ver.html", **contexto)
+    plantilla = (
+        "results/catalogo_ver_embed.html"
+        if request.args.get("embed") == "1"
+        else "results/catalogo_ver.html"
+    )
+    return render_template(plantilla, **contexto)
 
 
 @results_bp.get(

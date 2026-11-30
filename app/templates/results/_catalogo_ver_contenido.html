@@ -1,0 +1,94 @@
+<p class="small text-secondary">
+  Vista previa de solo lectura; el archivo no se puede editar.
+</p>
+
+{% if formato == 'csv' %}
+<div class="alert alert-light border small">
+  {% if total > limite %}
+  Mostrando las primeras {{ limite }} de {{ total }} filas.
+  {% else %}
+  Mostrando {{ total }} fila{{ '' if total == 1 else 's' }}.
+  {% endif %}
+  La descarga incluye todas las filas filtradas.
+</div>
+{% if filas_muestra %}
+<div class="table-responsive">
+  <table class="table table-sm table-striped align-middle">
+    <thead class="table-light">
+      <tr>
+        {% for campo in campos %}
+        <th>{{ campo }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for fila in filas_muestra %}
+      <tr>
+        {% for campo in campos %}
+        <td class="small">{{ fila.get(campo, '') }}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="text-secondary">No hay filas para los filtros actuales.</p>
+{% endif %}
+
+{% elif formato == 'txt' %}
+<div class="alert alert-light border small">
+  {% if total > limite %}
+  Mostrando las primeras {{ limite }} de {{ total }} líneas.
+  {% else %}
+  Mostrando {{ total }} línea{{ '' if total == 1 else 's' }}.
+  {% endif %}
+  Los campos están separados por tabulaciones y no hay encabezado.
+  La descarga incluye todas las líneas filtradas.
+</div>
+{% if texto_muestra %}
+<pre class="bg-light border rounded p-3 small mb-0"
+     style="white-space: pre; tab-size: 8;">{{ texto_muestra }}</pre>
+{% else %}
+<p class="text-secondary">No hay eventos para los filtros actuales.</p>
+{% endif %}
+
+{% else %}
+<div class="alert alert-light border small">
+  Contenido del ZIP según las opciones seleccionadas.
+  Zoom de mapas: {{ zoom_pct }} %.
+  {% if sin_leyenda %}
+  Los mapas se generan sin leyenda ni encabezado.
+  {% endif %}
+</div>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead class="table-light">
+      <tr>
+        <th>Archivo</th>
+        <th>Detalle</th>
+        <th class="text-end">Tamaño</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for entrada in entradas %}
+      <tr>
+        <td><code>{{ entrada.nombre }}</code></td>
+        <td class="small text-secondary">{{ entrada.detalle }}</td>
+        <td class="text-end small text-secondary">
+          {% if entrada.tamano is not none %}
+            {{ entrada.tamano|filesizeformat }}
+          {% else %}
+            Se genera al descargar
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<details class="mt-3">
+  <summary class="small text-secondary">Ver LEEME.txt</summary>
+  <pre class="bg-light border rounded p-3 small mt-2">{{ leeme }}</pre>
+</details>
+{% endif %}

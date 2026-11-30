@@ -1516,11 +1516,12 @@ aplicación.
   las variantes de perfil antes de descargar el ZIP. La interfaz indica cuántos PNG se incluirán y ofrece
   **Seleccionar todo**, que marca las plantas y las dos variantes de perfil.
   **Descargar CSV** y **Descargar TXT** obtienen solo ese archivo desde
-  **Descargas de datos**; **Ver** abre una vista previa de solo lectura con
-  las primeras 100 filas o líneas antes de descargar. El ZIP con mapas se
-  descarga desde el **Resumen** de **Generar todos los mapas**, donde
-  **Ver contenido** muestra los archivos que incluirá y el LEEME. La descarga
-  siempre incluye todos los eventos filtrados.
+  **Descargas de datos**; **Ver** abre una ventana modal de pantalla completa,
+  sin pestañas nuevas, con una vista previa de solo lectura de las primeras
+  100 filas o líneas antes de descargar. El ZIP con mapas se descarga desde el
+  **Resumen** de **Generar todos los mapas**, donde **Ver contenido** muestra
+  en la misma modal los archivos que incluirá y el LEEME. La descarga siempre
+  incluye todos los eventos filtrados.
   **Descargar ZIP** incluye CSV, TXT, el LEEME y los mapas. Permite obtener:
   - `catalogo.csv`, con fecha y hora, latitud, longitud, profundidad, magnitud,
     tipo de magnitud y referencia geográfica si la fuente la tiene;
