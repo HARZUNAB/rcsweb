@@ -763,6 +763,7 @@ def test_detalle_muestra_posible_relacion_ampliada(client, login, monkeypatch):
     assert "Posible" in html
     assert "Fuera de 120 s / 50 km" in html
     assert "Ya atribuido a eventquery:000955" in html
+    assert "fases mezcladas" not in html
     assert "Comparar" in html
     assert "<th>Fila</th>" not in html
     assert "Acciones" in html

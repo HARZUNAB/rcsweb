@@ -1347,8 +1347,8 @@ Esa relación:
 
 Al pulsar **Solicitar revisión**, el formulario de publicación muestra el
 antecedente y advierte que la fuente local puede tener orígenes alternativos no
-preferidos y fases mezcladas de otro evento. La nota viene prellenada con esa
-advertencia y puede editarse.
+preferidos. La nota viene prellenada con la relación objetiva y la atribución,
+si existe, y puede editarse o dejarse vacía.
 
 El responsable no queda preseleccionado: el revisor debe elegir explícitamente
 al analista del evento local, a un supervisor u otro analista disponible.

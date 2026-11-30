@@ -510,7 +510,8 @@ def test_publicacion_ampliada_sin_preseccion_y_nota(
     assert "Seleccione un responsable" in html
     assert "sugerido por la posible relación" in html
     assert "Ya atribuido a eventquery:000955" in html
-    assert "Revisar posible origen alternativo" in html
+    assert "Posible relación con el evento local" in html
+    assert "fases mezcladas" not in html
     assert f'<option value="{analista.id}"' in html
     assert f'<option value="{analista.id}" selected' not in html
 

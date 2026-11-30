@@ -639,7 +639,7 @@ def _contexto_publicacion(job: Job, fila: int):
     if candidato_ampliado and candidato is not None:
         lineas = [
             (
-                "Revisar posible origen alternativo del evento local "
+                "Posible relación con el evento local "
                 f"{candidato.get('evento_local') or candidato.get('fecha_local')}."
             ),
             (
@@ -653,9 +653,6 @@ def _contexto_publicacion(job: Job, fila: int):
                 f"Ya atribuido a {atribuido['evento']} "
                 f"({atribuido.get('fecha') or 'fecha no disponible'})."
             )
-        lineas.append(
-            "Verificar posibles fases mezcladas con el evento cercano."
-        )
         nota_sugerida = "\n".join(lineas)
     return {
         "referencia": referencia,
