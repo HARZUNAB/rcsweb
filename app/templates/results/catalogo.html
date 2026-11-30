@@ -418,14 +418,30 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h2 class="h6 text-uppercase text-secondary mb-0">Mapas de planta</h2>
-  <div class="form-check form-switch mb-0"
-       title="Genera los mapas solo con los puntos en planta y perfil, sin leyenda ni encabezado">
-    <input class="form-check-input" type="checkbox" role="switch"
-           id="mapas-sin-leyenda">
-    <label class="form-check-label small" for="mapas-sin-leyenda">
-      Mapas sin leyenda
-      <span class="text-secondary">(solo puntos)</span>
-    </label>
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <div class="d-flex align-items-center gap-2">
+      <label class="form-label small mb-0" for="mapas-zoom">
+        Zoom de mapas
+      </label>
+      <select class="form-select form-select-sm" id="mapas-zoom"
+              style="width: auto;">
+        {% for valor, etiqueta in zoom_opciones %}
+        <option value="{{ valor }}"
+                {% if zoom_actual == valor %}selected{% endif %}>
+          {{ etiqueta }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-check form-switch mb-0"
+         title="Genera los mapas solo con los puntos en planta y perfil, sin leyenda ni encabezado">
+      <input class="form-check-input" type="checkbox" role="switch"
+             id="mapas-sin-leyenda">
+      <label class="form-check-label small" for="mapas-sin-leyenda">
+        Mapas sin leyenda
+        <span class="text-secondary">(solo puntos)</span>
+      </label>
+    </div>
   </div>
 </div>
 <div class="row g-3 mb-4">
@@ -490,6 +506,7 @@
                  data-url="{{ url_perfil(perfil_id, 'perfil') }}"
                  data-titulo="Perfil {{ perfil_id }} · perfil"
                  data-nombre="perfil_{{ perfil_id }}.png"
+                 data-zoom="0"
                  title="Ver solo el perfil">
                 Perfil
               </a>
@@ -536,6 +553,21 @@
                 aria-label="Cerrar"></button>
       </div>
       <div class="modal-body">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2"
+             id="mapa-zoom-controles">
+          <div class="btn-group btn-group-sm" role="group"
+               aria-label="Zoom del mapa">
+            <button class="btn btn-outline-secondary" type="button"
+                    id="mapa-zoom-menos" aria-label="Alejar">−</button>
+            <button class="btn btn-outline-secondary" type="button"
+                    id="mapa-zoom-restablecer">Restablecer</button>
+            <button class="btn btn-outline-secondary" type="button"
+                    id="mapa-zoom-mas" aria-label="Acercar">+</button>
+          </div>
+          <span class="small text-secondary">
+            Zoom real: <span id="mapa-zoom-valor">100 %</span>
+          </span>
+        </div>
         <div id="modal-mapa-cargando" class="text-center py-5">
           <div class="spinner-border text-primary mb-3" role="status"
                aria-hidden="true"></div>
@@ -545,8 +577,10 @@
           </p>
         </div>
         <div id="modal-mapa-error" class="alert alert-danger d-none" role="alert"></div>
-        <img id="modal-mapa-imagen" class="img-fluid border rounded d-none"
-             alt="Mapa del catálogo">
+        <div class="border rounded overflow-auto" style="max-height: 70vh;">
+          <img id="modal-mapa-imagen" class="img-fluid d-none"
+               alt="Mapa del catálogo">
+        </div>
       </div>
       <div class="modal-footer">
         <a id="modal-mapa-descargar" class="btn btn-primary disabled"

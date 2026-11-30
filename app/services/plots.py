@@ -972,6 +972,7 @@ def _renderizar_core(
     leyenda_items: list[dict] | None = None,
     contexto: tuple[float, float] | None = None,
     contexto_margen: tuple[float, float] | None = None,
+    zoom: float = 1.0,
 ) -> bytes:
     """Ejecuta el renderizador del core y compone el encabezado."""
     if destino.is_file():
@@ -1017,6 +1018,7 @@ def _renderizar_core(
                         "leyenda_items": leyenda_items,
                         "contexto": contexto,
                         "contexto_margen": contexto_margen,
+                        "zoom": zoom,
                     },
                     ensure_ascii=False,
                 ),
@@ -1083,6 +1085,7 @@ def generar_mapa_grupo(
     leyenda_items: list[dict] | None = None,
     contexto: tuple[float, float] | None = None,
     contexto_margen: tuple[float, float] | None = None,
+    zoom: float = 1.0,
 ) -> bytes:
     """Mapa de un grupo de Paneles, sin listado de eventos en el PNG.
 
@@ -1102,6 +1105,7 @@ def generar_mapa_grupo(
                 if contexto_margen
                 else ""
             )
+            + f"|zoom:{zoom:.2f}"
         ).encode("utf-8")
     ).hexdigest()[:20]
     destino = base / f"{huella}.png"
@@ -1118,4 +1122,5 @@ def generar_mapa_grupo(
         leyenda_items=leyenda_items,
         contexto=contexto,
         contexto_margen=contexto_margen,
+        zoom=zoom,
     )

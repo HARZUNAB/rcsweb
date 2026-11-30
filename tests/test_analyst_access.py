@@ -244,6 +244,8 @@ def test_catalogo_ver_csv_respeta_filtros(app, client):
     assert respuesta.status_code == 200
     html = respuesta.get_data(as_text=True)
     assert "Vista previa" in html
+    assert "Solo lectura" in html
+    assert "no se puede editar" in html
     assert "Mostrando 1 fila." in html
     assert "Fecha y hora" in html
     assert "Valparaíso" in html
@@ -303,8 +305,11 @@ def test_catalogo_ver_zip_lista_contenido(app, client, monkeypatch):
     url = f"/jobs/{job.id}/resultados/catalogos/seisan/ver/zip"
 
     html = client.get(
-        url, query_string={"plantas": "1", "perfiles": "ambos"}
+        url,
+        query_string={"plantas": "1", "perfiles": "ambos", "zoom": "0.5"},
     ).get_data(as_text=True)
+    assert "Zoom de mapas: 50 %" in html
+    assert "zoom=0.5" in html
     assert "catalogo.csv" in html
     assert "catalogo.txt" in html
     assert "LEEME.txt" in html
@@ -427,6 +432,10 @@ def test_catalogo_no_genera_mapas_al_cargar_la_pagina(app, client):
     assert "catalogo-actividad" in html
     assert 'id="mapas-sin-leyenda"' in html
     assert "Mapas sin leyenda" in html
+    assert 'id="mapas-zoom"' in html
+    assert 'id="mapa-zoom-menos"' in html
+    assert 'id="mapa-zoom-mas"' in html
+    assert 'id="mapa-zoom-restablecer"' in html
     assert "Descargar TXT" in html
     assert "catalogo.txt" in html
     assert "LEEME.txt" in html
@@ -742,11 +751,12 @@ def test_catalogo_mapa_sin_leyenda_pasa_la_opcion(app, client, monkeypatch):
 
     respuesta = client.get(
         f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo/planta/{clave}.png",
-        query_string={"sin_leyenda": "1"},
+        query_string={"sin_leyenda": "1", "zoom": "0.5"},
     )
 
     assert respuesta.status_code == 200
     assert capturado["sin_leyenda"] is True
+    assert capturado["zoom"] == 0.5
 
 
 def test_catalogo_zip_sin_leyenda_pasa_la_opcion(app, client, monkeypatch):
@@ -773,12 +783,14 @@ def test_catalogo_zip_sin_leyenda_pasa_la_opcion(app, client, monkeypatch):
             "plantas": "1",
             "perfiles": "ambos",
             "sin_leyenda": "1",
+            "zoom": "0.5",
         },
     )
 
     assert respuesta.status_code == 200
     assert capturado
     assert all(kwargs["sin_leyenda"] is True for kwargs in capturado)
+    assert all(kwargs["zoom"] == 0.5 for kwargs in capturado)
 
 
 def test_catalogo_explica_descargas_y_completo_solo_admin(app, client):

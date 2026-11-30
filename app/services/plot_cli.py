@@ -53,6 +53,7 @@ _modulo_extent = importlib.util.module_from_spec(_spec_extent)
 _spec_extent.loader.exec_module(_modulo_extent)
 margen_planta_eventos = _modulo_extent.margen_planta_eventos
 extender_extent = getattr(_modulo_extent, "extender_extent", None)
+aplicar_zoom = getattr(_modulo_extent, "aplicar_zoom", None)
 
 plotear._mostrar_figura = lambda bloquear: None
 
@@ -62,6 +63,21 @@ plotear._mostrar_figura = lambda bloquear: None
 _extent_original = plotear._extent_planta_por_eventos
 _contexto: tuple[float, float] | None = None
 _contexto_margen: tuple[float, float] = (2.0, 1.5)
+_zoom = 1.0
+
+
+def _centro_eventos(eventos) -> tuple[float, float] | None:
+    lons = []
+    lats = []
+    for evento in eventos or []:
+        try:
+            lons.append(float(evento["longitud"]))
+            lats.append(float(evento["latitud"]))
+        except (TypeError, ValueError, KeyError):
+            continue
+    if not lons:
+        return None
+    return (sum(lons) / len(lons), sum(lats) / len(lats))
 
 
 def _extent_con_contexto(
@@ -82,6 +98,8 @@ def _extent_con_contexto(
             margen_lat=_contexto_margen[1],
             aspecto_maximo=2.0,
         )
+    if aplicar_zoom is not None and _zoom != 1.0:
+        extent = aplicar_zoom(extent, _zoom, centro=_centro_eventos(eventos))
     return extent
 
 
@@ -245,7 +263,12 @@ def main() -> int:
         print("uso: plot_cli.py <salida.png>", file=sys.stderr)
         return 2
     datos = json.load(sys.stdin)
-    global _contexto, _contexto_margen
+    global _contexto, _contexto_margen, _zoom
+    zoom = datos.get("zoom", 1.0)
+    try:
+        _zoom = min(2.0, max(0.5, float(zoom)))
+    except (TypeError, ValueError):
+        _zoom = 1.0
     contexto = datos.get("contexto")
     if contexto:
         _contexto = (float(contexto[0]), float(contexto[1]))

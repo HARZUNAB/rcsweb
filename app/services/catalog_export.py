@@ -586,6 +586,7 @@ def mapa_planta(
     cache_key: str,
     resumen: dict,
     sin_leyenda: bool = False,
+    zoom: float = 1.0,
 ) -> bytes | None:
     if not planta["eventos"]:
         return None
@@ -609,7 +610,8 @@ def mapa_planta(
         + "|planta|"
         + planta["clave"]
         + sufijo_contexto
-        + sufijo_leyenda,
+        + sufijo_leyenda
+        + f"|zoom:{zoom:.2f}",
         modo="planta",
         territorio=planta["territorio"],
         leyenda=False,
@@ -618,6 +620,7 @@ def mapa_planta(
             None if sin_leyenda else _leyenda_items(planta["eventos"])
         ),
         contexto=contexto,
+        zoom=zoom,
     )
 
 
@@ -631,6 +634,7 @@ def mapa_perfil(
     resumen: dict,
     modo: str = "auto",
     sin_leyenda: bool = False,
+    zoom: float = 1.0,
 ) -> bytes | None:
     eventos = [
         evento
@@ -652,11 +656,13 @@ def mapa_perfil(
         + perfil_id
         + "|"
         + modo
-        + sufijo_leyenda,
+        + sufijo_leyenda
+        + f"|zoom:{zoom:.2f}",
         modo=modo,
         leyenda=False,
         sospechosos=False,
         leyenda_items=None if sin_leyenda else _leyenda_items(eventos),
+        zoom=zoom,
     )
 
 

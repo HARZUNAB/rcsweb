@@ -2197,7 +2197,7 @@ def _params_catalogo(job_id: str, opcion: str) -> dict:
         "opcion": opcion,
         "v": catalog_export.VERSION_MAPAS,
     }
-    for clave in ("q", "sort", "dir"):
+    for clave in ("q", "sort", "dir", "zoom"):
         valor = request.args.get(clave, "").strip()
         if valor:
             params[clave] = valor
@@ -2364,6 +2364,8 @@ def catalogo(job_id: str, opcion: str):
         filtros_texto=extra.get("filtros_texto", ""),
         fecha_min_job=_limites_fechas_job(job)[0],
         fecha_max_job=_limites_fechas_job(job)[1],
+        zoom_opciones=ZOOM_MAPAS,
+        zoom_actual=f"{_zoom_solicitado():g}",
         version_mapas=catalog_export.VERSION_MAPAS,
         url_csv=url_for("results.catalogo_csv", **params),
         url_txt=url_for("results.catalogo_txt", **params),
@@ -2448,6 +2450,22 @@ def catalogo_txt(job_id: str, opcion: str):
 
 PREVIEW_CATALOGO_FILAS = 100
 
+ZOOM_MAPAS = (
+    ("0.5", "50 % (más contexto)"),
+    ("0.75", "75 %"),
+    ("1", "100 %"),
+    ("1.5", "150 %"),
+    ("2", "200 %"),
+)
+
+
+def _zoom_solicitado() -> float:
+    try:
+        zoom = float(request.args.get("zoom", "1"))
+    except (TypeError, ValueError):
+        zoom = 1.0
+    return min(2.0, max(0.5, zoom))
+
 
 def _nombre_catalogo(job: Job, opcion: str, extension: str) -> str:
     return (
@@ -2505,9 +2523,11 @@ def catalogo_ver(job_id: str, opcion: str, formato: str):
         )
     else:
         incluir_plantas, variante, sin_leyenda = _opciones_zip()
+        zoom = _zoom_solicitado()
         params_zip = dict(params)
         params_zip["plantas"] = "1" if incluir_plantas else "0"
         params_zip["perfiles"] = variante
+        params_zip["zoom"] = f"{zoom:g}"
         if sin_leyenda:
             params_zip["sin_leyenda"] = "1"
         csv = catalog_export.csv_catalogo(datos)
@@ -2570,6 +2590,8 @@ def catalogo_ver(job_id: str, opcion: str, formato: str):
                 "sin_leyenda": sin_leyenda,
                 "incluir_plantas": incluir_plantas,
                 "variante": variante,
+                "zoom": zoom,
+                "zoom_pct": int(round(zoom * 100)),
             }
         )
 
@@ -2960,6 +2982,7 @@ def catalogo_planta_territorio(job_id: str, opcion: str, clave: str):
             titulo, planta, extra["filtros_texto"], job.id
         ),
         sin_leyenda=_sin_leyenda_solicitada(),
+        zoom=_zoom_solicitado(),
     )
     if not png:
         abort(404)
@@ -2985,6 +3008,7 @@ def catalogo_planta(job_id: str, opcion: str):
             titulo, planta, extra["filtros_texto"], job.id
         ),
         sin_leyenda=_sin_leyenda_solicitada(),
+        zoom=_zoom_solicitado(),
     )
     if not png:
         abort(404)
@@ -3029,6 +3053,7 @@ def catalogo_perfil(job_id: str, opcion: str, perfil_id: str):
         resumen=resumen,
         modo=modo,
         sin_leyenda=_sin_leyenda_solicitada(),
+        zoom=_zoom_solicitado(),
     )
     if not png:
         abort(404)
@@ -3067,6 +3092,7 @@ def catalogo_zip(job_id: str, opcion: str):
     job = _job(job_id)
     _archivo, titulo, datos, extra = _datos_catalogo(job, opcion)
     incluir_plantas, variante, sin_leyenda = _opciones_zip()
+    zoom = _zoom_solicitado()
     buffer = BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archivo_zip:
         archivo_zip.writestr(
@@ -3093,6 +3119,7 @@ def catalogo_zip(job_id: str, opcion: str):
                         titulo, planta, extra["filtros_texto"], job.id
                     ),
                     sin_leyenda=sin_leyenda,
+                    zoom=zoom,
                 )
                 if png:
                     archivo_zip.writestr(
@@ -3121,6 +3148,7 @@ def catalogo_zip(job_id: str, opcion: str):
                     resumen=resumen,
                     modo="perfil",
                     sin_leyenda=sin_leyenda,
+                    zoom=zoom,
                 )
                 if solo:
                     archivo_zip.writestr(
@@ -3136,6 +3164,7 @@ def catalogo_zip(job_id: str, opcion: str):
                     resumen=resumen,
                     modo="auto",
                     sin_leyenda=sin_leyenda,
+                    zoom=zoom,
                 )
                 if contexto:
                     archivo_zip.writestr(

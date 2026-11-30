@@ -10,22 +10,103 @@
     : null;
   const formZip = document.getElementById("catalogo-zip");
   const sinLeyendaEl = document.getElementById("mapas-sin-leyenda");
+  const zoomEl = document.getElementById("mapas-zoom");
+  const zoomValorEl = document.getElementById("mapa-zoom-valor");
+  const zoomControles = document.getElementById("mapa-zoom-controles");
 
   let modal = null;
   let urlObjeto = null;
   let pendientes = 0;
+  let mapaActual = null;
 
-  function conSinLeyenda(url) {
-    if (!sinLeyendaEl || !sinLeyendaEl.checked || !url) {
+  function conOpcionesMapa(url) {
+    if (!url) {
       return url;
     }
     try {
       const destino = new URL(url, window.location.origin);
-      destino.searchParams.set("sin_leyenda", "1");
+      if (sinLeyendaEl && sinLeyendaEl.checked) {
+        destino.searchParams.set("sin_leyenda", "1");
+      }
+      if (zoomEl) {
+        destino.searchParams.set("zoom", zoomEl.value);
+      }
       return destino.toString();
     } catch (error) {
-      return url + (url.includes("?") ? "&" : "?") + "sin_leyenda=1";
+      const extra = [];
+      if (sinLeyendaEl && sinLeyendaEl.checked) {
+        extra.push("sin_leyenda=1");
+      }
+      if (zoomEl) {
+        extra.push("zoom=" + encodeURIComponent(zoomEl.value));
+      }
+      if (!extra.length) {
+        return url;
+      }
+      return url + (url.includes("?") ? "&" : "?") + extra.join("&");
     }
+  }
+
+  function zoomPorcentaje() {
+    const valor = zoomEl ? parseFloat(zoomEl.value) : 1;
+    return Math.round((Number.isFinite(valor) ? valor : 1) * 100) + " %";
+  }
+
+  function actualizarEtiquetaZoom() {
+    if (zoomValorEl) {
+      zoomValorEl.textContent = zoomPorcentaje();
+    }
+  }
+
+  function recargarMapaActual() {
+    if (
+      !mapaActual ||
+      !mapaActual.soportado ||
+      !modalEl ||
+      !modalEl.classList.contains("show")
+    ) {
+      return;
+    }
+    let url = mapaActual.url;
+    try {
+      const destino = new URL(mapaActual.url, window.location.origin);
+      if (zoomEl) {
+        destino.searchParams.set("zoom", zoomEl.value);
+      }
+      if (sinLeyendaEl && sinLeyendaEl.checked) {
+        destino.searchParams.set("sin_leyenda", "1");
+      } else {
+        destino.searchParams.delete("sin_leyenda");
+      }
+      url = destino.toString();
+    } catch (error) {
+      // Se conserva la URL anterior si no se puede reconstruir.
+    }
+    verMapa(
+      url,
+      mapaActual.titulo,
+      mapaActual.nombre,
+      mapaActual.soportado
+    );
+  }
+
+  function cambiarZoom(paso) {
+    if (!zoomEl) {
+      return;
+    }
+    const opciones = Array.from(zoomEl.options).map(function (opcion) {
+      return opcion.value;
+    });
+    let indice = opciones.indexOf(zoomEl.value);
+    if (indice < 0) {
+      indice = opciones.indexOf("1");
+    }
+    indice = Math.min(
+      opciones.length - 1,
+      Math.max(0, indice + paso)
+    );
+    zoomEl.value = opciones[indice];
+    zoomEl.dispatchEvent(new Event("change"));
   }
 
   function iniciarActividad(texto) {
@@ -104,9 +185,12 @@
     }
   }
 
-  function abrirModal(titulo, nombre) {
+  function abrirModal(titulo, nombre, soportado) {
     if (!modalEl || !window.bootstrap) {
       return null;
+    }
+    if (zoomControles) {
+      zoomControles.classList.toggle("d-none", !soportado);
     }
     if (!modal) {
       modal = new window.bootstrap.Modal(modalEl);
@@ -132,12 +216,19 @@
     return { cargando, error, imagen, descarga };
   }
 
-  async function verMapa(url, titulo, nombre) {
-    const partes = abrirModal(titulo, nombre);
+  async function verMapa(url, titulo, nombre, soportado) {
+    const partes = abrirModal(titulo, nombre, soportado !== false);
     if (!partes) {
       window.location.href = url;
       return;
     }
+    mapaActual = {
+      url: url,
+      titulo: titulo,
+      nombre: nombre,
+      soportado: soportado !== false,
+    };
+    actualizarEtiquetaZoom();
     iniciarActividad("Generando " + (titulo || "mapa") + "…");
     try {
       const blob = await pedir(url, "image/png");
@@ -222,9 +313,10 @@
     if (ver) {
       evento.preventDefault();
       verMapa(
-        conSinLeyenda(ver.dataset.url || ver.getAttribute("href")),
+        conOpcionesMapa(ver.dataset.url || ver.getAttribute("href")),
         ver.dataset.titulo || "",
-        ver.dataset.nombre || "mapa.png"
+        ver.dataset.nombre || "mapa.png",
+        ver.dataset.zoom !== "0"
       );
       return;
     }
@@ -232,7 +324,7 @@
     if (bajar) {
       evento.preventDefault();
       descargarMapa(
-        conSinLeyenda(bajar.dataset.url || bajar.getAttribute("href")),
+        conOpcionesMapa(bajar.dataset.url || bajar.getAttribute("href")),
         bajar.dataset.nombre || "mapa.png",
         bajar
       );
@@ -241,6 +333,7 @@
 
   if (modalEl) {
     modalEl.addEventListener("hidden.bs.modal", function () {
+      mapaActual = null;
       liberarUrl();
       const imagen = document.getElementById("modal-mapa-imagen");
       const descarga = document.getElementById("modal-mapa-descargar");
@@ -255,6 +348,30 @@
       }
     });
   }
+
+  const zoomMenos = document.getElementById("mapa-zoom-menos");
+  const zoomMas = document.getElementById("mapa-zoom-mas");
+  const zoomRestablecer = document.getElementById("mapa-zoom-restablecer");
+  if (zoomMenos) {
+    zoomMenos.addEventListener("click", function () {
+      cambiarZoom(-1);
+    });
+  }
+  if (zoomMas) {
+    zoomMas.addEventListener("click", function () {
+      cambiarZoom(1);
+    });
+  }
+  if (zoomRestablecer) {
+    zoomRestablecer.addEventListener("click", function () {
+      if (!zoomEl) {
+        return;
+      }
+      zoomEl.value = "1";
+      zoomEl.dispatchEvent(new Event("change"));
+    });
+  }
+  actualizarEtiquetaZoom();
 
   if (formZip) {
     const botonZip = document.getElementById("zip-boton");
@@ -319,6 +436,9 @@
         ": " +
         total +
         " PNG + catalogo.csv + catalogo.txt + LEEME.txt." +
+        " Zoom de mapas: " +
+        zoomPorcentaje() +
+        "." +
         (sinLeyendaEl && sinLeyendaEl.checked
           ? " Mapas sin leyenda ni encabezado."
           : "");
@@ -340,9 +460,23 @@
       if (sinLeyendaEl && sinLeyendaEl.checked) {
         params.set("sin_leyenda", "1");
       }
+      if (zoomEl) {
+        params.set("zoom", zoomEl.value);
+      }
       const base = enlace.dataset.url || enlace.getAttribute("href") || "";
-      enlace.href =
-        base + (base.includes("?") ? "&" : "?") + params.toString();
+      try {
+        const destino = new URL(base, window.location.origin);
+        params.forEach(function (valor, clave) {
+          destino.searchParams.set(clave, valor);
+        });
+        if (!sinLeyendaEl || !sinLeyendaEl.checked) {
+          destino.searchParams.delete("sin_leyenda");
+        }
+        enlace.href = destino.toString();
+      } catch (error) {
+        enlace.href =
+          base + (base.includes("?") ? "&" : "?") + params.toString();
+      }
     }
 
     formZip
@@ -390,6 +524,16 @@
       sinLeyendaEl.addEventListener("change", function () {
         actualizarResumen();
         actualizarVerContenido();
+        recargarMapaActual();
+      });
+    }
+
+    if (zoomEl) {
+      zoomEl.addEventListener("change", function () {
+        actualizarEtiquetaZoom();
+        actualizarResumen();
+        actualizarVerContenido();
+        recargarMapaActual();
       });
     }
 
@@ -409,8 +553,23 @@
       if (sinLeyendaEl && sinLeyendaEl.checked) {
         params.set("sin_leyenda", "1");
       }
+      if (zoomEl) {
+        params.set("zoom", zoomEl.value);
+      }
       const base = formZip.dataset.url || "";
-      const url = base + (base.includes("?") ? "&" : "?") + params.toString();
+      let url;
+      try {
+        const destino = new URL(base, window.location.origin);
+        params.forEach(function (valor, clave) {
+          destino.searchParams.set(clave, valor);
+        });
+        if (!sinLeyendaEl || !sinLeyendaEl.checked) {
+          destino.searchParams.delete("sin_leyenda");
+        }
+        url = destino.toString();
+      } catch (error) {
+        url = base + (base.includes("?") ? "&" : "?") + params.toString();
+      }
       const total = cantidadMapas();
 
       if (botonZip) {

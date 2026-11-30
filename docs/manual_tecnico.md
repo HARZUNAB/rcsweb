@@ -2777,6 +2777,15 @@ magnitud: 200 km para M<4, 300 para M4, 400 para M5 y 500 para M6 o más.
 - `auto`: planta + perfil;
 - `perfil`: recorta el panel derecho del renderizador.
 
+El payload acepta `zoom` entre 0.5 y 2.0. `plot_cli.py` lo aplica en
+`_extent_con_contexto()` mediante `extent.aplicar_zoom()`, centrado en los
+eventos: menos de 1 amplía la extensión y más de 1 la reduce. El zoom entra en
+la clave de caché de `catalog_export.mapa_planta()`/`mapa_perfil()` y en el
+hash de `plots.generar_mapa_grupo()`, por lo que cada nivel tiene su PNG. Las
+rutas de planta, perfil y ZIP leen `zoom` con `_zoom_solicitado()`; el selector
+global, los botones del visor y el ZIP comparten el mismo valor. El perfil puro
+mantiene su encuadre y oculta los controles de zoom.
+
 Los mapas de catálogo se solicitan a demanda desde
 `app/static/js/catalogo_mapas.js`: la vista previa no contiene imágenes y cada
 botón pide el PNG, muestra un indicador de actividad y lo presenta en un modal.

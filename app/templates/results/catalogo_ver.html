@@ -10,7 +10,12 @@
       </a>
       · Vista previa
     </div>
-    <h1 class="h4 mb-1">{{ nombre_archivo }}</h1>
+    <h1 class="h4 mb-1">
+      {{ nombre_archivo }}
+      <span class="badge text-bg-secondary fs-6 align-middle ms-2">
+        Solo lectura
+      </span>
+    </h1>
     <p class="text-secondary mb-0">{{ filtros_texto }}</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
@@ -18,6 +23,10 @@
     <a class="btn btn-outline-secondary" href="{{ url_volver }}">Volver</a>
   </div>
 </div>
+
+<p class="small text-secondary">
+  Vista previa de solo lectura; el archivo no se puede editar.
+</p>
 
 {% if formato == 'csv' %}
 <div class="alert alert-light border small">
@@ -73,6 +82,7 @@
 {% else %}
 <div class="alert alert-light border small">
   Contenido del ZIP según las opciones seleccionadas.
+  Zoom de mapas: {{ zoom_pct }} %.
   {% if sin_leyenda %}
   Los mapas se generan sin leyenda ni encabezado.
   {% endif %}

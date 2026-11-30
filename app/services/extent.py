@@ -40,6 +40,34 @@ def margen_planta_eventos(eventos) -> float | None:
     return min(MARGEN_MAXIMO, max(MARGEN_MINIMO, separacion * 0.5))
 
 
+def aplicar_zoom(
+    extent: tuple[float, float, float, float] | None,
+    zoom: float,
+    centro: tuple[float, float] | None = None,
+) -> tuple[float, float, float, float] | None:
+    """Amplía o reduce una extensión alrededor de un centro.
+
+    ``zoom < 1`` muestra más contexto; ``zoom > 1`` acerca la vista.
+    ``centro`` es ``(lon, lat)``; si se omite, se usa el centro del extent.
+    """
+    if extent is None or zoom <= 0:
+        return extent
+    lon_min, lon_max, lat_min, lat_max = extent
+    if centro is not None:
+        lon_centro, lat_centro = centro
+    else:
+        lon_centro = (lon_min + lon_max) / 2.0
+        lat_centro = (lat_min + lat_max) / 2.0
+    ancho = max(1e-9, (lon_max - lon_min) / zoom)
+    alto = max(1e-9, (lat_max - lat_min) / zoom)
+    return (
+        max(-180.0, lon_centro - ancho / 2.0),
+        min(180.0, lon_centro + ancho / 2.0),
+        max(-90.0, lat_centro - alto / 2.0),
+        min(90.0, lat_centro + alto / 2.0),
+    )
+
+
 def extender_extent(
     extent: tuple[float, float, float, float],
     punto: tuple[float, float],

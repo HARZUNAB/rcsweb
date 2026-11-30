@@ -226,9 +226,11 @@ def test_mapa_planta_sin_leyenda_quita_encabezado(monkeypatch, tmp_path):
 
     args, kwargs = llamadas[0]
     assert args[3] is None
-    assert args[4].endswith("|sinleyenda")
+    assert "|sinleyenda" in args[4]
+    assert args[4].endswith("|zoom:1.00")
     assert kwargs["leyenda"] is False
     assert kwargs["leyenda_items"] is None
+    assert kwargs["zoom"] == 1.0
 
 
 def test_mapa_perfil_sin_leyenda_quita_encabezado(monkeypatch, tmp_path):
@@ -253,9 +255,11 @@ def test_mapa_perfil_sin_leyenda_quita_encabezado(monkeypatch, tmp_path):
 
     args, kwargs = llamadas[0]
     assert args[3] is None
-    assert args[4].endswith("|sinleyenda")
+    assert "|sinleyenda" in args[4]
+    assert args[4].endswith("|zoom:1.00")
     assert kwargs["leyenda"] is False
     assert kwargs["leyenda_items"] is None
+    assert kwargs["zoom"] == 1.0
 
 
 def test_txt_catalogo_formato_exacto(tmp_path):
@@ -404,6 +408,23 @@ def test_mapa_otros_incluye_contexto_chileno(monkeypatch, tmp_path):
     args, kwargs = llamadas[0]
     assert kwargs["contexto"] == (-36.5, -73.0)
     assert "|ctx:-36.500,-73.000" in args[4]
+
+
+def test_aplicar_zoom_amplia_y_reduce_alrededor_del_centro():
+    from app.services.extent import aplicar_zoom
+
+    extent = (-72.0, -70.0, -34.0, -32.0)
+
+    assert aplicar_zoom(extent, 0.5) == (-73.0, -69.0, -35.0, -31.0)
+    assert aplicar_zoom(extent, 2.0) == (-71.5, -70.5, -33.5, -32.5)
+    assert aplicar_zoom(extent, 1.0) == extent
+    assert aplicar_zoom(None, 0.5) is None
+    assert aplicar_zoom(extent, 2.0, centro=(-30.0, -33.0)) == (
+        -30.5,
+        -29.5,
+        -33.5,
+        -32.5,
+    )
 
 
 def test_extender_extent_incluye_punto_y_margen():
