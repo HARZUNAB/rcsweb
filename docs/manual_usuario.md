@@ -925,7 +925,9 @@ usa **Pausar** y luego **Reanudar** para retomarla.
 La celda **Sin aportar** cambia según el resultado:
 
 - **señal pendiente:** todavía no se analizaron las formas de onda;
-- **N con señal:** hay N estaciones con señal clara en al menos dos bandas;
+- **N con señal:** hay N estaciones con señal clara en al menos dos bandas.
+  Al hacer clic en **N con señal** se abre un globo con las estaciones y las
+  bandas confirmadas;
 - **sin señal clara:** se analizó y ninguna estación superó la regla;
 - **sin datos:** no se pudieron leer las formas de onda;
 - **sin candidatas:** no quedaron estaciones para analizar.

@@ -1514,6 +1514,12 @@ En la tabla de revisión, `senal_picks.js` reutiliza las casillas
 `data-evento`. Solo incluye eventos con cobertura y señal pendiente, y no
 modifica la selección ni el flujo de **Agregar a la bandeja**.
 
+La celda **N con señal** incluye un botón `.js-senal-detalle` con
+`data-senal-estaciones`, el mismo texto de `picks_senal_estaciones`
+(`ETIQUETA (bandas); ...`). `senal_picks.js` inicializa un popover de Bootstrap
+que separa por `;` y muestra cada estación en una lista; si el campo está
+vacío, indica «Sin detalle disponible».
+
 Al terminar un lote o una corrida, `senal_picks.js` muestra un aviso fijo con
 `position-fixed` y recarga la misma URL después de 2,5 s para reflejar el nuevo
 estado en la tabla. Antes de recargar guarda `window.scrollY` en

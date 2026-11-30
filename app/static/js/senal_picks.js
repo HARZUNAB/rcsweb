@@ -2,6 +2,52 @@
 (function () {
   "use strict";
 
+  function escaparSenal(texto) {
+    return String(texto)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function contenidoSenal(elemento) {
+    var texto = elemento.getAttribute("data-senal-estaciones") || "";
+    var partes = texto
+      .split(";")
+      .map(function (parte) {
+        return parte.trim();
+      })
+      .filter(function (parte) {
+        return Boolean(parte);
+      });
+    if (!partes.length) {
+      return "Sin detalle disponible";
+    }
+    return (
+      "<ul class='mb-0 ps-3'>" +
+      partes
+        .map(function (parte) {
+          return "<li>" + escaparSenal(parte) + "</li>";
+        })
+        .join("") +
+      "</ul>"
+    );
+  }
+
+  if (window.bootstrap && window.bootstrap.Popover) {
+    document.querySelectorAll(".js-senal-detalle").forEach(function (elemento) {
+      new window.bootstrap.Popover(elemento, {
+        trigger: "focus",
+        placement: "top",
+        container: "body",
+        html: true,
+        sanitize: true,
+        content: contenidoSenal(elemento),
+      });
+    });
+  }
+
   var raiz = document.getElementById("senal-picks");
   if (!raiz) {
     return;
