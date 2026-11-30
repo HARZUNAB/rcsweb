@@ -344,6 +344,7 @@
                 <th>Región</th>
                 <th>Percibido</th>
                 <th>Candidato local</th>
+                <th>Fuente</th>
                 <th class="text-end">Δt (s)</th>
                 <th class="text-end">Dist. (km)</th>
                 <th class="text-end">Acciones</th>
@@ -407,6 +408,9 @@
                   <span class="text-secondary">{{ evento.motivo }}</span>
                   {% endif %}
                 </td>
+                <td>
+                  {{ candidato.etiqueta or candidato.fuente or '—' if candidato else '—' }}
+                </td>
                 <td class="text-end">
                   {{ "%.1f"|format(candidato.dt_seg) if candidato and candidato.dt_seg is not none else '—' }}
                 </td>
@@ -432,7 +436,7 @@
               </tr>
               {% if candidato %}
               <tr class="collapse" id="comparar-{{ loop.index }}">
-                <td colspan="10" class="p-0">
+                <td colspan="11" class="p-0">
                   <div class="bg-light border-top p-3">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                       <div class="fw-semibold small">
@@ -507,6 +511,12 @@
                               {{ "%.2f"|format(candidato.lat) if candidato.lat is not none else '—' }},
                               {{ "%.2f"|format(candidato.lon) if candidato.lon is not none else '—' }}
                             </td>
+                            <td class="text-end">—</td>
+                          </tr>
+                          <tr>
+                            <td>Fuente</td>
+                            <td>Eventquery</td>
+                            <td>{{ candidato.etiqueta or candidato.fuente or '—' }}</td>
                             <td class="text-end">—</td>
                           </tr>
                           <tr>

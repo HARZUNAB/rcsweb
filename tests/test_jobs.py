@@ -474,6 +474,9 @@ def test_detalle_muestra_coincidencias_extra(
     assert "data-mapa-cruce-reintentar" in html
     assert "Reintentar" in html
     assert f"/jobs/{job.id}/indicios/sin-cruce/5/mapa.png" in html
+    sin_cruce_html = html[html.index('id="sin-cruce-detalle"'):]
+    assert "<th>Fuente</th>" in sin_cruce_html
+    assert "SeisComp" in sin_cruce_html
 
     from app.blueprints import results as results_bp
 
@@ -771,6 +774,9 @@ def test_detalle_muestra_posible_relacion_ampliada(client, login, monkeypatch):
     assert "Ver mapa comparativo" in html
     assert f"/jobs/{job.id}/indicios/sin-cruce/956/mapa.png" in html
     assert "volver_etiqueta=Volver+a+Sin+cruce" in html
+    sin_cruce_html = html[html.index('id="sin-cruce-detalle"'):]
+    assert "<th>Fuente</th>" in sin_cruce_html
+    assert "SeisComp" in sin_cruce_html
 
     from app.blueprints import results as results_bp
 

@@ -1710,12 +1710,14 @@ anterior. Leerlo cuesta ~0.1 ms; recalcular, ~40–55 ms.
 `extras.total` y `sin_cruce.total` para los conteos de la tarjeta, de modo que
 los números y las tablas siempre coinciden. La plantilla `jobs/_page.html`
 muestra **Ver extras** y **Ver sin cruce** con un `collapse` cada uno. Dentro de
-**Ver sin cruce**, el botón **Comparar** expande una fila (`<tr class="collapse">`)
-con la tabla lado a lado; los enlaces a cada evento abren el detalle en la
-misma pestaña. El detalle calcula `volver_es_trabajo` comparando la ruta de
-`volver` con `jobs.detalle`: si coinciden, oculta el botón fijo
-**Volver al trabajo** y deja solo el botón contextual, con su ancla y etiqueta
-(**Volver a Sin cruce** para los enlaces de la tabla).
+**Ver sin cruce**, la tabla incluye una columna **Fuente** con
+`candidato.etiqueta` o `candidato.fuente`; el botón **Comparar** expande una
+fila (`<tr class="collapse">`) con la tabla lado a lado y una fila **Fuente**.
+Los enlaces a cada evento abren el detalle en la misma pestaña. El detalle
+calcula `volver_es_trabajo` comparando la ruta de `volver` con `jobs.detalle`:
+si coinciden, oculta el botón fijo **Volver al trabajo** y deja solo el botón
+contextual, con su ancla y etiqueta (**Volver a Sin cruce** para los enlaces de
+la tabla).
 
 Dentro de la comparación, **Ver mapa comparativo** carga
 `/jobs/<job>/indicios/sin-cruce/<fila>/mapa.png`. El endpoint lee el artefacto

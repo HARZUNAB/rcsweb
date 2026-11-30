@@ -821,10 +821,12 @@ El resumen distingue estos conteos:
   falta o no cumple, se marca **Cercano** con el motivo. Si no hay candidato
   estricto, se muestra una **Posible relación** con el evento local más cercano
   dentro de **600 s y 300 km**, indicando que está fuera de los criterios
-  automáticos y si ya está atribuido a otra referencia. El botón
-  **Comparar** despliega bajo la misma fila una tabla con ambos eventos lado a
-  lado: fecha, coordenadas, profundidad, magnitud, región y analista, con sus
-  diferencias. Los enlaces **Abrir en Eventquery** y **Abrir evento local**
+  automáticos y si ya está atribuido a otra referencia. La columna **Fuente**
+  indica la fuente local del candidato (SeisComp, SeisAn u otra), o `—` si no
+  hay candidato. El botón **Comparar** despliega bajo la misma fila una tabla
+  con ambos eventos lado a lado: fecha, coordenadas, fuente, profundidad,
+  magnitud, región y analista, con sus diferencias. Los enlaces **Abrir en
+  Eventquery** y **Abrir evento local**
   abren el detalle del evento en la misma pestaña; el botón de retorno vuelve a
   **Sin cruce** si se abrió desde la tabla, o al trabajo si se abrió desde la
   comparación. **Ver mapa comparativo** dibuja
