@@ -2320,14 +2320,21 @@ def _planta_catalogo(datos: dict, clave: str | None = None):
 
 
 def _resumen_planta(
-    titulo: str, planta: dict, filtros: str, job_id: str
+    titulo: str,
+    planta: dict,
+    filtros: str,
+    job_id: str,
+    vista: str = "regional",
 ) -> dict:
+    mapa = planta["titulo"]
+    if vista == "local":
+        mapa += " · local"
     return catalog_export.resumen_mapa(
         titulo,
         planta["total"],
         filtros,
         job_id,
-        mapa=planta["titulo"],
+        mapa=mapa,
     )
 
 
@@ -2378,9 +2385,10 @@ def catalogo(job_id: str, opcion: str):
         url_ver_zip=url_for(
             "results.catalogo_ver", formato="zip", **params
         ),
-        url_planta=lambda clave: url_for(
+        url_planta=lambda clave, vista="regional": url_for(
             "results.catalogo_planta_territorio",
             clave=clave,
+            vista=vista,
             **params,
         ),
         url_zip=url_for("results.catalogo_zip", **params),
@@ -2465,6 +2473,11 @@ def _zoom_solicitado() -> float:
     except (TypeError, ValueError):
         zoom = 1.0
     return min(2.0, max(0.5, zoom))
+
+
+def _vista_planta_solicitada() -> str:
+    vista = request.args.get("vista", "regional")
+    return vista if vista in ("regional", "local") else "regional"
 
 
 def _nombre_catalogo(job: Job, opcion: str, extension: str) -> str:
@@ -2561,9 +2574,19 @@ def catalogo_ver(job_id: str, opcion: str, formato: str):
                     {
                         "nombre": f"planta_{planta['clave']}.png",
                         "tamano": None,
-                        "detalle": "Mapa de planta.",
+                        "detalle": "Mapa de planta regional.",
                     }
                 )
+                if planta.get("vista_local"):
+                    entradas.append(
+                        {
+                            "nombre": (
+                                f"planta_{planta['clave']}_local.png"
+                            ),
+                            "tamano": None,
+                            "detalle": "Mapa de planta local.",
+                        }
+                    )
         for perfil_id in datos["perfiles"]:
             if variante in ("solo", "ambos"):
                 entradas.append(
@@ -2973,16 +2996,20 @@ def catalogo_planta_territorio(job_id: str, opcion: str, clave: str):
     planta = _planta_catalogo(datos, clave)
     if planta is None:
         abort(404)
+    vista = _vista_planta_solicitada()
+    if vista == "local" and not planta.get("vista_local"):
+        vista = "regional"
     png = catalog_export.mapa_planta(
         ruta_workspace(job.id),
         planta,
         opcion,
         cache_key=extra["cache_key"],
         resumen=_resumen_planta(
-            titulo, planta, extra["filtros_texto"], job.id
+            titulo, planta, extra["filtros_texto"], job.id, vista=vista
         ),
         sin_leyenda=_sin_leyenda_solicitada(),
         zoom=_zoom_solicitado(),
+        vista=vista,
     )
     if not png:
         abort(404)
@@ -2999,16 +3026,20 @@ def catalogo_planta(job_id: str, opcion: str):
     planta = _planta_catalogo(datos)
     if planta is None:
         abort(404)
+    vista = _vista_planta_solicitada()
+    if vista == "local" and not planta.get("vista_local"):
+        vista = "regional"
     png = catalog_export.mapa_planta(
         ruta_workspace(job.id),
         planta,
         opcion,
         cache_key=extra["cache_key"],
         resumen=_resumen_planta(
-            titulo, planta, extra["filtros_texto"], job.id
+            titulo, planta, extra["filtros_texto"], job.id, vista=vista
         ),
         sin_leyenda=_sin_leyenda_solicitada(),
         zoom=_zoom_solicitado(),
+        vista=vista,
     )
     if not png:
         abort(404)
@@ -3120,11 +3151,33 @@ def catalogo_zip(job_id: str, opcion: str):
                     ),
                     sin_leyenda=sin_leyenda,
                     zoom=zoom,
+                    vista="regional",
                 )
                 if png:
                     archivo_zip.writestr(
                         f"planta_{planta['clave']}.png", png
                     )
+                if planta.get("vista_local"):
+                    local = catalog_export.mapa_planta(
+                        ruta_workspace(job.id),
+                        planta,
+                        opcion,
+                        cache_key=extra["cache_key"],
+                        resumen=_resumen_planta(
+                            titulo,
+                            planta,
+                            extra["filtros_texto"],
+                            job.id,
+                            vista="local",
+                        ),
+                        sin_leyenda=sin_leyenda,
+                        zoom=zoom,
+                        vista="local",
+                    )
+                    if local:
+                        archivo_zip.writestr(
+                            f"planta_{planta['clave']}_local.png", local
+                        )
         for perfil_id in datos["perfiles"]:
             eventos = [
                 evento

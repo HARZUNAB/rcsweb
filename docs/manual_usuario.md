@@ -1506,9 +1506,14 @@ aplicación.
   **Alejar** y **Restablecer** ajustan el mismo valor, y **Descargar PNG** baja
   la versión visible. En **planta/perfil**, el panel de planta usa un contexto
   regional mínimo de 2° de longitud y 1.5° de latitud alrededor de los eventos,
-  para que el cuadrante no quede demasiado cerca. El panel **Generar todos los
-  mapas** permite incluir o no las plantas y elegir las variantes de perfil
-  antes de descargar el ZIP. La interfaz indica cuántos PNG se incluirán y ofrece
+  para que el cuadrante no quede demasiado cerca. En los mapas de planta, si
+  los eventos están agrupados en una zona de hasta 6°, se ofrecen dos vistas:
+  **Regional** y **Local**. La local ajusta el encuadre a la caja de los
+  eventos con 0.5° de margen. El visor permite alternar entre ambas y
+  **Descargar PNG** baja la elegida. El ZIP incluye las dos variantes cuando
+  existen (`planta_<territorio>.png` y `planta_<territorio>_local.png`). El
+  panel **Generar todos los mapas** permite incluir o no las plantas y elegir
+  las variantes de perfil antes de descargar el ZIP. La interfaz indica cuántos PNG se incluirán y ofrece
   **Seleccionar todo**, que marca las plantas y las dos variantes de perfil.
   **Descargar CSV** y **Descargar TXT** obtienen solo ese archivo;
   **Ver** abre una vista previa de solo lectura con las primeras 100 filas o

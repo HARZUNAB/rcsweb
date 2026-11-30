@@ -64,6 +64,7 @@ _extent_original = plotear._extent_planta_por_eventos
 _contexto: tuple[float, float] | None = None
 _contexto_margen: tuple[float, float] = (2.0, 1.5)
 _zoom = 1.0
+_extent_forzado: tuple[float, float, float, float] | None = None
 
 
 def _centro_eventos(eventos) -> tuple[float, float] | None:
@@ -86,20 +87,31 @@ def _extent_con_contexto(
     territorio=None,
     margen_adicional=None,
 ):
-    margen = margen_planta_eventos(eventos)
-    if margen is not None:
-        margen_adicional = margen
-    extent = _extent_original(eventos, perfil, territorio, margen_adicional)
-    if _contexto is not None and extent is not None and extender_extent is not None:
-        extent = extender_extent(
-            extent,
-            _contexto,
-            margen_lon=_contexto_margen[0],
-            margen_lat=_contexto_margen[1],
-            aspecto_maximo=2.0,
+    if _extent_forzado is not None:
+        extent = _extent_forzado
+    else:
+        margen = margen_planta_eventos(eventos)
+        if margen is not None:
+            margen_adicional = margen
+        extent = _extent_original(
+            eventos, perfil, territorio, margen_adicional
         )
+        if (
+            _contexto is not None
+            and extent is not None
+            and extender_extent is not None
+        ):
+            extent = extender_extent(
+                extent,
+                _contexto,
+                margen_lon=_contexto_margen[0],
+                margen_lat=_contexto_margen[1],
+                aspecto_maximo=2.0,
+            )
     if aplicar_zoom is not None and _zoom != 1.0:
-        extent = aplicar_zoom(extent, _zoom, centro=_centro_eventos(eventos))
+        extent = aplicar_zoom(
+            extent, _zoom, centro=_centro_eventos(eventos)
+        )
     return extent
 
 
@@ -263,12 +275,20 @@ def main() -> int:
         print("uso: plot_cli.py <salida.png>", file=sys.stderr)
         return 2
     datos = json.load(sys.stdin)
-    global _contexto, _contexto_margen, _zoom
+    global _contexto, _contexto_margen, _zoom, _extent_forzado
     zoom = datos.get("zoom", 1.0)
     try:
         _zoom = min(2.0, max(0.5, float(zoom)))
     except (TypeError, ValueError):
         _zoom = 1.0
+    extent = datos.get("extent")
+    if isinstance(extent, (list, tuple)) and len(extent) == 4:
+        try:
+            _extent_forzado = tuple(float(valor) for valor in extent)
+        except (TypeError, ValueError):
+            _extent_forzado = None
+    else:
+        _extent_forzado = None
     contexto = datos.get("contexto")
     if contexto:
         _contexto = (float(contexto[0]), float(contexto[1]))
@@ -303,6 +323,9 @@ def main() -> int:
             con_boton_detener=False,
             bloquear=False,
             delta_auto=False,
+            layout_nacional=(
+                False if _extent_forzado is not None else None
+            ),
         )
     else:
         plotear.abrir_eventos(datos["eventos"], fuente)

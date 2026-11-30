@@ -290,6 +290,7 @@ def test_catalogo_ver_zip_lista_contenido(app, client, monkeypatch):
                 "territorio": "Nacional",
                 "eventos": [{}],
                 "total": 1,
+                "vista_local": True,
             }
         ],
     }
@@ -314,6 +315,7 @@ def test_catalogo_ver_zip_lista_contenido(app, client, monkeypatch):
     assert "catalogo.txt" in html
     assert "LEEME.txt" in html
     assert "planta_nacional.png" in html
+    assert "planta_nacional_local.png" in html
     assert "perfil_P001.png" in html
     assert "perfil_P001_planta.png" in html
     assert "Se genera al descargar" in html
@@ -322,6 +324,7 @@ def test_catalogo_ver_zip_lista_contenido(app, client, monkeypatch):
         url, query_string={"plantas": "0", "perfiles": "solo"}
     ).get_data(as_text=True)
     assert "planta_nacional.png" not in html
+    assert "planta_nacional_local.png" not in html
     assert "perfil_P001.png" in html
     assert "perfil_P001_planta.png" not in html
 
@@ -443,6 +446,8 @@ def test_catalogo_no_genera_mapas_al_cargar_la_pagina(app, client):
     assert "/ver/txt" in html
     assert "/ver/zip" in html
     assert "Ver contenido" in html
+    assert "planta_nacional_local.png" in html
+    assert 'data-vista-local="1"' in html
 
 
 def test_catalogo_muestra_panel_de_filtros(app, client):
@@ -641,6 +646,7 @@ def test_catalogo_zip_respeta_opciones(app, client, monkeypatch):
                 "territorio": "Nacional",
                 "eventos": [{}],
                 "total": 1,
+                "vista_local": True,
             }
         ],
     }
@@ -680,10 +686,12 @@ def test_catalogo_zip_respeta_opciones(app, client, monkeypatch):
     }
     assert nombres({"plantas": "1", "perfiles": "con_planta"}) == base | {
         "planta_nacional.png",
+        "planta_nacional_local.png",
         "perfil_P001_planta.png",
     }
     assert nombres({"plantas": "1", "perfiles": "ambos"}) == base | {
         "planta_nacional.png",
+        "planta_nacional_local.png",
         "perfil_P001.png",
         "perfil_P001_planta.png",
     }
@@ -751,12 +759,13 @@ def test_catalogo_mapa_sin_leyenda_pasa_la_opcion(app, client, monkeypatch):
 
     respuesta = client.get(
         f"/jobs/{job.id}/resultados/catalogos/seisan/catalogo/planta/{clave}.png",
-        query_string={"sin_leyenda": "1", "zoom": "0.5"},
+        query_string={"sin_leyenda": "1", "zoom": "0.5", "vista": "local"},
     )
 
     assert respuesta.status_code == 200
     assert capturado["sin_leyenda"] is True
     assert capturado["zoom"] == 0.5
+    assert capturado["vista"] == "local"
 
 
 def test_catalogo_zip_sin_leyenda_pasa_la_opcion(app, client, monkeypatch):

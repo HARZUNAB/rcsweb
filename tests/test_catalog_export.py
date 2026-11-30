@@ -262,6 +262,101 @@ def test_mapa_perfil_sin_leyenda_quita_encabezado(monkeypatch, tmp_path):
     assert kwargs["zoom"] == 1.0
 
 
+def test_vista_local_solo_con_eventos_agrupados():
+    agrupados = [
+        {"latitud": -30.0, "longitud": -71.0},
+        {"latitud": -31.0, "longitud": -72.0},
+    ]
+    dispersos = [
+        {"latitud": -30.0, "longitud": -71.0},
+        {"latitud": -40.0, "longitud": -73.0},
+    ]
+
+    assert catalog_export._tiene_vista_local(agrupados) is True
+    assert catalog_export._tiene_vista_local(dispersos) is False
+    assert catalog_export._tiene_vista_local([]) is False
+
+
+def test_extent_local_agrega_margen():
+    eventos = [
+        {"latitud": -30.0, "longitud": -71.0},
+        {"latitud": -31.0, "longitud": -72.0},
+    ]
+
+    assert catalog_export._extent_local(eventos) == (
+        -72.5,
+        -70.5,
+        -31.5,
+        -29.5,
+    )
+
+
+def test_mapa_planta_local_usa_extent(monkeypatch, tmp_path):
+    llamadas = []
+
+    def falso(*args, **kwargs):
+        llamadas.append((args, kwargs))
+        return b"png"
+
+    monkeypatch.setattr(catalog_export.plots, "generar_mapa_grupo", falso)
+    planta = {
+        "clave": "nacional",
+        "titulo": "Chile continental",
+        "territorio": "Nacional",
+        "eventos": [
+            {"latitud": -30.0, "longitud": -71.0},
+            {"latitud": -31.0, "longitud": -72.0},
+        ],
+        "total": 2,
+        "vista_local": True,
+    }
+
+    catalog_export.mapa_planta(
+        tmp_path,
+        planta,
+        "seisan",
+        cache_key="clave",
+        resumen={},
+        vista="local",
+    )
+
+    args, kwargs = llamadas[0]
+    assert kwargs["extent"] == (-72.5, -70.5, -31.5, -29.5)
+    assert kwargs["contexto"] is None
+    assert "|vista:local" in args[4]
+
+
+def test_mapa_planta_local_no_disponible_usa_regional(monkeypatch, tmp_path):
+    llamadas = []
+
+    def falso(*args, **kwargs):
+        llamadas.append((args, kwargs))
+        return b"png"
+
+    monkeypatch.setattr(catalog_export.plots, "generar_mapa_grupo", falso)
+    planta = {
+        "clave": "nacional",
+        "titulo": "Chile continental",
+        "territorio": "Nacional",
+        "eventos": [{"latitud": -30.0, "longitud": -71.0}],
+        "total": 1,
+        "vista_local": False,
+    }
+
+    catalog_export.mapa_planta(
+        tmp_path,
+        planta,
+        "seisan",
+        cache_key="clave",
+        resumen={},
+        vista="local",
+    )
+
+    args, kwargs = llamadas[0]
+    assert kwargs["extent"] is None
+    assert "|vista:regional" in args[4]
+
+
 def test_mapa_perfil_auto_usa_contexto_regional(monkeypatch, tmp_path):
     llamadas = []
 

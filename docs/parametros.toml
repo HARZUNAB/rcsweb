@@ -1153,6 +1153,28 @@ descripcion = "Contexto mínimo (longitud, latitud) del panel de planta en plant
 seccion = "D.2"
 
 [[parametros]]
+nombre = "SPAN_LOCAL_PLANTA"
+tipo = "constante"
+modulo = "app/services/catalog_export.py"
+simbolo = "SPAN_LOCAL_PLANTA"
+defecto = "6.0"
+ambito = "operación"
+grupo = "Perfiles y mapas"
+descripcion = "Span máximo de eventos para ofrecer la vista local de planta."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "MARGEN_LOCAL_PLANTA"
+tipo = "constante"
+modulo = "app/services/catalog_export.py"
+simbolo = "MARGEN_LOCAL_PLANTA"
+defecto = "0.5"
+ambito = "operación"
+grupo = "Perfiles y mapas"
+descripcion = "Margen en grados de la vista local de planta."
+seccion = "D.2"
+
+[[parametros]]
 nombre = "CRUCE_AMPLIO_GRADOS"
 tipo = "constante"
 modulo = "app/services/indicios.py"

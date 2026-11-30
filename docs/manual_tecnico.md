@@ -2783,6 +2783,16 @@ pasa como `contexto`; `plot_cli.extender_extent()` garantiza ese contexto
 mínimo antes de aplicar el zoom. Así el panel de planta de **planta/perfil** no
 queda pegado a la caja de los eventos. En `modo="perfil"` no se pasa contexto.
 
+Las plantas del catálogo aceptan `vista=regional|local`.
+`catalog_export._tiene_vista_local()` la habilita cuando el mayor span de los
+eventos es menor o igual a `SPAN_LOCAL_PLANTA = 6.0°`.
+`catalog_export._extent_local()` calcula la caja de eventos más
+`MARGEN_LOCAL_PLANTA = 0.5°`; `mapa_planta()` la envía como `extent` forzado.
+`plots.generar_mapa_grupo()` y `plot_cli.py` usan esa extensión en lugar de la
+del territorio y después aplican el zoom. La caché incluye `vista`, `zoom` y
+`extent`. El ZIP genera `planta_<clave>.png` y, si existe,
+`planta_<clave>_local.png`. Los perfiles y planta/perfil no usan `vista`.
+
 El payload acepta `zoom` entre 0.5 y 2.0. `plot_cli.py` lo aplica en
 `_extent_con_contexto()` mediante `extent.aplicar_zoom()`, centrado en los
 eventos: menos de 1 amplía la extensión y más de 1 la reduce. El zoom entra en

@@ -21,6 +21,8 @@ PLANTAS = (
 
 VERSION_MAPAS = "catalogo-v14"
 MARGEN_CONTEXTO_PERFIL = (2.0, 1.5)
+SPAN_LOCAL_PLANTA = 6.0
+MARGEN_LOCAL_PLANTA = 0.5
 
 _CACHE: dict[tuple, dict] = {}
 _CACHE_LOCK = threading.Lock()
@@ -476,6 +478,7 @@ def _preparar_catalogo(
                     "territorio": territorio,
                     "eventos": eventos_planta,
                     "total": len(eventos_planta),
+                    "vista_local": _tiene_vista_local(eventos_planta),
                 }
             )
     ids_filtrados = []
@@ -594,6 +597,48 @@ def _centro_eventos(eventos: list[dict]) -> tuple[float, float] | None:
     return (sum(lons) / len(lons), sum(lats) / len(lats))
 
 
+def _bbox_eventos(
+    eventos: list[dict],
+) -> tuple[float, float, float, float] | None:
+    """Caja ``(lon_min, lon_max, lat_min, lat_max)`` de los eventos."""
+    lons = []
+    lats = []
+    for evento in eventos:
+        try:
+            lons.append(float(evento["longitud"]))
+            lats.append(float(evento["latitud"]))
+        except (TypeError, ValueError, KeyError):
+            continue
+    if not lons:
+        return None
+    return (min(lons), max(lons), min(lats), max(lats))
+
+
+def _tiene_vista_local(eventos: list[dict]) -> bool:
+    """True si los eventos están lo bastante agrupados para una vista local."""
+    bbox = _bbox_eventos(eventos)
+    if bbox is None:
+        return False
+    lon_min, lon_max, lat_min, lat_max = bbox
+    return max(lon_max - lon_min, lat_max - lat_min) <= SPAN_LOCAL_PLANTA
+
+
+def _extent_local(
+    eventos: list[dict],
+) -> tuple[float, float, float, float] | None:
+    """Extensión ajustada a la caja de los eventos con margen local."""
+    bbox = _bbox_eventos(eventos)
+    if bbox is None:
+        return None
+    lon_min, lon_max, lat_min, lat_max = bbox
+    return (
+        max(-180.0, lon_min - MARGEN_LOCAL_PLANTA),
+        min(180.0, lon_max + MARGEN_LOCAL_PLANTA),
+        max(-90.0, lat_min - MARGEN_LOCAL_PLANTA),
+        min(90.0, lat_max + MARGEN_LOCAL_PLANTA),
+    )
+
+
 def mapa_planta(
     workspace: Path,
     planta: dict,
@@ -603,12 +648,18 @@ def mapa_planta(
     resumen: dict,
     sin_leyenda: bool = False,
     zoom: float = 1.0,
+    vista: str = "regional",
 ) -> bytes | None:
     if not planta["eventos"]:
         return None
+    if vista == "local" and not planta.get("vista_local"):
+        vista = "regional"
+    extent = (
+        _extent_local(planta["eventos"]) if vista == "local" else None
+    )
     contexto = (
         _contexto_otros(planta["eventos"])
-        if planta["clave"] == "otros"
+        if vista == "regional" and planta["clave"] == "otros"
         else None
     )
     sufijo_contexto = (
@@ -627,6 +678,7 @@ def mapa_planta(
         + planta["clave"]
         + sufijo_contexto
         + sufijo_leyenda
+        + f"|vista:{vista}"
         + f"|zoom:{zoom:.2f}",
         modo="planta",
         territorio=planta["territorio"],
@@ -636,6 +688,7 @@ def mapa_planta(
             None if sin_leyenda else _leyenda_items(planta["eventos"])
         ),
         contexto=contexto,
+        extent=extent,
         zoom=zoom,
     )
 

@@ -973,6 +973,7 @@ def _renderizar_core(
     contexto: tuple[float, float] | None = None,
     contexto_margen: tuple[float, float] | None = None,
     zoom: float = 1.0,
+    extent: tuple[float, float, float, float] | None = None,
 ) -> bytes:
     """Ejecuta el renderizador del core y compone el encabezado."""
     if destino.is_file():
@@ -1019,6 +1020,7 @@ def _renderizar_core(
                         "contexto": contexto,
                         "contexto_margen": contexto_margen,
                         "zoom": zoom,
+                        "extent": extent,
                     },
                     ensure_ascii=False,
                 ),
@@ -1086,6 +1088,7 @@ def generar_mapa_grupo(
     contexto: tuple[float, float] | None = None,
     contexto_margen: tuple[float, float] | None = None,
     zoom: float = 1.0,
+    extent: tuple[float, float, float, float] | None = None,
 ) -> bytes:
     """Mapa de un grupo de Paneles, sin listado de eventos en el PNG.
 
@@ -1106,6 +1109,12 @@ def generar_mapa_grupo(
                 else ""
             )
             + f"|zoom:{zoom:.2f}"
+            + (
+                "|extent:"
+                + ",".join(f"{valor:.4f}" for valor in extent)
+                if extent
+                else ""
+            )
         ).encode("utf-8")
     ).hexdigest()[:20]
     destino = base / f"{huella}.png"
@@ -1123,4 +1132,5 @@ def generar_mapa_grupo(
         contexto=contexto,
         contexto_margen=contexto_margen,
         zoom=zoom,
+        extent=extent,
     )

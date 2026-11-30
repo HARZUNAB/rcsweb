@@ -13,6 +13,9 @@
   const zoomEl = document.getElementById("mapas-zoom");
   const zoomValorEl = document.getElementById("mapa-zoom-valor");
   const zoomControles = document.getElementById("mapa-zoom-controles");
+  const vistaControles = document.getElementById("mapa-vista-controles");
+  const vistaRegional = document.getElementById("mapa-vista-regional");
+  const vistaLocal = document.getElementById("mapa-vista-local");
 
   let modal = null;
   let urlObjeto = null;
@@ -58,6 +61,27 @@
     }
   }
 
+  function actualizarVistaControles(vista, vistaLocalDisponible) {
+    if (vistaControles) {
+      vistaControles.classList.toggle(
+        "d-none",
+        !vistaLocalDisponible
+      );
+    }
+    const activa = vista === "local" ? vistaLocal : vistaRegional;
+    const inactiva = vista === "local" ? vistaRegional : vistaLocal;
+    if (activa) {
+      activa.classList.remove("btn-outline-secondary");
+      activa.classList.add("btn-primary");
+      activa.setAttribute("aria-pressed", "true");
+    }
+    if (inactiva) {
+      inactiva.classList.remove("btn-primary");
+      inactiva.classList.add("btn-outline-secondary");
+      inactiva.setAttribute("aria-pressed", "false");
+    }
+  }
+
   function recargarMapaActual() {
     if (
       !mapaActual ||
@@ -86,7 +110,9 @@
       url,
       mapaActual.titulo,
       mapaActual.nombre,
-      mapaActual.soportado
+      mapaActual.soportado,
+      mapaActual.vista,
+      mapaActual.vistaLocal
     );
   }
 
@@ -107,6 +133,50 @@
     );
     zoomEl.value = opciones[indice];
     zoomEl.dispatchEvent(new Event("change"));
+  }
+
+  function cambiarVista(vista) {
+    if (
+      !mapaActual ||
+      !mapaActual.vistaLocal ||
+      vista === mapaActual.vista
+    ) {
+      return;
+    }
+    let url = mapaActual.url;
+    try {
+      const destino = new URL(mapaActual.url, window.location.origin);
+      destino.searchParams.set("vista", vista);
+      if (zoomEl) {
+        destino.searchParams.set("zoom", zoomEl.value);
+      }
+      if (sinLeyendaEl && sinLeyendaEl.checked) {
+        destino.searchParams.set("sin_leyenda", "1");
+      } else {
+        destino.searchParams.delete("sin_leyenda");
+      }
+      url = destino.toString();
+    } catch (error) {
+      // Se conserva la URL anterior si no se puede reconstruir.
+    }
+    const titulo = String(mapaActual.titulo || "").replace(
+      / · (regional|local)$/,
+      " · " + vista
+    );
+    let nombre = mapaActual.nombre || "mapa.png";
+    if (vista === "local" && !nombre.includes("_local")) {
+      nombre = nombre.replace(/\.png$/, "_local.png");
+    } else if (vista === "regional" && nombre.includes("_local")) {
+      nombre = nombre.replace("_local.png", ".png");
+    }
+    verMapa(
+      url,
+      titulo,
+      nombre,
+      mapaActual.soportado,
+      vista,
+      true
+    );
   }
 
   function iniciarActividad(texto) {
@@ -185,13 +255,14 @@
     }
   }
 
-  function abrirModal(titulo, nombre, soportado) {
+  function abrirModal(titulo, nombre, soportado, vista, vistaLocal) {
     if (!modalEl || !window.bootstrap) {
       return null;
     }
     if (zoomControles) {
       zoomControles.classList.toggle("d-none", !soportado);
     }
+    actualizarVistaControles(vista || "regional", Boolean(vistaLocal));
     if (!modal) {
       modal = new window.bootstrap.Modal(modalEl);
     }
@@ -216,8 +287,23 @@
     return { cargando, error, imagen, descarga };
   }
 
-  async function verMapa(url, titulo, nombre, soportado) {
-    const partes = abrirModal(titulo, nombre, soportado !== false);
+  async function verMapa(
+    url,
+    titulo,
+    nombre,
+    soportado,
+    vista,
+    vistaLocal
+  ) {
+    const vistaActual = vista || "regional";
+    const localDisponible = Boolean(vistaLocal);
+    const partes = abrirModal(
+      titulo,
+      nombre,
+      soportado !== false,
+      vistaActual,
+      localDisponible
+    );
     if (!partes) {
       window.location.href = url;
       return;
@@ -227,6 +313,8 @@
       titulo: titulo,
       nombre: nombre,
       soportado: soportado !== false,
+      vista: vistaActual,
+      vistaLocal: localDisponible,
     };
     actualizarEtiquetaZoom();
     iniciarActividad("Generando " + (titulo || "mapa") + "…");
@@ -316,7 +404,9 @@
         conOpcionesMapa(ver.dataset.url || ver.getAttribute("href")),
         ver.dataset.titulo || "",
         ver.dataset.nombre || "mapa.png",
-        ver.dataset.zoom !== "0"
+        ver.dataset.zoom !== "0",
+        ver.dataset.vista || "regional",
+        ver.dataset.vistaLocal === "1"
       );
       return;
     }
@@ -369,6 +459,16 @@
       }
       zoomEl.value = "1";
       zoomEl.dispatchEvent(new Event("change"));
+    });
+  }
+  if (vistaRegional) {
+    vistaRegional.addEventListener("click", function () {
+      cambiarVista("regional");
+    });
+  }
+  if (vistaLocal) {
+    vistaLocal.addEventListener("click", function () {
+      cambiarVista("local");
     });
   }
   actualizarEtiquetaZoom();

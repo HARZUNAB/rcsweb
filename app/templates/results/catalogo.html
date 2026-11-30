@@ -453,22 +453,73 @@
         <p class="small text-secondary mb-3">
           {{ planta.total }} evento{{ '' if planta.total == 1 else 's' }}
         </p>
+        {% if planta.vista_local %}
+        <div class="d-flex flex-column gap-2 mt-auto">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="small text-secondary">Ver</span>
+            <div class="btn-group btn-group-sm" role="group"
+                 aria-label="Vista de {{ planta.titulo }}">
+              <a class="btn btn-outline-primary js-mapa-ver"
+                 href="{{ url_planta(planta.clave, 'regional') }}"
+                 data-url="{{ url_planta(planta.clave, 'regional') }}"
+                 data-titulo="Planta · {{ planta.titulo }} · regional"
+                 data-nombre="planta_{{ planta.clave }}.png"
+                 data-vista="regional" data-vista-local="1">
+                Regional
+              </a>
+              <a class="btn btn-outline-primary js-mapa-ver"
+                 href="{{ url_planta(planta.clave, 'local') }}"
+                 data-url="{{ url_planta(planta.clave, 'local') }}"
+                 data-titulo="Planta · {{ planta.titulo }} · local"
+                 data-nombre="planta_{{ planta.clave }}_local.png"
+                 data-vista="local" data-vista-local="1">
+                Local
+              </a>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="small text-secondary">Descargar</span>
+            <div class="btn-group btn-group-sm" role="group"
+                 aria-label="Descargar vista de {{ planta.titulo }}">
+              <a class="btn btn-outline-secondary js-mapa-descargar"
+                 href="{{ url_planta(planta.clave, 'regional') }}"
+                 download="planta_{{ planta.clave }}.png"
+                 data-url="{{ url_planta(planta.clave, 'regional') }}"
+                 data-nombre="planta_{{ planta.clave }}.png"
+                 data-vista="regional" data-vista-local="1">
+                Regional
+              </a>
+              <a class="btn btn-outline-secondary js-mapa-descargar"
+                 href="{{ url_planta(planta.clave, 'local') }}"
+                 download="planta_{{ planta.clave }}_local.png"
+                 data-url="{{ url_planta(planta.clave, 'local') }}"
+                 data-nombre="planta_{{ planta.clave }}_local.png"
+                 data-vista="local" data-vista-local="1">
+                Local
+              </a>
+            </div>
+          </div>
+        </div>
+        {% else %}
         <div class="d-flex flex-wrap gap-2 mt-auto">
           <a class="btn btn-sm btn-outline-primary js-mapa-ver"
              href="{{ url_planta(planta.clave) }}"
              data-url="{{ url_planta(planta.clave) }}"
              data-titulo="Planta · {{ planta.titulo }}"
-             data-nombre="planta_{{ planta.clave }}.png">
+             data-nombre="planta_{{ planta.clave }}.png"
+             data-vista="regional">
             Ver mapa
           </a>
           <a class="btn btn-sm btn-outline-secondary js-mapa-descargar"
              href="{{ url_planta(planta.clave) }}"
              download="planta_{{ planta.clave }}.png"
              data-url="{{ url_planta(planta.clave) }}"
-             data-nombre="planta_{{ planta.clave }}.png">
+             data-nombre="planta_{{ planta.clave }}.png"
+             data-vista="regional">
             Descargar PNG
           </a>
         </div>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -553,10 +604,20 @@
                 aria-label="Cerrar"></button>
       </div>
       <div class="modal-body">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-2"
-             id="mapa-zoom-controles">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <div class="btn-group btn-group-sm d-none" role="group"
+               aria-label="Vista del mapa" id="mapa-vista-controles">
+            <button class="btn btn-outline-secondary" type="button"
+                    id="mapa-vista-regional" aria-pressed="true">
+              Regional
+            </button>
+            <button class="btn btn-outline-secondary" type="button"
+                    id="mapa-vista-local" aria-pressed="false">
+              Local
+            </button>
+          </div>
           <div class="btn-group btn-group-sm" role="group"
-               aria-label="Zoom del mapa">
+               aria-label="Zoom del mapa" id="mapa-zoom-controles">
             <button class="btn btn-outline-secondary" type="button"
                     id="mapa-zoom-menos" aria-label="Alejar">−</button>
             <button class="btn btn-outline-secondary" type="button"

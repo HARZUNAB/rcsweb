@@ -2525,7 +2525,8 @@ def _titulo_subtitulo_fig(fig, titulo, subtitulo):
 
 def plotear_planta(eventos, fuente, perfil=None, n_asignados=None, totales=None,
                    territorio=None, bloquear=True, mostrar_json=True,
-                   con_boton_detener=True, delta_auto=False):
+                   con_boton_detener=True, delta_auto=False,
+                   layout_nacional=None):
     """
     Crea una ventana con la vista en planta (relieve + localidades + eventos).
     Si se pasa 'perfil', el área visible se deriva del recorrido del slab;
@@ -2600,7 +2601,11 @@ def plotear_planta(eventos, fuente, perfil=None, n_asignados=None, totales=None,
                      sospechosos, plural_sosp, sufijo_perc))
     subtitulo = _texto_extencion(lon_min, lon_max, lat_min, lat_max)
 
-    layout_nacional = (territorio == "Nacional")
+    layout_nacional = (
+        territorio == "Nacional"
+        if layout_nacional is None
+        else bool(layout_nacional)
+    )
     if layout_nacional:
         fig = plt.figure(figsize=FIG_SIZE_NACIONAL, dpi=DPI)
         # Abre a lo máximo en vertical: ajusta la altura al alto de pantalla.
