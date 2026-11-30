@@ -324,10 +324,34 @@
           : "");
     }
 
+    function actualizarVerContenido() {
+      const enlace = document.getElementById("zip-ver-contenido");
+      if (!enlace) {
+        return;
+      }
+      const plantas = document.getElementById("zip-plantas");
+      const variante = formZip.querySelector(
+        'input[name="perfiles"]:checked'
+      );
+      const params = new URLSearchParams({
+        plantas: plantas && plantas.checked ? "1" : "0",
+        perfiles: variante ? variante.value : "ambos",
+      });
+      if (sinLeyendaEl && sinLeyendaEl.checked) {
+        params.set("sin_leyenda", "1");
+      }
+      const base = enlace.dataset.url || enlace.getAttribute("href") || "";
+      enlace.href =
+        base + (base.includes("?") ? "&" : "?") + params.toString();
+    }
+
     formZip
       .querySelectorAll('input[type="checkbox"], input[type="radio"]')
       .forEach(function (control) {
-        control.addEventListener("change", actualizarResumen);
+        control.addEventListener("change", function () {
+          actualizarResumen();
+          actualizarVerContenido();
+        });
       });
 
     const botonTodo = document.getElementById("zip-todo");
@@ -363,10 +387,14 @@
     }
 
     if (sinLeyendaEl) {
-      sinLeyendaEl.addEventListener("change", actualizarResumen);
+      sinLeyendaEl.addEventListener("change", function () {
+        actualizarResumen();
+        actualizarVerContenido();
+      });
     }
 
     actualizarResumen();
+    actualizarVerContenido();
 
     formZip.addEventListener("submit", async function (evento) {
       evento.preventDefault();

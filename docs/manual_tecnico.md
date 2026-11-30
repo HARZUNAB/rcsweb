@@ -2852,6 +2852,15 @@ respaldo, `core_data/localidades.csv`; el formato es
 referencia calculada. La ruta `catalogo.txt` descarga solo ese archivo y el ZIP
 incluye `catalogo.csv`, `catalogo.txt`, `LEEME.txt` y los PNG seleccionados.
 
+La ruta `catalogo_ver(job_id, opcion, formato)` renderiza
+`results/catalogo_ver.html` para revisar antes de descargar. Con `csv` usa
+`datos["campos"]` y `datos["filas"][:100]`; con `txt` muestra las primeras 100
+líneas de `datos["txt"]`; con `zip` calcula la lista de nombres y tamaños sin
+generar los PNG, e incluye el `LEEME.txt`. Los botones **Ver** de la vista del
+catálogo apuntan a esta ruta con los mismos filtros; el botón **Ver contenido**
+del formulario agrega `plantas`, `perfiles` y `sin_leyenda` desde JavaScript.
+La muestra es solo de 100 filas o líneas; la descarga sigue completa.
+
 Administrador y supervisor no se filtran. Sin código asignado, un analista o
 consulta no accede a eventos, incluido Catálogos.
 

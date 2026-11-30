@@ -259,26 +259,44 @@
     <h2 class="h6 text-uppercase text-secondary mb-3">Descargas</h2>
     <div class="row g-3">
       <div class="col-12 col-md-6 col-xl-3">
-        <a class="btn btn-outline-primary w-100" href="{{ url_csv }}">
-          Descargar CSV
-        </a>
+        <div class="d-flex gap-2">
+          <a class="btn btn-outline-primary flex-fill" href="{{ url_csv }}">
+            Descargar CSV
+          </a>
+          <a class="btn btn-outline-secondary" href="{{ url_ver_csv }}"
+             target="_blank" rel="noopener">
+            Ver
+          </a>
+        </div>
         <p class="small text-secondary mt-2 mb-0">
           Solo la tabla de eventos filtrada. No incluye arribos.
         </p>
       </div>
       <div class="col-12 col-md-6 col-xl-3">
-        <a class="btn btn-outline-primary w-100" href="{{ url_txt }}">
-          Descargar TXT
-        </a>
+        <div class="d-flex gap-2">
+          <a class="btn btn-outline-primary flex-fill" href="{{ url_txt }}">
+            Descargar TXT
+          </a>
+          <a class="btn btn-outline-secondary" href="{{ url_ver_txt }}"
+             target="_blank" rel="noopener">
+            Ver
+          </a>
+        </div>
         <p class="small text-secondary mt-2 mb-0">
           Una línea por evento, separada por tabulaciones, sin encabezado.
           Usa <code>--</code> cuando el dato no está en la fuente.
         </p>
       </div>
       <div class="col-12 col-md-6 col-xl-3">
-        <a class="btn btn-outline-primary w-100" href="#catalogo-zip">
-          Descargar ZIP
-        </a>
+        <div class="d-flex gap-2">
+          <a class="btn btn-outline-primary flex-fill" href="#catalogo-zip">
+            Descargar ZIP
+          </a>
+          <a class="btn btn-outline-secondary" href="{{ url_ver_zip }}"
+             target="_blank" rel="noopener">
+            Ver contenido
+          </a>
+        </div>
         <p class="small text-secondary mt-2 mb-0">
           CSV + TXT tabulado + LEEME + mapas de planta y perfiles.
           No incluye arribos.
@@ -375,6 +393,11 @@
         <button class="btn btn-primary" type="submit" id="zip-boton">
           Descargar ZIP
         </button>
+        <a class="btn btn-outline-secondary btn-sm" id="zip-ver-contenido"
+           href="{{ url_ver_zip }}" data-url="{{ url_ver_zip }}"
+           target="_blank" rel="noopener">
+          Ver contenido
+        </a>
       </div>
       <div class="col-12">
         <div id="zip-resumen" class="alert alert-light border small mb-0"

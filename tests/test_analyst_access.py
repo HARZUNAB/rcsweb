@@ -233,6 +233,94 @@ def test_catalogos_descarga_catalogo_sin_exportar(app, client):
     ).status_code == 403
 
 
+def test_catalogo_ver_csv_respeta_filtros(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "tester")
+    url = f"/jobs/{job.id}/resultados/catalogos/seisan/ver/csv"
+
+    respuesta = client.get(url, query_string={"f_Analista": "beto"})
+
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    assert "Vista previa" in html
+    assert "Mostrando 1 fila." in html
+    assert "Fecha y hora" in html
+    assert "Valparaíso" in html
+    assert "Coquimbo" not in html
+    assert "Descargar" in html
+    assert "Volver" in html
+
+
+def test_catalogo_ver_txt_respeta_filtros(app, client):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "tester")
+    url = f"/jobs/{job.id}/resultados/catalogos/seisan/ver/txt"
+
+    respuesta = client.get(url, query_string={"f_Analista": "beto"})
+
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    assert "Mostrando 1 línea." in html
+    assert "tabulaciones" in html
+    assert "Valparaíso" in html
+    assert "Coquimbo" not in html
+    assert "\t" in html
+
+
+def test_catalogo_ver_zip_lista_contenido(app, client, monkeypatch):
+    ana = _usuario("ana", "ana")
+    job = _preparar(app, ana)
+    _login(client, "ana")
+    datos = {
+        "total": 1,
+        "campos": ["Fecha y hora"],
+        "filas": [{"Fecha y hora": "2026-10-01 00:00:00"}],
+        "txt": "2026-10-01 00:00:00\t--\t--\t--\t--\t--\t--\t--\n",
+        "eventos": [{"perfil": "P001"}],
+        "perfiles": ["P001"],
+        "perfiles_total": {"P001": 1},
+        "plantas": [
+            {
+                "clave": "nacional",
+                "titulo": "Chile continental",
+                "territorio": "Nacional",
+                "eventos": [{}],
+                "total": 1,
+            }
+        ],
+    }
+    extra = {
+        "cache_key": "clave",
+        "resumen": {},
+        "filtros_texto": "Sin filtros",
+    }
+    monkeypatch.setattr(
+        "app.blueprints.results._datos_catalogo",
+        lambda *_args, **_kwargs: ("archivo.csv", "Seisan", datos, extra),
+    )
+    url = f"/jobs/{job.id}/resultados/catalogos/seisan/ver/zip"
+
+    html = client.get(
+        url, query_string={"plantas": "1", "perfiles": "ambos"}
+    ).get_data(as_text=True)
+    assert "catalogo.csv" in html
+    assert "catalogo.txt" in html
+    assert "LEEME.txt" in html
+    assert "planta_nacional.png" in html
+    assert "perfil_P001.png" in html
+    assert "perfil_P001_planta.png" in html
+    assert "Se genera al descargar" in html
+
+    html = client.get(
+        url, query_string={"plantas": "0", "perfiles": "solo"}
+    ).get_data(as_text=True)
+    assert "planta_nacional.png" not in html
+    assert "perfil_P001.png" in html
+    assert "perfil_P001_planta.png" not in html
+
+
 def test_catalogo_txt_descarga_filtrada(app, client):
     ana = _usuario("ana", "ana")
     job = _preparar(app, ana)
@@ -342,6 +430,10 @@ def test_catalogo_no_genera_mapas_al_cargar_la_pagina(app, client):
     assert "Descargar TXT" in html
     assert "catalogo.txt" in html
     assert "LEEME.txt" in html
+    assert "/ver/csv" in html
+    assert "/ver/txt" in html
+    assert "/ver/zip" in html
+    assert "Ver contenido" in html
 
 
 def test_catalogo_muestra_panel_de_filtros(app, client):

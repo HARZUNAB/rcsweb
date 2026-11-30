@@ -2353,6 +2353,15 @@ def catalogo(job_id: str, opcion: str):
         version_mapas=catalog_export.VERSION_MAPAS,
         url_csv=url_for("results.catalogo_csv", **params),
         url_txt=url_for("results.catalogo_txt", **params),
+        url_ver_csv=url_for(
+            "results.catalogo_ver", formato="csv", **params
+        ),
+        url_ver_txt=url_for(
+            "results.catalogo_ver", formato="txt", **params
+        ),
+        url_ver_zip=url_for(
+            "results.catalogo_ver", formato="zip", **params
+        ),
         url_planta=lambda clave: url_for(
             "results.catalogo_planta_territorio",
             clave=clave,
@@ -2421,6 +2430,136 @@ def catalogo_txt(job_id: str, opcion: str):
         as_attachment=True,
         download_name=nombre,
     )
+
+
+PREVIEW_CATALOGO_FILAS = 100
+
+
+def _nombre_catalogo(job: Job, opcion: str, extension: str) -> str:
+    return (
+        f"catalogo_{opcion}_{job.inicio14[:8]}_{job.fin14[:8]}"
+        f".{extension}"
+    )
+
+
+@results_bp.get(
+    "/jobs/<job_id>/resultados/catalogos/<opcion>/ver/<formato>"
+)
+@login_required
+@permiso_requerido("catalogos.ver")
+def catalogo_ver(job_id: str, opcion: str, formato: str):
+    """Vista previa del CSV, TXT o contenido del ZIP del catálogo."""
+    if formato not in ("csv", "txt", "zip"):
+        abort(404)
+    job = _job(job_id)
+    _archivo, titulo, datos, extra = _datos_catalogo(job, opcion)
+    params = _params_catalogo(job.id, opcion)
+    contexto = {
+        "job": job,
+        "opcion": opcion,
+        "titulo": titulo,
+        "formato": formato,
+        "datos": datos,
+        "filtros_texto": extra.get("filtros_texto", ""),
+        "url_volver": url_for("results.catalogo", **params),
+    }
+
+    if formato == "csv":
+        filas = datos.get("filas", [])
+        contexto.update(
+            {
+                "nombre_archivo": _nombre_catalogo(job, opcion, "csv"),
+                "url_descarga": url_for("results.catalogo_csv", **params),
+                "campos": datos.get("campos", []),
+                "filas_muestra": filas[:PREVIEW_CATALOGO_FILAS],
+                "total": len(filas),
+                "limite": PREVIEW_CATALOGO_FILAS,
+            }
+        )
+    elif formato == "txt":
+        lineas = str(datos.get("txt", "")).splitlines()
+        contexto.update(
+            {
+                "nombre_archivo": _nombre_catalogo(job, opcion, "txt"),
+                "url_descarga": url_for("results.catalogo_txt", **params),
+                "texto_muestra": "\n".join(
+                    lineas[:PREVIEW_CATALOGO_FILAS]
+                ),
+                "total": len(lineas),
+                "limite": PREVIEW_CATALOGO_FILAS,
+            }
+        )
+    else:
+        incluir_plantas, variante, sin_leyenda = _opciones_zip()
+        params_zip = dict(params)
+        params_zip["plantas"] = "1" if incluir_plantas else "0"
+        params_zip["perfiles"] = variante
+        if sin_leyenda:
+            params_zip["sin_leyenda"] = "1"
+        csv = catalog_export.csv_catalogo(datos)
+        texto = str(datos.get("txt", ""))
+        leeme = catalog_export.leeme_catalogo(
+            titulo,
+            datos["total"],
+            extra.get("filtros_texto", ""),
+            job.id,
+        )
+        entradas = [
+            {
+                "nombre": "catalogo.csv",
+                "tamano": len(csv),
+                "detalle": "Tabla de eventos filtrada.",
+            },
+            {
+                "nombre": "catalogo.txt",
+                "tamano": len(texto.encode("utf-8")),
+                "detalle": "TXT tabulado sin encabezado.",
+            },
+            {
+                "nombre": "LEEME.txt",
+                "tamano": len(leeme.encode("utf-8")),
+                "detalle": "Formato, filtros y notas.",
+            },
+        ]
+        if incluir_plantas:
+            for planta in datos["plantas"]:
+                entradas.append(
+                    {
+                        "nombre": f"planta_{planta['clave']}.png",
+                        "tamano": None,
+                        "detalle": "Mapa de planta.",
+                    }
+                )
+        for perfil_id in datos["perfiles"]:
+            if variante in ("solo", "ambos"):
+                entradas.append(
+                    {
+                        "nombre": f"perfil_{perfil_id}.png",
+                        "tamano": None,
+                        "detalle": "Mapa de solo perfil.",
+                    }
+                )
+            if variante in ("con_planta", "ambos"):
+                entradas.append(
+                    {
+                        "nombre": f"perfil_{perfil_id}_planta.png",
+                        "tamano": None,
+                        "detalle": "Mapa de perfil + planta.",
+                    }
+                )
+        contexto.update(
+            {
+                "nombre_archivo": _nombre_catalogo(job, opcion, "zip"),
+                "url_descarga": url_for("results.catalogo_zip", **params_zip),
+                "entradas": entradas,
+                "leeme": leeme,
+                "sin_leyenda": sin_leyenda,
+                "incluir_plantas": incluir_plantas,
+                "variante": variante,
+            }
+        )
+
+    return render_template("results/catalogo_ver.html", **contexto)
 
 
 @results_bp.get(

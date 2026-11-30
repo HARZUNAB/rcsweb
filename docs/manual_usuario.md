@@ -1502,7 +1502,10 @@ aplicación.
   descargar el ZIP. La interfaz indica cuántos PNG se incluirán y ofrece
   **Seleccionar todo**, que marca las plantas y las dos variantes de perfil.
   **Descargar CSV** y **Descargar TXT** obtienen solo ese archivo;
-  **Descargar ZIP** incluye ambos, el LEEME y los mapas. Permite obtener:
+  **Ver** abre una vista previa con las primeras 100 filas o líneas antes de
+  descargar, y **Ver contenido** muestra los archivos que incluirá el ZIP y el
+  LEEME. La descarga siempre incluye todos los eventos filtrados.
+  **Descargar ZIP** incluye CSV, TXT, el LEEME y los mapas. Permite obtener:
   - `catalogo.csv`, con fecha y hora, latitud, longitud, profundidad, magnitud,
     tipo de magnitud y referencia geográfica si la fuente la tiene;
   - `catalogo.txt`, con una línea por evento y ocho campos separados por
