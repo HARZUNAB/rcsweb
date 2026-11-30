@@ -338,7 +338,6 @@
             <thead class="table-light">
               <tr>
                 <th>Fecha y hora</th>
-                <th>Fila</th>
                 <th>Coordenadas</th>
                 <th class="text-end">Prof. (km)</th>
                 <th class="text-end">Mag.</th>
@@ -347,6 +346,7 @@
                 <th>Candidato local</th>
                 <th class="text-end">Δt (s)</th>
                 <th class="text-end">Dist. (km)</th>
+                <th class="text-end">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -355,21 +355,6 @@
               {% set es_ampliado = not evento.candidato and evento.candidato_ampliado %}
               <tr>
                 <td class="text-nowrap">{{ evento.fecha or '—' }}</td>
-                <td>
-                  {% if evento.fila is not none %}
-                  <a href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id), volver_etiqueta='Volver al trabajo') }}">
-                    {{ evento.fila }}
-                  </a>
-                  {% if puede('revisiones.crear') %}
-                  <a class="btn btn-sm btn-outline-secondary ms-1"
-                     href="{{ url_for('results.revisar_evento', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id) ~ '#sin-cruce-detalle', volver_etiqueta='Volver al trabajo') }}">
-                    Solicitar revisión
-                  </a>
-                  {% endif %}
-                  {% else %}
-                  —
-                  {% endif %}
-                </td>
                 <td class="text-nowrap">
                   {{ "%.2f"|format(evento.lat) if evento.lat is not none else '—' }},
                   {{ "%.2f"|format(evento.lon) if evento.lon is not none else '—' }}
@@ -427,6 +412,22 @@
                 </td>
                 <td class="text-end">
                   {{ "%.1f"|format(candidato.dist_km) if candidato and candidato.dist_km is not none else '—' }}
+                </td>
+                <td class="text-end text-nowrap">
+                  {% if evento.fila is not none %}
+                  <a class="btn btn-sm btn-outline-primary"
+                     href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id) ~ '#sin-cruce-detalle', volver_etiqueta='Volver al trabajo') }}">
+                    Ver
+                  </a>
+                  {% if puede('revisiones.crear') %}
+                  <a class="btn btn-sm btn-outline-secondary ms-1"
+                     href="{{ url_for('results.revisar_evento', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=evento.fila, volver=url_for('jobs.detalle', job_id=job.id) ~ '#sin-cruce-detalle', volver_etiqueta='Volver al trabajo') }}">
+                    Solicitar revisión
+                  </a>
+                  {% endif %}
+                  {% else %}
+                  <span class="text-secondary">—</span>
+                  {% endif %}
                 </td>
               </tr>
               {% if candidato %}

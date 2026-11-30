@@ -434,6 +434,9 @@ def test_detalle_muestra_coincidencias_extra(
     assert "Ver sin cruce" in html
     assert "2026-11-03 11:51:23" in html
     assert "Sin evento local dentro de 120 s y 50 km" in html
+    assert "<th>Fila</th>" not in html
+    assert "Acciones" in html
+    assert "sin-cruce-detalle" in html
 
     canonical.escribir_registros(
         canonical.ruta_canonica(workspace, "seiscomp"),
@@ -761,6 +764,9 @@ def test_detalle_muestra_posible_relacion_ampliada(client, login, monkeypatch):
     assert "Fuera de 120 s / 50 km" in html
     assert "Ya atribuido a eventquery:000955" in html
     assert "Comparar" in html
+    assert "<th>Fila</th>" not in html
+    assert "Acciones" in html
+    assert "sin-cruce-detalle" in html
     assert "Ver mapa comparativo" in html
     assert f"/jobs/{job.id}/indicios/sin-cruce/956/mapa.png" in html
 
