@@ -10,9 +10,12 @@ correlación. Este módulo deja el reporte preparado para esa segunda etapa.
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import logging
+import threading
+from collections import OrderedDict
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -548,16 +551,47 @@ def _leer_csv(workspace: Path, fuente: str) -> list[dict]:
     destino = ruta(workspace, fuente)
     if not destino.is_file():
         return []
+    clave = _firma(destino)
+    if clave is not None:
+        with _CACHE_LOCK:
+            guardado = _CACHE_CRUDO.get(clave)
+            if guardado is not None:
+                _CACHE_CRUDO.move_to_end(clave)
+                return copy.deepcopy(guardado)
     try:
         with destino.open(encoding="utf-8", newline="") as archivo:
-            return list(csv.DictReader(archivo))
+            filas = list(csv.DictReader(archivo))
     except (OSError, csv.Error):
         LOG.warning("No se pudo leer %s", destino, exc_info=True)
         return []
+    if clave is not None:
+        with _CACHE_LOCK:
+            _CACHE_CRUDO[clave] = copy.deepcopy(filas)
+            _CACHE_CRUDO.move_to_end(clave)
+            while len(_CACHE_CRUDO) > _CACHE_MAX:
+                _CACHE_CRUDO.popitem(last=False)
+    return filas
 
 
 def leer(workspace: Path, fuente: str) -> list[dict]:
-    return [_parsear_json(fila) for fila in _leer_csv(workspace, fuente)]
+    destino = ruta(workspace, fuente)
+    if not destino.is_file():
+        return []
+    clave = _firma(destino)
+    if clave is not None:
+        with _CACHE_LOCK:
+            guardado = _CACHE.get(clave)
+            if guardado is not None:
+                _CACHE.move_to_end(clave)
+                return copy.deepcopy(guardado)
+    filas = [_parsear_json(fila) for fila in _leer_csv(workspace, fuente)]
+    if clave is not None:
+        with _CACHE_LOCK:
+            _CACHE[clave] = copy.deepcopy(filas)
+            _CACHE.move_to_end(clave)
+            while len(_CACHE) > _CACHE_MAX:
+                _CACHE.popitem(last=False)
+    return filas
 
 
 def leer_crudo(workspace: Path, fuente: str) -> list[dict]:

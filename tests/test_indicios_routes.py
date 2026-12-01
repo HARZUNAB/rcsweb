@@ -419,7 +419,7 @@ def test_filas_sospechosas_sin_fase(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(
         results_bp.canonical,
-        "leer_arribos",
+        "leer_arribos_eventos",
         lambda *a, **k: [
             {
                 "event_id": "seiscomp:000900",
@@ -444,7 +444,7 @@ def test_filas_sospechosas_sin_fase(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(
         results_bp.canonical,
-        "leer_estaciones_sin_arribos",
+        "leer_estaciones_sin_arribos_eventos",
         lambda *a, **k: [
             {
                 "event_id": "seiscomp:000900",

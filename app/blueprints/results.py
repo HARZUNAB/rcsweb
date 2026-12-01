@@ -536,10 +536,8 @@ def _filas_sospechosas_sin_fase(
         str(evento.get("raw_index")): evento
         for evento in canonical.leer_canonico(workspace, fuente)
     }
-    arribos = None
-    sin_arribos = None
     indice = indicios.indice_cruces_eventquery(workspace, fuente)
-    filas = []
+    candidatos = []
     for evento_panel in datos.get("eventos", []):
         origen = evento_panel.get("origen") or {}
         if origen.get("tabla") != "catalogos" or origen.get("opcion") != fuente:
@@ -557,13 +555,23 @@ def _filas_sospechosas_sin_fase(
         )
         if con_cruce is not True:
             continue
-        if arribos is None or sin_arribos is None:
-            arribos = _registros_por_evento(
-                canonical.leer_arribos(workspace, fuente)
-            )
-            sin_arribos = _registros_por_evento(
-                canonical.leer_estaciones_sin_arribos(workspace, fuente)
-            )
+        candidatos.append((evento_panel, evento, fila_catalogo, con_cruce))
+    if not candidatos:
+        return []
+
+    event_ids = {
+        str(evento.get("event_id") or "") for _panel, evento, *_ in candidatos
+    }
+    arribos = _registros_por_evento(
+        canonical.leer_arribos_eventos(workspace, fuente, event_ids)
+    )
+    sin_arribos = _registros_por_evento(
+        canonical.leer_estaciones_sin_arribos_eventos(
+            workspace, fuente, event_ids
+        )
+    )
+    filas = []
+    for evento_panel, evento, fila_catalogo, con_cruce in candidatos:
         event_id = str(evento.get("event_id") or "")
         evaluacion = indicios.evaluar_evento(
             evento,
@@ -716,7 +724,20 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
     picks = picks_coverage.leer(workspace, fuente)
     if not picks:
         return
-    mapa_senal = picks_signal.mapa_resultados(fuente, picks)
+    seleccion = []
+    claves = []
+    for pick in picks:
+        event_id = str(pick.get("evento") or "")
+        if not event_id:
+            continue
+        sin_picar = int(pick.get("sin_picar_n") or 0)
+        no_usadas = int(pick.get("no_usadas_n") or 0)
+        if sin_picar + no_usadas <= 0:
+            continue
+        huella = picks_signal.huella_fila(pick)
+        seleccion.append((pick, event_id, huella))
+        claves.append((event_id, huella))
+    mapa_senal = picks_signal.mapa_resultados_por_claves(fuente, claves)
     try:
         distancias_canonicas = picks_signal.distancias_canonicas(
             workspace, fuente
@@ -726,15 +747,10 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
     por_evento = {
         str(fila.get("evento") or ""): fila for fila in filas
     }
-    for pick in picks:
-        event_id = str(pick.get("evento") or "")
-        if not event_id:
-            continue
+    for pick, event_id, huella in seleccion:
         sin_picar = int(pick.get("sin_picar_n") or 0)
         no_usadas = int(pick.get("no_usadas_n") or 0)
         total = sin_picar + no_usadas
-        if total <= 0:
-            continue
         prioridad = str(pick.get("prioridad") or "Informativa")
         orden = indicios.ORDEN_PRIORIDAD.get(prioridad, 1)
         campos = {
@@ -761,9 +777,7 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
             "picks_senal_estado": pick.get("senal_estado") or "pendiente",
             "picks_n_usadas": int(pick.get("n_usadas") or 0),
         }
-        resultado_senal = mapa_senal.get(
-            (event_id, picks_signal.huella_fila(pick))
-        )
+        resultado_senal = mapa_senal.get((event_id, huella))
         distancias = dict(distancias_canonicas.get(event_id) or {})
         distancias.update(campos.get("picks_distancias") or {})
         detalle_ui: dict = {}
