@@ -48,6 +48,8 @@
   const aviso = document.getElementById("panel-eventos-aviso");
   const soloSospechosos = document.getElementById("panel-sospechosos");
   const soloCruce = document.getElementById("panel-solo-cruce");
+  const filtrosConteo = document.getElementById("panel-filtros-conteo");
+  const limpiarFiltros = document.getElementById("panel-limpiar-filtros");
   const listadoEl = document.getElementById("panel-listado");
   const filtrosEl = document.getElementById("panel-filtros");
   const seleccionadosCount = document.getElementById("panel-seleccionados-count");
@@ -200,6 +202,16 @@
     } else {
       url.searchParams.delete("grupo");
       url.searchParams.delete("ident");
+    }
+    if (estado.soloCruce) {
+      url.searchParams.set("cruce", "1");
+    } else {
+      url.searchParams.delete("cruce");
+    }
+    if (estado.solo) {
+      url.searchParams.set("sospechosos", "1");
+    } else {
+      url.searchParams.delete("sospechosos");
     }
     url.searchParams.delete("sel");
     window.history.replaceState(null, "", url.toString());
@@ -580,11 +592,59 @@
     return '<td class="text-nowrap"><span class="text-secondary">—</span></td>';
   }
 
+  function actualizarConteoFiltros(todos, visibles) {
+    if (!filtrosConteo) {
+      return;
+    }
+    if (!estado.grupo) {
+      filtrosConteo.textContent = "";
+      return;
+    }
+    const conCruce = todos.filter(function (evento) {
+      return evento.cruce_eventquery === "con_cruce";
+    }).length;
+    let texto = conCruce + " con cruce de " + todos.length;
+    if (estado.soloCruce || estado.solo) {
+      texto += " · " + visibles.length + " visibles";
+    }
+    filtrosConteo.textContent = texto;
+  }
+
+  function mensajeSinVisibles(todos) {
+    if (estado.soloCruce && estado.solo) {
+      const conCruce = todos.filter(function (evento) {
+        return evento.cruce_eventquery === "con_cruce";
+      }).length;
+      const sospechosos = todos.filter(function (evento) {
+        return evento.sospechoso;
+      }).length;
+      return (
+        "0 coincidencias con ambos filtros: " +
+        conCruce +
+        " con cruce y " +
+        sospechosos +
+        " sospechosos."
+      );
+    }
+    if (estado.soloCruce) {
+      return (
+        "No hay eventos con cruce en este grupo (0 de " +
+        todos.length +
+        ")."
+      );
+    }
+    if (estado.solo) {
+      return "No hay eventos sospechosos en este grupo.";
+    }
+    return "No hay eventos con estos filtros.";
+  }
+
   function renderEventos() {
     titulo.textContent = "Listado de eventos";
     const columnas = datos.mostrar_cruce ? 18 : 16;
     const todos = eventosGrupo();
     const visibles = eventosVisibles();
+    actualizarConteoFiltros(todos, visibles);
     detalle.textContent = estado.grupo
       ? nombreGrupo() +
         " · " +
@@ -621,7 +681,8 @@
         '<tr><td colspan="' +
         columnas +
         '" class="text-center text-secondary py-3">' +
-        "No hay eventos con estos filtros.</td></tr>";
+        esc(mensajeSinVisibles(todos)) +
+        "</td></tr>";
       aviso.classList.add("d-none");
       actualizarSeleccion();
       return;
@@ -1792,6 +1853,10 @@
     soloSospechosos.addEventListener("change", function () {
       estado.solo = soloSospechosos.checked;
       estado.evento = null;
+      actualizarUrlGrupo(
+        estado.grupo ? estado.grupo.tipo : "",
+        estado.grupo ? estado.grupo.id : ""
+      );
       cerrarVineta();
       renderEventos();
       dibujarMapa();
@@ -1802,6 +1867,31 @@
     soloCruce.addEventListener("change", function () {
       estado.soloCruce = soloCruce.checked;
       estado.evento = null;
+      actualizarUrlGrupo(
+        estado.grupo ? estado.grupo.tipo : "",
+        estado.grupo ? estado.grupo.id : ""
+      );
+      cerrarVineta();
+      renderEventos();
+      dibujarMapa();
+      renderPerfil();
+    });
+  }
+  if (limpiarFiltros) {
+    limpiarFiltros.addEventListener("click", function () {
+      estado.solo = false;
+      estado.soloCruce = false;
+      if (soloSospechosos) {
+        soloSospechosos.checked = false;
+      }
+      if (soloCruce) {
+        soloCruce.checked = false;
+      }
+      estado.evento = null;
+      actualizarUrlGrupo(
+        estado.grupo ? estado.grupo.tipo : "",
+        estado.grupo ? estado.grupo.id : ""
+      );
       cerrarVineta();
       renderEventos();
       dibujarMapa();
@@ -1919,6 +2009,16 @@
   cargarRegiones();
   // Al cambiar el ancho de la tarjeta se vuelve a proyectar la capa regional.
   window.addEventListener("resize", programarOverlay);
+
+  const parametros = new URLSearchParams(window.location.search);
+  if (soloSospechosos && parametros.get("sospechosos") === "1") {
+    soloSospechosos.checked = true;
+    estado.solo = true;
+  }
+  if (soloCruce && parametros.get("cruce") === "1") {
+    soloCruce.checked = true;
+    estado.soloCruce = true;
+  }
 
   const grupoInicial = gruposEl ? gruposEl.dataset.grupoInicial || "" : "";
   const identInicial = gruposEl ? gruposEl.dataset.identInicial || "" : "";

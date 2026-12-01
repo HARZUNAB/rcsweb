@@ -140,6 +140,9 @@
             Solo con cruce
           </label>
         </div>
+        <span class="small text-secondary" id="panel-filtros-conteo"></span>
+        <button class="btn btn-link btn-sm p-0" type="button"
+                id="panel-limpiar-filtros">Limpiar filtros</button>
         {% endif %}
         <a class="btn btn-sm btn-outline-primary" href="#panel-listado"
            data-ir-listado>Ir al listado</a>
@@ -172,6 +175,9 @@
               <tr>
                 <th>Perfil</th>
                 <th class="text-end text-nowrap">Ev.</th>
+                {% if datos.mostrar_cruce %}
+                <th class="text-end text-nowrap" title="Eventos que coinciden con Eventquery">Cruce</th>
+                {% endif %}
                 {% if dataset == 'observaciones' %}
                 <th class="text-end text-nowrap">No pub.</th>
                 <th class="text-end text-nowrap">No act.</th>
@@ -191,6 +197,9 @@
                   tabindex="0">
                 <td class="fw-semibold">{{ perfil.id }}</td>
                 <td class="text-end">{{ perfil.eventos }}</td>
+                {% if datos.mostrar_cruce %}
+                <td class="text-end">{{ perfil.con_cruce }}</td>
+                {% endif %}
                 {% if dataset == 'observaciones' %}
                 <td class="text-end">{{ perfil.no_publicados }}</td>
                 <td class="text-end">{{ perfil.no_actualizados }}</td>
@@ -232,6 +241,9 @@
               <tr>
                 <th>Territorio</th>
                 <th class="text-end text-nowrap">Ev.</th>
+                {% if datos.mostrar_cruce %}
+                <th class="text-end text-nowrap" title="Eventos que coinciden con Eventquery">Cruce</th>
+                {% endif %}
                 {% if dataset == 'observaciones' %}
                 <th class="text-end text-nowrap">No pub.</th>
                 <th class="text-end text-nowrap">No act.</th>
@@ -247,6 +259,9 @@
                   data-id="{{ territorio.nombre }}" tabindex="0">
                 <td class="fw-semibold">{{ territorio.nombre }}</td>
                 <td class="text-end">{{ territorio.eventos }}</td>
+                {% if datos.mostrar_cruce %}
+                <td class="text-end">{{ territorio.con_cruce }}</td>
+                {% endif %}
                 {% if dataset == 'observaciones' %}
                 <td class="text-end">{{ territorio.no_publicados }}</td>
                 <td class="text-end">{{ territorio.no_actualizados }}</td>

@@ -1011,6 +1011,13 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert "Consistente" in grupo
     assert "Podría estar publicado" in grupo
     assert "Responsable" in grupo
+    assert "grupo-solo-cruce" in grupo
+
+    grupo_filtrado = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/perfil/P001",
+        query_string={"cruce": "1"},
+    ).get_data(as_text=True)
+    assert "2 con señal" in grupo_filtrado
 
     territorio = client.get(
         f"/jobs/{job.id}/paneles/observaciones/territorio/Otros"
@@ -1018,6 +1025,12 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert "señal pendiente" in territorio
     assert 'data-senal-evento="seisan:000001"' in territorio
     assert "Analizar" in territorio
+
+    territorio_filtrado = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/territorio/Otros",
+        query_string={"cruce": "1"},
+    ).get_data(as_text=True)
+    assert "No hay eventos con cruce en este grupo." in territorio_filtrado
 
 
 def test_indice_paneles_ignora_grupo_inexistente(client, login, monkeypatch):

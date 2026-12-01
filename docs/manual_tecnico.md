@@ -3046,8 +3046,12 @@ La columna **Cruce / publicación** y la columna **Responsable** solo aparecen
 cuando el conjunto incluye fuentes locales. Los eventos que coinciden con
 Eventquery muestran **Podría estar publicado**; el responsable es el analista
 del evento local. En el índice hay un interruptor **Solo con cruce** para
-mostrar únicamente esos eventos. Para eventos de referencia o publicados no se
-muestra el interruptor y la columna indica **No aplica**.
+mostrar únicamente esos eventos; el conteo junto al interruptor indica cuántos
+hay en el grupo. El filtro se guarda en la URL como `cruce=1` y
+`sospechosos=1`, y la página de grupo tiene el mismo interruptor con
+`?cruce=1`. Si no hay coincidencias, el listado explica si faltan eventos con
+cruce o si ambos filtros no se cruzan. Para eventos de referencia o publicados
+no se muestra el interruptor y la columna indica **No aplica**.
 
 Con permiso `trabajos.crear` y `resultados.ver`, y con la correlación
 configurada, aparecen **Analizar** por evento y **Analizar señal** para la

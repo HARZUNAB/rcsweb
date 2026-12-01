@@ -1612,6 +1612,35 @@ def index(job_id: str):
     datos_vista["mostrar_cruce"] = any(
         not evento.get("es_referencia") for evento in datos["eventos"]
     )
+    con_cruce_perfil: dict[str, int] = {}
+    con_cruce_territorio: dict[str, int] = {}
+    for evento in eventos_vista:
+        if evento.get("cruce_eventquery") != "con_cruce":
+            continue
+        if evento.get("perfil"):
+            con_cruce_perfil[evento["perfil"]] = (
+                con_cruce_perfil.get(evento["perfil"], 0) + 1
+            )
+        elif evento.get("territorio"):
+            con_cruce_territorio[evento["territorio"]] = (
+                con_cruce_territorio.get(evento["territorio"], 0) + 1
+            )
+    datos_vista["con_cruce_total"] = sum(con_cruce_perfil.values()) + sum(
+        con_cruce_territorio.values()
+    )
+    datos_vista["perfiles"] = [
+        {**perfil, "con_cruce": con_cruce_perfil.get(perfil["id"], 0)}
+        for perfil in datos["perfiles"]
+    ]
+    datos_vista["territorios"] = [
+        {
+            **territorio,
+            "con_cruce": con_cruce_territorio.get(
+                territorio["nombre"], 0
+            ),
+        }
+        for territorio in datos["territorios"]
+    ]
     puede_analizar_senal = (
         availability.configurada()
         and tiene_permiso(current_user, "trabajos.crear")
@@ -1741,16 +1770,31 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         volver_grupo,
         _antecedentes_panel(ruta_workspace(job.id), detalle["eventos"]),
     )
+    mostrar_cruce = any(
+        not evento.get("es_referencia") for evento in detalle["eventos"]
+    )
+    solo_cruce = mostrar_cruce and request.args.get("cruce") == "1"
+    if solo_cruce:
+        eventos_vista = [
+            evento
+            for evento in eventos_vista
+            if evento.get("cruce_eventquery") == "con_cruce"
+        ]
     datos_vista = {
-        "total": len(detalle["eventos"]),
-        "con_perfil": sum(1 for e in detalle["eventos"] if e.get("perfil")),
-        "sin_perfil": sum(1 for e in detalle["eventos"] if not e.get("perfil")),
-        "sospechosos": detalle["resumen"].get("sospechosos", 0),
-        "eventos": eventos_vista,
-        "mostrar_cruce": any(
-            not evento.get("es_referencia")
-            for evento in detalle["eventos"]
+        "total": len(eventos_vista),
+        "con_perfil": sum(1 for e in eventos_vista if e.get("perfil")),
+        "sin_perfil": sum(1 for e in eventos_vista if not e.get("perfil")),
+        "sospechosos": sum(
+            1 for e in eventos_vista if e.get("sospechoso")
         ),
+        "con_cruce": sum(
+            1
+            for e in eventos_vista
+            if e.get("cruce_eventquery") == "con_cruce"
+        ),
+        "eventos": eventos_vista,
+        "mostrar_cruce": mostrar_cruce,
+        "solo_cruce": solo_cruce,
     }
     puede_analizar_senal = (
         availability.configurada()
@@ -1760,6 +1804,8 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
     puntos = _puntos_grupo(eventos_vista)
     perfil_datos = _perfil_grupo(ident, puntos) if grupo == "perfil" else None
     parametros = _parametros_grupo(job, ctx, grupo, ident)
+    if solo_cruce:
+        parametros["cruce"] = "1"
     url_offline = url_for(
         "panels.grupo", **{**parametros, "mapa": "offline"}
     )
