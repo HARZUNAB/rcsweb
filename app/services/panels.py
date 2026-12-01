@@ -490,7 +490,7 @@ def _archivos_fuente(workspace: Path, dataset: str) -> list[Path]:
 
 
 def _fingerprint(workspace: Path, dataset: str) -> str:
-    partes = ["v6", dataset]
+    partes = ["v7", dataset]
     for ruta in _archivos_fuente(workspace, dataset):
         try:
             estado = ruta.stat()
@@ -571,6 +571,8 @@ def cargar(workspace: Path, dataset: str) -> dict:
                 "analista": evento.get("analista", ""),
                 "perfil": evento.get("perfil"),
                 "along_km": evento.get("along_km"),
+                "perp_km": evento.get("perp_km"),
+                "residuo_km": evento.get("residuo_km"),
                 "tipo_observacion": evento.get("tipo_observacion"),
                 "sospechoso": bool(evento.get("sospechoso")),
                 "fuente": evento.get("fuente"),

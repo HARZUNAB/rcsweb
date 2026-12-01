@@ -1402,10 +1402,21 @@ restringido.
 
 La clasificación **sospechoso** se reutiliza de `plots.clasificar_eventos` y
 `sismicidad.es_sospechoso`. El listado de revisión la toma de la caché de
-paneles (`paneles/catalogo_<fuente>.json`) y agrega, con
-`_filas_sospechosas_sin_fase`, las soluciones con cruce Eventquery y solución
-sospechosa que no tienen indicio de fase. Las soluciones sin cruce y sin fase no
-se listan; quedan en los paneles.
+paneles (`paneles/catalogo_<fuente>.json`), que incluye `sospechoso`,
+`perfil`, `along_km`, `perp_km` y `residuo_km`. `_filas_revision()` arma un
+mapa por `origen.fila` y no vuelve a leer el catálogo ni a clasificar cada
+evento. Si el panel no está disponible, usa `_clasificacion_sospechoso()` como
+respaldo. Agrega, con `_filas_sospechosas_sin_fase`, las soluciones con cruce
+Eventquery y solución sospechosa que no tienen indicio de fase. Las soluciones
+sin cruce y sin fase no se listan; quedan en los paneles.
+
+`leer_csv()`/`leer_filas()` y `cargar_indice()` mantienen una caché en memoria
+por `(ruta, mtime_ns, tamaño)`, acotada a 4 y 8 entradas. Devuelven copias
+defensivas para que los filtros y el orden no modifiquen la caché. Si el worker
+reescribe el archivo, cambia `mtime`/tamaño y la entrada se reemplaza; los
+errores no se cachean. La caché de paneles es un JSON persistente y se comparte
+entre workers; la de CSV es por proceso. La huella del panel usa `v7` para
+invalidar los JSON anteriores a `residuo_km`/`perp_km`.
 
 ##### Veto por tendencia histórica
 

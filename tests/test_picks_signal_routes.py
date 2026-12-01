@@ -426,6 +426,67 @@ def test_evento_con_fase_y_picks_sigue_en_revision_prioritaria(app):
     assert filas[0]["revision_prioritaria"] == "Sí"
 
 
+def test_filas_revision_usa_clasificacion_del_panel(app, monkeypatch):
+    from app.blueprints import results as results_bp
+
+    job = _job()
+    _reporte(job)
+    destino = indicios.ruta_eventos(ruta_workspace(job.id), "seiscomp")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    fila = {campo: "" for campo in indicios.CAMPOS_EVENTO}
+    fila.update(
+        {
+            "evento": "seiscomp:000001",
+            "fila_catalogo": "0",
+            "cruce_eventquery": "con_cruce",
+            "sospechoso": "",
+            "fuerza": "fuerte",
+            "anomalia": "Sí",
+        }
+    )
+    with destino.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.DictWriter(
+            archivo, fieldnames=indicios.CAMPOS_EVENTO
+        )
+        escritor.writeheader()
+        escritor.writerow(fila)
+
+    panel = {
+        "eventos": [
+            {
+                "origen": {
+                    "tabla": "catalogos",
+                    "opcion": "seiscomp",
+                    "fila": 0,
+                },
+                "sospechoso": False,
+                "residuo_km": 12.3,
+                "perp_km": 4.5,
+            }
+        ]
+    }
+    monkeypatch.setattr(
+        results_bp, "_panel_catalogo", lambda *_args: panel
+    )
+
+    def _no_clasificar(*_args, **_kwargs):
+        raise AssertionError("no debe clasificar por fila")
+
+    monkeypatch.setattr(
+        results_bp, "_clasificacion_sospechoso", _no_clasificar
+    )
+
+    usuario = User(username="tester", role="admin")
+    filas = results_bp._filas_revision(
+        ruta_workspace(job.id), "seiscomp", usuario
+    )
+
+    assert len(filas) == 1
+    assert filas[0]["sospechoso"] == "No"
+    assert filas[0]["sospechoso_residuo_km"] == 12.3
+    assert filas[0]["sospechoso_perp_km"] == 4.5
+
+
 def test_busqueda_por_fecha_filtra_lista_y_cola(app, client, login):
     job = _job()
     _reporte(job)

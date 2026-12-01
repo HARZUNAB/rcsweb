@@ -1205,6 +1205,24 @@ def test_listado_y_detalle_reutilizan_la_clasificacion_sospechoso(
     monkeypatch.setattr(
         "app.blueprints.results.clasificar_eventos", _clasificar
     )
+    monkeypatch.setattr(
+        "app.blueprints.results.panels.cargar",
+        lambda *_args, **_kwargs: {
+            "eventos": [
+                {
+                    "origen": {
+                        "tabla": "catalogos",
+                        "opcion": "seiscomp",
+                        "fila": 0,
+                    },
+                    "sospechoso": True,
+                    "residuo_km": 39.4,
+                    "perp_km": 34.6,
+                    "perfil": "perfil-prueba",
+                }
+            ]
+        },
+    )
     login()
 
     listado = client.get(

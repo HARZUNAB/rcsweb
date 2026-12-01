@@ -47,9 +47,13 @@ def _asignacion_falsa(monkeypatch):
             if evento["lat"] > -35:
                 evento["perfil"] = "P001"
                 evento["along_km"] = 50.0
+                evento["residuo_km"] = 12.3
+                evento["perp_km"] = 4.5
                 evento["sospechoso"] = False
             else:
                 evento["perfil"] = None
+                evento["residuo_km"] = None
+                evento["perp_km"] = None
                 evento["sospechoso"] = True
         return eventos, [_perfil_sintetico()]
 
@@ -90,6 +94,11 @@ def test_panel_catalogo_agrupa_por_perfil_y_territorio(app, monkeypatch):
     assert datos["sin_perfil"] == 1
     assert datos["perfiles"][0]["id"] == "P001"
     assert datos["territorios"][0]["nombre"] == "Otros"
+    con_perfil = next(
+        evento for evento in datos["eventos"] if evento["perfil"] == "P001"
+    )
+    assert con_perfil["residuo_km"] == 12.3
+    assert con_perfil["perp_km"] == 4.5
 
 
 def test_panel_observaciones_deduplica_repetidos(app, monkeypatch):

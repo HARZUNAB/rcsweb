@@ -7,6 +7,7 @@ archivos: no depende de los formatos internos del core.
 
 from __future__ import annotations
 
+import copy
 import csv
 import hashlib
 import io
@@ -14,7 +15,9 @@ import json
 import math
 import re
 import sys
+import threading
 import unicodedata
+from collections import OrderedDict
 from datetime import datetime
 from pathlib import Path
 
@@ -368,6 +371,29 @@ def _agregar_analistas(workspace: Path, filas: list[dict]) -> list[str]:
 # --------------------------------------------------------------------------- #
 # CSV
 # --------------------------------------------------------------------------- #
+_CSV_CACHE: OrderedDict[tuple, tuple[list[str], list[dict]]] = OrderedDict()
+_CSV_LOCK = threading.Lock()
+_CSV_CACHE_MAX = 4
+
+_INDICE_CACHE: OrderedDict[tuple, dict] = OrderedDict()
+_INDICE_LOCK = threading.Lock()
+_INDICE_CACHE_MAX = 8
+
+
+def _firma_archivo(ruta: Path) -> tuple | None:
+    try:
+        estado = ruta.stat()
+    except OSError:
+        return None
+    return (str(ruta), estado.st_mtime_ns, estado.st_size)
+
+
+def _copiar_tabla(
+    columnas: list[str], filas: list[dict]
+) -> tuple[list[str], list[dict]]:
+    return list(columnas), [dict(fila) for fila in filas]
+
+
 def _limpiar_columna(nombre: str) -> str:
     limpio = (nombre or "").strip().lstrip("\ufeff")
     if limpio in ("", "Unnamed: 0"):
@@ -376,6 +402,13 @@ def _limpiar_columna(nombre: str) -> str:
 
 
 def leer_csv(ruta: Path) -> tuple[list[str], list[dict]]:
+    clave = _firma_archivo(ruta)
+    if clave is not None:
+        with _CSV_LOCK:
+            guardado = _CSV_CACHE.get(clave)
+            if guardado is not None:
+                _CSV_CACHE.move_to_end(clave)
+                return _copiar_tabla(*guardado)
     with ruta.open(encoding="utf-8-sig", newline="") as archivo:
         lector = csv.DictReader(archivo)
         crudas = lector.fieldnames or []
@@ -399,7 +432,14 @@ def leer_csv(ruta: Path) -> tuple[list[str], list[dict]]:
                 if indice.isdigit():
                     fila["_indice_crudo"] = int(indice)
             filas.append(fila)
-    return [c for c in columnas if c], filas
+    resultado = ([c for c in columnas if c], filas)
+    if clave is not None:
+        with _CSV_LOCK:
+            _CSV_CACHE[clave] = _copiar_tabla(*resultado)
+            _CSV_CACHE.move_to_end(clave)
+            while len(_CSV_CACHE) > _CSV_CACHE_MAX:
+                _CSV_CACHE.popitem(last=False)
+    return resultado
 
 
 def escribir_csv(ruta: Path, columnas: list[str], filas: list[dict]) -> None:
@@ -659,12 +699,26 @@ def cargar_indice(workspace: Path) -> dict:
     }
     if not ruta.is_file():
         return vacio
+    clave = _firma_archivo(ruta)
+    if clave is not None:
+        with _INDICE_LOCK:
+            guardado = _INDICE_CACHE.get(clave)
+            if guardado is not None:
+                _INDICE_CACHE.move_to_end(clave)
+                return copy.deepcopy(guardado)
     try:
         indice = json.loads(ruta.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return vacio
     indice = _normalizar_indice(indice)
-    return _asegurar_catalogo_referencia(workspace, indice)
+    indice = _asegurar_catalogo_referencia(workspace, indice)
+    if clave is not None:
+        with _INDICE_LOCK:
+            _INDICE_CACHE[clave] = copy.deepcopy(indice)
+            _INDICE_CACHE.move_to_end(clave)
+            while len(_INDICE_CACHE) > _INDICE_CACHE_MAX:
+                _INDICE_CACHE.popitem(last=False)
+    return indice
 
 
 # --------------------------------------------------------------------------- #

@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
+
 from app.services.results import (
     _insertar_frontera,
+    cargar_indice,
     construir_resultados,
     exportar_csv,
+    leer_csv,
     leer_tabla,
 )
 
@@ -310,3 +314,52 @@ def test_frontera_se_inserta_despues_de_analista_sin_publicado():
         "Frontera",
         "Estado",
     ]
+
+
+def test_leer_csv_cache_entrega_copias_y_se_invalida(tmp_path):
+    ruta = tmp_path / "demo.csv"
+    ruta.write_text(",A,B\n0,1,2\n", encoding="utf-8")
+
+    columnas1, filas1 = leer_csv(ruta)
+    columnas2, filas2 = leer_csv(ruta)
+
+    assert columnas1 == columnas2
+    assert filas1 == filas2
+    assert filas1 is not filas2
+    assert filas1[0] is not filas2[0]
+
+    filas1[0]["A"] = "modificado"
+    _columnas, filas3 = leer_csv(ruta)
+    assert filas3[0]["A"] == "1"
+
+    ruta.write_text(",A,B\n0,999,2\n", encoding="utf-8")
+    _columnas, filas4 = leer_csv(ruta)
+    assert filas4[0]["A"] == "999"
+
+
+def test_cargar_indice_cache_entrega_copias_y_se_invalida(tmp_path):
+    resultados = tmp_path / "resultados"
+    resultados.mkdir()
+    ruta = resultados / "indice.json"
+    base = {
+        "no_publicados": {},
+        "no_actualizados": {},
+        "repetidos": {},
+        "catalogos": {},
+    }
+    ruta.write_text(json.dumps(base), encoding="utf-8")
+
+    primero = cargar_indice(tmp_path)
+    segundo = cargar_indice(tmp_path)
+
+    assert primero == segundo
+    assert primero is not segundo
+
+    primero["catalogos"]["x"] = {}
+    tercero = cargar_indice(tmp_path)
+    assert "x" not in tercero["catalogos"]
+
+    base["catalogos"] = {"seiscomp": {"archivo": "x", "filas": 1}}
+    ruta.write_text(json.dumps(base), encoding="utf-8")
+    cuarto = cargar_indice(tmp_path)
+    assert "seiscomp" in cuarto["catalogos"]

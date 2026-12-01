@@ -299,6 +299,19 @@ def _fecha_orden(valor) -> float:
         return 0.0
 
 
+def _panel_catalogo(workspace, fuente: str) -> dict:
+    """Panel del catálogo con la clasificación de todos sus eventos."""
+    if not fuente:
+        return {}
+    try:
+        return panels.cargar(workspace, f"catalogo_{fuente}")
+    except Exception:  # noqa: BLE001 - la lista sigue sin clasificación
+        current_app.logger.exception(
+            "No se pudo leer el panel del catálogo %s", fuente
+        )
+        return {}
+
+
 def _clasificacion_sospechoso(workspace, fuente: str, fila_catalogo) -> dict | None:
     """Reutiliza la clasificación de localización de los módulos existentes."""
     info = (cargar_indice(workspace).get("catalogos") or {}).get(fuente)
@@ -434,6 +447,7 @@ def _filas_sospechosas_sin_fase(
     workspace,
     fuente: str,
     filas_fase: list[dict],
+    datos_panel: dict | None = None,
 ) -> list[dict]:
     """Soluciones con cruce Eventquery, sospechosas y sin indicio de fase.
 
@@ -446,13 +460,18 @@ def _filas_sospechosas_sin_fase(
     definicion = fuentes_manifest.por_id(fuente)
     if definicion is not None and definicion.derived:
         return []
-    try:
-        datos = panels.cargar(workspace, f"catalogo_{fuente}")
-    except Exception:
-        current_app.logger.exception(
-            "No se pudo leer la clasificación de solución para %s", fuente
-        )
-        return []
+    if datos_panel is None:
+        try:
+            datos_panel = panels.cargar(
+                workspace, f"catalogo_{fuente}"
+            )
+        except Exception:
+            current_app.logger.exception(
+                "No se pudo leer la clasificación de solución para %s",
+                fuente,
+            )
+            return []
+    datos = datos_panel
     ya_en_fase = {
         str(fila.get("fila_catalogo"))
         for fila in filas_fase
@@ -875,17 +894,31 @@ def _ordenar_revision(filas: list[dict], orden: str) -> None:
 def _filas_revision(workspace, fuente, usuario) -> list[dict]:
     """Filas de revisión: fase, solución, prioridad y visibilidad."""
     filas = indicios.leer_indicios(workspace, fuente) if fuente else []
+    datos_panel = _panel_catalogo(workspace, fuente)
+    clasificaciones = {
+        str((evento.get("origen") or {}).get("fila")): evento
+        for evento in (datos_panel.get("eventos") or [])
+        if (evento.get("origen") or {}).get("tabla") == "catalogos"
+    }
     for fila in filas:
-        clasificacion = _clasificacion_sospechoso(
-            workspace, fuente, fila.get("fila_catalogo")
-        )
+        clasificacion = clasificaciones.get(str(fila.get("fila_catalogo")))
+        if clasificacion is None and not clasificaciones:
+            clasificacion = _clasificacion_sospechoso(
+                workspace, fuente, fila.get("fila_catalogo")
+            )
         if clasificacion:
-            fila["sospechoso"] = "Sí" if clasificacion["sospechoso"] else "No"
-            fila["sospechoso_residuo_km"] = clasificacion["residuo_km"]
-            fila["sospechoso_perp_km"] = clasificacion["perp_km"]
+            fila["sospechoso"] = (
+                "Sí" if clasificacion.get("sospechoso") else "No"
+            )
+            fila["sospechoso_residuo_km"] = clasificacion.get("residuo_km")
+            fila["sospechoso_perp_km"] = clasificacion.get("perp_km")
         fila["motivo"] = "ambas" if fila.get("sospechoso") == "Sí" else "fase"
 
-    filas.extend(_filas_sospechosas_sin_fase(workspace, fuente, filas))
+    filas.extend(
+        _filas_sospechosas_sin_fase(
+            workspace, fuente, filas, datos_panel=datos_panel
+        )
+    )
     _combinar_picks(filas, workspace, fuente)
 
     for fila in filas:
