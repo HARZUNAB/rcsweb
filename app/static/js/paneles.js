@@ -691,7 +691,7 @@
           "</td>" +
           celdaWadati(evento) +
           "<td>" +
-          esc(evento.revision || "—") +
+          esc(evento.revision || "Sin revisión") +
           '</td><td class="text-end">' +
           accion +
           "</td></tr>"

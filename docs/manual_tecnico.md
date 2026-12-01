@@ -3015,13 +3015,26 @@ y la caché usa el sufijo `_resumen2` para no servir imágenes antiguas sin dato
 ##### Calidad y señal en Paneles
 
 El listado de eventos de Paneles muestra los mismos antecedentes de calidad que
-Revisión. `_antecedentes_panel()` carga `indicios_<fuente>.csv` y
+Revisión. `_antecedentes_panel()` carga `calidad_<fuente>.csv` y
 `revision_picks_<fuente>.csv`; `_eventos_vista()` une por `evento_id` canónico
 y, si no lo resuelve, por `(fuente, fila_catalogo)`. Agrega estaciones
 disponibles/usadas, sin picar, no usadas, distancia mínima, residual, patrón,
 cobertura, Wadati, prioridad y estado de señal. La lectura usa
 `picks_coverage.leer_crudo()` y solo decodifica `detalle` para eventos con señal
 confirmada, para no penalizar el listado completo.
+
+`generar_indicios()` escribe `calidad_<fuente>.csv` con **todos** los eventos
+evaluados, incluidos los que no tienen anomalía. `indicios_<fuente>.csv` sigue
+guardando solo los anómalos, para que Revisión mantenga su alcance. Si el
+archivo de calidad no existe, Paneles usa `indicios_<fuente>.csv` como respaldo.
+Para trabajos anteriores al cambio hay que regenerar una vez:
+
+```text
+flask --app app generar-calidad --job <job_id>
+```
+
+El comando también se puede ejecutar sin `--job` para regenerar todos los
+trabajos.
 
 La columna **Sin aportar / señal** muestra `pendiente`, `N con señal`,
 `sin señal clara`, `sin datos` o `sin candidatas`. `N con señal` usa el mismo

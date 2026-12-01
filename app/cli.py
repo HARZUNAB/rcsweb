@@ -34,6 +34,7 @@ def register_cli(app: Flask) -> None:
     app.cli.add_command(reset_password)
     app.cli.add_command(list_users)
     app.cli.add_command(delete_job)
+    app.cli.add_command(generar_calidad)
     app.cli.add_command(reconcile_requests)
     app.cli.add_command(sources)
 
@@ -252,6 +253,44 @@ def delete_job(job_id: str) -> None:
     except JobNoEliminable as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(f"Trabajo '{job_id}' eliminado.")
+
+
+@click.command("generar-calidad")
+@click.option(
+    "--job",
+    "job_id",
+    default="",
+    help="ID del trabajo. Si se omite, regenera todos.",
+)
+@with_appcontext
+def generar_calidad(job_id: str) -> None:
+    """Regenera indicios y el reporte de calidad de todos los eventos."""
+    from .services.indicios import generar_indicios
+    from .services.workspace import ruta_workspace
+
+    if job_id:
+        job = db.session.get(Job, job_id)
+        if job is None:
+            raise click.ClickException(f"No existe el trabajo '{job_id}'.")
+        trabajos = [job]
+    else:
+        trabajos = (
+            db.session.execute(db.select(Job).order_by(Job.created_at))
+            .scalars()
+            .all()
+        )
+    if not trabajos:
+        click.echo("No hay trabajos.")
+        return
+    for job in trabajos:
+        fuentes = [source.kind for source in job.sources]
+        resumen = generar_indicios(
+            ruta_workspace(job.id), fuentes, job_id=job.id
+        )
+        click.echo(
+            f"{job.id}: {resumen['total']['eventos']} eventos, "
+            f"{resumen['total']['con_anomalia']} con anomalía"
+        )
 
 
 @click.command("reconcile-requests")

@@ -530,6 +530,32 @@ def test_genera_reportes_y_resumen(tmp_path):
     assert indicios.leer_resumen(workspace) == resumen
 
 
+def test_genera_calidad_para_todos_los_eventos(tmp_path):
+    workspace = tmp_path / "ws"
+    anomalo = _evento()
+    normal = _evento(
+        event_id="seiscomp:000002",
+        source_event_id="csn_normal",
+        event_time="2026-10-28 16:00:00",
+        latitude=-30.0,
+        longitude=-71.0,
+        raw_index=2651,
+    )
+    _escribir(workspace, "seiscomp", [anomalo, normal], _caso_mg04())
+
+    resumen = indicios.generar_indicios(workspace, ["seiscomp"])
+    anomalos = indicios.leer_indicios(workspace, "seiscomp")
+    calidad = indicios.leer_calidad(workspace, "seiscomp")
+
+    assert resumen["total"]["eventos"] == 2
+    assert len(anomalos) == 1
+    assert len(calidad) == 2
+    por_evento = {fila["evento"]: fila for fila in calidad}
+    assert por_evento["seiscomp:000001"]["anomalia"] == "Sí"
+    assert por_evento["seiscomp:000002"]["anomalia"] == "No"
+    assert por_evento["seiscomp:000002"]["patron"] == "sin_datos"
+
+
 def test_resumen_visible_filtra_por_analista(app, tmp_path):
     ana = User(username="ana", role="analista", analyst_code="ana", active=True)
     beto = User(username="beto", role="analista", analyst_code="beto", active=True)

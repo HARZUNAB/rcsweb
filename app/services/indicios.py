@@ -155,6 +155,11 @@ def ruta_eventos(workspace: Path, source_id: str) -> Path:
     return ruta_indicios(workspace) / f"indicios_{source_id}.csv"
 
 
+def ruta_calidad(workspace: Path, source_id: str) -> Path:
+    """Calidad de todos los eventos evaluados, no solo los anómalos."""
+    return ruta_indicios(workspace) / f"calidad_{source_id}.csv"
+
+
 def ruta_detalle(workspace: Path, source_id: str) -> Path:
     return ruta_indicios(workspace) / f"indicios_{source_id}_detalle.csv"
 
@@ -1159,6 +1164,11 @@ def generar_indicios(
             CAMPOS_EVENTO,
             [_registro_csv(evento) for evento in anomalos],
         )
+        _escribir_csv(
+            ruta_calidad(workspace, source_id),
+            CAMPOS_EVENTO,
+            [_registro_csv(evento) for evento in evaluados],
+        )
         _escribir_csv(ruta_detalle(workspace, source_id), CAMPOS_DETALLE, detalle)
 
         try:
@@ -1960,6 +1970,18 @@ def leer_detalle_cruce(workspace: Path) -> dict:
 
 def leer_indicios(workspace: Path, source_id: str) -> list[dict]:
     ruta = ruta_eventos(workspace, source_id)
+    if not ruta.is_file():
+        return []
+    try:
+        with ruta.open(encoding="utf-8-sig", newline="") as archivo:
+            return list(csv.DictReader(archivo))
+    except OSError:
+        return []
+
+
+def leer_calidad(workspace: Path, source_id: str) -> list[dict]:
+    """Calidad de todos los eventos evaluados; vacío si no se generó."""
+    ruta = ruta_calidad(workspace, source_id)
     if not ruta.is_file():
         return []
     try:

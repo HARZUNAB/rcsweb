@@ -915,6 +915,26 @@ def _preparar_calidad_y_senal(job):
             "sospechoso": "No",
         }
     )
+    fila_normal = {campo: "" for campo in indicios.CAMPOS_EVENTO}
+    fila_normal.update(
+        {
+            "fuente": "seisan",
+            "evento": "seisan:000001",
+            "fecha_hora": "2026-10-02 00:00:00",
+            "fila_catalogo": "1",
+            "cruce_eventquery": "sin_cruce",
+            "fuerza": "",
+            "prioridad": "Informativa",
+            "patron": "sin_patron",
+            "contexto": "débil",
+            "n_disponibles": "10",
+            "n_usadas": "4",
+            "max_residual_usado": "0.2",
+            "wadati_n": "2",
+            "wadati_calidad": "insuficiente",
+            "sospechoso": "No",
+        }
+    )
     ruta_indicios = indicios.ruta_eventos(workspace, "seisan")
     ruta_indicios.parent.mkdir(parents=True, exist_ok=True)
     with ruta_indicios.open("w", encoding="utf-8", newline="") as archivo:
@@ -923,6 +943,15 @@ def _preparar_calidad_y_senal(job):
         )
         escritor.writeheader()
         escritor.writerow(fila)
+    with indicios.ruta_calidad(workspace, "seisan").open(
+        "w", encoding="utf-8", newline=""
+    ) as archivo:
+        escritor = csv.DictWriter(
+            archivo, fieldnames=indicios.CAMPOS_EVENTO
+        )
+        escritor.writeheader()
+        escritor.writerow(fila)
+        escritor.writerow(fila_normal)
 
 
 def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
@@ -965,6 +994,10 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     )
     assert pendiente["senal_pendiente"] is True
     assert pendiente["picks_senal_estado"] == "pendiente"
+    assert pendiente["patron"] == "sin_patron"
+    assert pendiente["contexto"] == "débil"
+    assert pendiente["max_residual_usado"] == "0.2"
+    assert pendiente["wadati_calidad"] == "insuficiente"
 
     grupo = client.get(
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001"

@@ -189,10 +189,21 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
         if evento.get("fuente") and not evento.get("es_referencia")
     }
     por_fecha: dict[tuple[str, str], dict] = {}
+    calidad_por_evento: dict[str, dict] = {}
+    calidad_por_fila: dict[tuple[str, str], dict] = {}
     for fuente in fuentes:
-        for fila in indicios.leer_indicios(workspace, fuente):
+        filas = indicios.leer_calidad(workspace, fuente)
+        if not filas:
+            filas = indicios.leer_indicios(workspace, fuente)
+        for fila in filas:
             clave = (fuente, _clave_fecha(fila.get("fecha_hora")))
             por_fecha[clave] = fila
+            evento_id = str(fila.get("evento") or "").strip()
+            if evento_id:
+                calidad_por_evento[evento_id] = fila
+            fila_catalogo = str(fila.get("fila_catalogo") or "").strip()
+            if fila_catalogo:
+                calidad_por_fila[(fuente, fila_catalogo)] = fila
     por_referencia: dict[str, dict] = {}
     try:
         datos = indicios.leer_detalle_cruce(workspace)
@@ -220,6 +231,8 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
         canonicos,
         picks_por_evento,
         picks_por_fila,
+        calidad_por_evento,
+        calidad_por_fila,
     )
 
 
@@ -287,7 +300,9 @@ def _eventos_vista(
         canonicos,
         picks_por_evento,
         picks_por_fila,
-    ) = antecedentes or ({}, {}, {}, {}, {})
+        calidad_por_evento,
+        calidad_por_fila,
+    ) = antecedentes or ({}, {}, {}, {}, {}, {}, {})
     puede_solicitar = tiene_permiso(current_user, "revisiones.crear")
     vista = []
     for evento in eventos:
@@ -325,7 +340,14 @@ def _eventos_vista(
                 (evento.get("fuente"), str(fila or ""))
             )
         pick = pick or {}
-        calidad = indicio or {}
+        calidad = (
+            calidad_por_evento.get(evento_id)
+            or calidad_por_fila.get(
+                (evento.get("fuente"), str(fila or ""))
+            )
+            or indicio
+            or {}
+        )
         n_usadas = calidad.get("n_usadas")
         if n_usadas in (None, ""):
             n_usadas = pick.get("n_usadas")
