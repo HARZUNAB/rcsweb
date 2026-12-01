@@ -2998,9 +2998,13 @@ tabla con `data-miniaturas-tabla`, activa la carga diferida con
 `data-toggle-miniaturas` y permite abrir las miniaturas de una fila con
 `data-toggle-miniaturas-fila`.
 
-En Paneles, el enlace de vuelta del detalle incluye `grupo` e `ident`. El índice
-valida que el grupo exista en el conjunto filtrado y lo preselecciona al cargar;
-si ya no existe, vuelve al primer perfil o territorio.
+En Paneles, el enlace de vuelta del detalle incluye `grupo` e `ident`. En el
+índice se usa el grupo del propio evento (`perfil` o `territorio`), así que al
+volver se marca el mismo panel desde el que se abrió el detalle. `paneles.js`
+también actualiza la URL con `history.replaceState` al cambiar de grupo, para
+conservar la selección al recargar. El índice valida que el grupo exista en el
+conjunto filtrado y lo preselecciona al cargar; si ya no existe, vuelve al
+primer perfil o territorio.
 
 Los PNG de evento llevan un encabezado con una fila por evento: fecha, magnitud,
 profundidad, coordenadas, analista, frontera y estado en otras fuentes. En los
@@ -3028,9 +3032,11 @@ En el índice de Paneles, `paneles.js` emite los mismos eventos
 la fila del evento seleccionado en el mapa o perfil del índice.
 
 Paneles agrega `clave=evento.id` en `_puntos_grupo()` y
-`data-clave`/`data-lista-mapa` en `panels/grupo.html`. El enlace **Ver** de
-`_eventos_vista()` pasa `volver_etiqueta="Volver al listado"` y usa como
-`volver` la URL del grupo (`panels.grupo`), no el índice. Además agrega
+`data-clave`/`data-lista-mapa` en `panels/grupo.html`. En la página de grupo, el
+enlace **Ver** de `_eventos_vista()` pasa `volver_etiqueta="Volver al listado"`
+y usa como `volver` la URL del grupo (`panels.grupo`), no el índice. En el
+índice, `_eventos_vista()` recibe `volver_por_evento` y arma la URL con el
+perfil o territorio del evento. Además agrega
 `sel=<id>` a esa URL; `panels.grupo` lee `request.args["sel"]`, marca la fila
 `table-active` y pasa `data-clave-inicial` al mapa. `mapa_detalle.js` selecciona
 ese punto al cargar, restaurando el panel y el resaltado. El encabezado

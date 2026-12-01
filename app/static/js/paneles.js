@@ -179,8 +179,25 @@
     return evento.sospechoso ? "#7b1196" : "#000000";
   }
 
+  function actualizarUrlGrupo(tipo, id) {
+    if (!window.history || !window.history.replaceState) {
+      return;
+    }
+    const url = new URL(window.location.href);
+    if (tipo && id) {
+      url.searchParams.set("grupo", tipo);
+      url.searchParams.set("ident", id);
+    } else {
+      url.searchParams.delete("grupo");
+      url.searchParams.delete("ident");
+    }
+    url.searchParams.delete("sel");
+    window.history.replaceState(null, "", url.toString());
+  }
+
   function seleccionarGrupo(tipo, id) {
     estado.grupo = { tipo: tipo, id: id };
+    actualizarUrlGrupo(tipo, id);
     estado.evento = null;
     document.dispatchEvent(new CustomEvent("rcs:punto-deseleccionado"));
     seleccionados.clear();

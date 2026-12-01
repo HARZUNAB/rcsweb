@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import UTC, datetime
+from urllib.parse import parse_qs, urlparse
 
 from app.domain.catalogs import canonical
 from app.extensions import db
@@ -687,6 +688,53 @@ def test_indice_paneles_preselecciona_grupo(client, login, monkeypatch):
     assert 'data-ident-inicial="P001"' in html
 
 
+def test_indice_paneles_vuelve_al_grupo_del_evento(client, login, monkeypatch):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    datos = json.loads(
+        re.search(
+            r'<script type="application/json" id="panel-datos">(.*?)</script>',
+            html,
+            re.S,
+        ).group(1)
+    )
+
+    por_grupo = {
+        ("perfil" if evento.get("perfil") else "territorio"): evento
+        for evento in datos["eventos"]
+    }
+    esperados = {
+        "perfil": ("perfil", "P001"),
+        "territorio": ("territorio", "Otros"),
+    }
+    for tipo, (grupo, ident) in esperados.items():
+        evento = por_grupo[tipo]
+        for campo in ("url", "revision_url"):
+            destino = urlparse(evento[campo])
+            volver = parse_qs(destino.query)["volver"][0]
+            parametros = parse_qs(urlparse(volver).query)
+            assert parametros["grupo"] == [grupo]
+            assert parametros["ident"] == [ident]
+
+    perfil = por_grupo["perfil"]
+    detalle = client.get(perfil["url"]).get_data(as_text=True)
+    volver = re.search(
+        r'href="([^"]*paneles[^"]*)"[^>]*>\s*Volver al listado',
+        detalle,
+    )
+    assert volver
+    regreso = client.get(
+        volver.group(1).replace("&amp;", "&")
+    ).get_data(as_text=True)
+    assert 'data-grupo-inicial="perfil"' in regreso
+    assert 'data-ident-inicial="P001"' in regreso
+
+
 def test_indice_paneles_ignora_grupo_inexistente(client, login, monkeypatch):
     job = _panel_con_perfil_y_territorio(monkeypatch)
     login()
@@ -730,6 +778,16 @@ def test_ruta_detalle_grupo_perfil(client, login, monkeypatch):
     assert "volver_etiqueta=Volver+al+listado" in html
     assert "Solicitar revisión" in html
     assert "/revisar" in html
+    volver_paneles = re.search(
+        r'href="([^"]*paneles[^"]*)"[^>]*>\s*Volver a Paneles',
+        html,
+    )
+    assert volver_paneles
+    parametros = parse_qs(
+        urlparse(volver_paneles.group(1).replace("&amp;", "&")).query
+    )
+    assert parametros["grupo"] == ["perfil"]
+    assert parametros["ident"] == ["P001"]
     enlaces_ver = re.findall(r'<a[^>]*>\s*Ver\s*</a>', html)
     assert enlaces_ver
     assert all("target=" not in enlace for enlace in enlaces_ver)

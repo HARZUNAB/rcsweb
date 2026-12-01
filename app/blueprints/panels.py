@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from io import BytesIO
 from urllib.parse import quote
 from uuid import uuid4
@@ -195,12 +196,38 @@ def _buscar_canonico(eventos, fecha, lat, lon):
     return min(candidatos, key=distancia)
 
 
+def _volver_panel_evento(
+    job: Job,
+    dataset: str,
+    tipo: str,
+    fuente: str,
+    evento: dict,
+    defecto: str,
+) -> str:
+    """Vuelve a Paneles con el perfil o territorio del evento seleccionado."""
+    if evento.get("perfil"):
+        grupo, ident = "perfil", str(evento["perfil"])
+    elif evento.get("territorio"):
+        grupo, ident = "territorio", str(evento["territorio"])
+    else:
+        return defecto
+    return _url_panel(
+        job.id,
+        dataset,
+        tipo=tipo,
+        fuente=fuente,
+        grupo=grupo,
+        ident=ident,
+    )
+
+
 def _eventos_vista(
     job: Job,
     eventos: list[dict],
     volver: str,
     antecedentes=None,
     volver_etiqueta: str = "Volver al listado",
+    volver_por_evento: Callable[[dict], str] | None = None,
 ) -> list[dict]:
     por_fecha, por_referencia, canonicos = antecedentes or ({}, {}, {})
     puede_solicitar = tiene_permiso(current_user, "revisiones.crear")
@@ -232,9 +259,10 @@ def _eventos_vista(
         url = None
         revision_url = None
         if tabla and fila is not None:
-            separador = "&" if "?" in volver else "?"
+            destino = volver_por_evento(evento) if volver_por_evento else volver
+            separador = "&" if "?" in destino else "?"
             volver_evento = (
-                f"{volver}{separador}sel={quote(str(evento.get('id') or ''))}"
+                f"{destino}{separador}sel={quote(str(evento.get('id') or ''))}"
             )
             url = url_for(
                 "results.detalle",
@@ -1419,6 +1447,9 @@ def index(job_id: str):
         datos["eventos"],
         volver,
         _antecedentes_panel(ruta_workspace(job.id), datos["eventos"]),
+        volver_por_evento=lambda evento: _volver_panel_evento(
+            job, dataset, tipo, fuente, evento, volver
+        ),
     )
     datos_vista = {clave: valor for clave, valor in datos.items() if clave != "eventos"}
     datos_vista["eventos"] = eventos_vista
@@ -1514,7 +1545,12 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         abort(404)
 
     volver_paneles = _url_panel(
-        job.id, ctx["dataset"], tipo=ctx["tipo"], fuente=ctx["fuente"]
+        job.id,
+        ctx["dataset"],
+        tipo=ctx["tipo"],
+        fuente=ctx["fuente"],
+        grupo=grupo,
+        ident=ident,
     )
     volver_grupo = url_for(
         "panels.grupo",
