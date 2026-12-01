@@ -84,7 +84,10 @@
 
 {% include "_mapa_detalle.html" %}
 
-<div class="card border-0 shadow-sm mt-3" id="panel-listado">
+<div class="card border-0 shadow-sm mt-3" id="panel-listado"
+     data-senal-url="{{ senal_url }}"
+     data-senal-estado-url="{{ senal_estado_url }}"
+     data-puede-analizar-senal="{{ '1' if puede_analizar_senal else '0' }}">
   <div class="card-body">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
       <div>
@@ -99,6 +102,9 @@
         <button class="btn btn-sm btn-outline-secondary" type="button"
                 id="grupo-descargar-csv">Descargar CSV</button>
         {% endif %}
+        {% if puede_analizar_senal %}
+        <span class="small text-secondary" id="panel-senal-estado"></span>
+        {% endif %}
       </div>
     </div>
     <div class="table-responsive">
@@ -111,9 +117,18 @@
             <th>Fuente</th>
             <th class="text-end">Mag.</th>
             <th class="text-end">Prof. (km)</th>
-            <th>Cruce / prioridad</th>
+            {% if datos.mostrar_cruce %}
+            <th>Cruce</th>
+            {% endif %}
+            <th>Solución</th>
+            <th>Prioridad</th>
+            <th class="text-end">Estaciones</th>
+            <th>Sin aportar / señal</th>
+            <th class="text-end">Residual</th>
+            <th>Patrón</th>
+            <th>Cobertura</th>
+            <th>Wadati</th>
             <th>Revisión</th>
-            <th class="text-end">Sospechoso</th>
             <th class="text-end">Acciones</th>
           </tr>
         </thead>
@@ -134,14 +149,121 @@
             <td class="text-end">
               {{ '%.1f'|format(evento.prof) if evento.prof is not none else '—' }}
             </td>
-            <td>{{ evento.revision or '—' }}</td>
-            <td class="text-end">
-              {% if evento.sospechoso %}
-                <span class="badge text-bg-danger">Sí</span>
+            {% if datos.mostrar_cruce %}
+            <td class="text-nowrap">
+              {% if evento.es_referencia %}
+                <span class="text-secondary">No aplica</span>
+              {% elif evento.cruce_eventquery == 'con_cruce' %}
+                <span class="badge text-bg-primary">Con cruce</span>
+              {% elif evento.cruce_eventquery == 'sin_cruce' %}
+                <span class="badge text-bg-secondary">Sin cruce</span>
               {% else %}
-                —
+                <span class="badge text-bg-light text-dark">Sin evaluar</span>
               {% endif %}
             </td>
+            {% endif %}
+            <td class="text-nowrap">
+              {% if evento.sospechoso %}
+                <span class="badge text-bg-danger">Sospechosa</span>
+              {% else %}
+                <span class="badge text-bg-success">Normal</span>
+              {% endif %}
+            </td>
+            <td class="text-nowrap">
+              {% if evento.prioridad == 'Alta' %}
+                <span class="badge text-bg-danger">Alta</span>
+              {% elif evento.prioridad == 'Media' %}
+                <span class="badge text-bg-warning text-dark">Media</span>
+              {% elif evento.prioridad == 'Baja' %}
+                <span class="badge text-bg-secondary">Baja</span>
+              {% else %}
+                <span class="text-secondary">—</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              {{ evento.n_usadas if evento.n_usadas not in (none, '') else '—' }}
+              /
+              {{ evento.n_disponibles if evento.n_disponibles not in (none, '') else '—' }}
+            </td>
+            <td>
+              {% if evento.picks_total %}
+              <div class="text-nowrap">
+                <span class="badge {% if evento.picks_prioridad == 'Alta' %}text-bg-danger{% elif evento.picks_prioridad == 'Media' %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}"
+                      title="{{ evento.picks_estaciones }}">
+                  {{ evento.picks_sin_picar }} + {{ evento.picks_no_usadas }}
+                </span>
+                {% if evento.picks_min_distancia %}
+                <span class="small text-secondary ms-1">{{ evento.picks_min_distancia }} km</span>
+                {% endif %}
+              </div>
+              <div class="small">
+                {% if evento.picks_senal_estado == 'pendiente' %}
+                <span class="text-secondary">señal pendiente</span>
+                {% if puede_analizar_senal and evento.evento_id %}
+                <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+                        data-senal-evento="{{ evento.evento_id }}"
+                        data-senal-fuente="{{ evento.fuente }}">Analizar</button>
+                {% endif %}
+                {% elif evento.picks_senal_estado == 'analizado' %}
+                  {% if evento.picks_senal_n %}
+                  <button type="button"
+                          class="btn btn-link btn-sm p-0 align-baseline text-success js-senal-detalle"
+                          data-senal-estaciones="{{ evento.picks_senal_estaciones or '' }}"
+                          data-senal-distancias='{{ evento.picks_distancias|tojson }}'
+                          title="Ver estaciones, bandas y distancia de la señal">
+                    {{ evento.picks_senal_n }} con señal
+                    <span aria-hidden="true">ⓘ</span>
+                  </button>
+                  {% else %}
+                  <span class="text-secondary">sin señal clara</span>
+                  {% endif %}
+                {% elif evento.picks_senal_estado == 'sin_datos' %}
+                <span class="text-secondary">sin datos</span>
+                {% elif evento.picks_senal_estado == 'sin_candidatas' %}
+                <span class="text-secondary">sin candidatas</span>
+                {% endif %}
+                {% if puede_analizar_senal and evento.evento_id and evento.picks_senal_estado in ('analizado', 'sin_datos') %}
+                <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+                        data-senal-evento="{{ evento.evento_id }}"
+                        data-senal-fuente="{{ evento.fuente }}"
+                        data-senal-forzar="1">Reanalizar</button>
+                {% endif %}
+              </div>
+              {% else %}
+              <span class="text-secondary">—</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-nowrap">{{ evento.max_residual_usado or '—' }}</td>
+            <td>
+              {% if evento.patron %}
+              <span class="badge text-bg-light text-dark"
+                    title="{{ evento.patron|patron_descripcion }}">{{ evento.patron|patron_corto }}</span>
+              {% else %}
+              <span class="text-secondary">—</span>
+              {% endif %}
+            </td>
+            <td class="text-nowrap">
+              {% if evento.contexto %}
+              <span class="badge {% if evento.contexto == 'fuerte' %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">
+                {{ evento.contexto }}
+              </span>
+              {% else %}
+              <span class="text-secondary">—</span>
+              {% endif %}
+            </td>
+            <td class="text-nowrap">
+              {% if evento.wadati_calidad and evento.wadati_calidad != 'insuficiente' %}
+              <span class="badge {% if evento.wadati_calidad == 'consistente' %}text-bg-success{% elif evento.wadati_calidad == 'preliminar' %}text-bg-info text-dark{% else %}text-bg-warning text-dark{% endif %}"
+                    title="Wadati: N {{ evento.wadati_n }} · Vp/Vs {{ evento.wadati_vp_vs }} · R² {{ evento.wadati_r2 }} · dispersión {{ evento.wadati_dispersion }} s">
+                {{ evento.wadati_calidad|capitalize }}
+              </span>
+              {% elif evento.wadati_calidad == 'insuficiente' %}
+              <span class="badge text-bg-secondary">Insuficiente</span>
+              {% else %}
+              <span class="text-secondary">—</span>
+              {% endif %}
+            </td>
+            <td>{{ evento.revision or '—' }}</td>
             <td class="text-end text-nowrap">
               {% if evento.url %}
               <a class="btn btn-sm btn-outline-primary"
@@ -157,7 +279,8 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="9" class="text-center text-secondary py-3">
+            <td colspan="{{ 16 if datos.mostrar_cruce else 15 }}"
+                class="text-center text-secondary py-3">
               No hay eventos para este grupo con los filtros actuales.
             </td>
           </tr>
@@ -237,4 +360,6 @@
 <script src="{{ url_for('static', filename='js/mapa_detalle.js') }}"></script>
 <script src="{{ url_for('static', filename='js/lista_mapa.js') }}"></script>
 {% endif %}
+<script src="{{ url_for('static', filename='js/senal_picks.js') }}"></script>
+<script src="{{ url_for('static', filename='js/paneles_senal.js') }}"></script>
 {% endblock %}

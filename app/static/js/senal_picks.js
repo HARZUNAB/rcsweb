@@ -60,18 +60,29 @@
     );
   }
 
-  if (window.bootstrap && window.bootstrap.Popover) {
-    document.querySelectorAll(".js-senal-detalle").forEach(function (elemento) {
-      new window.bootstrap.Popover(elemento, {
-        trigger: "focus",
-        placement: "top",
-        container: "body",
-        html: true,
-        sanitize: true,
-        content: contenidoSenal(elemento),
+  function inicializarPopovers(alcance) {
+    if (!window.bootstrap || !window.bootstrap.Popover) {
+      return;
+    }
+    (alcance || document)
+      .querySelectorAll(".js-senal-detalle")
+      .forEach(function (elemento) {
+        if (window.bootstrap.Popover.getInstance(elemento)) {
+          return;
+        }
+        new window.bootstrap.Popover(elemento, {
+          trigger: "focus",
+          placement: "top",
+          container: "body",
+          html: true,
+          sanitize: true,
+          content: contenidoSenal(elemento),
+        });
       });
-    });
   }
+
+  window.RCSSenalPicks = { inicializarPopovers: inicializarPopovers };
+  inicializarPopovers(document);
 
   var raiz = document.getElementById("senal-picks");
   if (!raiz) {

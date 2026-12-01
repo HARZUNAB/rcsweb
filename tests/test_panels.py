@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from datetime import UTC, datetime
@@ -10,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 from app.domain.catalogs import canonical
 from app.extensions import db
 from app.models import Job, nuevo_uuid
-from app.services import panels, plots
+from app.services import indicios, panels, picks_coverage, plots
 from app.services.workspace import crear_workspace, ruta_workspace
 
 
@@ -443,6 +444,52 @@ def test_panel_catalogo_eventquery_incluye_analista_probable(app, monkeypatch):
     assert datos["eventos"][0]["analista"] == "SeisComp: cris; Seisan: beto"
 
 
+def test_indice_paneles_referencia_no_muestra_cruce(
+    client, login, monkeypatch
+):
+    _asignacion_falsa(monkeypatch)
+    job = _job()
+    workspace = ruta_workspace(job.id)
+    datos_dir = workspace / "datos"
+    datos_dir.mkdir(parents=True, exist_ok=True)
+    (datos_dir / "new_2_eventquery.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Referencia,Percep.\n"
+        "0,2026-10-03 15:53:56,-30.0,-71.0,30.0,2.8,ML,Coquimbo,S\n",
+        encoding="utf-8",
+    )
+    resultados = workspace / "resultados"
+    resultados.mkdir(parents=True, exist_ok=True)
+    (resultados / "indice.json").write_text(
+        json.dumps(
+            {
+                "catalogos": {
+                    "eventquery": {
+                        "archivo": "datos/new_2_eventquery.csv",
+                        "filas": 1,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "catalogo_eventquery"},
+    ).get_data(as_text=True)
+    datos = json.loads(
+        re.search(
+            r'<script type="application/json" id="panel-datos">(.*?)</script>',
+            html,
+            re.S,
+        ).group(1)
+    )
+
+    assert datos["mostrar_cruce"] is False
+    assert "<th>Cruce</th>" not in html
+
+
 def test_perfiles_grafico_incluye_la_linea_del_perfil(monkeypatch):
     monkeypatch.setattr(plots, "_perfiles", lambda: [_perfil_sintetico()])
 
@@ -733,6 +780,205 @@ def test_indice_paneles_vuelve_al_grupo_del_evento(client, login, monkeypatch):
     ).get_data(as_text=True)
     assert 'data-grupo-inicial="perfil"' in regreso
     assert 'data-ident-inicial="P001"' in regreso
+
+
+def _preparar_calidad_y_senal(job):
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"),
+        [
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000000",
+                "source_event_id": "0",
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 30.0,
+                "magnitude": 3.0,
+                "magnitude_type": "ML",
+                "analyst": "ana",
+                "raw_index": 0,
+                "raw": {},
+            },
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000001",
+                "source_event_id": "1",
+                "event_time": "2026-10-02 00:00:00",
+                "latitude": -40.0,
+                "longitude": -100.0,
+                "depth_km": 20.0,
+                "magnitude": 3.5,
+                "magnitude_type": "ML",
+                "analyst": "beto",
+                "raw_index": 1,
+                "raw": {},
+            },
+        ],
+    )
+    detalle = [
+        {
+            "network": "C1",
+            "station": "V18A",
+            "distance_km": 54.2,
+        },
+        {
+            "network": "C1",
+            "station": "V01A",
+            "distance_km": 70.0,
+        },
+    ]
+    ruta_picks = picks_coverage.ruta(workspace, "seisan")
+    with ruta_picks.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.DictWriter(archivo, fieldnames=picks_coverage.CAMPOS)
+        escritor.writeheader()
+        escritor.writerow(
+            {
+                "fuente": "seisan",
+                "evento": "seisan:000000",
+                "id_evento_fuente": "0",
+                "fecha_hora": "2026-10-01 00:00:00",
+                "latitud": -30.0,
+                "longitud": -71.0,
+                "profundidad_km": 30.0,
+                "magnitud": 3.0,
+                "analista": "ana",
+                "fila_catalogo": "0",
+                "n_usadas": "5",
+                "sin_picar_n": "60",
+                "no_usadas_n": "2",
+                "fases_no_usadas_n": "1",
+                "total_n": "62",
+                "min_distancia_km": "54.2",
+                "prioridad": "Alta",
+                "estaciones": "C1.V18A 54.2 km sin picar",
+                "detalle": json.dumps(detalle),
+                "fases_no_usadas": "[]",
+                "senal_n": "2",
+                "senal_estaciones": "C1.V18A (1-10,2-15); C1.V01A (2-8)",
+                "senal_estado": "analizado",
+                "senal_actualizado": "2026-11-30T12:00:00+00:00",
+                "actualizado": "2026-11-30T12:00:00+00:00",
+            }
+        )
+        escritor.writerow(
+            {
+                "fuente": "seisan",
+                "evento": "seisan:000001",
+                "id_evento_fuente": "1",
+                "fecha_hora": "2026-10-02 00:00:00",
+                "latitud": -40.0,
+                "longitud": -100.0,
+                "profundidad_km": 20.0,
+                "magnitud": 3.5,
+                "analista": "beto",
+                "fila_catalogo": "1",
+                "n_usadas": "4",
+                "sin_picar_n": "10",
+                "no_usadas_n": "0",
+                "fases_no_usadas_n": "0",
+                "total_n": "10",
+                "min_distancia_km": "80.0",
+                "prioridad": "Media",
+                "estaciones": "C1.V02A 80.0 km sin picar",
+                "detalle": "[]",
+                "fases_no_usadas": "[]",
+                "senal_n": "0",
+                "senal_estaciones": "",
+                "senal_estado": "pendiente",
+                "senal_actualizado": "",
+                "actualizado": "2026-11-30T12:00:00+00:00",
+            }
+        )
+
+    fila = {campo: "" for campo in indicios.CAMPOS_EVENTO}
+    fila.update(
+        {
+            "fuente": "seisan",
+            "evento": "seisan:000000",
+            "fecha_hora": "2026-10-01 00:00:00",
+            "fila_catalogo": "0",
+            "cruce_eventquery": "con_cruce",
+            "fuerza": "fuerte",
+            "prioridad": "Alta",
+            "patron": "residual_alto",
+            "contexto": "fuerte",
+            "n_disponibles": "12",
+            "n_usadas": "5",
+            "max_residual_usado": "0.8",
+            "wadati_n": "4",
+            "wadati_vp_vs": "1.75",
+            "wadati_r2": "0.98",
+            "wadati_dispersion": "0.1",
+            "wadati_calidad": "consistente",
+            "sospechoso": "No",
+        }
+    )
+    ruta_indicios = indicios.ruta_eventos(workspace, "seisan")
+    ruta_indicios.parent.mkdir(parents=True, exist_ok=True)
+    with ruta_indicios.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.DictWriter(
+            archivo, fieldnames=indicios.CAMPOS_EVENTO
+        )
+        escritor.writeheader()
+        escritor.writerow(fila)
+
+
+def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
+    monkeypatch.setattr(
+        "app.blueprints.panels.availability.configurada", lambda: True
+    )
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    _preparar_calidad_y_senal(job)
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    datos = json.loads(
+        re.search(
+            r'<script type="application/json" id="panel-datos">(.*?)</script>',
+            html,
+            re.S,
+        ).group(1)
+    )
+    assert datos["mostrar_cruce"] is True
+    evento = next(
+        item for item in datos["eventos"] if item["evento_id"] == "seisan:000000"
+    )
+    assert evento["n_disponibles"] == "12"
+    assert evento["n_usadas"] == "5"
+    assert evento["contexto"] == "fuerte"
+    assert evento["wadati_calidad"] == "consistente"
+    assert evento["max_residual_usado"] == "0.8"
+    assert evento["picks_total"] == 62
+    assert evento["picks_senal_n"] == 2
+    assert evento["picks_senal_estado"] == "analizado"
+    assert "C1.V18A" in evento["picks_senal_estaciones"]
+    assert evento["picks_distancias"]["C1.V18A"] == 54.2
+    assert "Analizar señal" in html
+
+    pendiente = next(
+        item for item in datos["eventos"] if item["evento_id"] == "seisan:000001"
+    )
+    assert pendiente["senal_pendiente"] is True
+    assert pendiente["picks_senal_estado"] == "pendiente"
+
+    grupo = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
+    ).get_data(as_text=True)
+    assert "2 con señal" in grupo
+    assert "C1.V18A (1-10,2-15)" in grupo
+    assert "Consistente" in grupo
+
+    territorio = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/territorio/Otros"
+    ).get_data(as_text=True)
+    assert "señal pendiente" in territorio
+    assert 'data-senal-evento="seisan:000001"' in territorio
+    assert "Analizar" in territorio
 
 
 def test_indice_paneles_ignora_grupo_inexistente(client, login, monkeypatch):

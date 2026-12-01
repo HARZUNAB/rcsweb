@@ -398,7 +398,11 @@
 
 <div class="card border-0 shadow-sm mt-3" id="panel-listado"
      data-scroll="{{ '1' if scroll_listado else '0' }}"
-     data-job-id="{{ job.id }}" tabindex="-1">
+     data-job-id="{{ job.id }}"
+     data-senal-url="{{ senal_url }}"
+     data-senal-estado-url="{{ senal_estado_url }}"
+     data-puede-analizar-senal="{{ '1' if puede_analizar_senal else '0' }}"
+     tabindex="-1">
   <div class="card-body">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
       <div>
@@ -422,6 +426,11 @@
           Descargar seleccionados
         </button>
         {% endif %}
+        {% if puede_analizar_senal %}
+        <button class="btn btn-sm btn-outline-primary" type="button"
+                id="panel-analizar-senal" disabled>Analizar señal</button>
+        <span class="small text-secondary" id="panel-senal-estado"></span>
+        {% endif %}
         <a class="btn btn-sm btn-outline-secondary" href="#panel-filtros"
            data-volver-paneles>Volver a los paneles</a>
       </div>
@@ -441,14 +450,25 @@
             <th>Fuente</th>
             <th class="text-end">Mag.</th>
             <th class="text-end">Prof. (km)</th>
+            {% if datos.mostrar_cruce %}
+            <th>Cruce</th>
+            {% endif %}
+            <th>Solución</th>
+            <th>Prioridad</th>
+            <th class="text-end">Estaciones</th>
+            <th>Sin aportar / señal</th>
+            <th class="text-end">Residual</th>
+            <th>Patrón</th>
+            <th>Cobertura</th>
+            <th>Wadati</th>
             <th>Revisión</th>
-            <th class="text-end">Sospechoso</th>
             <th class="text-end"></th>
           </tr>
         </thead>
         <tbody id="panel-eventos">
           <tr>
-            <td colspan="9" class="text-center text-secondary py-3">
+            <td colspan="{{ 17 if datos.mostrar_cruce else 16 }}"
+                class="text-center text-secondary py-3">
               Seleccione un perfil o territorio.
             </td>
           </tr>
@@ -466,6 +486,8 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/plotly/plotly.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/vineta.js') }}"></script>
+<script src="{{ url_for('static', filename='js/senal_picks.js') }}"></script>
 <script src="{{ url_for('static', filename='js/paneles.js') }}"></script>
+<script src="{{ url_for('static', filename='js/paneles_senal.js') }}"></script>
 <script src="{{ url_for('static', filename='js/lista_mapa.js') }}"></script>
 {% endblock %}

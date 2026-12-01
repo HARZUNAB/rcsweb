@@ -3012,6 +3012,34 @@ no actualizados se agregan las filas local y publicada y la diferencia; en los
 repetidos, una fila por solución. El resumen se arma en `app/services/plots.py`
 y la caché usa el sufijo `_resumen2` para no servir imágenes antiguas sin datos.
 
+##### Calidad y señal en Paneles
+
+El listado de eventos de Paneles muestra los mismos antecedentes de calidad que
+Revisión. `_antecedentes_panel()` carga `indicios_<fuente>.csv` y
+`revision_picks_<fuente>.csv`; `_eventos_vista()` une por `evento_id` canónico
+y, si no lo resuelve, por `(fuente, fila_catalogo)`. Agrega estaciones
+disponibles/usadas, sin picar, no usadas, distancia mínima, residual, patrón,
+cobertura, Wadati, prioridad y estado de señal. La lectura usa
+`picks_coverage.leer_crudo()` y solo decodifica `detalle` para eventos con señal
+confirmada, para no penalizar el listado completo.
+
+La columna **Sin aportar / señal** muestra `pendiente`, `N con señal`,
+`sin señal clara`, `sin datos` o `sin candidatas`. `N con señal` usa el mismo
+popover de `senal_picks.js` que Revisión: estaciones, bandas y distancia. Los
+resultados salen del CSV guardado, que el worker actualiza al terminar el
+análisis; no se consulta la base de señal en cada carga.
+
+La columna **Cruce** solo aparece cuando el conjunto incluye fuentes locales.
+Para eventos de referencia o publicados muestra **No aplica**.
+
+Con permiso `trabajos.crear` y `resultados.ver`, y con la correlación
+configurada, aparecen **Analizar** por evento y **Analizar señal** para la
+selección del índice. `paneles_senal.js` envía a `results.analizar_senal_picks`,
+agrupa las fuentes cuando el dataset es `observaciones`, consulta
+`results.estado_senal_picks` y recarga conservando el perfil o territorio.
+`senal_picks.js` expone `window.RCSSenalPicks.inicializarPopovers()` porque las
+filas del índice se renderizan dinámicamente.
+
 ##### Sincronización mapa ↔ listado
 
 `app/static/js/mapa_detalle.js` emite `rcs:punto-seleccionado` y

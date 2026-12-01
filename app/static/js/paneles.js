@@ -57,6 +57,8 @@
   );
   const seleccionarTodos = document.getElementById("panel-seleccionar-todos");
   const jobId = listadoEl ? listadoEl.dataset.jobId || "" : "";
+  const puedeAnalizarSenal =
+    listadoEl && listadoEl.dataset.puedeAnalizarSenal === "1";
   const LIMITE = 200;
   const seleccionados = new Set();
   const historicos = {};
@@ -398,8 +400,165 @@
     );
   }
 
+  function celdaCruce(evento) {
+    if (evento.es_referencia) {
+      return '<td class="text-nowrap"><span class="text-secondary">No aplica</span></td>';
+    }
+    if (evento.cruce_eventquery === "con_cruce") {
+      return '<td class="text-nowrap"><span class="badge text-bg-primary">Con cruce</span></td>';
+    }
+    if (evento.cruce_eventquery === "sin_cruce") {
+      return '<td class="text-nowrap"><span class="badge text-bg-secondary">Sin cruce</span></td>';
+    }
+    return '<td class="text-nowrap"><span class="badge text-bg-light text-dark">Sin evaluar</span></td>';
+  }
+
+  function celdaSolucion(evento) {
+    return (
+      '<td class="text-nowrap">' +
+      (evento.sospechoso
+        ? '<span class="badge text-bg-danger">Sospechosa</span>'
+        : '<span class="badge text-bg-success">Normal</span>') +
+      "</td>"
+    );
+  }
+
+  function celdaPrioridad(evento) {
+    let badge = '<span class="text-secondary">—</span>';
+    if (evento.prioridad === "Alta") {
+      badge = '<span class="badge text-bg-danger">Alta</span>';
+    } else if (evento.prioridad === "Media") {
+      badge = '<span class="badge text-bg-warning text-dark">Media</span>';
+    } else if (evento.prioridad === "Baja") {
+      badge = '<span class="badge text-bg-secondary">Baja</span>';
+    }
+    return '<td class="text-nowrap">' + badge + "</td>";
+  }
+
+  function celdaEstaciones(evento) {
+    const usadas =
+      evento.n_usadas === null || evento.n_usadas === undefined
+        ? "—"
+        : evento.n_usadas;
+    const disponibles =
+      evento.n_disponibles === null || evento.n_disponibles === undefined
+        ? "—"
+        : evento.n_disponibles;
+    return (
+      '<td class="text-end text-nowrap">' +
+      esc(usadas) +
+      " / " +
+      esc(disponibles) +
+      "</td>"
+    );
+  }
+
+  function celdaSenal(evento) {
+    if (!evento.picks_total) {
+      return '<td><span class="text-secondary">—</span></td>';
+    }
+    let html =
+      '<td><div class="text-nowrap"><span class="badge ' +
+      (evento.picks_prioridad === "Alta"
+        ? "text-bg-danger"
+        : evento.picks_prioridad === "Media"
+          ? "text-bg-warning text-dark"
+          : "text-bg-secondary") +
+      '" title="' +
+      esc(evento.picks_estaciones) +
+      '">' +
+      esc(evento.picks_sin_picar) +
+      " + " +
+      esc(evento.picks_no_usadas) +
+      "</span>";
+    if (evento.picks_min_distancia) {
+      html +=
+        '<span class="small text-secondary ms-1">' +
+        esc(evento.picks_min_distancia) +
+        " km</span>";
+    }
+    html += '</div><div class="small">';
+    const estado = evento.picks_senal_estado || "pendiente";
+    if (estado === "pendiente") {
+      html += '<span class="text-secondary">señal pendiente</span>';
+      if (puedeAnalizarSenal && evento.evento_id) {
+        html +=
+          ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline"' +
+          ' data-senal-evento="' +
+          esc(evento.evento_id) +
+          '" data-senal-fuente="' +
+          esc(evento.fuente) +
+          '">Analizar</button>';
+      }
+    } else if (estado === "analizado") {
+      if (Number(evento.picks_senal_n) > 0) {
+        html +=
+          '<button type="button" class="btn btn-link btn-sm p-0 align-baseline text-success js-senal-detalle"' +
+          ' data-senal-estaciones="' +
+          esc(evento.picks_senal_estaciones || "") +
+          '" data-senal-distancias="' +
+          esc(JSON.stringify(evento.picks_distancias || {})) +
+          '" title="Ver estaciones, bandas y distancia de la señal">' +
+          esc(evento.picks_senal_n) +
+          ' con señal <span aria-hidden="true">ⓘ</span></button>';
+      } else {
+        html += '<span class="text-secondary">sin señal clara</span>';
+      }
+    } else if (estado === "sin_datos") {
+      html += '<span class="text-secondary">sin datos</span>';
+    } else if (estado === "sin_candidatas") {
+      html += '<span class="text-secondary">sin candidatas</span>';
+    }
+    if (
+      puedeAnalizarSenal &&
+      evento.evento_id &&
+      (estado === "analizado" || estado === "sin_datos")
+    ) {
+      html +=
+        ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline"' +
+        ' data-senal-evento="' +
+        esc(evento.evento_id) +
+        '" data-senal-fuente="' +
+        esc(evento.fuente) +
+        '" data-senal-forzar="1">Reanalizar</button>';
+    }
+    return html + "</div></td>";
+  }
+
+  function celdaWadati(evento) {
+    const calidad = String(evento.wadati_calidad || "").toLowerCase();
+    if (calidad && calidad !== "insuficiente") {
+      const clase =
+        calidad === "consistente"
+          ? "text-bg-success"
+          : calidad === "preliminar"
+            ? "text-bg-info text-dark"
+            : "text-bg-warning text-dark";
+      return (
+        '<td class="text-nowrap"><span class="badge ' +
+        clase +
+        '" title="Wadati: N ' +
+        esc(evento.wadati_n) +
+        " · Vp/Vs " +
+        esc(evento.wadati_vp_vs) +
+        " · R² " +
+        esc(evento.wadati_r2) +
+        " · dispersión " +
+        esc(evento.wadati_dispersion) +
+        ' s">' +
+        esc(calidad.charAt(0).toUpperCase() + calidad.slice(1)) +
+        "</span></td>"
+      );
+    }
+    if (calidad === "insuficiente") {
+      return '<td class="text-nowrap"><span class="badge text-bg-secondary">Insuficiente</span></td>';
+    }
+    return '<td class="text-nowrap"><span class="text-secondary">—</span></td>';
+  }
+
   function renderEventos() {
     titulo.textContent = "Listado de eventos";
+    const columnas = datos.mostrar_cruce ? 17 : 16;
     const todos = eventosGrupo();
     const visibles = eventosVisibles();
     detalle.textContent = estado.grupo
@@ -415,7 +574,9 @@
       : "";
     if (!datos.eventos.length) {
       tbody.innerHTML =
-        '<tr><td colspan="9" class="text-center text-secondary py-3">' +
+        '<tr><td colspan="' +
+        columnas +
+        '" class="text-center text-secondary py-3">' +
         "No hay eventos para el filtro seleccionado.</td></tr>";
       aviso.classList.add("d-none");
       actualizarSeleccion();
@@ -423,7 +584,9 @@
     }
     if (!estado.grupo) {
       tbody.innerHTML =
-        '<tr><td colspan="9" class="text-center text-secondary py-3">' +
+        '<tr><td colspan="' +
+        columnas +
+        '" class="text-center text-secondary py-3">' +
         "Seleccione un perfil o territorio.</td></tr>";
       aviso.classList.add("d-none");
       actualizarSeleccion();
@@ -431,7 +594,9 @@
     }
     if (!visibles.length) {
       tbody.innerHTML =
-        '<tr><td colspan="9" class="text-center text-secondary py-3">' +
+        '<tr><td colspan="' +
+        columnas +
+        '" class="text-center text-secondary py-3">' +
         "No hay eventos con estos filtros.</td></tr>";
       aviso.classList.add("d-none");
       actualizarSeleccion();
@@ -467,6 +632,22 @@
           );
         }
         const accion = acciones.join("");
+        const patron = evento.patron
+          ? '<span class="badge text-bg-light text-dark" title="' +
+            esc(evento.patron) +
+            '">' +
+            esc(evento.patron) +
+            "</span>"
+          : '<span class="text-secondary">—</span>';
+        const cobertura = evento.contexto
+          ? '<span class="badge ' +
+            (evento.contexto === "fuerte"
+              ? "text-bg-success"
+              : "text-bg-warning text-dark") +
+            '">' +
+            esc(evento.contexto) +
+            "</span>"
+          : '<span class="text-secondary">—</span>';
         return (
           '<tr class="fila-evento" data-id="' +
           esc(evento.id) +
@@ -476,6 +657,12 @@
           '<td class="text-center">' +
           '<input class="form-check-input seleccion-evento-panel" type="checkbox" value="' +
           esc(evento.id) +
+          '" data-fuente="' +
+          esc(evento.fuente) +
+          '" data-evento="' +
+          esc(evento.evento_id || "") +
+          '" data-senal-pendiente="' +
+          (evento.senal_pendiente ? "1" : "0") +
           '"' +
           (seleccionados.has(evento.id) ? " checked" : "") +
           ' aria-label="Seleccionar evento">' +
@@ -489,18 +676,34 @@
           esc(evento.mag || "—") +
           '</td><td class="text-end">' +
           prof +
+          "</td>" +
+          (datos.mostrar_cruce ? celdaCruce(evento) : "") +
+          celdaSolucion(evento) +
+          celdaPrioridad(evento) +
+          celdaEstaciones(evento) +
+          celdaSenal(evento) +
+          '<td class="text-end text-nowrap">' +
+          esc(evento.max_residual_usado || "—") +
           "</td><td>" +
+          patron +
+          "</td><td>" +
+          cobertura +
+          "</td>" +
+          celdaWadati(evento) +
+          "<td>" +
           esc(evento.revision || "—") +
-          '</td><td class="text-end">' +
-          (evento.sospechoso
-            ? '<span class="badge text-bg-danger">Sí</span>'
-            : "—") +
           '</td><td class="text-end">' +
           accion +
           "</td></tr>"
         );
       })
       .join("");
+    if (window.RCSSenalPicks) {
+      window.RCSSenalPicks.inicializarPopovers(tbody);
+    }
+    if (window.PanelesSenal) {
+      window.PanelesSenal.actualizarBoton();
+    }
     if (visibles.length > LIMITE) {
       aviso.textContent =
         "Mostrando los primeros " + LIMITE + " de " + visibles.length + " eventos.";
@@ -549,6 +752,9 @@
     }
     if (botonDescargarFiltrado) {
       botonDescargarFiltrado.disabled = eventosVisibles().length === 0;
+    }
+    if (window.PanelesSenal) {
+      window.PanelesSenal.actualizarBoton();
     }
   }
 

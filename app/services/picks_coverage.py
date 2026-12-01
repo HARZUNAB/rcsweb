@@ -544,17 +544,25 @@ def _parsear_json(fila: dict) -> dict:
     return fila
 
 
-def leer(workspace: Path, fuente: str) -> list[dict]:
+def _leer_csv(workspace: Path, fuente: str) -> list[dict]:
     destino = ruta(workspace, fuente)
     if not destino.is_file():
         return []
     try:
         with destino.open(encoding="utf-8", newline="") as archivo:
-            filas = list(csv.DictReader(archivo))
+            return list(csv.DictReader(archivo))
     except (OSError, csv.Error):
         LOG.warning("No se pudo leer %s", destino, exc_info=True)
         return []
-    return [_parsear_json(fila) for fila in filas]
+
+
+def leer(workspace: Path, fuente: str) -> list[dict]:
+    return [_parsear_json(fila) for fila in _leer_csv(workspace, fuente)]
+
+
+def leer_crudo(workspace: Path, fuente: str) -> list[dict]:
+    """Filas sin decodificar ``detalle``; para listados que solo resumen."""
+    return _leer_csv(workspace, fuente)
 
 
 def fila_evento(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from io import BytesIO
 from urllib.parse import quote
@@ -36,6 +37,7 @@ from ..services import (
     colores,
     indicios,
     panels,
+    picks_coverage,
     plots,
     referencias,
     review,
@@ -145,8 +147,42 @@ def _clave_fecha(valor) -> str:
     return " ".join(str(valor or "").split())
 
 
+def _entero(valor, defecto: int = 0) -> int:
+    try:
+        return int(float(valor))
+    except (TypeError, ValueError):
+        return defecto
+
+
+def _distancias_picks(detalle) -> dict[str, float]:
+    """Distancia por estación a partir del detalle de cobertura."""
+    if isinstance(detalle, str):
+        try:
+            detalle = json.loads(detalle)
+        except (TypeError, ValueError):
+            return {}
+    if not isinstance(detalle, list):
+        return {}
+    distancias = {}
+    for item in detalle:
+        if not isinstance(item, dict):
+            continue
+        red = str(item.get("network") or "").strip()
+        estacion = str(item.get("station") or "").strip()
+        etiqueta = f"{red}.{estacion}" if red else estacion
+        distancia = item.get("distance_km")
+        if not etiqueta or distancia is None:
+            continue
+        try:
+            valor = float(distancia)
+        except (TypeError, ValueError):
+            continue
+        distancias[etiqueta] = round(valor, 1)
+    return distancias
+
+
 def _antecedentes_panel(workspace, eventos: list[dict]):
-    """Prioridad, cruce y caso sin cruce por evento, para Paneles."""
+    """Calidad, prioridad, cruce y cobertura de picks por evento."""
     fuentes = {
         evento.get("fuente")
         for evento in eventos
@@ -168,7 +204,23 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
         fuente: canonical.leer_canonico(workspace, fuente)
         for fuente in fuentes
     }
-    return por_fecha, por_referencia, canonicos
+    picks_por_evento: dict[str, dict] = {}
+    picks_por_fila: dict[tuple[str, str], dict] = {}
+    for fuente in fuentes:
+        for fila in picks_coverage.leer_crudo(workspace, fuente):
+            evento_id = str(fila.get("evento") or "").strip()
+            if evento_id:
+                picks_por_evento[evento_id] = fila
+            fila_catalogo = str(fila.get("fila_catalogo") or "").strip()
+            if fila_catalogo:
+                picks_por_fila[(fuente, fila_catalogo)] = fila
+    return (
+        por_fecha,
+        por_referencia,
+        canonicos,
+        picks_por_evento,
+        picks_por_fila,
+    )
 
 
 def _buscar_canonico(eventos, fecha, lat, lon):
@@ -229,7 +281,13 @@ def _eventos_vista(
     volver_etiqueta: str = "Volver al listado",
     volver_por_evento: Callable[[dict], str] | None = None,
 ) -> list[dict]:
-    por_fecha, por_referencia, canonicos = antecedentes or ({}, {}, {})
+    (
+        por_fecha,
+        por_referencia,
+        canonicos,
+        picks_por_evento,
+        picks_por_fila,
+    ) = antecedentes or ({}, {}, {}, {}, {})
     puede_solicitar = tiene_permiso(current_user, "revisiones.crear")
     vista = []
     for evento in eventos:
@@ -256,6 +314,46 @@ def _eventos_vista(
                     evento.get("lat"),
                     evento.get("lon"),
                 )
+        evento_id = str(
+            (canonico or {}).get("event_id")
+            or evento.get("id")
+            or ""
+        )
+        pick = picks_por_evento.get(evento_id)
+        if pick is None:
+            pick = picks_por_fila.get(
+                (evento.get("fuente"), str(fila or ""))
+            )
+        pick = pick or {}
+        calidad = indicio or {}
+        n_usadas = calidad.get("n_usadas")
+        if n_usadas in (None, ""):
+            n_usadas = pick.get("n_usadas")
+        picks_total = _entero(pick.get("total_n")) or _entero(
+            calidad.get("picks_total")
+        )
+        picks_sin_picar = (
+            _entero(pick.get("sin_picar_n"))
+            if pick
+            else _entero(calidad.get("picks_sin_picar"))
+        )
+        picks_no_usadas = (
+            _entero(pick.get("no_usadas_n"))
+            if pick
+            else _entero(calidad.get("picks_no_usadas"))
+        )
+        senal_estado = str(
+            pick.get("senal_estado")
+            or calidad.get("picks_senal_estado")
+            or ""
+        )
+        if not senal_estado and picks_total:
+            senal_estado = "pendiente"
+        senal_n = (
+            _entero(pick.get("senal_n"))
+            if pick
+            else _entero(calidad.get("picks_senal_n"))
+        )
         url = None
         revision_url = None
         if tabla and fila is not None:
@@ -307,14 +405,48 @@ def _eventos_vista(
                 "url": url,
                 "revision_url": revision_url,
                 "fila_catalogo": fila,
-                "evento_id": (canonico or {}).get("event_id", ""),
+                "evento_id": evento_id,
                 "analista_canonico": (canonico or {}).get("analyst", ""),
-                "prioridad": (indicio or {}).get("prioridad", ""),
-                "cruce_eventquery": (indicio or {}).get(
-                    "cruce_eventquery", ""
+                "prioridad": calidad.get("prioridad", ""),
+                "cruce_eventquery": calidad.get("cruce_eventquery", ""),
+                "cruce_aplica": not bool(evento.get("es_referencia")),
+                "solucion": (
+                    "Sospechosa" if evento.get("sospechoso") else "Normal"
                 ),
-                "fuerza": (indicio or {}).get("fuerza", ""),
-                "wadati_calidad": (indicio or {}).get("wadati_calidad", ""),
+                "fuerza": calidad.get("fuerza", ""),
+                "n_disponibles": calidad.get("n_disponibles"),
+                "n_usadas": n_usadas,
+                "inventario_disponible": calidad.get("inventario_disponible"),
+                "azimutal_gap": calidad.get("azimutal_gap", ""),
+                "max_residual_usado": calidad.get("max_residual_usado", ""),
+                "residual_mediana": calidad.get("residual_mediana", ""),
+                "patron": calidad.get("patron", ""),
+                "extremo": calidad.get("extremo", ""),
+                "contexto": calidad.get("contexto", ""),
+                "wadati_n": calidad.get("wadati_n", ""),
+                "wadati_vp_vs": calidad.get("wadati_vp_vs", ""),
+                "wadati_r2": calidad.get("wadati_r2", ""),
+                "wadati_dispersion": calidad.get("wadati_dispersion", ""),
+                "wadati_calidad": calidad.get("wadati_calidad", ""),
+                "picks_total": picks_total,
+                "picks_sin_picar": picks_sin_picar,
+                "picks_no_usadas": picks_no_usadas,
+                "picks_fases_no_usadas": _entero(
+                    pick.get("fases_no_usadas_n")
+                ),
+                "picks_min_distancia": pick.get("min_distancia_km") or "",
+                "picks_estaciones": pick.get("estaciones") or "",
+                "picks_prioridad": pick.get("prioridad") or "",
+                "picks_distancias": (
+                    _distancias_picks(pick.get("detalle")) if senal_n else {}
+                ),
+                "picks_senal_n": senal_n,
+                "picks_senal_estaciones": pick.get("senal_estaciones") or "",
+                "picks_senal_estado": senal_estado,
+                "picks_senal_actualizado": pick.get("senal_actualizado") or "",
+                "senal_pendiente": bool(
+                    picks_total and senal_estado == "pendiente"
+                ),
                 "sin_cruce": bool(sin_cruce),
                 "candidato_local": (sin_cruce or {}).get("candidato"),
             }
@@ -1451,8 +1583,18 @@ def index(job_id: str):
             job, dataset, tipo, fuente, evento, volver
         ),
     )
-    datos_vista = {clave: valor for clave, valor in datos.items() if clave != "eventos"}
+    datos_vista = {
+        clave: valor for clave, valor in datos.items() if clave != "eventos"
+    }
     datos_vista["eventos"] = eventos_vista
+    datos_vista["mostrar_cruce"] = any(
+        not evento.get("es_referencia") for evento in datos["eventos"]
+    )
+    puede_analizar_senal = (
+        availability.configurada()
+        and tiene_permiso(current_user, "trabajos.crear")
+        and tiene_permiso(current_user, "resultados.ver")
+    )
 
     return render_template(
         "panels/index.html",
@@ -1476,6 +1618,15 @@ def index(job_id: str):
         volver=volver,
         grupo_inicial=grupo_inicial,
         ident_inicial=ident_inicial,
+        puede_analizar_senal=puede_analizar_senal,
+        senal_url=url_for(
+            "results.analizar_senal_picks", job_id=job.id
+        ),
+        senal_estado_url=url_for(
+            "results.estado_senal_picks",
+            job_id=job.id,
+            task_id="__TASK__",
+        ),
     )
 
 
@@ -1574,7 +1725,16 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         "sin_perfil": sum(1 for e in detalle["eventos"] if not e.get("perfil")),
         "sospechosos": detalle["resumen"].get("sospechosos", 0),
         "eventos": eventos_vista,
+        "mostrar_cruce": any(
+            not evento.get("es_referencia")
+            for evento in detalle["eventos"]
+        ),
     }
+    puede_analizar_senal = (
+        availability.configurada()
+        and tiene_permiso(current_user, "trabajos.crear")
+        and tiene_permiso(current_user, "resultados.ver")
+    )
     puntos = _puntos_grupo(eventos_vista)
     perfil_datos = _perfil_grupo(ident, puntos) if grupo == "perfil" else None
     parametros = _parametros_grupo(job, ctx, grupo, ident)
@@ -1631,6 +1791,13 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         download_name=f"panel_{grupo}_{ident}.png",
         volver=volver_grupo,
         puede_solicitar=tiene_permiso(current_user, "revisiones.crear"),
+        puede_analizar_senal=puede_analizar_senal,
+        senal_url=url_for("results.analizar_senal_picks", job_id=job.id),
+        senal_estado_url=url_for(
+            "results.estado_senal_picks",
+            job_id=job.id,
+            task_id="__TASK__",
+        ),
         grupo_panel=grupo,
         ident=ident,
         bandeja_total=bandeja_total,
