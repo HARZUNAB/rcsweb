@@ -47,6 +47,7 @@
   const total = document.getElementById("panel-grupo-total");
   const aviso = document.getElementById("panel-eventos-aviso");
   const soloSospechosos = document.getElementById("panel-sospechosos");
+  const soloCruce = document.getElementById("panel-solo-cruce");
   const listadoEl = document.getElementById("panel-listado");
   const filtrosEl = document.getElementById("panel-filtros");
   const seleccionadosCount = document.getElementById("panel-seleccionados-count");
@@ -81,6 +82,7 @@
     grupo: null,
     evento: null,
     solo: false,
+    soloCruce: false,
     trazaMapa: null,
     trazaPerfil: null,
   };
@@ -136,6 +138,12 @@
   function eventosVisibles() {
     return eventosGrupo().filter(function (evento) {
       if (estado.solo && !evento.sospechoso) {
+        return false;
+      }
+      if (
+        estado.soloCruce &&
+        evento.cruce_eventquery !== "con_cruce"
+      ) {
         return false;
       }
       return true;
@@ -405,12 +413,28 @@
       return '<td class="text-nowrap"><span class="text-secondary">No aplica</span></td>';
     }
     if (evento.cruce_eventquery === "con_cruce") {
-      return '<td class="text-nowrap"><span class="badge text-bg-primary">Con cruce</span></td>';
+      return (
+        '<td class="text-nowrap"><span class="badge text-bg-primary"' +
+        ' title="El evento local coincide con una referencia publicada">' +
+        "Podría estar publicado</span></td>"
+      );
     }
     if (evento.cruce_eventquery === "sin_cruce") {
       return '<td class="text-nowrap"><span class="badge text-bg-secondary">Sin cruce</span></td>';
     }
     return '<td class="text-nowrap"><span class="badge text-bg-light text-dark">Sin evaluar</span></td>';
+  }
+
+  function celdaResponsable(evento) {
+    return (
+      '<td class="text-nowrap" title="Analista del evento local">' +
+      esc(
+        evento.analista ||
+          evento.analista_canonico ||
+          "Sin responsable"
+      ) +
+      "</td>"
+    );
   }
 
   function celdaSolucion(evento) {
@@ -558,7 +582,7 @@
 
   function renderEventos() {
     titulo.textContent = "Listado de eventos";
-    const columnas = datos.mostrar_cruce ? 17 : 16;
+    const columnas = datos.mostrar_cruce ? 18 : 16;
     const todos = eventosGrupo();
     const visibles = eventosVisibles();
     detalle.textContent = estado.grupo
@@ -677,7 +701,9 @@
           '</td><td class="text-end">' +
           prof +
           "</td>" +
-          (datos.mostrar_cruce ? celdaCruce(evento) : "") +
+          (datos.mostrar_cruce
+            ? celdaCruce(evento) + celdaResponsable(evento)
+            : "") +
           celdaSolucion(evento) +
           celdaPrioridad(evento) +
           celdaEstaciones(evento) +
@@ -1765,6 +1791,16 @@
   if (soloSospechosos) {
     soloSospechosos.addEventListener("change", function () {
       estado.solo = soloSospechosos.checked;
+      estado.evento = null;
+      cerrarVineta();
+      renderEventos();
+      dibujarMapa();
+      renderPerfil();
+    });
+  }
+  if (soloCruce) {
+    soloCruce.addEventListener("change", function () {
+      estado.soloCruce = soloCruce.checked;
       estado.evento = null;
       cerrarVineta();
       renderEventos();

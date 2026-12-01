@@ -118,7 +118,8 @@
             <th class="text-end">Mag.</th>
             <th class="text-end">Prof. (km)</th>
             {% if datos.mostrar_cruce %}
-            <th>Cruce</th>
+            <th>Cruce / publicación</th>
+            <th>Responsable</th>
             {% endif %}
             <th>Solución</th>
             <th>Prioridad</th>
@@ -154,12 +155,18 @@
               {% if evento.es_referencia %}
                 <span class="text-secondary">No aplica</span>
               {% elif evento.cruce_eventquery == 'con_cruce' %}
-                <span class="badge text-bg-primary">Con cruce</span>
+                <span class="badge text-bg-primary"
+                      title="El evento local coincide con una referencia publicada">
+                  Podría estar publicado
+                </span>
               {% elif evento.cruce_eventquery == 'sin_cruce' %}
                 <span class="badge text-bg-secondary">Sin cruce</span>
               {% else %}
                 <span class="badge text-bg-light text-dark">Sin evaluar</span>
               {% endif %}
+            </td>
+            <td class="text-nowrap" title="Analista del evento local">
+              {{ evento.analista or evento.analista_canonico or 'Sin responsable' }}
             </td>
             {% endif %}
             <td class="text-nowrap">
@@ -279,7 +286,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="{{ 16 if datos.mostrar_cruce else 15 }}"
+            <td colspan="{{ 17 if datos.mostrar_cruce else 15 }}"
                 class="text-center text-secondary py-3">
               No hay eventos para este grupo con los filtros actuales.
             </td>

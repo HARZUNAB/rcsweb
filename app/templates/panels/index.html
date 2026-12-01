@@ -132,6 +132,15 @@
             Solo sospechosos
           </label>
         </div>
+        {% if datos.mostrar_cruce %}
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" role="switch"
+                 id="panel-solo-cruce">
+          <label class="form-check-label small" for="panel-solo-cruce">
+            Solo con cruce
+          </label>
+        </div>
+        {% endif %}
         <a class="btn btn-sm btn-outline-primary" href="#panel-listado"
            data-ir-listado>Ir al listado</a>
       </div>
@@ -451,7 +460,8 @@
             <th class="text-end">Mag.</th>
             <th class="text-end">Prof. (km)</th>
             {% if datos.mostrar_cruce %}
-            <th>Cruce</th>
+            <th>Cruce / publicación</th>
+            <th>Responsable</th>
             {% endif %}
             <th>Solución</th>
             <th>Prioridad</th>
@@ -467,7 +477,7 @@
         </thead>
         <tbody id="panel-eventos">
           <tr>
-            <td colspan="{{ 17 if datos.mostrar_cruce else 16 }}"
+            <td colspan="{{ 18 if datos.mostrar_cruce else 16 }}"
                 class="text-center text-secondary py-3">
               Seleccione un perfil o territorio.
             </td>

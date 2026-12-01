@@ -3042,8 +3042,12 @@ popover de `senal_picks.js` que Revisión: estaciones, bandas y distancia. Los
 resultados salen del CSV guardado, que el worker actualiza al terminar el
 análisis; no se consulta la base de señal en cada carga.
 
-La columna **Cruce** solo aparece cuando el conjunto incluye fuentes locales.
-Para eventos de referencia o publicados muestra **No aplica**.
+La columna **Cruce / publicación** y la columna **Responsable** solo aparecen
+cuando el conjunto incluye fuentes locales. Los eventos que coinciden con
+Eventquery muestran **Podría estar publicado**; el responsable es el analista
+del evento local. En el índice hay un interruptor **Solo con cruce** para
+mostrar únicamente esos eventos. Para eventos de referencia o publicados no se
+muestra el interruptor y la columna indica **No aplica**.
 
 Con permiso `trabajos.crear` y `resultados.ver`, y con la correlación
 configurada, aparecen **Analizar** por evento y **Analizar señal** para la

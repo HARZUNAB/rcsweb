@@ -487,7 +487,9 @@ def test_indice_paneles_referencia_no_muestra_cruce(
     )
 
     assert datos["mostrar_cruce"] is False
-    assert "<th>Cruce</th>" not in html
+    assert "<th>Cruce / publicación</th>" not in html
+    assert "Solo con cruce" not in html
+    assert "<th>Responsable</th>" not in html
 
 
 def test_perfiles_grafico_incluye_la_linea_del_perfil(monkeypatch):
@@ -988,6 +990,8 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert "C1.V18A" in evento["picks_senal_estaciones"]
     assert evento["picks_distancias"]["C1.V18A"] == 54.2
     assert "Analizar señal" in html
+    assert "Solo con cruce" in html
+    assert "Responsable" in html
 
     pendiente = next(
         item for item in datos["eventos"] if item["evento_id"] == "seisan:000001"
@@ -1005,6 +1009,8 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert "2 con señal" in grupo
     assert "C1.V18A (1-10,2-15)" in grupo
     assert "Consistente" in grupo
+    assert "Podría estar publicado" in grupo
+    assert "Responsable" in grupo
 
     territorio = client.get(
         f"/jobs/{job.id}/paneles/observaciones/territorio/Otros"
