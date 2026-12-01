@@ -68,6 +68,15 @@
   </div>
 </div>
 
+{% if calidad_incompleta %}
+<div class="alert alert-warning small">
+  La calidad completa de este trabajo no está generada para
+  <strong>{{ fuentes_sin_calidad|join(', ') }}</strong>. Se muestran solo los
+  eventos con indicios. Para regenerarla:
+  <code>flask --app app generar-calidad --job {{ job.id }}</code>
+</div>
+{% endif %}
+
 {{ ayuda_panel("¿Qué significan estos términos?", [
   "solucion_sospechosa", "no_publicados", "no_actualizados", "repetidos",
   "cobertura"

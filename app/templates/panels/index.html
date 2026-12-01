@@ -152,6 +152,15 @@
 </div>
 {% endif %}
 
+{% if calidad_incompleta %}
+<div class="alert alert-warning small mb-3">
+  La calidad completa de este trabajo no está generada para
+  <strong>{{ fuentes_sin_calidad|join(', ') }}</strong>. Se muestran solo los
+  eventos con indicios. Para regenerarla:
+  <code>flask --app app generar-calidad --job {{ job.id }}</code>
+</div>
+{% endif %}
+
 {% if datos.total == 0 %}
 <div class="alert alert-light border small mb-3">
   No hay eventos para <strong>{{ tipo_titulo }} · {{ fuente_titulo }}</strong>.

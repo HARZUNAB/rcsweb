@@ -444,6 +444,20 @@ def test_panel_catalogo_eventquery_incluye_analista_probable(app, monkeypatch):
     assert datos["eventos"][0]["analista"] == "SeisComp: cris; Seisan: beto"
 
 
+def test_paneles_avisa_si_falta_calidad(client, login, monkeypatch):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+
+    assert "calidad completa de este trabajo no está generada" in html
+    assert "generar-calidad" in html
+    assert "seisan" in html
+
+
 def test_indice_paneles_referencia_no_muestra_cruce(
     client, login, monkeypatch
 ):

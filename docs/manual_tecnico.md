@@ -3026,8 +3026,9 @@ confirmada, para no penalizar el listado completo.
 `generar_indicios()` escribe `calidad_<fuente>.csv` con **todos** los eventos
 evaluados, incluidos los que no tienen anomalía. `indicios_<fuente>.csv` sigue
 guardando solo los anómalos, para que Revisión mantenga su alcance. Si el
-archivo de calidad no existe, Paneles usa `indicios_<fuente>.csv` como respaldo.
-Para trabajos anteriores al cambio hay que regenerar una vez:
+archivo de calidad no existe, Paneles usa `indicios_<fuente>.csv` como respaldo
+y muestra un aviso con las fuentes afectadas y el comando de regeneración. Para
+trabajos anteriores al cambio hay que regenerar una vez:
 
 ```text
 flask --app app generar-calidad --job <job_id>

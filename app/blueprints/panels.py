@@ -191,9 +191,11 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
     por_fecha: dict[tuple[str, str], dict] = {}
     calidad_por_evento: dict[str, dict] = {}
     calidad_por_fila: dict[tuple[str, str], dict] = {}
+    sin_calidad: set[str] = set()
     for fuente in fuentes:
         filas = indicios.leer_calidad(workspace, fuente)
         if not filas:
+            sin_calidad.add(fuente)
             filas = indicios.leer_indicios(workspace, fuente)
         for fila in filas:
             clave = (fuente, _clave_fecha(fila.get("fecha_hora")))
@@ -233,6 +235,7 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
         picks_por_fila,
         calidad_por_evento,
         calidad_por_fila,
+        sin_calidad,
     )
 
 
@@ -302,7 +305,8 @@ def _eventos_vista(
         picks_por_fila,
         calidad_por_evento,
         calidad_por_fila,
-    ) = antecedentes or ({}, {}, {}, {}, {}, {}, {})
+        _sin_calidad,
+    ) = antecedentes or ({}, {}, {}, {}, {}, {}, {}, {})
     puede_solicitar = tiene_permiso(current_user, "revisiones.crear")
     vista = []
     for evento in eventos:
@@ -1596,15 +1600,19 @@ def index(job_id: str):
     fuente_titulo = _titulo_fuente(fuente)
 
     volver = _url_panel(job.id, dataset, tipo=tipo, fuente=fuente)
+    antecedentes = _antecedentes_panel(
+        ruta_workspace(job.id), datos["eventos"]
+    )
     eventos_vista = _eventos_vista(
         job,
         datos["eventos"],
         volver,
-        _antecedentes_panel(ruta_workspace(job.id), datos["eventos"]),
+        antecedentes,
         volver_por_evento=lambda evento: _volver_panel_evento(
             job, dataset, tipo, fuente, evento, volver
         ),
     )
+    fuentes_sin_calidad = sorted(antecedentes[7])
     datos_vista = {
         clave: valor for clave, valor in datos.items() if clave != "eventos"
     }
@@ -1670,6 +1678,8 @@ def index(job_id: str):
         grupo_inicial=grupo_inicial,
         ident_inicial=ident_inicial,
         puede_analizar_senal=puede_analizar_senal,
+        calidad_incompleta=bool(fuentes_sin_calidad),
+        fuentes_sin_calidad=fuentes_sin_calidad,
         senal_url=url_for(
             "results.analizar_senal_picks", job_id=job.id
         ),
@@ -1764,12 +1774,16 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         fuente=ctx["fuente"] or None,
     )
     seleccion = request.args.get("sel", "").strip()
+    antecedentes = _antecedentes_panel(
+        ruta_workspace(job.id), detalle["eventos"]
+    )
     eventos_vista = _eventos_vista(
         job,
         detalle["eventos"],
         volver_grupo,
-        _antecedentes_panel(ruta_workspace(job.id), detalle["eventos"]),
+        antecedentes,
     )
+    fuentes_sin_calidad = sorted(antecedentes[7])
     mostrar_cruce = any(
         not evento.get("es_referencia") for evento in detalle["eventos"]
     )
@@ -1860,6 +1874,8 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         volver=volver_grupo,
         puede_solicitar=tiene_permiso(current_user, "revisiones.crear"),
         puede_analizar_senal=puede_analizar_senal,
+        calidad_incompleta=bool(fuentes_sin_calidad),
+        fuentes_sin_calidad=fuentes_sin_calidad,
         senal_url=url_for("results.analizar_senal_picks", job_id=job.id),
         senal_estado_url=url_for(
             "results.estado_senal_picks",
