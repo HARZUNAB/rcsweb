@@ -58,6 +58,25 @@
           Solo con cruce
         </label>
       </div>
+      <select class="form-select form-select-sm"
+              id="grupo-filtro-analista" name="analista"
+              aria-label="Filtrar por analista"
+              onchange="this.form.submit()"
+              style="width: auto">
+        <option value="">Todos los analistas</option>
+        {% for analista in analistas %}
+        <option value="{{ analista }}"
+                {% if analista == analista_actual %}selected{% endif %}>
+          {{ analista }}
+        </option>
+        {% endfor %}
+        {% if hay_sin_analista %}
+        <option value="__sin__"
+                {% if analista_actual == '__sin__' %}selected{% endif %}>
+          Sin analista
+        </option>
+        {% endif %}
+      </select>
     </form>
     {% endif %}
     <a class="btn btn-outline-secondary"
@@ -325,7 +344,9 @@
           <tr>
             <td colspan="{{ 17 if datos.mostrar_cruce else 15 }}"
                 class="text-center text-secondary py-3">
-              {% if datos.solo_cruce %}
+              {% if analista_actual %}
+              No hay eventos de {{ 'sin analista' if analista_actual == '__sin__' else analista_actual }} en este grupo.
+              {% elif datos.solo_cruce %}
               No hay eventos con cruce en este grupo.
               {% else %}
               No hay eventos para este grupo con los filtros actuales.

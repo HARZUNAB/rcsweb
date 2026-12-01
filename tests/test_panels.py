@@ -1006,6 +1006,17 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert "Analizar señal" in html
     assert "Solo con cruce" in html
     assert "Responsable" in html
+    assert 'id="panel-filtro-analista"' in html
+    assert '<option value="ana"' in html
+    assert '<option value="beto"' in html
+
+    html_ana = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones", "analista": "ana"},
+    ).get_data(as_text=True)
+    assert re.search(
+        r'<option value="ana"\s+selected>', html_ana
+    )
 
     pendiente = next(
         item for item in datos["eventos"] if item["evento_id"] == "seisan:000001"
@@ -1032,6 +1043,21 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
         query_string={"cruce": "1"},
     ).get_data(as_text=True)
     assert "2 con señal" in grupo_filtrado
+    assert 'id="grupo-filtro-analista"' in grupo_filtrado
+
+    grupo_ana = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/perfil/P001",
+        query_string={"analista": "ana"},
+    ).get_data(as_text=True)
+    assert "2 con señal" in grupo_ana
+    assert "No hay eventos de ana" not in grupo_ana
+
+    grupo_beto = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/territorio/Otros",
+        query_string={"analista": "beto"},
+    ).get_data(as_text=True)
+    assert "señal pendiente" in grupo_beto
+    assert "No hay eventos de beto" not in grupo_beto
 
     territorio = client.get(
         f"/jobs/{job.id}/paneles/observaciones/territorio/Otros"

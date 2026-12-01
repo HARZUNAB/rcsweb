@@ -154,6 +154,21 @@ def _entero(valor, defecto: int = 0) -> int:
         return defecto
 
 
+def _analista_evento(evento: dict) -> str:
+    return str(
+        evento.get("analista") or evento.get("analista_canonico") or ""
+    ).strip()
+
+
+def _coincide_analista(evento: dict, analista: str) -> bool:
+    if not analista:
+        return True
+    nombre = _analista_evento(evento)
+    if analista == "__sin__":
+        return not nombre
+    return nombre == analista
+
+
 def _distancias_picks(detalle) -> dict[str, float]:
     """Distancia por estación a partir del detalle de cobertura."""
     if isinstance(detalle, str):
@@ -1613,6 +1628,25 @@ def index(job_id: str):
         ),
     )
     fuentes_sin_calidad = sorted(antecedentes[7])
+    eventos_locales = [
+        evento for evento in eventos_vista if not evento.get("es_referencia")
+    ]
+    analistas = sorted(
+        {
+            _analista_evento(evento)
+            for evento in eventos_locales
+            if _analista_evento(evento)
+        }
+    )
+    hay_sin_analista = any(
+        not _analista_evento(evento) for evento in eventos_locales
+    )
+    analista_actual = request.args.get("analista", "").strip()
+    if analista_actual == "__sin__":
+        if not hay_sin_analista:
+            analista_actual = ""
+    elif analista_actual and analista_actual not in analistas:
+        analista_actual = ""
     datos_vista = {
         clave: valor for clave, valor in datos.items() if clave != "eventos"
     }
@@ -1680,6 +1714,9 @@ def index(job_id: str):
         puede_analizar_senal=puede_analizar_senal,
         calidad_incompleta=bool(fuentes_sin_calidad),
         fuentes_sin_calidad=fuentes_sin_calidad,
+        analistas=analistas,
+        hay_sin_analista=hay_sin_analista,
+        analista_actual=analista_actual,
         senal_url=url_for(
             "results.analizar_senal_picks", job_id=job.id
         ),
@@ -1787,12 +1824,37 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
     mostrar_cruce = any(
         not evento.get("es_referencia") for evento in detalle["eventos"]
     )
+    eventos_locales = [
+        evento for evento in eventos_vista if not evento.get("es_referencia")
+    ]
+    analistas = sorted(
+        {
+            _analista_evento(evento)
+            for evento in eventos_locales
+            if _analista_evento(evento)
+        }
+    )
+    hay_sin_analista = any(
+        not _analista_evento(evento) for evento in eventos_locales
+    )
+    analista_actual = request.args.get("analista", "").strip()
+    if analista_actual == "__sin__":
+        if not hay_sin_analista:
+            analista_actual = ""
+    elif analista_actual and analista_actual not in analistas:
+        analista_actual = ""
     solo_cruce = mostrar_cruce and request.args.get("cruce") == "1"
     if solo_cruce:
         eventos_vista = [
             evento
             for evento in eventos_vista
             if evento.get("cruce_eventquery") == "con_cruce"
+        ]
+    if analista_actual:
+        eventos_vista = [
+            evento
+            for evento in eventos_vista
+            if _coincide_analista(evento, analista_actual)
         ]
     datos_vista = {
         "total": len(eventos_vista),
@@ -1820,6 +1882,8 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
     parametros = _parametros_grupo(job, ctx, grupo, ident)
     if solo_cruce:
         parametros["cruce"] = "1"
+    if analista_actual:
+        parametros["analista"] = analista_actual
     url_offline = url_for(
         "panels.grupo", **{**parametros, "mapa": "offline"}
     )
@@ -1876,6 +1940,9 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         puede_analizar_senal=puede_analizar_senal,
         calidad_incompleta=bool(fuentes_sin_calidad),
         fuentes_sin_calidad=fuentes_sin_calidad,
+        analistas=analistas,
+        hay_sin_analista=hay_sin_analista,
+        analista_actual=analista_actual,
         senal_url=url_for("results.analizar_senal_picks", job_id=job.id),
         senal_estado_url=url_for(
             "results.estado_senal_picks",

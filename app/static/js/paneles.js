@@ -48,6 +48,7 @@
   const aviso = document.getElementById("panel-eventos-aviso");
   const soloSospechosos = document.getElementById("panel-sospechosos");
   const soloCruce = document.getElementById("panel-solo-cruce");
+  const filtroAnalista = document.getElementById("panel-filtro-analista");
   const filtrosConteo = document.getElementById("panel-filtros-conteo");
   const limpiarFiltros = document.getElementById("panel-limpiar-filtros");
   const listadoEl = document.getElementById("panel-listado");
@@ -85,6 +86,7 @@
     evento: null,
     solo: false,
     soloCruce: false,
+    analista: filtroAnalista ? filtroAnalista.value : "",
     trazaMapa: null,
     trazaPerfil: null,
   };
@@ -113,6 +115,12 @@
         }[caracter];
       }
     );
+  }
+
+  function analistaEvento(evento) {
+    return String(
+      evento.analista || evento.analista_canonico || ""
+    ).trim();
   }
 
   function etiquetaFuente(evento) {
@@ -145,6 +153,16 @@
       if (
         estado.soloCruce &&
         evento.cruce_eventquery !== "con_cruce"
+      ) {
+        return false;
+      }
+      if (estado.analista === "__sin__" && analistaEvento(evento)) {
+        return false;
+      }
+      if (
+        estado.analista &&
+        estado.analista !== "__sin__" &&
+        analistaEvento(evento) !== estado.analista
       ) {
         return false;
       }
@@ -212,6 +230,11 @@
       url.searchParams.set("sospechosos", "1");
     } else {
       url.searchParams.delete("sospechosos");
+    }
+    if (estado.analista) {
+      url.searchParams.set("analista", estado.analista);
+    } else {
+      url.searchParams.delete("analista");
     }
     url.searchParams.delete("sel");
     window.history.replaceState(null, "", url.toString());
@@ -604,13 +627,31 @@
       return evento.cruce_eventquery === "con_cruce";
     }).length;
     let texto = conCruce + " con cruce de " + todos.length;
-    if (estado.soloCruce || estado.solo) {
+    if (estado.soloCruce || estado.solo || estado.analista) {
       texto += " · " + visibles.length + " visibles";
+    }
+    if (estado.analista) {
+      texto +=
+        " · " +
+        (estado.analista === "__sin__"
+          ? "sin analista"
+          : estado.analista);
     }
     filtrosConteo.textContent = texto;
   }
 
   function mensajeSinVisibles(todos) {
+    if (estado.analista) {
+      const etiqueta =
+        estado.analista === "__sin__"
+          ? "sin analista"
+          : estado.analista;
+      return (
+        "No hay eventos de " +
+        etiqueta +
+        " con los filtros activos."
+      );
+    }
     if (estado.soloCruce && estado.solo) {
       const conCruce = todos.filter(function (evento) {
         return evento.cruce_eventquery === "con_cruce";
@@ -1877,15 +1918,33 @@
       renderPerfil();
     });
   }
+  if (filtroAnalista) {
+    filtroAnalista.addEventListener("change", function () {
+      estado.analista = filtroAnalista.value;
+      estado.evento = null;
+      actualizarUrlGrupo(
+        estado.grupo ? estado.grupo.tipo : "",
+        estado.grupo ? estado.grupo.id : ""
+      );
+      cerrarVineta();
+      renderEventos();
+      dibujarMapa();
+      renderPerfil();
+    });
+  }
   if (limpiarFiltros) {
     limpiarFiltros.addEventListener("click", function () {
       estado.solo = false;
       estado.soloCruce = false;
+      estado.analista = "";
       if (soloSospechosos) {
         soloSospechosos.checked = false;
       }
       if (soloCruce) {
         soloCruce.checked = false;
+      }
+      if (filtroAnalista) {
+        filtroAnalista.value = "";
       }
       estado.evento = null;
       actualizarUrlGrupo(

@@ -140,6 +140,24 @@
             Solo con cruce
           </label>
         </div>
+        <select class="form-select form-select-sm"
+                id="panel-filtro-analista"
+                aria-label="Filtrar por analista"
+                style="width: auto">
+          <option value="">Todos los analistas</option>
+          {% for analista in analistas %}
+          <option value="{{ analista }}"
+                  {% if analista == analista_actual %}selected{% endif %}>
+            {{ analista }}
+          </option>
+          {% endfor %}
+          {% if hay_sin_analista %}
+          <option value="__sin__"
+                  {% if analista_actual == '__sin__' %}selected{% endif %}>
+            Sin analista
+          </option>
+          {% endif %}
+        </select>
         <span class="small text-secondary" id="panel-filtros-conteo"></span>
         <button class="btn btn-link btn-sm p-0" type="button"
                 id="panel-limpiar-filtros">Limpiar filtros</button>
