@@ -1928,13 +1928,14 @@ activa; si la solicitud ya está en proceso, el cuerpo del correo lo advierte.
 - Si el SMTP falla, guarda `email_error` y registra `revision.enviar` en la
   auditoría; la solicitud sigue visible como borrador.
 - No se reenvía si `email_sent_at` ya está definido.
-- `RCS_NOTIFICACION_MODO=correo` (actual) envía un aviso autónomo con la nota
-  de la solicitud y una referencia al informe adjunto. No incluye enlace a la
-  plataforma. En este modo la notificación exige adjuntar el PDF; si el
-  informe cae a DOCX se adjunta ese formato y el texto lo indica.
-- `RCS_NOTIFICACION_MODO=plataforma` conserva el formato anterior con enlace a
-  `/revisiones/<id>`. El enlace usa el `base_url` de la tarea o, si falta,
-  `RCS_PUBLIC_URL`.
+- `RCS_NOTIFICACION_MODO=correo` (actual) envía un aviso autónomo que comienza
+  con **Estimado(a):**, pide revisar el **archivo PDF o DOCX adjunto** e
+  incluye la nota de la solicitud. No menciona el trabajo ni la fuente y no
+  incluye enlace a la plataforma. En este modo la notificación exige adjuntar
+  el informe; si cae a DOCX se adjunta ese formato y el texto lo indica.
+- `RCS_NOTIFICACION_MODO=plataforma` conserva el enlace a
+  `/revisiones/<id>`, sin mencionar el trabajo ni la fuente. El enlace usa el
+  `base_url` de la tarea o, si falta, `RCS_PUBLIC_URL`.
 - Las copias son optativas por defecto. El formulario pregunta si se agregan
   destinatarios en copia; al marcarlo se eligen usuarios activos con rol
   supervisor y correo. `email_cc` guarda la lista efectiva ya deduplicada

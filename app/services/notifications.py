@@ -45,17 +45,6 @@ def _nota(solicitud: ReviewRequest) -> str:
     return _texto(solicitud.note) or "Sin comentarios adicionales."
 
 
-def _texto_informe(solicitud: ReviewRequest) -> str:
-    if not solicitud.email_attach_report:
-        return ""
-    if (solicitud.report_format or "").lower() == "docx":
-        return (
-            "Los antecedentes de cada revisión están en el informe "
-            "adjunto (DOCX)."
-        )
-    return "Los antecedentes de cada revisión están en el PDF adjunto."
-
-
 def _ruta_informe(solicitud: ReviewRequest):
     if not solicitud.report_path:
         return None
@@ -96,11 +85,22 @@ def construir_mensaje(
     nombre = _texto(config.get("MAIL_FROM_NAME"))
     enlace = enlace_solicitud(solicitud, base_url)
     cantidad = len(solicitud.events or [])
-    saludo = _texto(getattr(analista, "username", "")) or "analista"
     firma = _firma(config)
     modo = _modo(config)
     nota = _nota(solicitud)
-    informe = _texto_informe(solicitud)
+    formato_adjunto = (
+        "DOCX" if (solicitud.report_format or "").lower() == "docx" else "PDF"
+    )
+    primer_parrafo = (
+        f"Le adjunto el informe de la solicitud #{solicitud.id} para que "
+        f"revise el archivo {formato_adjunto} adjunto. Incluye {cantidad} "
+        f"evento{'' if cantidad == 1 else 's'}."
+        if solicitud.email_attach_report
+        else (
+            f"Le informo de la solicitud #{solicitud.id}. Incluye {cantidad} "
+            f"evento{'' if cantidad == 1 else 's'}."
+        )
+    )
     aviso_tardio = (
         "Esta solicitud ya fue aceptada y se encuentra en proceso."
         if solicitud.status == "en_proceso"
@@ -111,13 +111,12 @@ def construir_mensaje(
     if modo == "plataforma":
         cuerpo = "\n".join(
             [
-                f"Hola {saludo},",
+                "Estimado(a):",
                 "",
                 (
                     f"Se le asignó la solicitud de revisión #{solicitud.id} "
                     f"con {cantidad} evento"
-                    f"{'' if cantidad == 1 else 's'} del trabajo "
-                    f"{solicitud.job_id} ({solicitud.source_id})."
+                    f"{'' if cantidad == 1 else 's'}."
                 ),
                 "",
                 *([aviso_tardio, ""] if aviso_tardio else []),
@@ -139,13 +138,11 @@ def construir_mensaje(
         )
         firma_html = "<br>".join(html.escape(linea) for linea in firma)
         cuerpo_html = (
-            f"<p>Hola {html.escape(saludo)},</p>"
+            f"<p>Estimado(a):</p>"
             f"<p>Se le asignó la solicitud de revisión "
             f"<strong>#{solicitud.id}</strong> con "
             f"<strong>{cantidad}</strong> evento"
-            f"{'' if cantidad == 1 else 's'} del trabajo "
-            f"<code>{html.escape(solicitud.job_id)}</code> "
-            f"({html.escape(solicitud.source_id)}).</p>"
+            f"{'' if cantidad == 1 else 's'}.</p>"
             f"{f'<p>{html.escape(aviso_tardio)}</p>' if aviso_tardio else ''}"
             f"<p>Ingrese a la plataforma para informarse de la solicitud y "
             f"aceptarla:</p>"
@@ -159,20 +156,14 @@ def construir_mensaje(
     else:
         cuerpo = "\n".join(
             [
-                f"Hola {saludo},",
+                "Estimado(a):",
                 "",
-                (
-                    f"Le solicito revisar la solicitud de revisión "
-                    f"#{solicitud.id} del trabajo {solicitud.job_id} "
-                    f"({solicitud.source_id}). Incluye {cantidad} evento"
-                    f"{'' if cantidad == 1 else 's'}."
-                ),
+                primer_parrafo,
                 "",
                 *([aviso_tardio, ""] if aviso_tardio else []),
                 "Comentarios de la solicitud:",
                 nota,
                 "",
-                *([informe, ""] if informe else []),
                 "Quedo atento a sus comentarios. Muchas gracias.",
                 "",
                 *firma,
@@ -180,20 +171,11 @@ def construir_mensaje(
         )
         firma_html = "<br>".join(html.escape(linea) for linea in firma)
         nota_html = html.escape(nota).replace("\n", "<br>")
-        informe_html = (
-            f"<p>{html.escape(informe)}</p>" if informe else ""
-        )
         cuerpo_html = (
-            f"<p>Hola {html.escape(saludo)},</p>"
-            f"<p>Le solicito revisar la solicitud de revisión "
-            f"<strong>#{solicitud.id}</strong> del trabajo "
-            f"<code>{html.escape(solicitud.job_id)}</code> "
-            f"({html.escape(solicitud.source_id)}). Incluye "
-            f"<strong>{cantidad}</strong> evento"
-            f"{'' if cantidad == 1 else 's'}.</p>"
+            f"<p>Estimado(a):</p>"
+            f"<p>{html.escape(primer_parrafo)}</p>"
             f"{f'<p>{html.escape(aviso_tardio)}</p>' if aviso_tardio else ''}"
             f"<p>Comentarios de la solicitud:<br>{nota_html}</p>"
-            f"{informe_html}"
             f"<p>Quedo atento a sus comentarios. Muchas gracias.</p>"
             f"<p>{firma_html}</p>"
         )

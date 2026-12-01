@@ -90,13 +90,39 @@ def test_correo_suprimido_guarda_eml_y_marca_enviado(app):
     assert ruta.is_file()
     mensaje = message_from_bytes(ruta.read_bytes(), policy=policy.default)
     cuerpo = mensaje.get_body(preferencelist=("plain",)).get_content()
-    assert "Le solicito revisar la solicitud de revisión" in cuerpo
+    assert cuerpo.startswith("Estimado(a):")
+    assert "Hola " not in cuerpo
+    assert "Le adjunto el informe de la solicitud" in cuerpo
+    assert "archivo PDF adjunto" in cuerpo
     assert "Comentarios de la solicitud" in cuerpo
-    assert "Los antecedentes de cada revisión están en el PDF adjunto." in cuerpo
+    assert solicitud.job_id not in cuerpo
+    assert "seiscomp" not in cuerpo
+    assert "trabajo" not in cuerpo
     assert "http://localhost:8000/revisiones/" not in cuerpo
     adjuntos = list(mensaje.iter_attachments())
     assert len(adjuntos) == 1
     assert adjuntos[0].get_filename() == "informe.pdf"
+
+
+def test_correo_menciona_adjunto_docx(app):
+    solicitud = _solicitud()
+    solicitud.report_format = "docx"
+    solicitud.report_path = "revisiones/informe.docx"
+    solicitud.report_name = "informe.docx"
+    db.session.commit()
+    ruta = (
+        app.config["WORKSPACE_ROOT"]
+        / solicitud.job_id
+        / "revisiones"
+        / "informe.docx"
+    )
+    ruta.write_bytes(b"docx")
+
+    mensaje = notifications.construir_mensaje(
+        solicitud, base_url="http://localhost:8000"
+    )
+    cuerpo = mensaje.get_body(preferencelist=("plain",)).get_content()
+    assert "archivo DOCX adjunto" in cuerpo
 
 
 def test_correo_incluye_copias_sin_duplicar(app):
@@ -140,8 +166,13 @@ def test_correo_modo_plataforma_conserva_enlace(app):
     )
     mensaje = message_from_bytes(ruta.read_bytes(), policy=policy.default)
     cuerpo = mensaje.get_body(preferencelist=("plain",)).get_content()
+    assert cuerpo.startswith("Estimado(a):")
+    assert "Hola " not in cuerpo
     assert "http://localhost:8000/revisiones/" in cuerpo
     assert "Se le asignó la solicitud de revisión" in cuerpo
+    assert solicitud.job_id not in cuerpo
+    assert "seiscomp" not in cuerpo
+    assert "trabajo" not in cuerpo
 
 
 def test_correo_sin_destinatario_deja_error(app):
