@@ -626,7 +626,9 @@
     const conCruce = todos.filter(function (evento) {
       return evento.cruce_eventquery === "con_cruce";
     }).length;
-    let texto = conCruce + " con cruce de " + todos.length;
+    let texto = datos.mostrar_cruce
+      ? conCruce + " con cruce de " + todos.length
+      : todos.length + " evento" + (todos.length === 1 ? "" : "s");
     if (estado.soloCruce || estado.solo || estado.analista) {
       texto += " · " + visibles.length + " visibles";
     }
@@ -682,7 +684,11 @@
 
   function renderEventos() {
     titulo.textContent = "Listado de eventos";
-    const columnas = datos.mostrar_cruce ? 18 : 16;
+    const columnas = datos.mostrar_cruce
+      ? 18
+      : datos.mostrar_analista
+        ? 17
+        : 16;
     const todos = eventosGrupo();
     const visibles = eventosVisibles();
     actualizarConteoFiltros(todos, visibles);
@@ -805,7 +811,9 @@
           "</td>" +
           (datos.mostrar_cruce
             ? celdaCruce(evento) + celdaResponsable(evento)
-            : "") +
+            : datos.mostrar_analista
+              ? celdaResponsable(evento)
+              : "") +
           celdaSolucion(evento) +
           celdaPrioridad(evento) +
           celdaEstaciones(evento) +

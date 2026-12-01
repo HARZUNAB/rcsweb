@@ -506,6 +506,57 @@ def test_indice_paneles_referencia_no_muestra_cruce(
     assert "<th>Responsable</th>" not in html
 
 
+def test_indice_paneles_referencia_muestra_responsable_probable(
+    client, login, monkeypatch
+):
+    _asignacion_falsa(monkeypatch)
+    job = _job()
+    workspace = ruta_workspace(job.id)
+    datos_dir = workspace / "datos"
+    datos_dir.mkdir(parents=True, exist_ok=True)
+    (datos_dir / "new_2_eventquery.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Referencia,Percep.\n"
+        "0,2026-10-03 15:53:56,-30.0,-71.0,30.0,2.8,ML,Coquimbo,S\n",
+        encoding="utf-8",
+    )
+    (datos_dir / "atribucion_seisan.csv").write_text(
+        "fecha_eventquery,lat_eventquery,lon_eventquery,analista,dt_seg,fuente\n"
+        "2026-10-03 15:53:56,-30.0,-71.0,beto,0.0,seisan\n",
+        encoding="utf-8",
+    )
+    (datos_dir / "atribucion_seiscomp.csv").write_text(
+        "fecha_eventquery,lat_eventquery,lon_eventquery,analista,dt_seg,fuente\n"
+        "2026-10-03 15:53:56,-30.0,-71.0,cris,0.0,seiscomp\n",
+        encoding="utf-8",
+    )
+    resultados = workspace / "resultados"
+    resultados.mkdir(parents=True, exist_ok=True)
+    (resultados / "indice.json").write_text(
+        json.dumps(
+            {
+                "catalogos": {
+                    "eventquery": {
+                        "archivo": "datos/new_2_eventquery.csv",
+                        "filas": 1,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "catalogo_eventquery"},
+    ).get_data(as_text=True)
+
+    assert "Responsable probable" in html
+    assert 'id="panel-filtro-analista"' in html
+    assert "SeisComp: cris; Seisan: beto" in html
+    assert "Cruce / publicación" not in html
+
+
 def test_perfiles_grafico_incluye_la_linea_del_perfil(monkeypatch):
     monkeypatch.setattr(plots, "_perfiles", lambda: [_perfil_sintetico()])
 

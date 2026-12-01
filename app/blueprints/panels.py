@@ -1628,18 +1628,15 @@ def index(job_id: str):
         ),
     )
     fuentes_sin_calidad = sorted(antecedentes[7])
-    eventos_locales = [
-        evento for evento in eventos_vista if not evento.get("es_referencia")
-    ]
     analistas = sorted(
         {
             _analista_evento(evento)
-            for evento in eventos_locales
+            for evento in eventos_vista
             if _analista_evento(evento)
         }
     )
     hay_sin_analista = any(
-        not _analista_evento(evento) for evento in eventos_locales
+        not _analista_evento(evento) for evento in eventos_vista
     )
     analista_actual = request.args.get("analista", "").strip()
     if analista_actual == "__sin__":
@@ -1653,6 +1650,9 @@ def index(job_id: str):
     datos_vista["eventos"] = eventos_vista
     datos_vista["mostrar_cruce"] = any(
         not evento.get("es_referencia") for evento in datos["eventos"]
+    )
+    datos_vista["mostrar_analista"] = bool(
+        analistas or hay_sin_analista
     )
     con_cruce_perfil: dict[str, int] = {}
     con_cruce_territorio: dict[str, int] = {}
@@ -1824,18 +1824,15 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
     mostrar_cruce = any(
         not evento.get("es_referencia") for evento in detalle["eventos"]
     )
-    eventos_locales = [
-        evento for evento in eventos_vista if not evento.get("es_referencia")
-    ]
     analistas = sorted(
         {
             _analista_evento(evento)
-            for evento in eventos_locales
+            for evento in eventos_vista
             if _analista_evento(evento)
         }
     )
     hay_sin_analista = any(
-        not _analista_evento(evento) for evento in eventos_locales
+        not _analista_evento(evento) for evento in eventos_vista
     )
     analista_actual = request.args.get("analista", "").strip()
     if analista_actual == "__sin__":
@@ -1870,6 +1867,7 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         ),
         "eventos": eventos_vista,
         "mostrar_cruce": mostrar_cruce,
+        "mostrar_analista": bool(analistas or hay_sin_analista),
         "solo_cruce": solo_cruce,
     }
     puede_analizar_senal = (

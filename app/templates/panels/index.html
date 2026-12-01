@@ -140,6 +140,8 @@
             Solo con cruce
           </label>
         </div>
+        {% endif %}
+        {% if datos.mostrar_analista %}
         <select class="form-select form-select-sm"
                 id="panel-filtro-analista"
                 aria-label="Filtrar por analista"
@@ -158,6 +160,8 @@
           </option>
           {% endif %}
         </select>
+        {% endif %}
+        {% if datos.mostrar_cruce or datos.mostrar_analista %}
         <span class="small text-secondary" id="panel-filtros-conteo"></span>
         <button class="btn btn-link btn-sm p-0" type="button"
                 id="panel-limpiar-filtros">Limpiar filtros</button>
@@ -504,6 +508,8 @@
             {% if datos.mostrar_cruce %}
             <th>Cruce / publicación</th>
             <th>Responsable</th>
+            {% elif datos.mostrar_analista %}
+            <th>Responsable probable</th>
             {% endif %}
             <th>Solución</th>
             <th>Prioridad</th>
@@ -519,7 +525,7 @@
         </thead>
         <tbody id="panel-eventos">
           <tr>
-            <td colspan="{{ 18 if datos.mostrar_cruce else 16 }}"
+            <td colspan="{{ 18 if datos.mostrar_cruce else (17 if datos.mostrar_analista else 16) }}"
                 class="text-center text-secondary py-3">
               Seleccione un perfil o territorio.
             </td>

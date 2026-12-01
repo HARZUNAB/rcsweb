@@ -3053,9 +3053,10 @@ hay en el grupo. El filtro se guarda en la URL como `cruce=1`,
 controles con `?cruce=1` y `?analista=...`. El selector **Analista** usa el
 mismo campo que **Responsable** y filtra listado, mapa de planta y perfil. Si
 no hay coincidencias, el listado explica si faltan eventos con cruce, si ambos
-filtros no se cruzan o si el analista no tiene eventos. Para eventos de
-referencia o publicados no se muestran estos controles y la columna indica
-**No aplica**.
+filtros no se cruzan o si el analista no tiene eventos. En la fuente de
+referencia se oculta **Cruce / publicación**, pero se muestra **Responsable
+probable** y el selector de analista con los responsables inferidos del cruce
+con las fuentes locales.
 
 Con permiso `trabajos.crear` y `resultados.ver`, y con la correlación
 configurada, aparecen **Analizar** por evento y **Analizar señal** para la
