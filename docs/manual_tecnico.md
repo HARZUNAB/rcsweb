@@ -1410,13 +1410,47 @@ respaldo. Agrega, con `_filas_sospechosas_sin_fase`, las soluciones con cruce
 Eventquery y solución sospechosa que no tienen indicio de fase. Las soluciones
 sin cruce y sin fase no se listan; quedan en los paneles.
 
-`leer_csv()`/`leer_filas()` y `cargar_indice()` mantienen una caché en memoria
-por `(ruta, mtime_ns, tamaño)`, acotada a 4 y 8 entradas. Devuelven copias
-defensivas para que los filtros y el orden no modifiquen la caché. Si el worker
-reescribe el archivo, cambia `mtime`/tamaño y la entrada se reemplaza; los
-errores no se cachean. La caché de paneles es un JSON persistente y se comparte
-entre workers; la de CSV es por proceso. La huella del panel usa `v7` para
-invalidar los JSON anteriores a `residuo_km`/`perp_km`.
+`leer_csv()`/`leer_filas()`, `cargar_indice()` y `picks_coverage.leer()`
+mantienen una caché en memoria por `(ruta, mtime_ns, tamaño)`, acotada a 4, 8 y
+4 entradas. Devuelven copias defensivas para que los filtros y el orden no
+modifiquen la caché. Si el worker reescribe el archivo, cambia `mtime`/tamaño y
+la entrada se reemplaza; los errores no se cachean. La caché de paneles es un
+JSON persistente y se comparte entre workers; la de CSV es por proceso. La
+huella del panel usa `v7` para invalidar los JSON anteriores a
+`residuo_km`/`perp_km`.
+
+Los JSON Lines grandes (`arribos.jsonl`, `estaciones_sin_arribos.jsonl`) tienen
+un índice en memoria por `event_id` y firma del archivo, acotado a 6 entradas.
+`leer_arribos_eventos()` y `leer_estaciones_sin_arribos_eventos()` usan los
+desplazamientos para leer solo las líneas de los eventos candidatos, sin
+decodificar cientos de miles de registros. `_filas_sospechosas_sin_fase()`
+primero filtra los candidatos con cruce y luego pide únicamente sus arribos y
+estaciones. Si el archivo cambia durante la indexación, se descarta el índice y
+se vuelve a leer completo.
+
+`_combinar_picks()` calcula la huella de cada fila una sola vez y la reutiliza
+en `mapa_resultados_por_claves()`; antes se calculaba dos veces por evento.
+`huella_regla()` se memoriza porque depende solo de las constantes de la regla.
+
+##### Rendimiento medido
+
+Medición local sobre el trabajo de noviembre de 2026: 2 979 eventos, 2 960 filas
+de revisión y 2 949 eventos con cobertura de picks. Los tiempos son del
+servidor, con el panel del catálogo ya generado:
+
+| Vista | Antes | Después |
+|---|---:|---:|
+| Listado de Revisión (`/indicios`) | 12,36 s | 4,28 s |
+| Detalle de evento del catálogo | 9,28 s | 0,47 s |
+| Tabla de Resultados | 0,17 s | 0,21 s |
+| Paneles | 0,49 s | 0,44 s |
+| Explorar catálogo (caché caliente) | 0,011 s | 0,014 s |
+
+La primera visita después de desplegar o de cambiar la huella del panel agrega
+la regeneración única de `paneles/catalogo_<fuente>.json`; en la misma medición
+fue de 20,4 s frente a 29,6 s del flujo anterior. Las tablas y Paneles no
+cambian porque su costo está en el renderizado y en la caché existente. Las
+cifras son orientativas: dependen del tamaño del catálogo y del disco.
 
 ##### Veto por tendencia histórica
 

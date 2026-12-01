@@ -163,3 +163,49 @@ def test_escribir_extensiones_agrega_quality_blocks(tmp_path):
     assert meta["quality_blocks"]["with_origin_uncertainty"] == 1
     assert meta["quality_blocks"]["with_origin_metadata"] == 1
     assert meta["quality_blocks"]["with_magnitude_metadata"] == 1
+
+
+def test_leer_arribos_eventos_solo_lee_los_eventos_pedidos(tmp_path):
+    workspace = tmp_path / "ws"
+    ruta = canonical.ruta_arribos(workspace, "seiscomp")
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    canonical.escribir_registros(
+        ruta,
+        [
+            {"event_id": "seiscomp:000001", "station": "A01"},
+            {"event_id": "seiscomp:000002", "station": "A02"},
+            {"event_id": "seiscomp:000001", "station": "A03"},
+        ],
+    )
+
+    arribos = canonical.leer_arribos_eventos(
+        workspace, "seiscomp", ["seiscomp:000001"]
+    )
+
+    assert [arribo["station"] for arribo in arribos] == ["A01", "A03"]
+
+
+def test_leer_arribos_eventos_reindexa_si_cambia_el_archivo(tmp_path):
+    workspace = tmp_path / "ws"
+    ruta = canonical.ruta_arribos(workspace, "seiscomp")
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    canonical.escribir_registros(
+        ruta, [{"event_id": "seiscomp:000001", "station": "A01"}]
+    )
+    assert canonical.leer_arribos_eventos(
+        workspace, "seiscomp", ["seiscomp:000001"]
+    )
+
+    canonical.escribir_registros(
+        ruta, [{"event_id": "seiscomp:000002", "station": "A02"}]
+    )
+
+    assert canonical.leer_arribos_eventos(
+        workspace, "seiscomp", ["seiscomp:000001"]
+    ) == []
+    assert [
+        arribo["station"]
+        for arribo in canonical.leer_arribos_eventos(
+            workspace, "seiscomp", ["seiscomp:000002"]
+        )
+    ] == ["A02"]

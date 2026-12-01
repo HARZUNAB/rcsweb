@@ -1020,16 +1020,12 @@ def evaluar_desde_canonico(
 ) -> dict:
     """Evalúa un evento canónico con sus arribos y estaciones sin arribo."""
     event_id = _texto(evento.get("event_id"))
-    arribos = [
-        arribo
-        for arribo in canonical.leer_arribos(workspace, source_id)
-        if _texto(arribo.get("event_id")) == event_id
-    ]
-    sin_arribos = [
-        registro
-        for registro in canonical.leer_estaciones_sin_arribos(workspace, source_id)
-        if _texto(registro.get("event_id")) == event_id
-    ]
+    arribos = canonical.leer_arribos_eventos(
+        workspace, source_id, [event_id]
+    )
+    sin_arribos = canonical.leer_estaciones_sin_arribos_eventos(
+        workspace, source_id, [event_id]
+    )
     return evaluar_evento(
         evento,
         arribos,

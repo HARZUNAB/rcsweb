@@ -1040,9 +1040,15 @@ def revisar_evento(
         )
 
     event_id = str((evento or {}).get("event_id") or "")
+    claves_evento = {
+        event_id,
+        str((evento or {}).get("source_event_id") or ""),
+    }
     arribos = [
         _fila_arribo(registro)
-        for registro in canonical.leer_arribos(workspace, source_id)
+        for registro in canonical.leer_arribos_eventos(
+            workspace, source_id, claves_evento
+        )
         if _coincide(registro, evento)
     ]
     instante_evento = _instante((evento or {}).get("event_time"))
@@ -1101,8 +1107,8 @@ def revisar_evento(
         if hay_sin:
             sin_arribos = [
                 _fila_sin_arribos(registro)
-                for registro in canonical.leer_estaciones_sin_arribos(
-                    workspace, source_id
+                for registro in canonical.leer_estaciones_sin_arribos_eventos(
+                    workspace, source_id, claves_evento
                 )
                 if _coincide(registro, evento)
             ]

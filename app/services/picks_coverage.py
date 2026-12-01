@@ -10,9 +10,12 @@ correlación. Este módulo deja el reporte preparado para esa segunda etapa.
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import logging
+import threading
+from collections import OrderedDict
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -544,17 +547,44 @@ def _parsear_json(fila: dict) -> dict:
     return fila
 
 
+_CACHE: OrderedDict[tuple, list[dict]] = OrderedDict()
+_CACHE_LOCK = threading.Lock()
+_CACHE_MAX = 4
+
+
+def _firma(destino: Path) -> tuple | None:
+    try:
+        estado = destino.stat()
+    except OSError:
+        return None
+    return (str(destino), estado.st_mtime_ns, estado.st_size)
+
+
 def leer(workspace: Path, fuente: str) -> list[dict]:
     destino = ruta(workspace, fuente)
     if not destino.is_file():
         return []
+    clave = _firma(destino)
+    if clave is not None:
+        with _CACHE_LOCK:
+            guardado = _CACHE.get(clave)
+            if guardado is not None:
+                _CACHE.move_to_end(clave)
+                return copy.deepcopy(guardado)
     try:
         with destino.open(encoding="utf-8", newline="") as archivo:
             filas = list(csv.DictReader(archivo))
     except (OSError, csv.Error):
         LOG.warning("No se pudo leer %s", destino, exc_info=True)
         return []
-    return [_parsear_json(fila) for fila in filas]
+    filas = [_parsear_json(fila) for fila in filas]
+    if clave is not None:
+        with _CACHE_LOCK:
+            _CACHE[clave] = copy.deepcopy(filas)
+            _CACHE.move_to_end(clave)
+            while len(_CACHE) > _CACHE_MAX:
+                _CACHE.popitem(last=False)
+    return filas
 
 
 def fila_evento(

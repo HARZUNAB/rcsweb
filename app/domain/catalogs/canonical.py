@@ -12,6 +12,9 @@ import csv
 import json
 import math
 import os
+import re
+import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -544,6 +547,106 @@ def _lineas_jsonl(ruta: Path) -> list[dict]:
     return salida
 
 
+_INDICE_JSONL: OrderedDict[tuple, dict[str, list[int]]] = OrderedDict()
+_INDICE_JSONL_LOCK = threading.Lock()
+_INDICE_JSONL_MAX = 6
+_EVENT_ID = re.compile(
+    rb'"(event_id|source_event_id)"\s*:\s*"([^"\\]*)"'
+)
+
+
+def _firma(ruta: Path) -> tuple | None:
+    try:
+        estado = ruta.stat()
+    except OSError:
+        return None
+    return (str(ruta), estado.st_mtime_ns, estado.st_size)
+
+
+def _indice_eventos(ruta: Path) -> dict[str, list[int]]:
+    """Desplazamientos por ``event_id`` en un JSON Lines.
+
+    Se construye una vez por archivo y se guarda por firma
+    ``(ruta, mtime_ns, tamaño)``. Solo se leen las líneas del evento pedido,
+    sin decodificar los JSON de cientos de miles de arribos.
+    """
+    clave = _firma(ruta)
+    if clave is None:
+        return {}
+    with _INDICE_JSONL_LOCK:
+        guardado = _INDICE_JSONL.get(clave)
+        if guardado is not None:
+            _INDICE_JSONL.move_to_end(clave)
+            return guardado
+    indice: dict[str, list[int]] = {}
+    desplazamiento = 0
+    try:
+        with ruta.open("rb") as archivo:
+            for linea in archivo:
+                for coincidencia in _EVENT_ID.finditer(linea):
+                    crudo = coincidencia.group(2)
+                    event_id = (
+                        str(
+                            json.loads(linea).get(
+                                coincidencia.group(1).decode("utf-8")
+                            )
+                            or ""
+                        )
+                        if b"\\" in crudo
+                        else crudo.decode("utf-8")
+                    )
+                    if event_id:
+                        indice.setdefault(event_id, []).append(desplazamiento)
+                desplazamiento += len(linea)
+    except (OSError, ValueError):
+        return {}
+    if _firma(ruta) != clave:
+        # El worker reescribió el archivo mientras se indexaba.
+        return {}
+    with _INDICE_JSONL_LOCK:
+        _INDICE_JSONL[clave] = indice
+        _INDICE_JSONL.move_to_end(clave)
+        while len(_INDICE_JSONL) > _INDICE_JSONL_MAX:
+            _INDICE_JSONL.popitem(last=False)
+    return indice
+
+
+def _lineas_jsonl_eventos(ruta: Path, event_ids) -> list[dict]:
+    """Registros de los eventos indicados, sin leer el resto de los JSON."""
+    ids = {str(event_id) for event_id in event_ids if event_id}
+    if not ids or not ruta.is_file():
+        return []
+    indice = _indice_eventos(ruta)
+    if not indice:
+        return [
+            registro
+            for registro in _lineas_jsonl(ruta)
+            if str(registro.get("event_id") or "") in ids
+            or str(registro.get("source_event_id") or "") in ids
+        ]
+    desplazamientos = set()
+    for event_id in ids:
+        desplazamientos.update(indice.get(event_id, ()))
+    desplazamientos = sorted(desplazamientos)
+    salida = []
+    try:
+        with ruta.open("rb") as archivo:
+            for desplazamiento in desplazamientos:
+                archivo.seek(desplazamiento)
+                linea = archivo.readline()
+                if not linea.strip():
+                    continue
+                registro = json.loads(linea)
+                if (
+                    str(registro.get("event_id") or "") in ids
+                    or str(registro.get("source_event_id") or "") in ids
+                ):
+                    salida.append(registro)
+    except (OSError, ValueError):
+        return []
+    return salida
+
+
 def leer_canonico(workspace: Path, source_id: str) -> list[dict]:
     return _lineas_jsonl(ruta_canonica(workspace, source_id))
 
@@ -552,8 +655,26 @@ def leer_arribos(workspace: Path, source_id: str) -> list[dict]:
     return _lineas_jsonl(ruta_arribos(workspace, source_id))
 
 
+def leer_arribos_eventos(
+    workspace: Path, source_id: str, event_ids
+) -> list[dict]:
+    """Arribos solo de los eventos indicados."""
+    return _lineas_jsonl_eventos(
+        ruta_arribos(workspace, source_id), event_ids
+    )
+
+
 def leer_estaciones_sin_arribos(workspace: Path, source_id: str) -> list[dict]:
     return _lineas_jsonl(ruta_estaciones_sin_arribos(workspace, source_id))
+
+
+def leer_estaciones_sin_arribos_eventos(
+    workspace: Path, source_id: str, event_ids
+) -> list[dict]:
+    """Estaciones sin arribo solo de los eventos indicados."""
+    return _lineas_jsonl_eventos(
+        ruta_estaciones_sin_arribos(workspace, source_id), event_ids
+    )
 
 
 def leer_tensores(workspace: Path, source_id: str) -> list[dict]:

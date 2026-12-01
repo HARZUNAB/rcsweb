@@ -16,6 +16,7 @@ import logging
 import math
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -96,6 +97,7 @@ def _normalizar_fecha(valor) -> str:
     return _texto(valor)
 
 
+@lru_cache(maxsize=1)
 def huella_regla() -> str:
     """Huella de la regla; cambiarla invalida todos los resultados."""
     payload = {
@@ -222,6 +224,21 @@ def mapa_resultados(
         if not event_id:
             continue
         claves.append((event_id, huella_fila(fila)))
+    return mapa_resultados_por_claves(fuente, claves)
+
+
+def mapa_resultados_por_claves(
+    fuente: str,
+    claves: list[tuple[str, str]],
+) -> dict[tuple[str, str], object]:
+    """Resultados vigentes para claves ``(evento, huella)`` ya calculadas."""
+    if not has_app_context():
+        return {}
+    claves = [
+        (event_id, huella)
+        for event_id, huella in claves
+        if event_id and huella
+    ]
     if not claves:
         return {}
     claves_set = set(claves)
