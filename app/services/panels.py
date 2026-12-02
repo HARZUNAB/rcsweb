@@ -409,6 +409,11 @@ def _resumen_perfil(perfil_id: str, eventos: list[dict]) -> dict:
             1 for e in eventos if e.get("tipo_observacion") == "repetido"
         ),
         "sospechosos": sum(1 for e in eventos if e.get("sospechoso")),
+        "con_cruce": sum(
+            1
+            for e in eventos
+            if e.get("cruce_eventquery") == "con_cruce"
+        ),
         "altas": sum(1 for e in eventos if e.get("revision") == "Alta"),
         "along_min": min(alongs) if alongs else None,
         "along_max": max(alongs) if alongs else None,
@@ -432,6 +437,11 @@ def _resumen_territorio(nombre: str, eventos: list[dict]) -> dict:
         ),
         "repetidos": sum(
             1 for e in eventos if e.get("tipo_observacion") == "repetido"
+        ),
+        "con_cruce": sum(
+            1
+            for e in eventos
+            if e.get("cruce_eventquery") == "con_cruce"
         ),
     }
 
@@ -469,6 +479,52 @@ def _resumir(eventos: list[dict]) -> dict:
             if por_territorio[nombre]
         ],
     }
+
+
+def resumir_visibles(datos: dict, eventos: list[dict]) -> dict:
+    """Resumen de los grupos con los conteos del subconjunto filtrado.
+
+    ``datos`` aporta la lista completa de perfiles y territorios para que los
+    grupos sin coincidencias sigan visibles, pero con todos sus conteos en 0.
+    """
+    visibles = _resumir(eventos)
+    por_perfil = {perfil["id"]: perfil for perfil in visibles["perfiles"]}
+    por_territorio = {
+        territorio["nombre"]: territorio
+        for territorio in visibles["territorios"]
+    }
+    return {
+        "total": visibles["total"],
+        "con_perfil": visibles["con_perfil"],
+        "sin_perfil": visibles["sin_perfil"],
+        "sospechosos": visibles["sospechosos"],
+        "perfiles": [
+            {
+                **perfil,
+                "visibles": por_perfil.get(
+                    perfil["id"], _resumen_perfil(perfil["id"], [])
+                ),
+            }
+            for perfil in datos.get("perfiles", [])
+        ],
+        "territorios": [
+            {
+                **territorio,
+                "visibles": por_territorio.get(
+                    territorio["nombre"],
+                    _resumen_territorio(territorio["nombre"], []),
+                ),
+            }
+            for territorio in datos.get("territorios", [])
+        ],
+    }
+
+
+def resumen_grupo(tipo: str, ident: str, eventos: list[dict]) -> dict:
+    """Conteos de un perfil o territorio para un conjunto de eventos."""
+    if tipo == "perfil":
+        return _resumen_perfil(ident, eventos)
+    return _resumen_territorio(ident, eventos)
 
 
 def _archivos_fuente(workspace: Path, dataset: str) -> list[Path]:
@@ -819,7 +875,9 @@ __all__ = [
     "grupo_eventos",
     "perfil_historico",
     "perfiles_grafico",
+    "resumen_grupo",
     "resumen_grupo_png",
+    "resumir_visibles",
     "TERRITORIOS",
     "TIPOS",
 ]

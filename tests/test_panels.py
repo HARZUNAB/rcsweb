@@ -986,6 +986,149 @@ def test_indice_paneles_agrega_columna_ver(client, login, monkeypatch):
     assert "data-lista-mapa" in html
 
 
+def test_indice_paneles_grupos_reflejan_filtros(client, login, monkeypatch):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    login()
+
+    def cargar(**parametros):
+        html = client.get(
+            f"/jobs/{job.id}/paneles",
+            query_string={"dataset": "observaciones", **parametros},
+        ).get_data(as_text=True)
+        datos = json.loads(
+            re.search(
+                r'<script type="application/json" id="panel-datos">'
+                r"(.*?)</script>",
+                html,
+                re.S,
+            ).group(1)
+        )
+        return datos, html
+
+    datos, html = cargar(sospechosos="1")
+    perfil = next(
+        item for item in datos["perfiles"] if item["id"] == "P001"
+    )
+    territorio = next(
+        item for item in datos["territorios"] if item["nombre"] == "Otros"
+    )
+    assert datos["total_visible"] == 1
+    assert datos["sospechosos_visible"] == 1
+    assert perfil["visibles"]["eventos"] == 0
+    assert perfil["visibles"]["sospechosos"] == 0
+    assert territorio["visibles"]["eventos"] == 1
+    assert territorio["visibles"]["sospechosos"] == 1
+    assert "opacity-50" in html
+    enlace = re.search(
+        r'<a[^>]+data-ver-grupo[^>]+href="([^"]+)"', html
+    )
+    assert enlace
+    parametros_enlace = parse_qs(
+        urlparse(enlace.group(1).replace("&amp;", "&")).query
+    )
+    assert parametros_enlace["sospechosos"] == ["1"]
+
+    datos, _html = cargar(analista="ana")
+    perfil = next(
+        item for item in datos["perfiles"] if item["id"] == "P001"
+    )
+    territorio = next(
+        item for item in datos["territorios"] if item["nombre"] == "Otros"
+    )
+    assert datos["total_visible"] == 1
+    assert perfil["visibles"]["eventos"] == 1
+    assert territorio["visibles"]["eventos"] == 0
+
+
+def test_resumir_visibles_conserva_grupos_vacios_y_cuenta_cruce():
+    datos = {
+        "perfiles": [{"id": "P001"}, {"id": "P002"}],
+        "territorios": [{"nombre": "Otros"}],
+    }
+    eventos = [
+        {
+            "perfil": "P001",
+            "territorio": None,
+            "lat": -30.0,
+            "lon": -71.0,
+            "along_km": 50.0,
+            "tipo_observacion": "no_publicado",
+            "revision": "Alta",
+            "sospechoso": False,
+            "cruce_eventquery": "con_cruce",
+        },
+        {
+            "perfil": "P002",
+            "territorio": None,
+            "lat": -31.0,
+            "lon": -72.0,
+            "along_km": 80.0,
+            "tipo_observacion": "no_actualizado",
+            "revision": "",
+            "sospechoso": True,
+            "cruce_eventquery": "sin_cruce",
+        },
+    ]
+
+    resumen = panels.resumir_visibles(datos, eventos)
+
+    assert resumen["total"] == 2
+    assert resumen["perfiles"][0]["visibles"]["eventos"] == 1
+    assert resumen["perfiles"][0]["visibles"]["con_cruce"] == 1
+    assert resumen["perfiles"][0]["visibles"]["altas"] == 1
+    assert resumen["perfiles"][1]["visibles"]["eventos"] == 1
+    assert resumen["perfiles"][1]["visibles"]["con_cruce"] == 0
+    assert resumen["territorios"][0]["visibles"]["eventos"] == 0
+    assert resumen["territorios"][0]["visibles"]["con_cruce"] == 0
+    assert resumen["territorios"][0]["visibles"]["sospechosos"] == 0
+
+
+def test_grupo_aplica_filtro_sospechosos_y_conserva_filtros(
+    client, login, monkeypatch
+):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/perfil/P001",
+        query_string={"sospechosos": "1"},
+    ).get_data(as_text=True)
+
+    assert 'id="grupo-sospechosos"' in html
+    assert "No hay eventos sospechosos en este grupo." in html
+    assert "0 evento" in html
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/territorio/Otros",
+        query_string={"sospechosos": "1", "analista": "beto"},
+    ).get_data(as_text=True)
+
+    assert "No hay eventos sospechosos en este grupo." not in html
+    assert "beto" in html
+
+
+def test_png_grupo_aplica_filtros(client, login, monkeypatch):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    capturado = {}
+
+    def falso_generar(workspace, eventos, fuente, resumen, cache_key, modo):
+        capturado["eventos"] = eventos
+        capturado["resumen"] = resumen
+        return b"png"
+
+    monkeypatch.setattr(plots, "generar_mapa_grupo", falso_generar)
+    login()
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/perfil/P001/mapa.png",
+        query_string={"sospechosos": "1"},
+    )
+
+    assert respuesta.status_code == 200
+    assert capturado["eventos"] == []
+    assert capturado["resumen"]["titulo"] == "Perfil P001 · 0 eventos"
+
+
 def test_indice_paneles_preselecciona_grupo(client, login, monkeypatch):
     job = _panel_con_perfil_y_territorio(monkeypatch)
     login()

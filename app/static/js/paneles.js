@@ -51,6 +51,12 @@
   const filtroAnalista = document.getElementById("panel-filtro-analista");
   const filtrosConteo = document.getElementById("panel-filtros-conteo");
   const limpiarFiltros = document.getElementById("panel-limpiar-filtros");
+  const tarjetaTotal = document.getElementById("panel-total");
+  const tarjetaConPerfil = document.getElementById("panel-con-perfil");
+  const tarjetaSinPerfil = document.getElementById("panel-sin-perfil");
+  const tarjetaSospechosos = document.getElementById(
+    "panel-sospechosos-total"
+  );
   const listadoEl = document.getElementById("panel-listado");
   const filtrosEl = document.getElementById("panel-filtros");
   const seleccionadosCount = document.getElementById("panel-seleccionados-count");
@@ -188,29 +194,138 @@
     });
   }
 
+  function cumpleFiltros(evento) {
+    if (estado.solo && !evento.sospechoso) {
+      return false;
+    }
+    if (estado.soloCruce && evento.cruce_eventquery !== "con_cruce") {
+      return false;
+    }
+    if (estado.analista === "__sin__" && analistaEvento(evento)) {
+      return false;
+    }
+    if (
+      estado.analista &&
+      estado.analista !== "__sin__" &&
+      analistaEvento(evento) !== estado.analista
+    ) {
+      return false;
+    }
+    return true;
+  }
+
   function eventosVisibles() {
-    return eventosGrupo().filter(function (evento) {
-      if (estado.solo && !evento.sospechoso) {
-        return false;
+    return eventosGrupo().filter(cumpleFiltros);
+  }
+
+  function resumenGrupo(eventos) {
+    const resumen = {
+      eventos: 0,
+      con_cruce: 0,
+      no_publicados: 0,
+      no_actualizados: 0,
+      repetidos: 0,
+      sospechosos: 0,
+      altas: 0,
+    };
+    eventos.forEach(function (evento) {
+      resumen.eventos += 1;
+      if (evento.cruce_eventquery === "con_cruce") {
+        resumen.con_cruce += 1;
       }
-      if (
-        estado.soloCruce &&
-        evento.cruce_eventquery !== "con_cruce"
-      ) {
-        return false;
+      if (evento.tipo_observacion === "no_publicado") {
+        resumen.no_publicados += 1;
+      } else if (evento.tipo_observacion === "no_actualizado") {
+        resumen.no_actualizados += 1;
+      } else if (evento.tipo_observacion === "repetido") {
+        resumen.repetidos += 1;
       }
-      if (estado.analista === "__sin__" && analistaEvento(evento)) {
-        return false;
+      if (evento.sospechoso) {
+        resumen.sospechosos += 1;
       }
-      if (
-        estado.analista &&
-        estado.analista !== "__sin__" &&
-        analistaEvento(evento) !== estado.analista
-      ) {
-        return false;
+      if (evento.revision === "Alta") {
+        resumen.altas += 1;
       }
-      return true;
     });
+    return resumen;
+  }
+
+  function urlGrupoConFiltros(url) {
+    if (!url) {
+      return url;
+    }
+    try {
+      const destino = new URL(url, window.location.origin);
+      if (estado.soloCruce) {
+        destino.searchParams.set("cruce", "1");
+      } else {
+        destino.searchParams.delete("cruce");
+      }
+      if (estado.solo) {
+        destino.searchParams.set("sospechosos", "1");
+      } else {
+        destino.searchParams.delete("sospechosos");
+      }
+      if (estado.analista) {
+        destino.searchParams.set("analista", estado.analista);
+      } else {
+        destino.searchParams.delete("analista");
+      }
+      return destino.pathname + destino.search + destino.hash;
+    } catch (error) {
+      return url;
+    }
+  }
+
+  function actualizarGrupos() {
+    const filtrados = datos.eventos.filter(cumpleFiltros);
+    const porPerfil = {};
+    const porTerritorio = {};
+    filtrados.forEach(function (evento) {
+      const resumen = evento.perfil
+        ? porPerfil[evento.perfil] || (porPerfil[evento.perfil] = [])
+        : evento.territorio
+          ? porTerritorio[evento.territorio] ||
+            (porTerritorio[evento.territorio] = [])
+          : null;
+      if (resumen) {
+        resumen.push(evento);
+      }
+    });
+    document.querySelectorAll(".fila-panel").forEach(function (fila) {
+      const tipo = fila.dataset.grupo;
+      const id = fila.dataset.id;
+      const eventos = tipo === "perfil" ? porPerfil[id] : porTerritorio[id];
+      const resumen = resumenGrupo(eventos || []);
+      fila.querySelectorAll("[data-campo]").forEach(function (celda) {
+        const campo = celda.dataset.campo;
+        celda.textContent =
+          resumen[campo] === undefined ? "0" : resumen[campo];
+      });
+      fila.classList.toggle("opacity-50", resumen.eventos === 0);
+      const enlace = fila.querySelector("[data-ver-grupo]");
+      if (enlace) {
+        enlace.href = urlGrupoConFiltros(enlace.href);
+      }
+    });
+    if (tarjetaTotal) {
+      tarjetaTotal.textContent = filtrados.length;
+    }
+    if (tarjetaConPerfil) {
+      tarjetaConPerfil.textContent = filtrados.filter(function (evento) {
+        return Boolean(evento.perfil);
+      }).length;
+    }
+    if (tarjetaSinPerfil) {
+      tarjetaSinPerfil.textContent = filtrados.filter(function (evento) {
+        return !evento.perfil;
+      }).length;
+    }
+    if (tarjetaSospechosos) {
+      tarjetaSospechosos.textContent = filtrados.filter(function (evento) {
+        return Boolean(evento.sospechoso);
+      }).length;
+    }
   }
 
   // Los mapas usan la paleta base; el color del tipo queda solo en la etiqueta
@@ -2010,6 +2125,7 @@
         estado.grupo ? estado.grupo.id : ""
       );
       cerrarVineta();
+      actualizarGrupos();
       renderEventos();
       dibujarMapa();
       renderPerfil();
@@ -2024,6 +2140,7 @@
         estado.grupo ? estado.grupo.id : ""
       );
       cerrarVineta();
+      actualizarGrupos();
       renderEventos();
       dibujarMapa();
       renderPerfil();
@@ -2038,6 +2155,7 @@
         estado.grupo ? estado.grupo.id : ""
       );
       cerrarVineta();
+      actualizarGrupos();
       renderEventos();
       dibujarMapa();
       renderPerfil();
@@ -2063,6 +2181,7 @@
         estado.grupo ? estado.grupo.id : ""
       );
       cerrarVineta();
+      actualizarGrupos();
       renderEventos();
       dibujarMapa();
       renderPerfil();
@@ -2189,6 +2308,7 @@
     soloCruce.checked = true;
     estado.soloCruce = true;
   }
+  actualizarGrupos();
 
   const grupoInicial = gruposEl ? gruposEl.dataset.grupoInicial || "" : "";
   const identInicial = gruposEl ? gruposEl.dataset.identInicial || "" : "";

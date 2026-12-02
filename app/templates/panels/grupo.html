@@ -82,7 +82,7 @@
     </div>
   </div>
   <div class="d-flex flex-wrap gap-2 align-items-center">
-    {% if datos.mostrar_cruce or datos.mostrar_analista %}
+    {% if datos.mostrar_cruce or datos.mostrar_analista or datos.mostrar_sospechosos %}
     <form method="get" class="d-flex align-items-center gap-2 mb-0">
       {% if tipo_actual %}
       <input type="hidden" name="tipo" value="{{ tipo_actual }}">
@@ -99,6 +99,15 @@
       {% if request.args.get('sel') %}
       <input type="hidden" name="sel" value="{{ request.args.get('sel') }}">
       {% endif %}
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch"
+               id="grupo-sospechosos" name="sospechosos" value="1"
+               onchange="this.form.submit()"
+               {% if datos.solo_sospechosos %}checked{% endif %}>
+        <label class="form-check-label small" for="grupo-sospechosos">
+          Solo sospechosos
+        </label>
+      </div>
       {% if datos.mostrar_cruce %}
       <div class="form-check form-switch mb-0">
         <input class="form-check-input" type="checkbox" role="switch"
@@ -176,7 +185,7 @@
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">No publicados</div>
-        <div class="fs-3 fw-semibold">{{ detalle.resumen.no_publicados }}</div>
+        <div class="fs-3 fw-semibold">{{ datos.resumen.no_publicados }}</div>
       </div>
     </div>
   </div>
@@ -184,7 +193,7 @@
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">No actualizados</div>
-        <div class="fs-3 fw-semibold">{{ detalle.resumen.no_actualizados }}</div>
+        <div class="fs-3 fw-semibold">{{ datos.resumen.no_actualizados }}</div>
       </div>
     </div>
   </div>
@@ -192,7 +201,7 @@
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">Repetidos</div>
-        <div class="fs-3 fw-semibold">{{ detalle.resumen.repetidos }}</div>
+        <div class="fs-3 fw-semibold">{{ datos.resumen.repetidos }}</div>
       </div>
     </div>
   </div>
@@ -387,6 +396,8 @@
               No hay eventos de {{ 'sin analista' if analista_actual == '__sin__' else analista_actual }} en este grupo.
               {% elif datos.solo_cruce %}
               No hay eventos con cruce en este grupo.
+              {% elif datos.solo_sospechosos %}
+              No hay eventos sospechosos en este grupo.
               {% else %}
               No hay eventos para este grupo con los filtros actuales.
               {% endif %}

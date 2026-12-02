@@ -3068,6 +3068,17 @@ Los enlaces **Ver** y **Solicitar revisión** conservan `analista`, `cruce` y
 al renderizar las filas para incluir el estado actual de los filtros; en la
 página de grupo el servidor arma el `volver` con los mismos parámetros.
 
+Los filtros **Solo sospechosos**, **Solo con cruce** y **Analista** también se
+aplican a la tabla de grupos y a sus tarjetas de resumen. `panels.resumir_visibles()`
+conserva todos los perfiles y territorios, pero agrega un bloque `visibles` con
+los conteos del subconjunto filtrado. Los grupos sin coincidencias permanecen en
+la tabla con todos sus conteos en `0` y la fila atenuada, para que el revisor
+compruebe que el filtro está activo. `paneles.js` recalcula esos conteos en el
+navegador al cambiar un filtro, sin recargar, y actualiza los enlaces **Ver**
+para que el detalle del grupo, el CSV y el PNG usen los mismos filtros. La página
+de grupo aplica los tres filtros antes de construir el listado, el mapa, el
+perfil y el PNG.
+
 Para Eventquery, `referencias.soluciones_por_referencia()` lee una vez
 `atribucion_*.csv` y resuelve cada fila publicada a sus eventos locales
 canónicos. `_eventos_vista()` enlaza esos eventos con `revision_picks_<fuente>.csv`
@@ -3121,8 +3132,10 @@ Los grupos de Paneles tienen dos rutas: el detalle interactivo en
 `/jobs/<job>/paneles/<dataset>/<perfil|territorio>/<id>` y el PNG en la misma
 ruta con `/mapa.png`. El PNG usa `generar_mapa_grupo` de
 `app/services/plots.py`, no incluye filas de eventos y su encabezado declara el
-dataset, la fuente, el filtro de tipo y los conteos. Los perfiles usan
-`modo="auto"` (planta + perfil) y los territorios `modo="planta"`. La caché de
+dataset, la fuente, el filtro de tipo y los conteos. El PNG aplica también
+`sospechosos`, `cruce` y `analista`, de modo que coincida con el listado y el
+mapa interactivo. Los perfiles usan `modo="auto"` (planta + perfil) y los
+territorios `modo="planta"`. La caché de
 `workspace/<job>/plots/paneles/` incluye el grupo y los filtros en la huella.
 
 El detalle de un grupo reutiliza el parcial `app/templates/_mapa_detalle.html` y

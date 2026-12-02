@@ -170,6 +170,23 @@ def _coincide_analista(evento: dict, analista: str) -> bool:
     return nombre == analista
 
 
+def _filtrar_eventos_panel(
+    eventos: list[dict],
+    *,
+    cruce: bool = False,
+    sospechosos: bool = False,
+    analista: str = "",
+) -> list[dict]:
+    """Aplica los filtros de estado que comparten índice y grupo."""
+    return [
+        evento
+        for evento in eventos
+        if (not cruce or evento.get("cruce_eventquery") == "con_cruce")
+        and (not sospechosos or evento.get("sospechoso"))
+        and _coincide_analista(evento, analista)
+    ]
+
+
 def _filtros_panel_actuales() -> dict[str, str]:
     filtros = {}
     for clave in ("analista", "cruce", "sospechosos"):
@@ -664,6 +681,7 @@ def _parametros_grupo(
         parametros["tipo"] = ctx["tipo"]
     if ctx["fuente"]:
         parametros["fuente"] = ctx["fuente"]
+    parametros.update(_filtros_panel_actuales())
     return parametros
 
 
@@ -1771,13 +1789,34 @@ def index(job_id: str):
             analista_actual = ""
     elif analista_actual and analista_actual not in analistas:
         analista_actual = ""
+    mostrar_cruce = any(
+        not evento.get("es_referencia") for evento in datos["eventos"]
+    )
+    solo_cruce = mostrar_cruce and request.args.get("cruce") == "1"
+    solo_sospechosos = request.args.get("sospechosos") == "1"
+    eventos_filtrados = _filtrar_eventos_panel(
+        eventos_vista,
+        cruce=solo_cruce,
+        sospechosos=solo_sospechosos,
+        analista=analista_actual,
+    )
+    resumen_visible = panels.resumir_visibles(
+        datos, eventos_filtrados
+    )
+    filtros_grupo = {
+        clave: valor
+        for clave, valor in (
+            ("cruce", "1" if solo_cruce else ""),
+            ("sospechosos", "1" if solo_sospechosos else ""),
+            ("analista", analista_actual),
+        )
+        if valor
+    }
     datos_vista = {
         clave: valor for clave, valor in datos.items() if clave != "eventos"
     }
     datos_vista["eventos"] = eventos_vista
-    datos_vista["mostrar_cruce"] = any(
-        not evento.get("es_referencia") for evento in datos["eventos"]
-    )
+    datos_vista["mostrar_cruce"] = mostrar_cruce
     datos_vista["mostrar_analista"] = bool(
         analistas or hay_sin_analista
     )
@@ -1787,35 +1826,15 @@ def index(job_id: str):
     datos_vista["tiene_soluciones_locales"] = any(
         evento.get("soluciones_senal") for evento in eventos_vista
     )
-    con_cruce_perfil: dict[str, int] = {}
-    con_cruce_territorio: dict[str, int] = {}
-    for evento in eventos_vista:
-        if evento.get("cruce_eventquery") != "con_cruce":
-            continue
-        if evento.get("perfil"):
-            con_cruce_perfil[evento["perfil"]] = (
-                con_cruce_perfil.get(evento["perfil"], 0) + 1
-            )
-        elif evento.get("territorio"):
-            con_cruce_territorio[evento["territorio"]] = (
-                con_cruce_territorio.get(evento["territorio"], 0) + 1
-            )
-    datos_vista["con_cruce_total"] = sum(con_cruce_perfil.values()) + sum(
-        con_cruce_territorio.values()
-    )
-    datos_vista["perfiles"] = [
-        {**perfil, "con_cruce": con_cruce_perfil.get(perfil["id"], 0)}
-        for perfil in datos["perfiles"]
-    ]
-    datos_vista["territorios"] = [
-        {
-            **territorio,
-            "con_cruce": con_cruce_territorio.get(
-                territorio["nombre"], 0
-            ),
-        }
-        for territorio in datos["territorios"]
-    ]
+    datos_vista["total_visible"] = resumen_visible["total"]
+    datos_vista["con_perfil_visible"] = resumen_visible["con_perfil"]
+    datos_vista["sin_perfil_visible"] = resumen_visible["sin_perfil"]
+    datos_vista["sospechosos_visible"] = resumen_visible["sospechosos"]
+    datos_vista["perfiles"] = resumen_visible["perfiles"]
+    datos_vista["territorios"] = resumen_visible["territorios"]
+    datos_vista["solo_cruce"] = solo_cruce
+    datos_vista["solo_sospechosos"] = solo_sospechosos
+    datos_vista["filtros_grupo"] = filtros_grupo
     puede_analizar_senal = (
         availability.configurada()
         and tiene_permiso(current_user, "trabajos.crear")
@@ -1876,9 +1895,34 @@ def grupo_mapa(job_id: str, dataset: str, grupo: str, ident: str):
     detalle = panels.grupo_eventos(ctx["datos"], grupo, ident)
     if detalle is None:
         abort(404)
-    eventos = [_evento_core(evento) for evento in detalle["eventos"]]
+    antecedentes = _antecedentes_panel(
+        ruta_workspace(job.id), detalle["eventos"]
+    )
+    eventos_vista = _eventos_vista(
+        job, detalle["eventos"], "", antecedentes
+    )
+    mostrar_cruce = any(
+        not evento.get("es_referencia") for evento in detalle["eventos"]
+    )
+    solo_cruce = mostrar_cruce and request.args.get("cruce") == "1"
+    solo_sospechosos = request.args.get("sospechosos") == "1"
+    analista_actual = request.args.get("analista", "").strip()
+    eventos_filtrados = _filtrar_eventos_panel(
+        eventos_vista,
+        cruce=solo_cruce,
+        sospechosos=solo_sospechosos,
+        analista=analista_actual,
+    )
+    detalle_filtrado = {
+        **detalle,
+        "eventos": eventos_filtrados,
+        "resumen": panels.resumen_grupo(
+            grupo, ident, eventos_filtrados
+        ),
+    }
+    eventos = [_evento_core(evento) for evento in eventos_filtrados]
     resumen = panels.resumen_grupo_png(
-        detalle,
+        detalle_filtrado,
         dataset=ctx["dataset"],
         dataset_titulo=ctx["dataset_titulo"],
         tipo_titulo=_titulo_tipo(ctx["tipo"]),
@@ -1887,17 +1931,20 @@ def grupo_mapa(job_id: str, dataset: str, grupo: str, ident: str):
     )
     cache_key = "|".join(
         [
-            "v2",
+            "v3",
             ctx["dataset"],
             grupo,
             ident,
             ctx["tipo"],
             ctx["fuente"],
             _fuente_png(ctx),
+            "1" if solo_cruce else "0",
+            "1" if solo_sospechosos else "0",
+            analista_actual,
             ",".join(
                 f"{evento.get('id', '')}:{evento.get('lat')}:{evento.get('lon')}:"
                 f"{evento.get('prof')}"
-                for evento in detalle["eventos"]
+                for evento in eventos_filtrados
             ),
         ]
     )
@@ -1981,53 +2028,48 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
     elif analista_actual and analista_actual not in analistas:
         analista_actual = ""
     solo_cruce = mostrar_cruce and request.args.get("cruce") == "1"
-    if solo_cruce:
-        eventos_vista = [
-            evento
-            for evento in eventos_vista
-            if evento.get("cruce_eventquery") == "con_cruce"
-        ]
-    if analista_actual:
-        eventos_vista = [
-            evento
-            for evento in eventos_vista
-            if _coincide_analista(evento, analista_actual)
-        ]
+    solo_sospechosos = request.args.get("sospechosos") == "1"
+    eventos_filtrados = _filtrar_eventos_panel(
+        eventos_vista,
+        cruce=solo_cruce,
+        sospechosos=solo_sospechosos,
+        analista=analista_actual,
+    )
+    resumen = panels.resumen_grupo(grupo, ident, eventos_filtrados)
     datos_vista = {
-        "total": len(eventos_vista),
-        "con_perfil": sum(1 for e in eventos_vista if e.get("perfil")),
-        "sin_perfil": sum(1 for e in eventos_vista if not e.get("perfil")),
-        "sospechosos": sum(
-            1 for e in eventos_vista if e.get("sospechoso")
+        "total": resumen["eventos"],
+        "con_perfil": sum(1 for e in eventos_filtrados if e.get("perfil")),
+        "sin_perfil": sum(
+            1 for e in eventos_filtrados if not e.get("perfil")
         ),
+        "sospechosos": resumen["sospechosos"],
         "con_cruce": sum(
             1
-            for e in eventos_vista
+            for e in eventos_filtrados
             if e.get("cruce_eventquery") == "con_cruce"
         ),
-        "eventos": eventos_vista,
+        "eventos": eventos_filtrados,
+        "resumen": resumen,
         "mostrar_cruce": mostrar_cruce,
         "mostrar_analista": bool(analistas or hay_sin_analista),
+        "mostrar_sospechosos": True,
         "es_referencia": any(
-            e.get("es_referencia") for e in eventos_vista
+            e.get("es_referencia") for e in eventos_filtrados
         ),
         "tiene_soluciones_locales": any(
-            e.get("soluciones_senal") for e in eventos_vista
+            e.get("soluciones_senal") for e in eventos_filtrados
         ),
         "solo_cruce": solo_cruce,
+        "solo_sospechosos": solo_sospechosos,
     }
     puede_analizar_senal = (
         availability.configurada()
         and tiene_permiso(current_user, "trabajos.crear")
         and tiene_permiso(current_user, "resultados.ver")
     )
-    puntos = _puntos_grupo(eventos_vista)
+    puntos = _puntos_grupo(eventos_filtrados)
     perfil_datos = _perfil_grupo(ident, puntos) if grupo == "perfil" else None
     parametros = _parametros_grupo(job, ctx, grupo, ident)
-    if solo_cruce:
-        parametros["cruce"] = "1"
-    if analista_actual:
-        parametros["analista"] = analista_actual
     url_offline = url_for(
         "panels.grupo", **{**parametros, "mapa": "offline"}
     )

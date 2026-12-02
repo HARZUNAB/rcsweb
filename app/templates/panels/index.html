@@ -43,7 +43,7 @@
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">Eventos</div>
-        <div class="fs-3 fw-semibold">{{ datos.total }}</div>
+        <div class="fs-3 fw-semibold" id="panel-total">{{ datos.total_visible }}</div>
       </div>
     </div>
   </div>
@@ -51,7 +51,7 @@
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">Con perfil</div>
-        <div class="fs-3 fw-semibold">{{ datos.con_perfil }}</div>
+        <div class="fs-3 fw-semibold" id="panel-con-perfil">{{ datos.con_perfil_visible }}</div>
       </div>
     </div>
   </div>
@@ -59,7 +59,7 @@
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">Sin perfil</div>
-        <div class="fs-3 fw-semibold">{{ datos.sin_perfil }}</div>
+        <div class="fs-3 fw-semibold" id="panel-sin-perfil">{{ datos.sin_perfil_visible }}</div>
       </div>
     </div>
   </div>
@@ -67,7 +67,7 @@
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">Sospechosos</div>
-        <div class="fs-3 fw-semibold">{{ datos.sospechosos }}</div>
+        <div class="fs-3 fw-semibold" id="panel-sospechosos-total">{{ datos.sospechosos_visible }}</div>
       </div>
     </div>
   </div>
@@ -121,7 +121,8 @@
       <div class="small text-secondary">
         Filtro: <strong>{{ tipo_titulo }}</strong> ·
         <strong>{{ fuente_titulo }}</strong>
-        ({{ datos.total }} evento{{ '' if datos.total == 1 else 's' }})
+        ({{ datos.total_visible }} evento{{ '' if datos.total_visible == 1 else 's' }}
+        {%- if datos.total_visible != datos.total %} de {{ datos.total }}{% endif %})
       </div>
       {% endif %}
       <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
@@ -231,21 +232,22 @@
             </thead>
             <tbody>
               {% for perfil in datos.perfiles %}
-              <tr class="fila-panel" data-grupo="perfil" data-id="{{ perfil.id }}"
+              <tr class="fila-panel{% if perfil.visibles.eventos == 0 %} opacity-50{% endif %}"
+                  data-grupo="perfil" data-id="{{ perfil.id }}"
                   tabindex="0">
                 <td class="fw-semibold">{{ perfil.id }}</td>
-                <td class="text-end">{{ perfil.eventos }}</td>
+                <td class="text-end" data-campo="eventos">{{ perfil.visibles.eventos }}</td>
                 {% if datos.mostrar_cruce %}
-                <td class="text-end">{{ perfil.con_cruce }}</td>
+                <td class="text-end" data-campo="con_cruce">{{ perfil.visibles.con_cruce }}</td>
                 {% endif %}
                 {% if dataset == 'observaciones' %}
-                <td class="text-end">{{ perfil.no_publicados }}</td>
-                <td class="text-end">{{ perfil.no_actualizados }}</td>
-                <td class="text-end">{{ perfil.repetidos }}</td>
+                <td class="text-end" data-campo="no_publicados">{{ perfil.visibles.no_publicados }}</td>
+                <td class="text-end" data-campo="no_actualizados">{{ perfil.visibles.no_actualizados }}</td>
+                <td class="text-end" data-campo="repetidos">{{ perfil.visibles.repetidos }}</td>
                 {% endif %}
-                <td class="text-end">{{ perfil.sospechosos }}</td>
+                <td class="text-end" data-campo="sospechosos">{{ perfil.visibles.sospechosos }}</td>
                 {% if dataset == 'observaciones' %}
-                <td class="text-end">{{ perfil.altas }}</td>
+                <td class="text-end" data-campo="altas">{{ perfil.visibles.altas }}</td>
                 {% endif %}
                 <td class="text-secondary small text-nowrap">
                   {% if perfil.along_min is not none %}
@@ -258,7 +260,9 @@
                   <a class="btn btn-sm btn-outline-secondary" data-ver-grupo
                      href="{{ url_for('panels.grupo', job_id=job.id, dataset=dataset,
                                        grupo='perfil', ident=perfil.id,
-                                       tipo=tipo_actual, fuente=fuente_actual) }}">Ver</a>
+                                       tipo=tipo_actual or none,
+                                       fuente=fuente_actual or none,
+                                       **datos.filtros_grupo) }}">Ver</a>
                 </td>
               </tr>
               {% endfor %}
@@ -293,24 +297,27 @@
             </thead>
             <tbody>
               {% for territorio in datos.territorios %}
-              <tr class="fila-panel" data-grupo="territorio"
+              <tr class="fila-panel{% if territorio.visibles.eventos == 0 %} opacity-50{% endif %}"
+                  data-grupo="territorio"
                   data-id="{{ territorio.nombre }}" tabindex="0">
                 <td class="fw-semibold">{{ territorio.nombre }}</td>
-                <td class="text-end">{{ territorio.eventos }}</td>
+                <td class="text-end" data-campo="eventos">{{ territorio.visibles.eventos }}</td>
                 {% if datos.mostrar_cruce %}
-                <td class="text-end">{{ territorio.con_cruce }}</td>
+                <td class="text-end" data-campo="con_cruce">{{ territorio.visibles.con_cruce }}</td>
                 {% endif %}
                 {% if dataset == 'observaciones' %}
-                <td class="text-end">{{ territorio.no_publicados }}</td>
-                <td class="text-end">{{ territorio.no_actualizados }}</td>
-                <td class="text-end">{{ territorio.repetidos }}</td>
+                <td class="text-end" data-campo="no_publicados">{{ territorio.visibles.no_publicados }}</td>
+                <td class="text-end" data-campo="no_actualizados">{{ territorio.visibles.no_actualizados }}</td>
+                <td class="text-end" data-campo="repetidos">{{ territorio.visibles.repetidos }}</td>
                 {% endif %}
-                <td class="text-end">{{ territorio.sospechosos }}</td>
+                <td class="text-end" data-campo="sospechosos">{{ territorio.visibles.sospechosos }}</td>
                 <td class="text-end">
                   <a class="btn btn-sm btn-outline-secondary" data-ver-grupo
                      href="{{ url_for('panels.grupo', job_id=job.id, dataset=dataset,
                                        grupo='territorio', ident=territorio.nombre,
-                                       tipo=tipo_actual, fuente=fuente_actual) }}">Ver</a>
+                                       tipo=tipo_actual or none,
+                                       fuente=fuente_actual or none,
+                                       **datos.filtros_grupo) }}">Ver</a>
                 </td>
               </tr>
               {% endfor %}
