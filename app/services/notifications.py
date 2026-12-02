@@ -19,8 +19,8 @@ from .workspace import ruta_workspace
 log = logging.getLogger(__name__)
 
 NOTA_PUBLICACION = (
-    "Si producto de la revisión los parámetros del evento cambiaron y este "
-    "se encuentra publicado, debe ser actualizado en publica."
+    "Si como resultado de la revisión cambian los parámetros de un evento "
+    "publicado, actualícelo también en Publica."
 )
 
 

@@ -1937,9 +1937,9 @@ activa; si la solicitud ya está en proceso, el cuerpo del correo lo advierte.
 - `RCS_NOTIFICACION_MODO=plataforma` conserva el enlace a
   `/revisiones/<id>`, sin mencionar el trabajo ni la fuente. El enlace usa el
   `base_url` de la tarea o, si falta, `RCS_PUBLIC_URL`.
-- Ambos modos incluyen la nota: “Si producto de la revisión los parámetros del
-  evento cambiaron y este se encuentra publicado, debe ser actualizado en
-  publica.” También se incluye en la versión HTML.
+- Ambos modos incluyen la nota: “Si como resultado de la revisión cambian los
+  parámetros de un evento publicado, actualícelo también en Publica.” También
+  se incluye en la versión HTML.
 - Las copias son optativas por defecto. El formulario pregunta si se agregan
   destinatarios en copia; al marcarlo se eligen usuarios activos con rol
   supervisor y correo. `email_cc` guarda la lista efectiva ya deduplicada

@@ -96,9 +96,11 @@ def test_correo_suprimido_guarda_eml_y_marca_enviado(app):
     assert "archivo PDF adjunto" in cuerpo
     assert "Comentarios de la solicitud" in cuerpo
     assert notifications.NOTA_PUBLICACION in cuerpo
+    assert "actualícelo también en Publica" in cuerpo
     html_cuerpo = mensaje.get_body(preferencelist=("html",)).get_content()
     assert "Estimado(a) correo:" in html_cuerpo
     assert notifications.NOTA_PUBLICACION in html_cuerpo
+    assert "actualícelo también en Publica" in html_cuerpo
     assert solicitud.job_id not in cuerpo
     assert "seiscomp" not in cuerpo
     assert "trabajo" not in cuerpo
@@ -175,9 +177,11 @@ def test_correo_modo_plataforma_conserva_enlace(app):
     assert "http://localhost:8000/revisiones/" in cuerpo
     assert "Se le asignó la solicitud de revisión" in cuerpo
     assert notifications.NOTA_PUBLICACION in cuerpo
+    assert "actualícelo también en Publica" in cuerpo
     html_cuerpo = mensaje.get_body(preferencelist=("html",)).get_content()
     assert "Estimado(a) correo:" in html_cuerpo
     assert notifications.NOTA_PUBLICACION in html_cuerpo
+    assert "actualícelo también en Publica" in html_cuerpo
     assert solicitud.job_id not in cuerpo
     assert "seiscomp" not in cuerpo
     assert "trabajo" not in cuerpo
