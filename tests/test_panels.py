@@ -808,7 +808,11 @@ def test_indice_paneles_vuelve_al_grupo_del_evento(client, login, monkeypatch):
 
     html = client.get(
         f"/jobs/{job.id}/paneles",
-        query_string={"dataset": "observaciones"},
+        query_string={
+            "dataset": "observaciones",
+            "analista": "ana",
+            "cruce": "1",
+        },
     ).get_data(as_text=True)
     datos = json.loads(
         re.search(
@@ -834,6 +838,8 @@ def test_indice_paneles_vuelve_al_grupo_del_evento(client, login, monkeypatch):
             parametros = parse_qs(urlparse(volver).query)
             assert parametros["grupo"] == [grupo]
             assert parametros["ident"] == [ident]
+            assert parametros["analista"] == ["ana"]
+            assert parametros["cruce"] == ["1"]
 
     perfil = por_grupo["perfil"]
     detalle = client.get(perfil["url"]).get_data(as_text=True)
@@ -1091,10 +1097,20 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
 
     grupo_filtrado = client.get(
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001",
-        query_string={"cruce": "1"},
+        query_string={"cruce": "1", "analista": "ana"},
     ).get_data(as_text=True)
     assert "2 con señal" in grupo_filtrado
     assert 'id="grupo-filtro-analista"' in grupo_filtrado
+    enlace_detalle = re.search(
+        r'href="([^"]*/resultados/[^"]*)"', grupo_filtrado
+    )
+    assert enlace_detalle
+    volver_grupo = parse_qs(
+        urlparse(enlace_detalle.group(1).replace("&amp;", "&")).query
+    )["volver"][0]
+    parametros_grupo = parse_qs(urlparse(volver_grupo).query)
+    assert parametros_grupo["cruce"] == ["1"]
+    assert parametros_grupo["analista"] == ["ana"]
 
     grupo_ana = client.get(
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001",

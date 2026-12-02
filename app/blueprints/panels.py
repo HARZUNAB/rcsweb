@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from io import BytesIO
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from uuid import uuid4
 
 from flask import (
@@ -169,6 +169,27 @@ def _coincide_analista(evento: dict, analista: str) -> bool:
     return nombre == analista
 
 
+def _filtros_panel_actuales() -> dict[str, str]:
+    filtros = {}
+    for clave in ("analista", "cruce", "sospechosos"):
+        valor = request.args.get(clave, "").strip()
+        if valor:
+            filtros[clave] = valor
+    return filtros
+
+
+def _url_con_filtros(url: str, filtros: dict[str, str] | None = None) -> str:
+    limpios = {
+        clave: valor
+        for clave, valor in (filtros or {}).items()
+        if valor
+    }
+    if not limpios:
+        return url
+    separador = "&" if "?" in url else "?"
+    return f"{url}{separador}{urlencode(limpios)}"
+
+
 def _distancias_picks(detalle) -> dict[str, float]:
     """Distancia por estación a partir del detalle de cobertura."""
     if isinstance(detalle, str):
@@ -287,20 +308,24 @@ def _volver_panel_evento(
     evento: dict,
     defecto: str,
 ) -> str:
-    """Vuelve a Paneles con el perfil o territorio del evento seleccionado."""
+    """Vuelve a Paneles con el perfil, territorio y filtros del evento."""
+    filtros = _filtros_panel_actuales()
     if evento.get("perfil"):
         grupo, ident = "perfil", str(evento["perfil"])
     elif evento.get("territorio"):
         grupo, ident = "territorio", str(evento["territorio"])
     else:
-        return defecto
-    return _url_panel(
-        job.id,
-        dataset,
-        tipo=tipo,
-        fuente=fuente,
-        grupo=grupo,
-        ident=ident,
+        return _url_con_filtros(defecto, filtros)
+    return _url_con_filtros(
+        _url_panel(
+            job.id,
+            dataset,
+            tipo=tipo,
+            fuente=fuente,
+            grupo=grupo,
+            ident=ident,
+        ),
+        filtros,
     )
 
 
@@ -1793,22 +1818,29 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
     if detalle is None:
         abort(404)
 
-    volver_paneles = _url_panel(
-        job.id,
-        ctx["dataset"],
-        tipo=ctx["tipo"],
-        fuente=ctx["fuente"],
-        grupo=grupo,
-        ident=ident,
+    filtros_volver = _filtros_panel_actuales()
+    volver_paneles = _url_con_filtros(
+        _url_panel(
+            job.id,
+            ctx["dataset"],
+            tipo=ctx["tipo"],
+            fuente=ctx["fuente"],
+            grupo=grupo,
+            ident=ident,
+        ),
+        filtros_volver,
     )
-    volver_grupo = url_for(
-        "panels.grupo",
-        job_id=job.id,
-        dataset=ctx["dataset"],
-        grupo=grupo,
-        ident=ident,
-        tipo=ctx["tipo"] or None,
-        fuente=ctx["fuente"] or None,
+    volver_grupo = _url_con_filtros(
+        url_for(
+            "panels.grupo",
+            job_id=job.id,
+            dataset=ctx["dataset"],
+            grupo=grupo,
+            ident=ident,
+            tipo=ctx["tipo"] or None,
+            fuente=ctx["fuente"] or None,
+        ),
+        filtros_volver,
     )
     seleccion = request.args.get("sel", "").strip()
     antecedentes = _antecedentes_panel(

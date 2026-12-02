@@ -3058,6 +3058,11 @@ referencia se oculta **Cruce / publicación**, pero se muestra **Responsable
 probable** y el selector de analista con los responsables inferidos del cruce
 con las fuentes locales.
 
+Los enlaces **Ver** y **Solicitar revisión** conservan `analista`, `cruce` y
+`sospechosos` en su `volver`. En el índice, `paneles.js` reescribe esos enlaces
+al renderizar las filas para incluir el estado actual de los filtros; en la
+página de grupo el servidor arma el `volver` con los mismos parámetros.
+
 Con permiso `trabajos.crear` y `resultados.ver`, y con la correlación
 configurada, aparecen **Analizar** por evento y **Analizar señal** para la
 selección del índice. `paneles_senal.js` envía a `results.analizar_senal_picks`,

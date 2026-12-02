@@ -123,6 +123,49 @@
     ).trim();
   }
 
+  function urlConFiltros(url, evento) {
+    if (!url) {
+      return url;
+    }
+    try {
+      const destino = new URL(url, window.location.origin);
+      const volver = destino.searchParams.get("volver");
+      if (!volver) {
+        return url;
+      }
+      const base = new URL(volver, window.location.origin);
+      if (estado.grupo) {
+        base.searchParams.set("grupo", estado.grupo.tipo);
+        base.searchParams.set("ident", estado.grupo.id);
+      }
+      if (estado.analista) {
+        base.searchParams.set("analista", estado.analista);
+      } else {
+        base.searchParams.delete("analista");
+      }
+      if (estado.soloCruce) {
+        base.searchParams.set("cruce", "1");
+      } else {
+        base.searchParams.delete("cruce");
+      }
+      if (estado.solo) {
+        base.searchParams.set("sospechosos", "1");
+      } else {
+        base.searchParams.delete("sospechosos");
+      }
+      if (evento && evento.id) {
+        base.searchParams.set("sel", evento.id);
+      }
+      destino.searchParams.set(
+        "volver",
+        base.pathname + base.search + base.hash
+      );
+      return destino.pathname + destino.search + destino.hash;
+    } catch (error) {
+      return url;
+    }
+  }
+
   function etiquetaFuente(evento) {
     if (!evento) {
       return "";
@@ -410,13 +453,13 @@
       if (evento.url) {
         html +=
           '<a class="btn btn-sm btn-primary" href="' +
-          esc(evento.url) +
+          esc(urlConFiltros(evento.url, evento)) +
           '">Ver detalle</a>';
       }
       if (evento.revision_url) {
         html +=
           '<a class="btn btn-sm btn-outline-primary" href="' +
-          esc(evento.revision_url) +
+          esc(urlConFiltros(evento.revision_url, evento)) +
           '">Solicitar revisión</a>';
       }
       html += "</div>";
@@ -752,14 +795,14 @@
         if (evento.url) {
           acciones.push(
             '<a class="btn btn-sm btn-outline-primary" href="' +
-              esc(evento.url) +
+              esc(urlConFiltros(evento.url, evento)) +
               '">Ver</a>'
           );
         }
         if (evento.revision_url) {
           acciones.push(
             '<a class="btn btn-sm btn-outline-secondary ms-1" href="' +
-              esc(evento.revision_url) +
+              esc(urlConFiltros(evento.revision_url, evento)) +
               '">Solicitar revisión</a>'
           );
         }
