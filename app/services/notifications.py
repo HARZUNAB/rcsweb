@@ -18,6 +18,11 @@ from .workspace import ruta_workspace
 
 log = logging.getLogger(__name__)
 
+NOTA_PUBLICACION = (
+    "Si producto de la revisión los parámetros del evento cambiaron y este "
+    "se encuentra publicado, debe ser actualizado en publica."
+)
+
 
 def _texto(valor) -> str:
     return "" if valor is None else str(valor).strip()
@@ -78,6 +83,11 @@ def construir_mensaje(
 ) -> EmailMessage:
     config = current_app.config
     analista = solicitud.assigned_to
+    usuario = _texto(getattr(analista, "username", ""))
+    saludo = f"Estimado(a) {usuario}:" if usuario else "Estimado(a):"
+    saludo_html = (
+        f"Estimado(a) {html.escape(usuario)}:" if usuario else "Estimado(a):"
+    )
     destinatario = _texto(getattr(analista, "email", ""))
     remitente = (
         _texto(config.get("MAIL_DEFAULT_SENDER")) or "rcsweb@localhost"
@@ -111,7 +121,7 @@ def construir_mensaje(
     if modo == "plataforma":
         cuerpo = "\n".join(
             [
-                "Estimado(a):",
+                saludo,
                 "",
                 (
                     f"Se le asignó la solicitud de revisión #{solicitud.id} "
@@ -133,12 +143,14 @@ def construir_mensaje(
                     "de cada evento que haya cambiado sus parámetros."
                 ),
                 "",
+                NOTA_PUBLICACION,
+                "",
                 *firma,
             ]
         )
         firma_html = "<br>".join(html.escape(linea) for linea in firma)
         cuerpo_html = (
-            f"<p>Estimado(a):</p>"
+            f"<p>{saludo_html}</p>"
             f"<p>Se le asignó la solicitud de revisión "
             f"<strong>#{solicitud.id}</strong> con "
             f"<strong>{cantidad}</strong> evento"
@@ -151,18 +163,21 @@ def construir_mensaje(
             f"Cuando termine, use «Cerrar solicitud», describa lo realizado y, "
             f"si corresponde, adjunte la evidencia y la URL actualizada de cada "
             f"evento que haya cambiado sus parámetros.</p>"
+            f"<p>{html.escape(NOTA_PUBLICACION)}</p>"
             f"<p>{firma_html}</p>"
         )
     else:
         cuerpo = "\n".join(
             [
-                "Estimado(a):",
+                saludo,
                 "",
                 primer_parrafo,
                 "",
                 *([aviso_tardio, ""] if aviso_tardio else []),
                 "Comentarios de la solicitud:",
                 nota,
+                "",
+                NOTA_PUBLICACION,
                 "",
                 "Quedo atento a sus comentarios. Muchas gracias.",
                 "",
@@ -172,10 +187,11 @@ def construir_mensaje(
         firma_html = "<br>".join(html.escape(linea) for linea in firma)
         nota_html = html.escape(nota).replace("\n", "<br>")
         cuerpo_html = (
-            f"<p>Estimado(a):</p>"
+            f"<p>{saludo_html}</p>"
             f"<p>{html.escape(primer_parrafo)}</p>"
             f"{f'<p>{html.escape(aviso_tardio)}</p>' if aviso_tardio else ''}"
             f"<p>Comentarios de la solicitud:<br>{nota_html}</p>"
+            f"<p>{html.escape(NOTA_PUBLICACION)}</p>"
             f"<p>Quedo atento a sus comentarios. Muchas gracias.</p>"
             f"<p>{firma_html}</p>"
         )

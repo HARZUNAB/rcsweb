@@ -90,11 +90,15 @@ def test_correo_suprimido_guarda_eml_y_marca_enviado(app):
     assert ruta.is_file()
     mensaje = message_from_bytes(ruta.read_bytes(), policy=policy.default)
     cuerpo = mensaje.get_body(preferencelist=("plain",)).get_content()
-    assert cuerpo.startswith("Estimado(a):")
+    assert cuerpo.startswith("Estimado(a) correo:")
     assert "Hola " not in cuerpo
     assert "Le adjunto el informe de la solicitud" in cuerpo
     assert "archivo PDF adjunto" in cuerpo
     assert "Comentarios de la solicitud" in cuerpo
+    assert notifications.NOTA_PUBLICACION in cuerpo
+    html_cuerpo = mensaje.get_body(preferencelist=("html",)).get_content()
+    assert "Estimado(a) correo:" in html_cuerpo
+    assert notifications.NOTA_PUBLICACION in html_cuerpo
     assert solicitud.job_id not in cuerpo
     assert "seiscomp" not in cuerpo
     assert "trabajo" not in cuerpo
@@ -166,10 +170,14 @@ def test_correo_modo_plataforma_conserva_enlace(app):
     )
     mensaje = message_from_bytes(ruta.read_bytes(), policy=policy.default)
     cuerpo = mensaje.get_body(preferencelist=("plain",)).get_content()
-    assert cuerpo.startswith("Estimado(a):")
+    assert cuerpo.startswith("Estimado(a) correo:")
     assert "Hola " not in cuerpo
     assert "http://localhost:8000/revisiones/" in cuerpo
     assert "Se le asignó la solicitud de revisión" in cuerpo
+    assert notifications.NOTA_PUBLICACION in cuerpo
+    html_cuerpo = mensaje.get_body(preferencelist=("html",)).get_content()
+    assert "Estimado(a) correo:" in html_cuerpo
+    assert notifications.NOTA_PUBLICACION in html_cuerpo
     assert solicitud.job_id not in cuerpo
     assert "seiscomp" not in cuerpo
     assert "trabajo" not in cuerpo
