@@ -7,6 +7,7 @@ locales que cruzaron con esa fila y se calcula su Wadati.
 from __future__ import annotations
 
 import csv
+from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
@@ -121,6 +122,95 @@ def _probable(
             return True
         return analista_norm in texto_norm
     return bool(analista_norm and analista_norm in texto_norm)
+
+
+def soluciones_por_referencia(
+    workspace: Path,
+    canonicos: dict[str, list[dict]] | None = None,
+) -> dict[str, list[dict]]:
+    """Soluciones locales agrupadas por fila de Eventquery.
+
+    A diferencia de :func:`soluciones_locales`, no calcula Wadati ni revisa
+    estaciones. Solo resuelve la fila de ``atribucion_*.csv`` al evento local
+    canónico, para que Paneles pueda enlazar la señal y la calidad.
+    """
+    workspace = Path(workspace)
+    cache = dict(canonicos or {})
+    mapa: dict[str, list[dict]] = defaultdict(list)
+    carpeta = workspace / "datos"
+    if not carpeta.is_dir():
+        return {}
+    for ruta in sorted(carpeta.glob("atribucion_*.csv")):
+        source_id = ruta.stem.removeprefix("atribucion_")
+        if _fuente(source_id) is None:
+            continue
+        try:
+            with ruta.open(encoding="utf-8-sig", newline="") as archivo:
+                for fila in csv.DictReader(archivo):
+                    objetivo = _texto(fila.get("n_fila_eventquery"))
+                    if not objetivo:
+                        continue
+                    fuente = _texto(fila.get("fuente")) or source_id
+                    if _fuente(fuente) is None:
+                        continue
+                    if fuente not in cache:
+                        cache[fuente] = canonical.leer_canonico(
+                            workspace, fuente
+                        )
+                    fecha_local = _texto(fila.get("fecha_local"))
+                    lat_local = _numero(fila.get("lat_local"))
+                    lon_local = _numero(fila.get("lon_local"))
+                    evento = _buscar_evento(
+                        cache[fuente],
+                        fecha_local,
+                        lat_local,
+                        lon_local,
+                    )
+                    if evento is None:
+                        continue
+                    mapa[objetivo].append(
+                        {
+                            "fuente": fuente,
+                            "fuente_etiqueta": fuentes_manifest.etiqueta(
+                                fuente
+                            ),
+                            "evento_local": _texto(
+                                evento.get("event_id")
+                            ),
+                            "fila_local": evento.get("raw_index"),
+                            "event_time": _texto(
+                                evento.get("event_time")
+                            ),
+                            "fecha_local": fecha_local,
+                            "lat_local": lat_local,
+                            "lon_local": lon_local,
+                            "prof_local": _numero(fila.get("prof_local")),
+                            "mag_local": _numero(fila.get("mag_local")),
+                            "tipo_mag_local": _texto(
+                                fila.get("tipo_mag_local")
+                            ),
+                            "analista": _texto(fila.get("analista"))
+                            or _texto(evento.get("analyst")),
+                            "dt_seg": _numero(fila.get("dt_seg")),
+                            "dist_km": _numero(fila.get("dist_km")),
+                        }
+                    )
+        except OSError:
+            continue
+    for soluciones in mapa.values():
+        soluciones.sort(
+            key=lambda item: (
+                item["dist_km"]
+                if item["dist_km"] is not None
+                else 1e9,
+                item["dt_seg"]
+                if item["dt_seg"] is not None
+                else 1e9,
+                item["fuente"],
+                item["evento_local"],
+            )
+        )
+    return dict(mapa)
 
 
 def soluciones_locales(

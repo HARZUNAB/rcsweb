@@ -444,6 +444,207 @@ def test_panel_catalogo_eventquery_incluye_analista_probable(app, monkeypatch):
     assert datos["eventos"][0]["analista"] == "SeisComp: cris; Seisan: beto"
 
 
+def _preparar_referencia_con_senal(job):
+    workspace = ruta_workspace(job.id)
+    datos = workspace / "datos"
+    datos.mkdir(parents=True, exist_ok=True)
+    resultados = workspace / "resultados"
+    resultados.mkdir(parents=True, exist_ok=True)
+    fecha = "2026-10-03 15:53:56"
+    (datos / "new_2_eventquery.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Referencia,Percep.\n"
+        f"0,{fecha},-30.0,-71.0,30.0,2.8,ML,Coquimbo,S\n",
+        encoding="utf-8",
+    )
+    (resultados / "indice.json").write_text(
+        json.dumps(
+            {
+                "catalogos": {
+                    "eventquery": {
+                        "archivo": "datos/new_2_eventquery.csv",
+                        "filas": 1,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    fuentes = ("seiscomp", "seisan")
+    for fuente in fuentes:
+        evento_id = f"{fuente}:000001"
+        canonical.escribir_registros(
+            canonical.ruta_canonica(workspace, fuente),
+            [
+                {
+                    "source_id": fuente,
+                    "event_id": evento_id,
+                    "source_event_id": "1",
+                    "event_time": fecha,
+                    "latitude": -30.0,
+                    "longitude": -71.0,
+                    "depth_km": 30.0,
+                    "magnitude": 2.8,
+                    "magnitude_type": "ML",
+                    "analyst": "ana",
+                    "raw_index": 0,
+                    "raw": {},
+                }
+            ],
+        )
+        atribucion = datos / f"atribucion_{fuente}.csv"
+        with atribucion.open("w", encoding="utf-8", newline="") as archivo:
+            escritor = csv.DictWriter(
+                archivo,
+                fieldnames=[
+                    "n_fila_eventquery",
+                    "fecha_eventquery",
+                    "lat_eventquery",
+                    "lon_eventquery",
+                    "fecha_local",
+                    "lat_local",
+                    "lon_local",
+                    "prof_local",
+                    "mag_local",
+                    "tipo_mag_local",
+                    "analista",
+                    "dt_seg",
+                    "dist_km",
+                    "fuente",
+                ],
+            )
+            escritor.writeheader()
+            escritor.writerow(
+                {
+                    "n_fila_eventquery": "0",
+                    "fecha_eventquery": fecha,
+                    "lat_eventquery": "-30.0",
+                    "lon_eventquery": "-71.0",
+                    "fecha_local": fecha,
+                    "lat_local": "-30.0",
+                    "lon_local": "-71.0",
+                    "prof_local": "30.0",
+                    "mag_local": "2.8",
+                    "tipo_mag_local": "ML",
+                    "analista": "ana",
+                    "dt_seg": "0.0",
+                    "dist_km": "0.1",
+                    "fuente": fuente,
+                }
+            )
+        ruta_picks = picks_coverage.ruta(workspace, fuente)
+        with ruta_picks.open("w", encoding="utf-8", newline="") as archivo:
+            escritor = csv.DictWriter(archivo, fieldnames=picks_coverage.CAMPOS)
+            escritor.writeheader()
+            escritor.writerow(
+                {
+                    "fuente": fuente,
+                    "evento": evento_id,
+                    "id_evento_fuente": "1",
+                    "fecha_hora": fecha,
+                    "latitud": -30.0,
+                    "longitud": -71.0,
+                    "profundidad_km": 30.0,
+                    "magnitud": 2.8,
+                    "analista": "ana",
+                    "fila_catalogo": "0",
+                    "n_usadas": "5",
+                    "sin_picar_n": "10",
+                    "no_usadas_n": "0",
+                    "fases_no_usadas_n": "0",
+                    "total_n": "10",
+                    "min_distancia_km": "54.2",
+                    "prioridad": "Alta",
+                    "estaciones": "C1.V18A 54.2 km sin picar",
+                    "detalle": "[]",
+                    "fases_no_usadas": "[]",
+                    "senal_n": "2" if fuente == "seiscomp" else "0",
+                    "senal_estaciones": (
+                        "C1.V18A (1-10,2-15)"
+                        if fuente == "seiscomp"
+                        else ""
+                    ),
+                    "senal_estado": (
+                        "analizado" if fuente == "seiscomp" else "pendiente"
+                    ),
+                    "senal_actualizado": "",
+                    "actualizado": "",
+                }
+            )
+        fila = {campo: "" for campo in indicios.CAMPOS_EVENTO}
+        fila.update(
+            {
+                "fuente": fuente,
+                "evento": evento_id,
+                "fecha_hora": fecha,
+                "fila_catalogo": "0",
+                "cruce_eventquery": "con_cruce",
+                "fuerza": "fuerte",
+                "prioridad": "Alta",
+                "patron": "puntual",
+                "contexto": "fuerte",
+                "n_disponibles": "12",
+                "n_usadas": "5",
+                "max_residual_usado": "0.8",
+                "wadati_calidad": "consistente",
+                "sospechoso": "No",
+            }
+        )
+        ruta_calidad = indicios.ruta_calidad(workspace, fuente)
+        ruta_calidad.parent.mkdir(parents=True, exist_ok=True)
+        with ruta_calidad.open("w", encoding="utf-8", newline="") as archivo:
+            escritor = csv.DictWriter(
+                archivo, fieldnames=indicios.CAMPOS_EVENTO
+            )
+            escritor.writeheader()
+            escritor.writerow(fila)
+
+
+def test_eventquery_muestra_senales_de_sus_soluciones_locales(
+    client, login, monkeypatch
+):
+    monkeypatch.setattr(
+        "app.blueprints.panels.availability.configurada", lambda: True
+    )
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    _preparar_referencia_con_senal(job)
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "catalogo_eventquery"},
+    ).get_data(as_text=True)
+    datos = json.loads(
+        re.search(
+            r'<script type="application/json" id="panel-datos">(.*?)</script>',
+            html,
+            re.S,
+        ).group(1)
+    )
+    evento = datos["eventos"][0]
+    assert len(evento["soluciones_senal"]) == 2
+    por_fuente = {
+        solucion["fuente"]: solucion
+        for solucion in evento["soluciones_senal"]
+    }
+    assert por_fuente["seiscomp"]["picks_senal_n"] == 2
+    assert por_fuente["seiscomp"]["picks_senal_estado"] == "analizado"
+    assert por_fuente["seiscomp"]["senal_evento_id"] == "seiscomp:000001"
+    assert por_fuente["seisan"]["picks_senal_estado"] == "pendiente"
+    assert por_fuente["seisan"]["senal_fuente"] == "seisan"
+    assert "Las señales corresponden a la solución local" in html
+
+    grupo = client.get(
+        f"/jobs/{job.id}/paneles/catalogo_eventquery/perfil/P001"
+    ).get_data(as_text=True)
+    assert "Solución local cruzada" in grupo
+    assert "seiscomp:000001" in grupo
+    assert "seisan:000001" in grupo
+    assert "2 con señal" in grupo
+    assert "señal pendiente" in grupo
+    assert 'data-senal-evento="seisan:000001"' in grupo
+    assert 'data-senal-fuente="seisan"' in grupo
+
+
 def test_paneles_avisa_si_falta_calidad(client, login, monkeypatch):
     job = _panel_con_perfil_y_territorio(monkeypatch)
     login()

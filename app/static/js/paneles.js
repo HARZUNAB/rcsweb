@@ -555,53 +555,55 @@
     );
   }
 
-  function celdaSenal(evento) {
-    if (!evento.picks_total) {
-      return '<td><span class="text-secondary">—</span></td>';
+  function senalSolucionHtml(solucion) {
+    if (!solucion.picks_total) {
+      return '<span class="text-secondary">sin cobertura de picks</span>';
     }
     let html =
-      '<td><div class="text-nowrap"><span class="badge ' +
-      (evento.picks_prioridad === "Alta"
+      '<div class="text-nowrap"><span class="badge ' +
+      (solucion.picks_prioridad === "Alta"
         ? "text-bg-danger"
-        : evento.picks_prioridad === "Media"
+        : solucion.picks_prioridad === "Media"
           ? "text-bg-warning text-dark"
           : "text-bg-secondary") +
       '" title="' +
-      esc(evento.picks_estaciones) +
+      esc(solucion.picks_estaciones) +
       '">' +
-      esc(evento.picks_sin_picar) +
+      esc(solucion.picks_sin_picar) +
       " + " +
-      esc(evento.picks_no_usadas) +
+      esc(solucion.picks_no_usadas) +
       "</span>";
-    if (evento.picks_min_distancia) {
+    if (solucion.picks_min_distancia) {
       html +=
         '<span class="small text-secondary ms-1">' +
-        esc(evento.picks_min_distancia) +
+        esc(solucion.picks_min_distancia) +
         " km</span>";
     }
     html += '</div><div class="small">';
-    const estado = evento.picks_senal_estado || "pendiente";
+    const estado = solucion.picks_senal_estado || "pendiente";
+    const eventoId = solucion.senal_evento_id || solucion.evento_id || "";
+    const fuente = solucion.senal_fuente || solucion.fuente || "";
     if (estado === "pendiente") {
       html += '<span class="text-secondary">señal pendiente</span>';
-      if (puedeAnalizarSenal && evento.evento_id) {
+      if (puedeAnalizarSenal && eventoId) {
         html +=
           ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline"' +
           ' data-senal-evento="' +
-          esc(evento.evento_id) +
+          esc(eventoId) +
           '" data-senal-fuente="' +
-          esc(evento.fuente) +
+          esc(fuente) +
           '">Analizar</button>';
       }
     } else if (estado === "analizado") {
-      if (Number(evento.picks_senal_n) > 0) {
+      if (Number(solucion.picks_senal_n) > 0) {
         html +=
           '<button type="button" class="btn btn-link btn-sm p-0 align-baseline text-success js-senal-detalle"' +
           ' data-senal-estaciones="' +
-          esc(evento.picks_senal_estaciones || "") +
+          esc(solucion.picks_senal_estaciones || "") +
           '" data-senal-distancias="' +
-          esc(JSON.stringify(evento.picks_distancias || {})) +
+          esc(JSON.stringify(solucion.picks_distancias || {})) +
           '" title="Ver estaciones, bandas y distancia de la señal">' +
-          esc(evento.picks_senal_n) +
+          esc(solucion.picks_senal_n) +
           ' con señal <span aria-hidden="true">ⓘ</span></button>';
       } else {
         html += '<span class="text-secondary">sin señal clara</span>';
@@ -613,18 +615,47 @@
     }
     if (
       puedeAnalizarSenal &&
-      evento.evento_id &&
+      eventoId &&
       (estado === "analizado" || estado === "sin_datos")
     ) {
       html +=
         ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline"' +
         ' data-senal-evento="' +
-        esc(evento.evento_id) +
+        esc(eventoId) +
         '" data-senal-fuente="' +
-        esc(evento.fuente) +
+        esc(fuente) +
         '" data-senal-forzar="1">Reanalizar</button>';
     }
-    return html + "</div></td>";
+    return html + "</div>";
+  }
+
+  function celdaSenal(evento) {
+    if (evento.soluciones_senal && evento.soluciones_senal.length) {
+      let html =
+        '<td><div class="small text-secondary mb-1">' +
+        "Solución local cruzada</div>";
+      evento.soluciones_senal.forEach(function (solucion) {
+        html +=
+          '<div class="mb-2"><div class="small">' +
+          esc(solucion.fuente_etiqueta || solucion.fuente) +
+          " · " +
+          esc(solucion.evento_local) +
+          "</div>" +
+          senalSolucionHtml(solucion) +
+          "</div>";
+      });
+      return html + "</td>";
+    }
+    if (evento.es_referencia) {
+      return (
+        '<td><span class="text-secondary">' +
+        "Sin solución local con arribos</span></td>"
+      );
+    }
+    if (!evento.picks_total) {
+      return '<td><span class="text-secondary">—</span></td>';
+    }
+    return '<td>' + senalSolucionHtml(evento) + "</td>";
   }
 
   function celdaWadati(evento) {
@@ -823,6 +854,33 @@
             esc(evento.contexto) +
             "</span>"
           : '<span class="text-secondary">—</span>';
+        const senalItems = (
+          evento.soluciones_senal && evento.soluciones_senal.length
+            ? evento.soluciones_senal
+                .filter(function (solucion) {
+                  return (
+                    solucion.senal_pendiente &&
+                    solucion.senal_evento_id &&
+                    solucion.senal_fuente
+                  );
+                })
+                .map(function (solucion) {
+                  return {
+                    evento: solucion.senal_evento_id,
+                    fuente: solucion.senal_fuente,
+                  };
+                })
+            : evento.senal_pendiente &&
+                evento.senal_evento_id &&
+                evento.senal_fuente
+              ? [
+                  {
+                    evento: evento.senal_evento_id,
+                    fuente: evento.senal_fuente,
+                  },
+                ]
+              : []
+        );
         return (
           '<tr class="fila-evento" data-id="' +
           esc(evento.id) +
@@ -838,6 +896,8 @@
           esc(evento.evento_id || "") +
           '" data-senal-pendiente="' +
           (evento.senal_pendiente ? "1" : "0") +
+          '" data-senal-items="' +
+          esc(JSON.stringify(senalItems)) +
           '"' +
           (seleccionados.has(evento.id) ? " checked" : "") +
           ' aria-label="Seleccionar evento">' +

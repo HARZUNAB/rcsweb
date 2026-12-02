@@ -3067,6 +3067,15 @@ Los enlaces **Ver** y **Solicitar revisión** conservan `analista`, `cruce` y
 al renderizar las filas para incluir el estado actual de los filtros; en la
 página de grupo el servidor arma el `volver` con los mismos parámetros.
 
+Para Eventquery, `referencias.soluciones_por_referencia()` lee una vez
+`atribucion_*.csv` y resuelve cada fila publicada a sus eventos locales
+canónicos. `_eventos_vista()` enlaza esos eventos con `revision_picks_<fuente>.csv`
+y `calidad_<fuente>.csv`, y expone `soluciones_senal` con todas las soluciones
+locales. El listado muestra todas las señales disponibles y el botón
+**Analizar** usa el `evento_local` y la fuente local, porque Eventquery no tiene
+arribos ni formas de onda. Los avisos explican esa relación en el índice y en
+la página de grupo.
+
 Con permiso `trabajos.crear` y `resultados.ver`, y con la correlación
 configurada, aparecen **Analizar** por evento y **Analizar señal** para la
 selección del índice. `paneles_senal.js` envía a `results.analizar_senal_picks`,

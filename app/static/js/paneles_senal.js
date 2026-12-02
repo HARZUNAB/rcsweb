@@ -39,23 +39,38 @@
     }
   }
 
+  function itemsCasilla(casilla) {
+    if (casilla.dataset.senalItems) {
+      try {
+        var items = JSON.parse(casilla.dataset.senalItems);
+        if (Array.isArray(items)) {
+          return items.filter(function (item) {
+            return item && item.evento && item.fuente;
+          });
+        }
+      } catch (error) {
+        // Se usa el respaldo de evento/fuente individual.
+      }
+    }
+    if (
+      casilla.dataset.senalPendiente === "1" &&
+      casilla.dataset.evento &&
+      casilla.dataset.fuente
+    ) {
+      return [
+        {
+          evento: casilla.dataset.evento,
+          fuente: casilla.dataset.fuente,
+        },
+      ];
+    }
+    return [];
+  }
+
   function seleccionadosPendientes() {
     return Array.from(
       document.querySelectorAll(".seleccion-evento-panel:checked")
-    )
-      .filter(function (casilla) {
-        return (
-          casilla.dataset.senalPendiente === "1" &&
-          casilla.dataset.evento &&
-          casilla.dataset.fuente
-        );
-      })
-      .map(function (casilla) {
-        return {
-          evento: casilla.dataset.evento,
-          fuente: casilla.dataset.fuente,
-        };
-      });
+    ).flatMap(itemsCasilla);
   }
 
   function actualizarBoton() {

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from io import BytesIO
+from pathlib import Path
 from urllib.parse import quote, urlencode
 from uuid import uuid4
 
@@ -217,6 +218,78 @@ def _distancias_picks(detalle) -> dict[str, float]:
     return distancias
 
 
+def _datos_picks(calidad: dict, pick: dict) -> dict:
+    """Campos de cobertura, señal y calidad de un evento."""
+    calidad = calidad or {}
+    pick = pick or {}
+    n_usadas = calidad.get("n_usadas")
+    if n_usadas in (None, ""):
+        n_usadas = pick.get("n_usadas")
+    picks_total = _entero(pick.get("total_n")) or _entero(
+        calidad.get("picks_total")
+    )
+    picks_sin_picar = (
+        _entero(pick.get("sin_picar_n"))
+        if pick
+        else _entero(calidad.get("picks_sin_picar"))
+    )
+    picks_no_usadas = (
+        _entero(pick.get("no_usadas_n"))
+        if pick
+        else _entero(calidad.get("picks_no_usadas"))
+    )
+    senal_estado = str(
+        pick.get("senal_estado")
+        or calidad.get("picks_senal_estado")
+        or ""
+    )
+    if not senal_estado and picks_total:
+        senal_estado = "pendiente"
+    senal_n = (
+        _entero(pick.get("senal_n"))
+        if pick
+        else _entero(calidad.get("picks_senal_n"))
+    )
+    return {
+        "n_disponibles": calidad.get("n_disponibles"),
+        "n_usadas": n_usadas,
+        "inventario_disponible": calidad.get("inventario_disponible"),
+        "azimutal_gap": calidad.get("azimutal_gap", ""),
+        "max_residual_usado": calidad.get("max_residual_usado", ""),
+        "residual_mediana": calidad.get("residual_mediana", ""),
+        "patron": calidad.get("patron", ""),
+        "extremo": calidad.get("extremo", ""),
+        "contexto": calidad.get("contexto", ""),
+        "wadati_n": calidad.get("wadati_n", ""),
+        "wadati_vp_vs": calidad.get("wadati_vp_vs", ""),
+        "wadati_r2": calidad.get("wadati_r2", ""),
+        "wadati_dispersion": calidad.get("wadati_dispersion", ""),
+        "wadati_calidad": calidad.get("wadati_calidad", ""),
+        "prioridad": calidad.get("prioridad", ""),
+        "cruce_eventquery": calidad.get("cruce_eventquery", ""),
+        "fuerza": calidad.get("fuerza", ""),
+        "picks_total": picks_total,
+        "picks_sin_picar": picks_sin_picar,
+        "picks_no_usadas": picks_no_usadas,
+        "picks_fases_no_usadas": _entero(
+            pick.get("fases_no_usadas_n")
+        ),
+        "picks_min_distancia": pick.get("min_distancia_km") or "",
+        "picks_estaciones": pick.get("estaciones") or "",
+        "picks_prioridad": pick.get("prioridad") or "",
+        "picks_distancias": (
+            _distancias_picks(pick.get("detalle")) if senal_n else {}
+        ),
+        "picks_senal_n": senal_n,
+        "picks_senal_estaciones": pick.get("senal_estaciones") or "",
+        "picks_senal_estado": senal_estado,
+        "picks_senal_actualizado": pick.get("senal_actualizado") or "",
+        "senal_pendiente": bool(
+            picks_total and senal_estado == "pendiente"
+        ),
+    }
+
+
 def _antecedentes_panel(workspace, eventos: list[dict]):
     """Calidad, prioridad, cruce y cobertura de picks por evento."""
     fuentes = {
@@ -224,6 +297,11 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
         for evento in eventos
         if evento.get("fuente") and not evento.get("es_referencia")
     }
+    for ruta in (Path(workspace) / "datos").glob("atribucion_*.csv"):
+        fuente = ruta.stem.removeprefix("atribucion_")
+        definicion = fuentes_manifest.por_id(fuente)
+        if definicion is not None and definicion.es_local and not definicion.derived:
+            fuentes.add(fuente)
     por_fecha: dict[tuple[str, str], dict] = {}
     calidad_por_evento: dict[str, dict] = {}
     calidad_por_fila: dict[tuple[str, str], dict] = {}
@@ -253,6 +331,9 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
         fuente: canonical.leer_canonico(workspace, fuente)
         for fuente in fuentes
     }
+    soluciones_referencia = referencias.soluciones_por_referencia(
+        workspace, canonicos
+    )
     picks_por_evento: dict[str, dict] = {}
     picks_por_fila: dict[tuple[str, str], dict] = {}
     for fuente in fuentes:
@@ -272,6 +353,7 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
         calidad_por_evento,
         calidad_por_fila,
         sin_calidad,
+        soluciones_referencia,
     )
 
 
@@ -346,7 +428,8 @@ def _eventos_vista(
         calidad_por_evento,
         calidad_por_fila,
         _sin_calidad,
-    ) = antecedentes or ({}, {}, {}, {}, {}, {}, {}, {})
+        soluciones_referencia,
+    ) = antecedentes or ({}, {}, {}, {}, {}, {}, {}, {}, {})
     puede_solicitar = tiene_permiso(current_user, "revisiones.crear")
     vista = []
     for evento in eventos:
@@ -378,48 +461,53 @@ def _eventos_vista(
             or evento.get("id")
             or ""
         )
-        pick = picks_por_evento.get(evento_id)
-        if pick is None:
-            pick = picks_por_fila.get(
-                (evento.get("fuente"), str(fila or ""))
+        soluciones_senal: list[dict] = []
+        senal_evento_id = ""
+        senal_fuente = ""
+        if evento.get("es_referencia"):
+            for solucion in soluciones_referencia.get(str(fila)) or []:
+                local_id = str(solucion.get("evento_local") or "")
+                local_fuente = str(solucion.get("fuente") or "")
+                if not local_id or not local_fuente:
+                    continue
+                local_fila = str(solucion.get("fila_local") or "")
+                pick_local = picks_por_evento.get(local_id) or (
+                    picks_por_fila.get((local_fuente, local_fila))
+                ) or {}
+                calidad_local = calidad_por_evento.get(local_id) or (
+                    calidad_por_fila.get((local_fuente, local_fila))
+                ) or {}
+                soluciones_senal.append(
+                    {
+                        **solucion,
+                        **_datos_picks(calidad_local, pick_local),
+                        "senal_evento_id": local_id,
+                        "senal_fuente": local_fuente,
+                    }
+                )
+            datos = (
+                soluciones_senal[0]
+                if soluciones_senal
+                else _datos_picks({}, {})
             )
-        pick = pick or {}
-        calidad = (
-            calidad_por_evento.get(evento_id)
-            or calidad_por_fila.get(
-                (evento.get("fuente"), str(fila or ""))
+        else:
+            pick = picks_por_evento.get(evento_id)
+            if pick is None:
+                pick = picks_por_fila.get(
+                    (evento.get("fuente"), str(fila or ""))
+                )
+            pick = pick or {}
+            calidad = (
+                calidad_por_evento.get(evento_id)
+                or calidad_por_fila.get(
+                    (evento.get("fuente"), str(fila or ""))
+                )
+                or indicio
+                or {}
             )
-            or indicio
-            or {}
-        )
-        n_usadas = calidad.get("n_usadas")
-        if n_usadas in (None, ""):
-            n_usadas = pick.get("n_usadas")
-        picks_total = _entero(pick.get("total_n")) or _entero(
-            calidad.get("picks_total")
-        )
-        picks_sin_picar = (
-            _entero(pick.get("sin_picar_n"))
-            if pick
-            else _entero(calidad.get("picks_sin_picar"))
-        )
-        picks_no_usadas = (
-            _entero(pick.get("no_usadas_n"))
-            if pick
-            else _entero(calidad.get("picks_no_usadas"))
-        )
-        senal_estado = str(
-            pick.get("senal_estado")
-            or calidad.get("picks_senal_estado")
-            or ""
-        )
-        if not senal_estado and picks_total:
-            senal_estado = "pendiente"
-        senal_n = (
-            _entero(pick.get("senal_n"))
-            if pick
-            else _entero(calidad.get("picks_senal_n"))
-        )
+            datos = _datos_picks(calidad, pick)
+            senal_evento_id = evento_id
+            senal_fuente = str(evento.get("fuente") or "")
         url = None
         revision_url = None
         if tabla and fila is not None:
@@ -472,46 +560,60 @@ def _eventos_vista(
                 "revision_url": revision_url,
                 "fila_catalogo": fila,
                 "evento_id": evento_id,
+                "senal_evento_id": senal_evento_id,
+                "senal_fuente": senal_fuente,
+                "soluciones_senal": soluciones_senal,
                 "analista_canonico": (canonico or {}).get("analyst", ""),
-                "prioridad": calidad.get("prioridad", ""),
-                "cruce_eventquery": calidad.get("cruce_eventquery", ""),
+                "prioridad": datos.get("prioridad", ""),
+                "cruce_eventquery": datos.get("cruce_eventquery", ""),
                 "cruce_aplica": not bool(evento.get("es_referencia")),
                 "solucion": (
                     "Sospechosa" if evento.get("sospechoso") else "Normal"
                 ),
-                "fuerza": calidad.get("fuerza", ""),
-                "n_disponibles": calidad.get("n_disponibles"),
-                "n_usadas": n_usadas,
-                "inventario_disponible": calidad.get("inventario_disponible"),
-                "azimutal_gap": calidad.get("azimutal_gap", ""),
-                "max_residual_usado": calidad.get("max_residual_usado", ""),
-                "residual_mediana": calidad.get("residual_mediana", ""),
-                "patron": calidad.get("patron", ""),
-                "extremo": calidad.get("extremo", ""),
-                "contexto": calidad.get("contexto", ""),
-                "wadati_n": calidad.get("wadati_n", ""),
-                "wadati_vp_vs": calidad.get("wadati_vp_vs", ""),
-                "wadati_r2": calidad.get("wadati_r2", ""),
-                "wadati_dispersion": calidad.get("wadati_dispersion", ""),
-                "wadati_calidad": calidad.get("wadati_calidad", ""),
-                "picks_total": picks_total,
-                "picks_sin_picar": picks_sin_picar,
-                "picks_no_usadas": picks_no_usadas,
-                "picks_fases_no_usadas": _entero(
-                    pick.get("fases_no_usadas_n")
+                "fuerza": datos.get("fuerza", ""),
+                "n_disponibles": datos.get("n_disponibles"),
+                "n_usadas": datos.get("n_usadas"),
+                "inventario_disponible": datos.get("inventario_disponible"),
+                "azimutal_gap": datos.get("azimutal_gap", ""),
+                "max_residual_usado": datos.get("max_residual_usado", ""),
+                "residual_mediana": datos.get("residual_mediana", ""),
+                "patron": datos.get("patron", ""),
+                "extremo": datos.get("extremo", ""),
+                "contexto": datos.get("contexto", ""),
+                "wadati_n": datos.get("wadati_n", ""),
+                "wadati_vp_vs": datos.get("wadati_vp_vs", ""),
+                "wadati_r2": datos.get("wadati_r2", ""),
+                "wadati_dispersion": datos.get("wadati_dispersion", ""),
+                "wadati_calidad": datos.get("wadati_calidad", ""),
+                "picks_total": datos.get("picks_total", 0),
+                "picks_sin_picar": datos.get("picks_sin_picar", 0),
+                "picks_no_usadas": datos.get("picks_no_usadas", 0),
+                "picks_fases_no_usadas": datos.get(
+                    "picks_fases_no_usadas", 0
                 ),
-                "picks_min_distancia": pick.get("min_distancia_km") or "",
-                "picks_estaciones": pick.get("estaciones") or "",
-                "picks_prioridad": pick.get("prioridad") or "",
-                "picks_distancias": (
-                    _distancias_picks(pick.get("detalle")) if senal_n else {}
+                "picks_min_distancia": datos.get(
+                    "picks_min_distancia", ""
                 ),
-                "picks_senal_n": senal_n,
-                "picks_senal_estaciones": pick.get("senal_estaciones") or "",
-                "picks_senal_estado": senal_estado,
-                "picks_senal_actualizado": pick.get("senal_actualizado") or "",
-                "senal_pendiente": bool(
-                    picks_total and senal_estado == "pendiente"
+                "picks_estaciones": datos.get("picks_estaciones", ""),
+                "picks_prioridad": datos.get("picks_prioridad", ""),
+                "picks_distancias": datos.get("picks_distancias", {}),
+                "picks_senal_n": datos.get("picks_senal_n", 0),
+                "picks_senal_estaciones": datos.get(
+                    "picks_senal_estaciones", ""
+                ),
+                "picks_senal_estado": datos.get(
+                    "picks_senal_estado", ""
+                ),
+                "picks_senal_actualizado": datos.get(
+                    "picks_senal_actualizado", ""
+                ),
+                "senal_pendiente": (
+                    any(
+                        solucion.get("senal_pendiente")
+                        for solucion in soluciones_senal
+                    )
+                    if soluciones_senal
+                    else bool(datos.get("senal_pendiente"))
                 ),
                 "sin_cruce": bool(sin_cruce),
                 "candidato_local": (sin_cruce or {}).get("candidato"),
@@ -1679,6 +1781,12 @@ def index(job_id: str):
     datos_vista["mostrar_analista"] = bool(
         analistas or hay_sin_analista
     )
+    datos_vista["es_referencia"] = any(
+        evento.get("es_referencia") for evento in datos["eventos"]
+    )
+    datos_vista["tiene_soluciones_locales"] = any(
+        evento.get("soluciones_senal") for evento in eventos_vista
+    )
     con_cruce_perfil: dict[str, int] = {}
     con_cruce_territorio: dict[str, int] = {}
     for evento in eventos_vista:
@@ -1900,6 +2008,12 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         "eventos": eventos_vista,
         "mostrar_cruce": mostrar_cruce,
         "mostrar_analista": bool(analistas or hay_sin_analista),
+        "es_referencia": any(
+            e.get("es_referencia") for e in eventos_vista
+        ),
+        "tiene_soluciones_locales": any(
+            e.get("soluciones_senal") for e in eventos_vista
+        ),
         "solo_cruce": solo_cruce,
     }
     puede_analizar_senal = (

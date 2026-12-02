@@ -183,6 +183,13 @@
 </div>
 {% endif %}
 
+{% if datos.es_referencia and datos.tiene_soluciones_locales %}
+<div class="alert alert-info small mb-3">
+  Las señales corresponden a la solución local cruzada con Eventquery.
+  Eventquery no tiene formas de onda asociadas.
+</div>
+{% endif %}
+
 {% if datos.total == 0 %}
 <div class="alert alert-light border small mb-3">
   No hay eventos para <strong>{{ tipo_titulo }} · {{ fuente_titulo }}</strong>.

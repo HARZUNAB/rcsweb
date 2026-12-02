@@ -117,6 +117,21 @@ def test_resuelve_solucion_local_y_wadati(tmp_path):
     assert candidato["wadati"]["calidad"] == "consistente"
 
 
+def test_agrupa_soluciones_locales_por_referencia(tmp_path):
+    workspace = _workspace(tmp_path)
+    _atribucion(workspace)
+
+    soluciones = referencias.soluciones_por_referencia(workspace)
+
+    assert list(soluciones) == ["0"]
+    solucion = soluciones["0"][0]
+    assert solucion["fuente"] == "seiscomp"
+    assert solucion["evento_local"] == "seiscomp:000584"
+    assert solucion["fila_local"] == 0
+    assert solucion["analista"] == "maca"
+    assert solucion["dist_km"] == 0.1
+
+
 def test_fuente_no_probable(tmp_path):
     workspace = _workspace(tmp_path)
     _atribucion(workspace)

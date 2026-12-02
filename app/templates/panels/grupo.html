@@ -9,6 +9,56 @@
   'no_actualizado': 'No actualizado',
   'repetido': 'Repetido',
 } %}
+{% macro senal_solucion(sol) %}
+{% set evento_senal = sol.senal_evento_id or sol.evento_id %}
+{% set fuente_senal = sol.senal_fuente or sol.fuente %}
+{% if sol.picks_total %}
+<div class="text-nowrap">
+  <span class="badge {% if sol.picks_prioridad == 'Alta' %}text-bg-danger{% elif sol.picks_prioridad == 'Media' %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}"
+        title="{{ sol.picks_estaciones }}">
+    {{ sol.picks_sin_picar }} + {{ sol.picks_no_usadas }}
+  </span>
+  {% if sol.picks_min_distancia %}
+  <span class="small text-secondary ms-1">{{ sol.picks_min_distancia }} km</span>
+  {% endif %}
+</div>
+<div class="small">
+  {% if sol.picks_senal_estado == 'pendiente' %}
+  <span class="text-secondary">señal pendiente</span>
+  {% if puede_analizar_senal and evento_senal %}
+  <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+          data-senal-evento="{{ evento_senal }}"
+          data-senal-fuente="{{ fuente_senal }}">Analizar</button>
+  {% endif %}
+  {% elif sol.picks_senal_estado == 'analizado' %}
+    {% if sol.picks_senal_n %}
+    <button type="button"
+            class="btn btn-link btn-sm p-0 align-baseline text-success js-senal-detalle"
+            data-senal-estaciones="{{ sol.picks_senal_estaciones or '' }}"
+            data-senal-distancias='{{ sol.picks_distancias|tojson }}'
+            title="Ver estaciones, bandas y distancia de la señal">
+      {{ sol.picks_senal_n }} con señal
+      <span aria-hidden="true">ⓘ</span>
+    </button>
+    {% else %}
+    <span class="text-secondary">sin señal clara</span>
+    {% endif %}
+  {% elif sol.picks_senal_estado == 'sin_datos' %}
+  <span class="text-secondary">sin datos</span>
+  {% elif sol.picks_senal_estado == 'sin_candidatas' %}
+  <span class="text-secondary">sin candidatas</span>
+  {% endif %}
+  {% if puede_analizar_senal and evento_senal and sol.picks_senal_estado in ('analizado', 'sin_datos') %}
+  <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+          data-senal-evento="{{ evento_senal }}"
+          data-senal-fuente="{{ fuente_senal }}"
+          data-senal-forzar="1">Reanalizar</button>
+  {% endif %}
+</div>
+{% else %}
+<span class="text-secondary">sin cobertura de picks</span>
+{% endif %}
+{% endmacro %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
   <div>
     <div class="text-secondary small text-uppercase mb-1">
@@ -97,6 +147,13 @@
   <strong>{{ fuentes_sin_calidad|join(', ') }}</strong>. Se muestran solo los
   eventos con indicios. Para regenerarla:
   <code>flask --app app generar-calidad --job {{ job.id }}</code>
+</div>
+{% endif %}
+
+{% if datos.es_referencia and datos.tiene_soluciones_locales %}
+<div class="alert alert-info small">
+  Las señales corresponden a la solución local cruzada con Eventquery.
+  Eventquery no tiene formas de onda asociadas.
 </div>
 {% endif %}
 
@@ -259,49 +316,21 @@
               {{ evento.n_disponibles if evento.n_disponibles not in (none, '') else '—' }}
             </td>
             <td>
-              {% if evento.picks_total %}
-              <div class="text-nowrap">
-                <span class="badge {% if evento.picks_prioridad == 'Alta' %}text-bg-danger{% elif evento.picks_prioridad == 'Media' %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}"
-                      title="{{ evento.picks_estaciones }}">
-                  {{ evento.picks_sin_picar }} + {{ evento.picks_no_usadas }}
-                </span>
-                {% if evento.picks_min_distancia %}
-                <span class="small text-secondary ms-1">{{ evento.picks_min_distancia }} km</span>
-                {% endif %}
+              {% if evento.soluciones_senal %}
+              <div class="small text-secondary mb-1">Solución local cruzada</div>
+              {% for solucion in evento.soluciones_senal %}
+              <div class="mb-2">
+                <div class="small">
+                  {{ solucion.fuente_etiqueta or solucion.fuente }} ·
+                  {{ solucion.evento_local }}
+                </div>
+                {{ senal_solucion(solucion) }}
               </div>
-              <div class="small">
-                {% if evento.picks_senal_estado == 'pendiente' %}
-                <span class="text-secondary">señal pendiente</span>
-                {% if puede_analizar_senal and evento.evento_id %}
-                <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
-                        data-senal-evento="{{ evento.evento_id }}"
-                        data-senal-fuente="{{ evento.fuente }}">Analizar</button>
-                {% endif %}
-                {% elif evento.picks_senal_estado == 'analizado' %}
-                  {% if evento.picks_senal_n %}
-                  <button type="button"
-                          class="btn btn-link btn-sm p-0 align-baseline text-success js-senal-detalle"
-                          data-senal-estaciones="{{ evento.picks_senal_estaciones or '' }}"
-                          data-senal-distancias='{{ evento.picks_distancias|tojson }}'
-                          title="Ver estaciones, bandas y distancia de la señal">
-                    {{ evento.picks_senal_n }} con señal
-                    <span aria-hidden="true">ⓘ</span>
-                  </button>
-                  {% else %}
-                  <span class="text-secondary">sin señal clara</span>
-                  {% endif %}
-                {% elif evento.picks_senal_estado == 'sin_datos' %}
-                <span class="text-secondary">sin datos</span>
-                {% elif evento.picks_senal_estado == 'sin_candidatas' %}
-                <span class="text-secondary">sin candidatas</span>
-                {% endif %}
-                {% if puede_analizar_senal and evento.evento_id and evento.picks_senal_estado in ('analizado', 'sin_datos') %}
-                <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
-                        data-senal-evento="{{ evento.evento_id }}"
-                        data-senal-fuente="{{ evento.fuente }}"
-                        data-senal-forzar="1">Reanalizar</button>
-                {% endif %}
-              </div>
+              {% endfor %}
+              {% elif evento.es_referencia %}
+              <span class="text-secondary">Sin solución local con arribos</span>
+              {% elif evento.picks_total %}
+              {{ senal_solucion(evento) }}
               {% else %}
               <span class="text-secondary">—</span>
               {% endif %}
