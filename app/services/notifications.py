@@ -117,7 +117,7 @@ def construir_mensaje(
         else ""
     )
 
-    asunto = f"[RCS Web] Nueva solicitud de revisión #{solicitud.id}"
+    asunto = f"[RCS] Solicitud de revisión #{solicitud.id}"
     if modo == "plataforma":
         cuerpo = "\n".join(
             [

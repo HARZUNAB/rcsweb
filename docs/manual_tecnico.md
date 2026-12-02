@@ -1906,7 +1906,8 @@ los eventos quedan disponibles de inmediato.
 
 `app/services/notifications.py` envía el aviso al analista asignado cuando se
 envía el borrador desde su detalle. Usa `smtplib` de la biblioteca estándar,
-sin dependencias nuevas.
+sin dependencias nuevas. El asunto es
+`[RCS] Solicitud de revisión #<id>`.
 
 La elección se toma en el paso final y viaja en el formulario `enviar`. Se usa
 `RCS_NOTIFICAR_REVISION_DEFAULT` (`0` por defecto) solo si `notificar` falta.

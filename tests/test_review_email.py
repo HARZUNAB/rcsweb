@@ -89,6 +89,7 @@ def test_correo_suprimido_guarda_eml_y_marca_enviado(app):
     )
     assert ruta.is_file()
     mensaje = message_from_bytes(ruta.read_bytes(), policy=policy.default)
+    assert mensaje["Subject"] == f"[RCS] Solicitud de revisión #{solicitud.id}"
     cuerpo = mensaje.get_body(preferencelist=("plain",)).get_content()
     assert cuerpo.startswith("Estimado(a) correo:")
     assert "Hola " not in cuerpo
@@ -171,6 +172,7 @@ def test_correo_modo_plataforma_conserva_enlace(app):
         / f"correo_{solicitud.id}.eml"
     )
     mensaje = message_from_bytes(ruta.read_bytes(), policy=policy.default)
+    assert mensaje["Subject"] == f"[RCS] Solicitud de revisión #{solicitud.id}"
     cuerpo = mensaje.get_body(preferencelist=("plain",)).get_content()
     assert cuerpo.startswith("Estimado(a) correo:")
     assert "Hola " not in cuerpo
