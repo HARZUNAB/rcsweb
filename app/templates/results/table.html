@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge_revision %}
+{% from "_macros.html" import estado_revision %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% from "components/miniaturas.html" import miniaturas_fila %}
 {% block title %}{{ tabla_config.titulo }} · Trabajo {{ job.id[:8] }}{% endblock %}
@@ -203,6 +204,9 @@
                 </a>
               </th>
               {% endfor %}
+              {% if puede_ver_revisiones %}
+              <th>Estado revisión</th>
+              {% endif %}
               {% if not catalogo_restringido %}
               <th class="text-end">Detalle</th>
               {% endif %}
@@ -220,6 +224,9 @@
                        aria-label="Filtrar {{ titulo }}">
               </th>
               {% endfor %}
+              {% if puede_ver_revisiones %}
+              <th></th>
+              {% endif %}
               {% if not catalogo_restringido %}
               <th></th>
               {% endif %}
@@ -284,11 +291,16 @@
                 {% endif %}
               </td>
               {% endfor %}
+              {% if puede_ver_revisiones %}
+              <td class="text-nowrap">
+                {{ estado_revision(fila.get('revision_info'), puede_ver_revisiones) }}
+              </td>
+              {% endif %}
               {% if not catalogo_restringido %}
               <td class="text-end text-nowrap">
                 <a class="btn btn-sm btn-outline-primary"
                    href="{{ url_detalle(fila.get('_fila')) }}">Ver</a>
-                {% if puede('revisiones.crear') and clave in ('no_publicados', 'no_actualizados', 'repetidos') %}
+                {% if puede('revisiones.crear') and clave in ('no_publicados', 'no_actualizados', 'repetidos') and (not fila.get('revision_info') or fila.get('revision_info').estado == 'cerrada') %}
                 <a class="btn btn-sm btn-outline-secondary ms-1"
                    href="{{ url_revisar(fila.get('_fila')) }}">
                   Solicitar revisión

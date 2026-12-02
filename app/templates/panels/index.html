@@ -534,12 +534,15 @@
             <th>Cobertura</th>
             <th>Wadati</th>
             <th>Revisión</th>
+            {% if puede_ver_revisiones %}
+            <th>Estado revisión</th>
+            {% endif %}
             <th class="text-end"></th>
           </tr>
         </thead>
         <tbody id="panel-eventos">
           <tr>
-            <td colspan="{{ 18 if datos.mostrar_cruce else (17 if datos.mostrar_analista else 16) }}"
+            <td colspan="{{ (18 if datos.mostrar_cruce else (17 if datos.mostrar_analista else 16)) + (1 if puede_ver_revisiones else 0) }}"
                 class="text-center text-secondary py-3">
               Seleccione un perfil o territorio.
             </td>

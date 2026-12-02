@@ -566,6 +566,106 @@ def test_solicitar_revision_rechaza_conflicto_y_permite_cerrada(
     assert respuesta.get_json()["report_id"]
 
 
+def test_listado_muestra_borrador_y_bandeja_ajena(
+    app, client, login, monkeypatch
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    analista = User(username="mdur", role="analista", analyst_code="mdur")
+    revisor = User(username="revisor", role="analista", analyst_code="revisor")
+    analista.set_password("secret")
+    revisor.set_password("secret")
+    db.session.add_all([analista, revisor])
+    db.session.flush()
+    solicitud = ReviewRequest(
+        job_id=job.id,
+        source_id="seiscomp",
+        created_by_id=admin.id,
+        assigned_to_id=analista.id,
+        status="borrador",
+        notified_at=utcnow(),
+        report_format="pdf",
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    db.session.add(
+        ReviewRequestEvent(
+            request_id=solicitud.id,
+            source_id="seiscomp",
+            event_id="seiscomp:000001",
+            source_event_id="csn_sc62026vdkls",
+            fila_catalogo=0,
+        )
+    )
+    db.session.commit()
+    fake = _BandejaFakeRedis()
+    monkeypatch.setattr(review_drafts, "_redis", lambda: fake)
+    review_drafts.agregar(
+        job.id,
+        revisor.id,
+        {
+            "fila": {
+                "fuente": "seiscomp",
+                "evento": "seiscomp:000002",
+                "fecha_hora": "2026-10-28 15:23:36",
+                "latitud": -52.857,
+                "longitud": -71.57,
+            },
+            "assigned_to_id": revisor.id,
+            "kind": "solucion",
+        },
+    )
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=todos"
+    ).get_data(as_text=True)
+
+    assert "Borrador" in html
+    assert 'data-sort-value="borrador"' in html
+    assert "tester" in html
+    assert "Bandeja de revisor" in html
+
+
+def test_solicitar_revision_rechaza_evento_en_bandeja_ajena(
+    app, client, login, monkeypatch
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    analista = User(username="mdur", role="analista", analyst_code="mdur")
+    revisor = User(username="revisor", role="analista", analyst_code="revisor")
+    analista.set_password("secret")
+    revisor.set_password("secret")
+    db.session.add_all([analista, revisor])
+    db.session.commit()
+    fake = _BandejaFakeRedis()
+    monkeypatch.setattr(review_drafts, "_redis", lambda: fake)
+    review_drafts.agregar(
+        job.id,
+        revisor.id,
+        {
+            "fila": {
+                "fuente": "seiscomp",
+                "evento": "seiscomp:000001",
+                "fecha_hora": "2026-10-28 15:23:36",
+                "latitud": -52.857,
+                "longitud": -71.57,
+            },
+            "assigned_to_id": revisor.id,
+            "kind": "solucion",
+        },
+    )
+    login()
+
+    respuesta = client.post(
+        f"/jobs/{job.id}/indicios/revision",
+        data={"fuente": "seiscomp", "eventos": ["0"]},
+    )
+
+    assert respuesta.status_code == 409
+    assert "bandeja de revisor" in respuesta.get_json()["error"]
+
+
 def test_ejecutar_informe_genera_docx(app, client, login, monkeypatch):
     admin = User.query.filter_by(username="tester").first()
     job = _preparar(app, admin)
@@ -1263,6 +1363,13 @@ class _BandejaFakeRedis:
 
     def ttl(self, clave):
         return 43200
+
+    def scan_iter(self, match=None, count=None):
+        import fnmatch
+
+        for clave in list(self.datos):
+            if match is None or fnmatch.fnmatch(clave, match):
+                yield clave
 
 
 def test_solicitar_revision_agrega_a_la_bandeja(

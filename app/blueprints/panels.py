@@ -639,6 +639,37 @@ def _eventos_vista(
     return vista
 
 
+def _adjuntar_revisiones(job: Job, eventos: list[dict]) -> None:
+    """Agrega el estado de revisión a cada evento visible."""
+    if not eventos:
+        return
+    if not tiene_permiso(current_user, "revisiones.ver"):
+        for evento in eventos:
+            evento["revision_info"] = None
+        return
+    fuentes = sorted(
+        {
+            str(evento.get("fuente") or "")
+            for evento in eventos
+            if evento.get("fuente")
+        }
+    )
+    estados = review.estados_eventos(job.id, fuentes, current_user.id)
+    por_fila = {
+        (info.get("fila_catalogo"), fuente): info
+        for (fuente, _evento), info in estados.items()
+        if info.get("fila_catalogo") is not None
+    }
+    for evento in eventos:
+        fuente = str(evento.get("fuente") or "")
+        info = estados.get(
+            (fuente, str(evento.get("evento_id") or ""))
+        )
+        if info is None:
+            info = por_fila.get((evento.get("fila_catalogo"), fuente))
+        evento["revision_info"] = info
+
+
 def _evento_core(evento: dict) -> dict:
     return {
         "latitud": evento["lat"],
@@ -1070,13 +1101,14 @@ def revision_publicacion(job_id: str, fila: int):
         return _render(400)
 
     conflictos = review.conflictos(
-        job.id, contexto["referencia"].id, [ref["event_id"]]
+        job.id,
+        contexto["referencia"].id,
+        [ref["event_id"]],
+        incluir_bandeja=True,
+        user_id=current_user.id,
     )
     if conflictos:
-        flash(
-            "El evento ya está en una solicitud activa.",
-            "warning",
-        )
+        flash(review.texto_conflicto(conflictos[0]), "warning")
         return redirect(volver)
 
     formato = request.form.get("formato", "pdf").strip().lower()
@@ -1266,9 +1298,15 @@ def revision_local(job_id: str):
         )
         return _render(400)
 
-    conflictos = review.conflictos(job.id, fuente, [evento_id])
+    conflictos = review.conflictos(
+        job.id,
+        fuente,
+        [evento_id],
+        incluir_bandeja=True,
+        user_id=current_user.id,
+    )
     if conflictos:
-        flash("El evento ya está en una solicitud activa.", "warning")
+        flash(review.texto_conflicto(conflictos[0]), "warning")
         return redirect(volver)
 
     formato = request.form.get("formato", "pdf").strip().lower()
@@ -1548,11 +1586,18 @@ def bandeja_enviar(job_id: str):
         kinds = set()
         for item in grupo:
             fila = item.get("fila") or {}
-            if review.conflictos(
-                job.id, fila.get("fuente"), [fila.get("evento")]
-            ):
+            conflictos = review.conflictos(
+                job.id,
+                fila.get("fuente"),
+                [fila.get("evento")],
+                incluir_bandeja=True,
+                user_id=current_user.id,
+                excluir_bandeja_user_id=current_user.id,
+            )
+            if conflictos:
                 flash(
-                    f"{fila.get('evento')} ya está en una solicitud activa.",
+                    f"{fila.get('evento')}: "
+                    f"{review.texto_conflicto(conflictos[0])}",
                     "warning",
                 )
                 continue
@@ -1772,6 +1817,7 @@ def index(job_id: str):
             job, dataset, tipo, fuente, evento, volver
         ),
     )
+    _adjuntar_revisiones(job, eventos_vista)
     fuentes_sin_calidad = sorted(antecedentes[7])
     analistas = sorted(
         {
@@ -1835,6 +1881,9 @@ def index(job_id: str):
     datos_vista["solo_cruce"] = solo_cruce
     datos_vista["solo_sospechosos"] = solo_sospechosos
     datos_vista["filtros_grupo"] = filtros_grupo
+    datos_vista["puede_ver_revisiones"] = tiene_permiso(
+        current_user, "revisiones.ver"
+    )
     puede_analizar_senal = (
         availability.configurada()
         and tiene_permiso(current_user, "trabajos.crear")
@@ -1864,6 +1913,9 @@ def index(job_id: str):
         grupo_inicial=grupo_inicial,
         ident_inicial=ident_inicial,
         puede_analizar_senal=puede_analizar_senal,
+        puede_ver_revisiones=tiene_permiso(
+            current_user, "revisiones.ver"
+        ),
         calidad_incompleta=bool(fuentes_sin_calidad),
         fuentes_sin_calidad=fuentes_sin_calidad,
         analistas=analistas,
@@ -2007,6 +2059,7 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         volver_grupo,
         antecedentes,
     )
+    _adjuntar_revisiones(job, eventos_vista)
     fuentes_sin_calidad = sorted(antecedentes[7])
     mostrar_cruce = any(
         not evento.get("es_referencia") for evento in detalle["eventos"]
@@ -2124,6 +2177,9 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         volver=volver_grupo,
         puede_solicitar=tiene_permiso(current_user, "revisiones.crear"),
         puede_analizar_senal=puede_analizar_senal,
+        puede_ver_revisiones=tiene_permiso(
+            current_user, "revisiones.ver"
+        ),
         calidad_incompleta=bool(fuentes_sin_calidad),
         fuentes_sin_calidad=fuentes_sin_calidad,
         analistas=analistas,

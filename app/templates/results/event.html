@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block main_class %} container-detalle{% endblock %}
 {% from "_macros.html" import badge_revision %}
+{% from "_macros.html" import estado_revision %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% block title %}Detalle · {{ tabla_config.titulo }}{% endblock %}
 
@@ -67,22 +68,21 @@
               align-items-center gap-3">
     <div>
       {% if revision_solicitud %}
-      <div class="fw-semibold">Este evento está en una solicitud de revisión</div>
-      <div class="small text-secondary mt-1">
-        {% if revision_solicitud.estado == 'notificada' %}
-        <span class="badge text-bg-warning text-dark">Notificada</span>
-        {% elif revision_solicitud.estado == 'en_proceso' %}
-        <span class="badge text-bg-primary">En proceso</span>
+      <div class="fw-semibold">
+        {% if revision_solicitud.origen == 'bandeja' %}
+        Este evento está en una bandeja de revisión
         {% else %}
-        <span class="badge text-bg-success">Cerrada</span>
-        {% endif %}
-        {% if revision_solicitud.asignada %}
-        · {{ revision_solicitud.asignada }}
-        {% endif %}
-        {% if revision_solicitud.notificada %}
-        · {{ revision_solicitud.notificada.strftime('%Y-%m-%d %H:%M') }}
+        Este evento está en una solicitud de revisión
         {% endif %}
       </div>
+      <div class="mt-1">
+        {{ estado_revision(revision_solicitud, revision_visible) }}
+      </div>
+      {% if revision_solicitud.notificada %}
+      <div class="small text-secondary mt-1">
+        Notificada {{ revision_solicitud.notificada.strftime('%Y-%m-%d %H:%M') }}
+      </div>
+      {% endif %}
       {% if revision_solicitud.estado == 'cerrada' %}
       <div class="small text-secondary mt-1">
         La revisión está cerrada. Puede solicitar una nueva revisión.
@@ -97,9 +97,9 @@
       {% endif %}
     </div>
     <div class="d-flex flex-wrap gap-2">
-      {% if revision_solicitud and revision_visible %}
+      {% if revision_solicitud and revision_solicitud.solicitud_id and revision_visible %}
       <a class="btn btn-sm btn-outline-primary"
-         href="{{ url_for('revisiones.detalle', request_id=revision_solicitud.id) }}">
+         href="{{ url_for('revisiones.detalle', request_id=revision_solicitud.solicitud_id) }}">
         Ver solicitud
       </a>
       {% endif %}

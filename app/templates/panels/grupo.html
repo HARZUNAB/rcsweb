@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
+{% from "_macros.html" import estado_revision %}
 {% block main_class %} container-detalle{% endblock %}
 {% block title %}{{ detalle.titulo }} · Paneles{% endblock %}
 
@@ -258,6 +259,9 @@
             <th>Cobertura</th>
             <th>Wadati</th>
             <th>Revisión</th>
+            {% if puede_ver_revisiones %}
+            <th>Estado revisión</th>
+            {% endif %}
             <th class="text-end">Acciones</th>
           </tr>
         </thead>
@@ -375,12 +379,17 @@
               {% endif %}
             </td>
             <td>{{ evento.revision or 'Sin revisión' }}</td>
+            {% if puede_ver_revisiones %}
+            <td class="text-nowrap">
+              {{ estado_revision(evento.revision_info, puede_ver_revisiones) }}
+            </td>
+            {% endif %}
             <td class="text-end text-nowrap">
               {% if evento.url %}
               <a class="btn btn-sm btn-outline-primary"
                  href="{{ evento.url }}">Ver</a>
               {% endif %}
-              {% if evento.revision_url %}
+              {% if evento.revision_url and (not evento.revision_info or evento.revision_info.estado == 'cerrada') %}
               <a class="btn btn-sm btn-outline-secondary"
                  href="{{ evento.revision_url }}">
                 Solicitar revisión
@@ -390,7 +399,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="{{ 17 if datos.mostrar_cruce else (16 if datos.mostrar_analista else 15) }}"
+            <td colspan="{{ 15 + (1 if datos.mostrar_cruce else (1 if datos.mostrar_analista else 0)) + (1 if puede_ver_revisiones else 0) }}"
                 class="text-center text-secondary py-3">
               {% if analista_actual %}
               No hay eventos de {{ 'sin analista' if analista_actual == '__sin__' else analista_actual }} en este grupo.

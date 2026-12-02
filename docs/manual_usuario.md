@@ -1145,11 +1145,14 @@ Administradores y supervisores ven todos. La revisión se solicita desde
    El PDF es el formato principal; si falla, se genera un DOCX de respaldo.
 
 El borrador se crea cuando el informe está listo y usa la hora de elaboración
-en el PDF. La columna **Revisión** muestra el estado de la última solicitud:
-**Borrador**, **Notificada**, **En proceso** o **Cerrada**. Mientras la
-solicitud está activa, el evento no se puede volver a seleccionar. Si está
-cerrada, se
-puede volver a incluir en una solicitud nueva.
+en el PDF. La columna **Estado revisión** aparece en Revisión, Paneles,
+No publicados, No actualizados, Repetidos y Catálogos. Muestra **En bandeja**,
+**Enviando**, **Borrador**, **Notificada**, **En proceso** o **Cerrada**, con
+una segunda línea que indica quién la creó, a quién está asignada o en qué
+bandeja está. Cuando el evento está en una bandeja ajena se muestra
+**Bandeja de &lt;usuario&gt;**. Mientras la revisión está activa, el evento no se
+puede volver a seleccionar ni solicitar. Si está cerrada, se puede volver a
+incluir en una solicitud nueva.
 
 Si eligió **No** notificar, la solicitud se envía igual y el detalle muestra
 **No enviada: se creó la solicitud sin notificar por correo**. En el listado de

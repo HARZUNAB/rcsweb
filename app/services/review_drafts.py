@@ -62,6 +62,39 @@ def listar(job_id: str, user_id: int) -> list[dict]:
     return items
 
 
+def listar_bandejas(job_id: str) -> dict[int, list[dict]]:
+    """Bandejas del trabajo por usuario, incluidas las de otros revisores."""
+    patron = f"{CLAVE_BANDEJA}:{job_id}:*"
+    try:
+        conexion = _redis()
+        claves = list(conexion.scan_iter(match=patron, count=100))
+        bandejas: dict[int, list[dict]] = {}
+        for clave_actual in claves:
+            sufijo = str(clave_actual).rsplit(":", 1)[-1]
+            try:
+                user_id = int(sufijo)
+            except ValueError:
+                continue
+            texto = conexion.get(clave_actual)
+            if not texto:
+                continue
+            try:
+                datos = json.loads(texto)
+            except ValueError:
+                continue
+            if not isinstance(datos, list):
+                continue
+            items = [item for item in datos if isinstance(item, dict)]
+            if _restaurar_vencidos(items):
+                _guardar(job_id, user_id, items)
+            bandejas[user_id] = items
+        return bandejas
+    except redis.RedisError as exc:
+        raise BandejaError(
+            f"No se pudieron leer las bandejas: {exc}"
+        ) from exc
+
+
 def _restaurar_vencidos(items: list[dict]) -> bool:
     """Devuelve a pendiente los envíos que quedaron colgados."""
     ahora = datetime.now(UTC)

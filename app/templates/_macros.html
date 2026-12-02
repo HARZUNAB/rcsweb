@@ -56,6 +56,50 @@
   {%- endif -%}
 {%- endmacro %}
 
+{% macro estado_revision(info, puede_ver=True) -%}
+  {%- if not info -%}
+    <span class="text-secondary">Sin revisión</span>
+  {%- else -%}
+    {%- set estado = info.estado or '' -%}
+    {%- if estado == 'en_bandeja' or estado == 'enviando' -%}
+      {%- set clase = 'text-bg-info text-dark' -%}
+    {%- elif estado == 'borrador' -%}
+      {%- set clase = 'text-bg-secondary' -%}
+    {%- elif estado == 'notificada' -%}
+      {%- set clase = 'text-bg-warning text-dark' -%}
+    {%- elif estado == 'en_proceso' -%}
+      {%- set clase = 'text-bg-primary' -%}
+    {%- elif estado == 'cerrada' -%}
+      {%- set clase = 'text-bg-success' -%}
+    {%- else -%}
+      {%- set clase = 'text-bg-light text-dark' -%}
+    {%- endif -%}
+    {%- if info.solicitud_id and puede_ver -%}
+      <a class="text-decoration-none"
+         href="{{ url_for('revisiones.detalle', request_id=info.solicitud_id) }}">
+    {%- else -%}
+      <span>
+    {%- endif -%}
+    <span class="badge {{ clase }}">{{ info.etiqueta or estado }}</span>
+    {%- if info.solicitud_id and puede_ver -%}</a>{%- else -%}</span>{%- endif -%}
+    <div class="small text-secondary text-nowrap">
+      {%- if info.origen == 'bandeja' -%}
+        {%- if info.propia -%}Tu bandeja
+        {%- else -%}Bandeja de {{ info.bandeja_usuario or 'otro revisor' }}
+        {%- endif -%}
+      {%- else -%}
+        {%- if info.creada_por -%}{{ info.creada_por }}{%- endif -%}
+        {%- if info.asignada -%}
+          {%- if info.creada_por %} → {% endif -%}{{ info.asignada }}
+        {%- endif -%}
+        {%- if info.estado == 'cerrada' and info.cerrada -%}
+          · {{ info.cerrada.strftime('%Y-%m-%d') }}
+        {%- endif -%}
+      {%- endif -%}
+    </div>
+  {%- endif -%}
+{%- endmacro %}
+
 {% macro badge_revision(valor) -%}
   {%- if valor == 'Alta' -%}
     <span class="badge text-bg-success">Alta</span>

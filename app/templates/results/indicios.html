@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% from "components/miniaturas.html" import miniaturas_fila %}
+{% from "_macros.html" import estado_revision %}
 {% block title %}Revisión de eventos · Trabajo {{ job.id[:8] }}{% endblock %}
 
 {% block content %}
@@ -550,7 +551,7 @@
             {% endif %}
             {% if puede_ver_revisiones %}
             <th data-sort-key="revision" data-sort-type="text"
-                class="col-secundaria">Revisión</th>
+                class="col-secundaria">Estado revisión</th>
             {% endif %}
             <th data-sort-key="indicios" data-sort-type="text">Inconsistencias de fase</th>
           </tr>
@@ -762,28 +763,8 @@
             </td>
             {% endif %}
             {% if puede_ver_revisiones %}
-            <td class="text-nowrap col-secundaria" data-sort-value="{% if fila.solicitud_info %}{{ fila.solicitud_info.estado }}{% endif %}">
-              {% if fila.solicitud_info %}
-              {% set info = fila.solicitud_info %}
-              <a class="text-decoration-none"
-                 href="{{ url_for('revisiones.detalle', request_id=info.id) }}">
-                <span class="badge {% if info.estado == 'notificada' %}text-bg-warning text-dark{% elif info.estado == 'en_proceso' %}text-bg-primary{% else %}text-bg-success{% endif %}">
-                  {% if info.estado == 'notificada' %}Notificada
-                  {% elif info.estado == 'en_proceso' %}En proceso
-                  {% else %}Cerrada{% endif %}
-                </span>
-              </a>
-              {% if info.asignada %}
-              <div class="small text-secondary">{{ info.asignada }}</div>
-              {% endif %}
-              {% if info.estado == 'cerrada' and info.cerrada %}
-              <div class="small text-secondary">
-                {{ info.cerrada.strftime('%Y-%m-%d') }}
-              </div>
-              {% endif %}
-              {% else %}
-              —
-              {% endif %}
+            <td class="text-nowrap col-secundaria" data-sort-value="{% if fila.revision_info %}{{ fila.revision_info.estado }}{% endif %}">
+              {{ estado_revision(fila.revision_info, puede_ver_revisiones) }}
             </td>
             {% endif %}
             <td class="small" data-sort-value="{% if fila.motivo == 'sospechosa' or fila.tipos_indicio == 'solución_sospechosa' %}sin inconsistencia de fases{% else %}{{ fila.tipos_indicio }}{% endif %}">

@@ -403,6 +403,13 @@ class _FakeRedis:
     def ttl(self, clave):
         return 43200
 
+    def scan_iter(self, match=None, count=None):
+        import fnmatch
+
+        for clave in list(self.datos):
+            if match is None or fnmatch.fnmatch(clave, match):
+                yield clave
+
 
 def test_bandeja_agrupa_por_responsable_y_envia(
     app, client, login, monkeypatch

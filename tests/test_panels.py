@@ -10,9 +10,36 @@ from urllib.parse import parse_qs, urlparse
 
 from app.domain.catalogs import canonical
 from app.extensions import db
-from app.models import Job, nuevo_uuid
-from app.services import indicios, panels, picks_coverage, plots
+from app.models import Job, User, nuevo_uuid
+from app.services import indicios, panels, picks_coverage, plots, review_drafts
 from app.services.workspace import crear_workspace, ruta_workspace
+
+
+class _BandejaFakeRedis:
+    def __init__(self):
+        self.datos = {}
+
+    def get(self, clave):
+        return self.datos.get(clave)
+
+    def set(self, clave, valor, ex=None):
+        self.datos[clave] = valor
+
+    def delete(self, clave):
+        self.datos.pop(clave, None)
+
+    def expire(self, clave, ttl):
+        return clave in self.datos
+
+    def ttl(self, clave):
+        return 43200
+
+    def scan_iter(self, match=None, count=None):
+        import fnmatch
+
+        for clave in list(self.datos):
+            if match is None or fnmatch.fnmatch(clave, match):
+                yield clave
 
 
 def _job() -> Job:
@@ -984,6 +1011,66 @@ def test_indice_paneles_agrega_columna_ver(client, login, monkeypatch):
     assert "fuente=seisan" in html
     assert "lista_mapa.js" in html
     assert "data-lista-mapa" in html
+
+
+def test_indice_paneles_muestra_estado_en_bandeja(
+    client, login, monkeypatch
+):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    fake = _BandejaFakeRedis()
+    monkeypatch.setattr(review_drafts, "_redis", lambda: fake)
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    datos = json.loads(
+        re.search(
+            r'<script type="application/json" id="panel-datos">'
+            r"(.*?)</script>",
+            html,
+            re.S,
+        ).group(1)
+    )
+    evento = next(
+        item for item in datos["eventos"] if item.get("evento_id")
+    )
+    admin = User.query.filter_by(username="tester").first()
+    review_drafts.agregar(
+        job.id,
+        admin.id,
+        {
+            "fila": {
+                "fuente": evento["fuente"],
+                "evento": evento["evento_id"],
+            },
+            "assigned_to_id": admin.id,
+            "kind": "solucion",
+        },
+    )
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    datos = json.loads(
+        re.search(
+            r'<script type="application/json" id="panel-datos">'
+            r"(.*?)</script>",
+            html,
+            re.S,
+        ).group(1)
+    )
+    info = next(
+        item["revision_info"]
+        for item in datos["eventos"]
+        if item.get("evento_id") == evento["evento_id"]
+    )
+
+    assert info["estado"] == "en_bandeja"
+    assert info["propia"] is True
+    assert "Estado revisión" in html
 
 
 def test_indice_paneles_grupos_reflejan_filtros(client, login, monkeypatch):

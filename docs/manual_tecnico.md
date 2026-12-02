@@ -3245,6 +3245,35 @@ página mediante `_antecedentes_panel()`. También resuelve el evento canónico
 (`evento_id`) por `raw_index` o por hora/posición para enlazar la solicitud
 local.
 
+##### Estado de revisión en los listados
+
+`review.estados_eventos()` reúne, por trabajo y fuente, las solicitudes de
+`ReviewRequest`/`ReviewRequestEvent` y las bandejas Redis de todos los usuarios.
+Devuelve un mapa `(fuente, evento) → estado` con:
+
+```text
+estado, etiqueta, solicitud_id, creada_por, asignada,
+activa, bandeja_usuario, propia, origen, evento, fecha y coordenadas
+```
+
+Los estados son `en_bandeja`, `enviando`, `borrador`, `notificada`,
+`en_proceso` y `cerrada`. Una solicitud activa tiene prioridad sobre una
+bandeja, y la bandeja sobre una solicitud cerrada. Las bandejas ajenas se leen
+con `review_drafts.listar_bandejas()`, que recorre
+`rcs:revision:bandeja:<job_id>:*` y resuelve el `username` del propietario.
+
+La macro `estado_revision` de `_macros.html` muestra el badge, el enlace a la
+solicitud y una segunda línea con `creada_por → asignada` o
+`Bandeja de <username>`. Se usa en Revisión, en las tablas de Resultados y en
+Paneles. Los grupos de Paneles agregan la columna **Estado revisión** en el
+listado y en su detalle.
+
+`review.conflictos(..., incluir_bandeja=True)` bloquea agregar a bandeja o crear
+una solicitud cuando el evento ya está en la bandeja propia, en la de otro
+usuario, en borrador, notificada o en proceso. Al enviar una bandeja se excluye
+la bandeja propia (`excluir_bandeja_user_id`) para no bloquear los eventos que
+se están enviando. Una solicitud cerrada no bloquea una revisión nueva.
+
 ##### Bandeja temporal de revisión
 
 `app/services/review_drafts.py` guarda en Redis

@@ -26,6 +26,13 @@ class FakeRedis:
     def ttl(self, clave):
         return 43200
 
+    def scan_iter(self, match=None, count=None):
+        import fnmatch
+
+        for clave in list(self.datos):
+            if match is None or fnmatch.fnmatch(clave, match):
+                yield clave
+
 
 def _fake(app, monkeypatch):
     fake = FakeRedis()
@@ -77,6 +84,44 @@ def test_bandeja_agrega_reemplaza_y_quita(app, monkeypatch):
 
         review_drafts.vaciar("job", 1)
         assert review_drafts.listar("job", 1) == []
+
+
+def test_listar_bandejas_del_trabajo_por_usuario(app, monkeypatch):
+    _fake(app, monkeypatch)
+    with app.app_context():
+        review_drafts.agregar(
+            "job",
+            1,
+            {
+                "fila": {"fuente": "seiscomp", "evento": "seiscomp:000001"},
+                "assigned_to_id": 2,
+                "kind": "solucion",
+            },
+        )
+        review_drafts.agregar(
+            "job",
+            2,
+            {
+                "fila": {"fuente": "seiscomp", "evento": "seiscomp:000002"},
+                "assigned_to_id": 3,
+                "kind": "solucion",
+            },
+        )
+        review_drafts.agregar(
+            "otro-job",
+            1,
+            {
+                "fila": {"fuente": "seiscomp", "evento": "seiscomp:000003"},
+                "assigned_to_id": 2,
+                "kind": "solucion",
+            },
+        )
+
+        bandejas = review_drafts.listar_bandejas("job")
+
+    assert sorted(bandejas) == [1, 2]
+    assert bandejas[1][0]["fila"]["evento"] == "seiscomp:000001"
+    assert bandejas[2][0]["fila"]["evento"] == "seiscomp:000002"
 
 
 def test_bandeja_guarda_ttl(app, monkeypatch):

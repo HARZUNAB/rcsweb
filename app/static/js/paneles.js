@@ -804,6 +804,67 @@
     return '<td class="text-nowrap"><span class="text-secondary">—</span></td>';
   }
 
+  function celdaEstadoRevision(evento) {
+    if (!datos.puede_ver_revisiones) {
+      return '<td class="text-nowrap"><span class="text-secondary">—</span></td>';
+    }
+    const info = evento.revision_info;
+    if (!info) {
+      return (
+        '<td class="text-nowrap">' +
+        '<span class="text-secondary">Sin revisión</span></td>'
+      );
+    }
+    const estado = info.estado || "";
+    let clase = "text-bg-light text-dark";
+    if (estado === "en_bandeja" || estado === "enviando") {
+      clase = "text-bg-info text-dark";
+    } else if (estado === "borrador") {
+      clase = "text-bg-secondary";
+    } else if (estado === "notificada") {
+      clase = "text-bg-warning text-dark";
+    } else if (estado === "en_proceso") {
+      clase = "text-bg-primary";
+    } else if (estado === "cerrada") {
+      clase = "text-bg-success";
+    }
+    let badge =
+      '<span class="badge ' +
+      clase +
+      '">' +
+      esc(info.etiqueta || estado) +
+      "</span>";
+    if (info.solicitud_id) {
+      badge =
+        '<a class="text-decoration-none" href="/revisiones/' +
+        esc(info.solicitud_id) +
+        '">' +
+        badge +
+        "</a>";
+    }
+    let detalle = "";
+    if (info.origen === "bandeja") {
+      detalle = info.propia
+        ? "Tu bandeja"
+        : "Bandeja de " + (info.bandeja_usuario || "otro revisor");
+    } else {
+      if (info.creada_por) {
+        detalle = info.creada_por;
+      }
+      if (info.asignada) {
+        detalle += (detalle ? " → " : "") + info.asignada;
+      }
+    }
+    return (
+      '<td class="text-nowrap">' +
+      badge +
+      (detalle
+        ? '<div class="small text-secondary">' + esc(detalle) + "</div>"
+        : "") +
+      "</td>"
+    );
+  }
+
   function actualizarConteoFiltros(todos, visibles) {
     if (!filtrosConteo) {
       return;
@@ -873,11 +934,9 @@
 
   function renderEventos() {
     titulo.textContent = "Listado de eventos";
-    const columnas = datos.mostrar_cruce
-      ? 18
-      : datos.mostrar_analista
-        ? 17
-        : 16;
+    const columnas =
+      (datos.mostrar_cruce ? 18 : datos.mostrar_analista ? 17 : 16) +
+      (datos.puede_ver_revisiones ? 1 : 0);
     const todos = eventosGrupo();
     const visibles = eventosVisibles();
     actualizarConteoFiltros(todos, visibles);
@@ -945,7 +1004,11 @@
               '">Ver</a>'
           );
         }
-        if (evento.revision_url) {
+        if (
+          evento.revision_url &&
+          (!evento.revision_info ||
+            evento.revision_info.estado === "cerrada")
+        ) {
           acciones.push(
             '<a class="btn btn-sm btn-outline-secondary ms-1" href="' +
               esc(urlConFiltros(evento.revision_url, evento)) +
@@ -1046,7 +1109,11 @@
           celdaWadati(evento) +
           "<td>" +
           esc(evento.revision || "Sin revisión") +
-          '</td><td class="text-end">' +
+          "</td>" +
+          (datos.puede_ver_revisiones
+            ? celdaEstadoRevision(evento)
+            : "") +
+          '<td class="text-end">' +
           accion +
           "</td></tr>"
         );

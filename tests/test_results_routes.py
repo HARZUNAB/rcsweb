@@ -66,6 +66,48 @@ def _perfil_falso() -> dict:
     }
 
 
+def test_tabla_no_publicados_muestra_estado_revision(client, login):
+    job = _job_con_tabla(login)
+    admin = User.query.filter_by(username="tester").first()
+    analista = User(username="mdur", role="analista", analyst_code="mdur")
+    analista.set_password("secret")
+    db.session.add(analista)
+    db.session.flush()
+    solicitud = ReviewRequest(
+        job_id=job.id,
+        source_id="seisan",
+        created_by_id=admin.id,
+        assigned_to_id=analista.id,
+        status="notificada",
+        notified_at=utcnow(),
+        report_format="pdf",
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    db.session.add(
+        ReviewRequestEvent(
+            request_id=solicitud.id,
+            source_id="seisan",
+            event_id="seisan:000001",
+            source_event_id="seisan:000001",
+            fila_catalogo=0,
+            event_time="2026-10-01 00:00:00",
+            latitude=-30.0,
+            longitude=-71.0,
+        )
+    )
+    db.session.commit()
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/no-publicados?fuente=seisan"
+    ).get_data(as_text=True)
+
+    assert "Estado revisión" in html
+    assert "Notificada" in html
+    assert "tester" in html
+    assert "mdur" in html
+
+
 def test_detalle_no_publicado_envia_a_ver_revision(client, login):
     job = _job_con_tabla(login)
     workspace = ruta_workspace(job.id)

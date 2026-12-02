@@ -1052,21 +1052,16 @@ def indicios_eventos(job_id: str):
     if q:
         filas = [fila for fila in filas if _coincide_busqueda(fila, q)]
 
-    solicitudes_evento = (
-        review.mapa_solicitudes(job.id, fuente) if fuente else {}
+    estados_evento = (
+        review.estados_eventos(job.id, [fuente], current_user.id)
+        if fuente
+        else {}
     )
-    if solicitudes_evento and not tiene_permiso(
-        current_user, "trabajos.todos"
-    ):
-        solicitudes_evento = {
-            evento: info
-            for evento, info in solicitudes_evento.items()
-            if info.get("estado") != "borrador"
-            or info.get("creada_por_id") == current_user.id
-        }
     puede_miniaturas = tiene_permiso(current_user, "catalogos.ver")
     for fila in filas:
-        fila["solicitud_info"] = solicitudes_evento.get(fila.get("evento"))
+        info = estados_evento.get((fuente, fila.get("evento")))
+        fila["solicitud_info"] = info
+        fila["revision_info"] = info
         mapa = mapa_fila(fila.get("latitud"), fila.get("longitud"))
         fila["_mapa"] = mapa
         fila["_mapa_color"] = colores.COLOR_NO_PERCIBIDO
@@ -1635,12 +1630,16 @@ def solicitar_revision(job_id: str):
     asignado = next(iter(asignados))
 
     conflictos = review.conflictos(
-        job.id, fuente, [fila["evento"] for fila in seleccionadas]
+        job.id,
+        fuente,
+        [fila["evento"] for fila in seleccionadas],
+        incluir_bandeja=True,
+        user_id=current_user.id,
     )
     if conflictos:
         detalle = "; ".join(
-            f"{conflicto['evento']} → solicitud "
-            f"#{conflicto['solicitud_id']} ({conflicto['estado']})"
+            f"{conflicto['evento']} → "
+            f"{review.texto_conflicto(conflicto)}"
             for conflicto in conflictos
         )
         return (
@@ -1789,6 +1788,22 @@ def estado_solicitud_revision(job_id: str, report_id: str):
     )
 
 
+def _clave_revision_evento(fecha, lat, lon):
+    """Clave estable para cruzar filas de resultados con solicitudes."""
+    fecha_limpia = " ".join(str(fecha or "").split())
+    if not fecha_limpia:
+        return None
+    try:
+        lat_limpia = f"{float(lat):.3f}"
+        lon_limpia = f"{float(lon):.3f}"
+    except (TypeError, ValueError):
+        lat_limpia = str(lat or "").strip()
+        lon_limpia = str(lon or "").strip()
+    if not lat_limpia or not lon_limpia:
+        return None
+    return fecha_limpia, lat_limpia, lon_limpia
+
+
 def _render_tabla(job_id: str, tabla: str, opcion: str):
     job = _job(job_id)
     config, opciones, opcion = _opcion_valida(tabla, job)
@@ -1855,7 +1870,59 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
     es_referencia = fuente_mapa == "publica" or fuentes_manifest.es_referencia(
         fuente_mapa
     )
+    puede_ver_revisiones = tiene_permiso(current_user, "revisiones.ver")
+    revisiones = {}
+    if puede_ver_revisiones and fuente_mapa:
+        estados = review.estados_eventos(
+            job.id, [fuente_mapa], current_user.id
+        )
+        for info in estados.values():
+            clave = _clave_revision_evento(
+                info.get("event_time"),
+                info.get("latitude"),
+                info.get("longitude"),
+            )
+            if clave is not None:
+                revisiones[clave] = info
     for fila in tabla_datos["filas"]:
+        if revisiones:
+            fecha = next(
+                (
+                    fila.get(clave)
+                    for clave in ("Fecha_Hora", "fecha_local", "fecha_hora")
+                    if fila.get(clave) not in (None, "")
+                ),
+                "",
+            )
+            lat = next(
+                (
+                    fila.get(clave)
+                    for clave in (
+                        "Latitud",
+                        "lat_local",
+                        "latitud",
+                        "lat_eventquery",
+                    )
+                    if fila.get(clave) not in (None, "")
+                ),
+                "",
+            )
+            lon = next(
+                (
+                    fila.get(clave)
+                    for clave in (
+                        "Longitud",
+                        "lon_local",
+                        "longitud",
+                        "lon_eventquery",
+                    )
+                    if fila.get(clave) not in (None, "")
+                ),
+                "",
+            )
+            fila["revision_info"] = revisiones.get(
+                _clave_revision_evento(fecha, lat, lon)
+            )
         if claves_mapa:
             lat = fila.get(claves_mapa[0])
             lon = fila.get(claves_mapa[1])
@@ -2053,6 +2120,7 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
         url_catalogo=url_catalogo,
         restringido=restringido,
         catalogo_restringido=catalogo_restringido,
+        puede_ver_revisiones=puede_ver_revisiones,
     )
 
 
@@ -3739,9 +3807,9 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
             explicacion_sospechoso=explicacion_sospechoso,
             perfil_disponible=perfil_datos is not None,
         )
-        revision_solicitud = review.solicitud_de_evento(
-            job.id, source_id, evento_canonico.get("event_id")
-        )
+        revision_solicitud = review.estados_eventos(
+            job.id, [source_id], current_user.id
+        ).get((source_id, evento_canonico.get("event_id")))
     if (
         revision_solicitud is None
         and tabla == "catalogos"
@@ -3755,10 +3823,13 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
             contexto["fila"],
         )
         if evento_publicado is not None:
-            revision_solicitud = review.solicitud_de_evento(
-                job.id,
-                referencia.id,
-                evento_publicado.get("event_id"),
+            revision_solicitud = review.estados_eventos(
+                job.id, [referencia.id], current_user.id
+            ).get(
+                (
+                    referencia.id,
+                    evento_publicado.get("event_id"),
+                )
             )
     historico_activo = request.args.get("historico") == "1"
     historico = historico_datos(perfil_datos) if historico_activo else None
@@ -3780,19 +3851,13 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         opcion=opcion,
         fila=fila,
     )
-    if (
-        revision_solicitud
-        and revision_solicitud.get("estado") == "borrador"
-        and not tiene_permiso(current_user, "trabajos.todos")
-        and revision_solicitud.get("creada_por_id") != current_user.id
-    ):
-        revision_solicitud = None
     revision_visible = bool(
         revision_solicitud
         and tiene_permiso(current_user, "revisiones.ver")
         and (
             tiene_permiso(current_user, "trabajos.todos")
             or revision_solicitud.get("asignada_id") == current_user.id
+            or revision_solicitud.get("propia")
         )
     )
     coincidencias_otras_fuentes = None
@@ -4036,12 +4101,11 @@ def revisar_evento(job_id: str, tabla: str, opcion: str, fila: int):
             job.id,
             fuentes_manifest.referencia().id,
             [datos["evento"]],
+            incluir_bandeja=True,
+            user_id=current_user.id,
         )
         if conflictos:
-            flash(
-                "El evento publicado ya está en una solicitud activa.",
-                "warning",
-            )
+            flash(review.texto_conflicto(conflictos[0]), "warning")
             return redirect(volver)
         return redirect(
             url_for(
@@ -4054,10 +4118,14 @@ def revisar_evento(job_id: str, tabla: str, opcion: str, fila: int):
         )
 
     conflictos = review.conflictos(
-        job.id, datos["fuente"], [datos["evento"]]
+        job.id,
+        datos["fuente"],
+        [datos["evento"]],
+        incluir_bandeja=True,
+        user_id=current_user.id,
     )
     if conflictos:
-        flash("El evento ya está en una solicitud activa.", "warning")
+        flash(review.texto_conflicto(conflictos[0]), "warning")
         return redirect(volver)
     return redirect(
         url_for(
