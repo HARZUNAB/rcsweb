@@ -140,7 +140,9 @@ def _leer_scart(stream: str, desde: float, hasta: float):
         intentos.append([scart, "-d", raiz])
     url = disponibilidad.recordstream()
     if url:
-        intentos.append([scart, "-I", url])
+        # Import mode without --stdout tries to write to the local SDS archive
+        # and fails when SEISCOMP_ROOT is read-only or has no archive folder.
+        intentos.append([scart, "-I", url, "--stdout"])
     for base in intentos:
         comando = base + ["-n", stream, "-t", ventana]
         try:

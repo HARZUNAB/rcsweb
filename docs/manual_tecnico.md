@@ -2069,6 +2069,14 @@ RCS_SDS_ROOT=/mnt/sds/archive
 RCS_RECORDSTREAM=            # vacío: se lee global.cfg
 ```
 
+Para eventos recientes que todavía no están en el SDS, la correlación usa el
+recordstream como respaldo. `core.correlacion._leer_scart()` ejecuta
+`scart -I <recordstream> --stdout`; sin `--stdout`, `scart` entra en modo
+importación e intenta escribir en el archivo SDS, que es de solo lectura, por lo
+que la correlación falla aunque los datos existan en tiempo real. El cambio está
+en `core/`, que se copia a la imagen del servicio auxiliar: después de
+modificarlo hay que reconstruir `disponibilidad`.
+
 API interna, sin puerto publicado:
 
 | Método | Ruta | Uso |

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
-from core import correlacion
+from core import correlacion, disponibilidad
 
 
 def test_parse_stream_acepta_localizacion_vacia():
@@ -139,3 +141,45 @@ def test_correlacion_max_rechaza_ventana_corta():
     )
     assert cc is None
     assert lag is None
+
+
+def test_leer_scart_usa_stdout_para_el_recordstream(monkeypatch):
+    llamadas = []
+
+    class _Stream:
+        def __len__(self):
+            return 1
+
+    class _Obspy:
+        def read(self, *args, **kwargs):
+            return _Stream()
+
+    def falso_run(comando, **kwargs):
+        llamadas.append(comando)
+        if "-d" in comando:
+            return SimpleNamespace(returncode=1, stdout=b"", stderr=b"")
+        return SimpleNamespace(returncode=0, stdout=b"mseed", stderr=b"")
+
+    monkeypatch.setattr(correlacion, "_obspy", lambda: _Obspy())
+    monkeypatch.setattr(correlacion.subprocess, "run", falso_run)
+    monkeypatch.setattr(
+        disponibilidad, "ruta_scart", lambda: "/usr/bin/scart"
+    )
+    monkeypatch.setattr(disponibilidad, "raiz_sds", lambda: "/sds")
+    monkeypatch.setattr(
+        disponibilidad,
+        "recordstream",
+        lambda: "combined://slink/host:18000",
+    )
+
+    traza = correlacion._leer_scart("CX.HMBCX..HHZ", 0.0, 1.0)
+
+    assert traza is not None
+    assert len(llamadas) == 2
+    assert llamadas[0][:3] == ["/usr/bin/scart", "-d", "/sds"]
+    assert llamadas[1][:4] == [
+        "/usr/bin/scart",
+        "-I",
+        "combined://slink/host:18000",
+        "--stdout",
+    ]
