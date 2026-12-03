@@ -138,6 +138,8 @@
                   </span>
                 {% elif archivo.status == 'error' %}
                   <span class="badge text-bg-danger">Error</span>
+                {% elif archivo.status == 'empty' %}
+                  <span class="badge text-bg-warning text-dark">Sin datos</span>
                 {% else %}
                   <span class="badge text-bg-light text-dark">Pendiente</span>
                 {% endif %}
@@ -148,7 +150,7 @@
                   <div class="progress flex-grow-1" role="progressbar"
                        aria-valuenow="{{ avance }}" aria-valuemin="0"
                        aria-valuemax="100" style="height: 7px;">
-                    <div class="progress-bar {% if archivo.status == 'error' %}bg-danger{% elif archivo.status == 'ok' %}bg-success{% elif archivo.status == 'downloading' %}progress-bar-striped progress-bar-animated{% endif %}"
+                    <div class="progress-bar {% if archivo.status == 'error' %}bg-danger{% elif archivo.status == 'ok' %}bg-success{% elif archivo.status == 'empty' %}bg-warning{% elif archivo.status == 'downloading' %}progress-bar-striped progress-bar-animated{% endif %}"
                          style="width: {{ avance }}%"></div>
                   </div>
                   <span class="small text-secondary">{{ avance }}%</span>

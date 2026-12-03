@@ -434,6 +434,26 @@ def test_detalle_muestra_indicador_de_descarga(client, login, app):
     assert "42%" in html
 
 
+def test_detalle_muestra_sin_datos_para_catalogo_vacio(
+    client, login, app
+):
+    login()
+    solicitud = _solicitud(app, status="done", fuentes=("eventquery", "seisan"))
+    archivo = next(
+        item for item in solicitud.files if item.kind == "seisan"
+    )
+    archivo.status = "empty"
+    archivo.progress = 100
+    archivo.message = "El select de Seisan no trajo eventos en el período."
+    db.session.commit()
+
+    html = client.get(f"/solicitudes/{solicitud.id}").get_data(as_text=True)
+
+    assert "Sin datos" in html
+    assert "bg-warning" in html
+    assert "El select de Seisan no trajo eventos" in html
+
+
 def test_ejecutar_solicitud_crea_job(app, monkeypatch):
     solicitud = _solicitud(app)
     solicitud.job_deleted_at = datetime.now(UTC)
