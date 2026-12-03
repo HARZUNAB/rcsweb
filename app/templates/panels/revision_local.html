@@ -16,6 +16,8 @@
   </div>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-secondary"
+       data-bandeja-modal
+       data-url="{{ url_for('panels.bandeja_fragmento', job_id=job.id, volver=volver, volver_etiqueta=volver_etiqueta|default('Volver al listado')) }}"
        href="{{ url_for('panels.bandeja', job_id=job.id, volver=volver, volver_etiqueta=volver_etiqueta|default('Volver al listado')) }}">Bandeja</a>
     <a class="btn btn-outline-secondary" href="{{ volver }}">Volver</a>
   </div>

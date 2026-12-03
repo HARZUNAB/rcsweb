@@ -467,6 +467,14 @@ def test_bandeja_agrupa_por_responsable_y_envia(
     assert 'name="nota__seiscomp|seiscomp:000001"' in html
     assert 'name="nota__eventquery|eventquery:000001"' in html
 
+    fragmento = client.get(
+        f"/jobs/{job.id}/paneles/bandeja/fragmento"
+    )
+    assert fragmento.status_code == 200
+    html_fragmento = fragmento.get_data(as_text=True)
+    assert "<html" not in html_fragmento.lower()
+    assert "Generar borradores" in html_fragmento
+
     estados = {}
     monkeypatch.setattr(
         review_reports,

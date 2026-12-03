@@ -188,6 +188,7 @@ def test_ruta_paneles_renderiza_el_resumen(client, login, monkeypatch):
     assert "Sin eventos para mostrar" in html
     assert "panel-perfil-col" in html
     assert 'id="panel-grupos"' in html
+    assert "panel-grupos-scroll" in html
     assert 'id="panel-perfil-vacio"' in html
     assert "Perfil no disponible" in html
     assert "vineta.js" in html

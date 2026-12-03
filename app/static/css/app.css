@@ -806,3 +806,20 @@ footer {
   }
 }
 
+
+/* Listado de grupos de Paneles con scroll propio para no ocultar los mapas. */
+@media (min-width: 1200px) {
+  .panel-grupos-scroll {
+    max-height: calc(100vh - 16rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .panel-grupos-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bs-light);
+  }
+}

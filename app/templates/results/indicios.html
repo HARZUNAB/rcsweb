@@ -449,6 +449,7 @@
      id="revision-seleccion"
      data-url="{{ url_for('results.solicitar_revision', job_id=job.id) }}"
      data-url-bandeja="{{ url_for('panels.bandeja', job_id=job.id, volver=volver_bandeja, volver_etiqueta='Volver a revisión') }}"
+     data-url-bandeja-fragmento="{{ url_for('panels.bandeja_fragmento', job_id=job.id, volver=volver_bandeja, volver_etiqueta='Volver a revisión') }}"
      data-fuente="{{ fuente }}"
      data-analista="{{ analista_id if analista_id not in (none, 'sin') else '' }}"
      data-analista-nombre="{{ analista_nombre }}"
@@ -469,6 +470,8 @@
   </button>
   {% endif %}
   <a class="btn btn-sm btn-outline-secondary"
+     data-bandeja-modal
+     data-url="{{ url_for('panels.bandeja_fragmento', job_id=job.id, volver=volver_bandeja, volver_etiqueta='Volver a revisión') }}"
      href="{{ url_for('panels.bandeja', job_id=job.id, volver=volver_bandeja, volver_etiqueta='Volver a revisión') }}">
     Ver bandeja
   </a>

@@ -11,6 +11,7 @@
 
   const url = panel.dataset.url || "";
   const urlBandeja = panel.dataset.urlBandeja || "";
+  const urlBandejaFragmento = panel.dataset.urlBandejaFragmento || "";
   const fuente = panel.dataset.fuente || "";
   const analista = panel.dataset.analista || "";
   const analistaNombre = panel.dataset.analistaNombre || "";
@@ -368,7 +369,9 @@
           if (resultado.datos && resultado.datos.estado === "bandeja") {
             seleccion.clear();
             guardar();
-            if (urlBandeja) {
+            if (window.RCSBandeja && urlBandejaFragmento) {
+              window.RCSBandeja.abrir(urlBandejaFragmento);
+            } else if (urlBandeja) {
               window.location.href = urlBandeja;
             } else {
               window.location.reload();

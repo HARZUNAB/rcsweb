@@ -1292,7 +1292,8 @@ perfil, por territorio.
   Una pestaña con cero eventos se puede abrir y muestra el aviso
   correspondiente.
 - **Grupos**: seleccione un perfil o territorio. Las flechas **↑/↓** recorren
-  la lista.
+  la lista. Cuando hay muchos perfiles, la lista tiene su propio scroll para
+  que la planta y el perfil sigan visibles; la cabecera de la tabla queda fija.
 - **Ver** abre el detalle del grupo con el mismo mapa interactivo de Resultados
   y Catálogos: planta, perfil, selector online/offline, listado de eventos y
   botones para abrir o descargar el PNG. La comprobación de conexión y el cambio
@@ -1468,7 +1469,10 @@ juntos en un borrador mixto. La bandeja no vuelve a atribuir los eventos al
 enviar: usa el responsable guardado al agregarlos.
 
 El enlace **Bandeja (N)** está en el encabezado de cada grupo de Paneles y
-**Ver bandeja** en el listado de Revisión. El botón de regreso de la bandeja
+**Ver bandeja** en el listado de Revisión. La bandeja se abre en una ventana
+modal amplia que se puede cerrar con la **X**, con `Esc` o haciendo clic fuera;
+así no se pierde el contexto del listado. Si el navegador no ejecuta
+JavaScript, el enlace abre la página completa de respaldo. El botón de regreso
 indica el origen: **Volver al listado** si se abrió desde Paneles o
 **Volver a revisión** si se abrió desde el listado de revisión. Los eventos que
 ya están en una solicitud activa se excluyen al enviar y se avisa.

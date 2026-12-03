@@ -1452,13 +1452,7 @@ def _url_bandeja(job: Job, volver: str, etiqueta: str) -> str:
     return url_for("panels.bandeja", **parametros)
 
 
-@panels_bp.get("/jobs/<job_id>/paneles/bandeja")
-@login_required
-@permiso_requerido("paneles.ver")
-def bandeja(job_id: str):
-    job = _job_panel(job_id)
-    if not tiene_permiso(current_user, "revisiones.crear"):
-        abort(403)
+def _contexto_bandeja(job: Job) -> dict:
     items = _bandeja_items(job)
     usuarios = {
         usuario.id: usuario
@@ -1472,20 +1466,45 @@ def bandeja(job_id: str):
     except review_drafts.BandejaError:
         ttl = 0
     volver, volver_etiqueta = _destino_bandeja(job)
-    return render_template(
-        "panels/bandeja.html",
-        job=job,
-        items=items,
-        grupos=grupos,
-        usuarios=usuarios,
-        supervisores_copia=review.supervisores_con_correo(),
-        pendientes=sum(
+    return {
+        "job": job,
+        "items": items,
+        "grupos": grupos,
+        "usuarios": usuarios,
+        "supervisores_copia": review.supervisores_con_correo(),
+        "pendientes": sum(
             1 for item in items if item.get("estado") != "enviando"
         ),
-        ttl_horas=ttl // 3600,
-        ttl_minutos=(ttl % 3600) // 60,
-        volver=volver,
-        volver_etiqueta=volver_etiqueta,
+        "ttl_horas": ttl // 3600,
+        "ttl_minutos": (ttl % 3600) // 60,
+        "volver": volver,
+        "volver_etiqueta": volver_etiqueta,
+    }
+
+
+@panels_bp.get("/jobs/<job_id>/paneles/bandeja/fragmento")
+@login_required
+@permiso_requerido("paneles.ver")
+def bandeja_fragmento(job_id: str):
+    job = _job_panel(job_id)
+    if not tiene_permiso(current_user, "revisiones.crear"):
+        abort(403)
+    return render_template(
+        "panels/_bandeja_contenido.html",
+        **_contexto_bandeja(job),
+    )
+
+
+@panels_bp.get("/jobs/<job_id>/paneles/bandeja")
+@login_required
+@permiso_requerido("paneles.ver")
+def bandeja(job_id: str):
+    job = _job_panel(job_id)
+    if not tiene_permiso(current_user, "revisiones.crear"):
+        abort(403)
+    return render_template(
+        "panels/bandeja.html",
+        **_contexto_bandeja(job),
     )
 
 

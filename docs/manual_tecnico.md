@@ -3201,6 +3201,16 @@ El detalle de un grupo reutiliza el parcial `app/templates/_mapa_detalle.html` y
 `app/static/js/mapa_detalle.js`, igual que Resultados y Catálogos. La vista
 general de Paneles mantiene el mapa liviano de `app/static/js/paneles.js`.
 
+La columna de grupos tiene `panel-grupos-scroll`: en pantallas `xl` limita su
+alto al viewport y usa scroll interno con cabecera de tabla fija, para que la
+planta y el perfil no desaparezcan al recorrer muchos perfiles.
+
+La bandeja se abre en un modal Bootstrap cargado bajo demanda desde
+`panels.bandeja_fragmento`, que renderiza
+`app/templates/panels/_bandeja_contenido.html`. El enlace sin JavaScript sigue
+apuntando a `panels.bandeja`, que reutiliza el mismo parcial. Las acciones de
+la bandeja conservan `volver` y cierran el modal al regresar al origen.
+
 ### Revisión de publicación desde Paneles
 
 `panels.revision_publicacion` atiende

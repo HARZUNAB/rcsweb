@@ -227,6 +227,9 @@ def test_lista_y_detalle_de_indicios(app, client, login):
     assert "Ver miniaturas" in html
     assert "Ver bandeja" in html
     assert "volver_etiqueta=Volver" in html
+    assert 'id="bandeja-modal"' in html
+    assert "data-bandeja-modal" in html
+    assert "bandeja_modal.js" in html
     enlace_bandeja = re.search(
         r'href="([^"]*paneles/bandeja[^"]*)"', html
     )

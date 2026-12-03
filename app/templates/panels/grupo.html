@@ -144,6 +144,8 @@
     </form>
     {% endif %}
     <a class="btn btn-outline-secondary"
+       data-bandeja-modal
+       data-url="{{ url_for('panels.bandeja_fragmento', job_id=job.id, volver=request.full_path.rstrip('?'), volver_etiqueta='Volver al listado') }}"
        href="{{ url_for('panels.bandeja', job_id=job.id, volver=request.full_path.rstrip('?'), volver_etiqueta='Volver al listado') }}">
       Bandeja ({{ bandeja_total or 0 }})
     </a>
