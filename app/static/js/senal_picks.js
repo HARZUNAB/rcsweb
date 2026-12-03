@@ -552,11 +552,19 @@
         }
         var total = datos.total || 0;
         var procesados = datos.procesados || 0;
-        if (total > 0) {
+        var paso = datos.paso || 0;
+        var pasoTotal = datos.paso_total || 0;
+        if (pasoTotal > 0) {
+          progreso(
+            (paso / pasoTotal) * 100,
+            datos.fase || "Analizando señal…"
+          );
+        } else if (total > 0) {
           progreso(
             (procesados / total) * 100,
-            "Procesando " + procesados + " de " + total +
-              (datos.evento ? ": " + datos.evento : "")
+            datos.fase ||
+              "Procesando " + procesados + " de " + total +
+                (datos.evento ? ": " + datos.evento : "")
           );
         } else {
           var fase = datos.fase || "Analizando señal…";

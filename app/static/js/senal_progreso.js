@@ -9,6 +9,9 @@
   var texto = null;
   var spinner = null;
   var botonCerrar = null;
+  var transcurrido = null;
+  var inicio = null;
+  var intervaloTiempo = null;
   var temporizadorRecarga = null;
   var intervaloCarga = null;
   var avisoTemporal = null;
@@ -33,6 +36,7 @@
       'aria-hidden="true"></span>' +
       '<div class="flex-grow-1">' +
       '<div class="fw-semibold" data-senal-texto>Analizando señal…</div>' +
+      '<div class="small text-secondary" data-senal-transcurrido></div>' +
       '<div class="progress mt-2" style="height: 6px">' +
       '<div class="progress-bar" data-senal-barra style="width: 0%"></div>' +
       "</div>" +
@@ -43,9 +47,54 @@
     document.body.appendChild(caja);
     barra = caja.querySelector("[data-senal-barra]");
     texto = caja.querySelector("[data-senal-texto]");
+    transcurrido = caja.querySelector("[data-senal-transcurrido]");
     spinner = caja.querySelector(".spinner-border");
     botonCerrar = caja.querySelector(".btn-close");
     botonCerrar.addEventListener("click", ocultar);
+  }
+
+  function formatearTiempo(segundos) {
+    var total = Math.max(0, Math.floor(Number(segundos) || 0));
+    var minutos = Math.floor(total / 60);
+    var resto = total % 60;
+    if (minutos >= 60) {
+      var horas = Math.floor(minutos / 60);
+      minutos = minutos % 60;
+      return horas + "h " + (minutos < 10 ? "0" : "") + minutos + "m";
+    }
+    if (minutos > 0) {
+      return minutos + "m " + (resto < 10 ? "0" : "") + resto + "s";
+    }
+    return resto + "s";
+  }
+
+  function actualizarTiempo() {
+    if (!transcurrido || inicio === null) {
+      return;
+    }
+    var segundos = (Date.now() - inicio) / 1000;
+    transcurrido.textContent = "Trabajando hace " + formatearTiempo(segundos);
+  }
+
+  function iniciarTiempo() {
+    if (intervaloTiempo) {
+      window.clearInterval(intervaloTiempo);
+    }
+    inicio = Date.now();
+    actualizarTiempo();
+    intervaloTiempo = window.setInterval(actualizarTiempo, 1000);
+  }
+
+  function detenerTiempo(mostrarDuracion) {
+    if (intervaloTiempo) {
+      window.clearInterval(intervaloTiempo);
+      intervaloTiempo = null;
+    }
+    if (mostrarDuracion && transcurrido && inicio !== null) {
+      var segundos = (Date.now() - inicio) / 1000;
+      transcurrido.textContent = "Duración: " + formatearTiempo(segundos);
+    }
+    inicio = null;
   }
 
   function ocultar() {
@@ -56,7 +105,9 @@
       texto = null;
       spinner = null;
       botonCerrar = null;
+      transcurrido = null;
     }
+    detenerTiempo(false);
     // La recarga programada sigue en curso aunque se cierre la tarjeta.
     if (intervaloCarga) {
       window.clearInterval(intervaloCarga);
@@ -78,10 +129,14 @@
     barra.className = "progress-bar progress-bar-striped progress-bar-animated";
     barra.style.width = "0%";
     texto.textContent = mensaje || "Analizando señal…";
+    iniciarTiempo();
   }
 
   function actualizar(porcentaje, mensaje) {
     crear();
+    if (inicio === null) {
+      iniciarTiempo();
+    }
     var valor = Math.max(0, Math.min(100, Number(porcentaje) || 0));
     barra.style.width = valor + "%";
     if (mensaje) {
@@ -103,6 +158,7 @@
     barra.className = "progress-bar bg-success";
     barra.style.width = "100%";
     texto.textContent = mensaje || "Análisis de señal completado.";
+    detenerTiempo(true);
   }
 
   function error(mensaje) {
@@ -119,6 +175,7 @@
     barra.className = "progress-bar bg-danger";
     barra.style.width = "100%";
     texto.textContent = mensaje || "No se pudo analizar la señal.";
+    detenerTiempo(true);
   }
 
   function mensaje(textoMensaje, clase) {
@@ -155,6 +212,7 @@
             : "bg-info");
     barra.style.width = "100%";
     texto.textContent = textoMensaje || "";
+    detenerTiempo(true);
   }
 
   function guardarAviso(mensajeTexto) {

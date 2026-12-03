@@ -911,12 +911,15 @@ reglas actuales: filtrar por un analista, eventos del mismo analista y máximo
 
 Al terminar un análisis, la lista se recarga automáticamente para mostrar el
 nuevo estado de las filas. Desde el primer momento aparece una tarjeta
-flotante fija en la esquina inferior derecha, con spinner, barra, porcentaje y
-el evento en curso; sigue visible aunque se desplace por los grupos o el
-listado, y el botón cambia a **Analizando…**. Al completar, la tarjeta queda en
-verde con el resumen, la cuenta atrás **Actualizando el listado en 3 s…** y el
-aviso de cuántos eventos seleccionados se conservaron. Si falla, la tarjeta
-queda en rojo con el motivo y un botón para cerrarla, sin recargar.
+flotante fija en la esquina inferior derecha, con spinner, barra, porcentaje,
+tiempo transcurrido y el paso en curso; sigue visible aunque se desplace por
+los grupos o el listado, y el botón cambia a **Analizando…**. El paso muestra
+la referencia y la banda que se está consultando, por ejemplo
+**Referencia 1/3: CX.PB20 · banda 2/6: 1-10 Hz**, y el tiempo se actualiza
+cada segundo. Al completar, la tarjeta queda en verde con el resumen, la
+cuenta atrás **Actualizando el listado en 3 s…** y el aviso de cuántos eventos
+seleccionados se conservaron. Si falla, la tarjeta queda en rojo con el motivo
+y un botón para cerrarla, sin recargar.
 
 El análisis revisa **todas las estaciones dentro del radio de extracción del
 trabajo** (400 km en la configuración habitual), sean **sin picar** o

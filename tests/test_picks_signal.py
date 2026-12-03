@@ -803,3 +803,26 @@ def test_senal_debil_no_cuenta_como_clara_pero_queda_en_el_detalle():
     assert resultado["senal_estaciones"] == ""
     assert len(resultado["detalle"]["debiles"]["C1.CAND"]) >= 2
     assert resultado["detalle"]["origenes"]["C1.CAND"] == "sin_picar"
+
+
+def test_analizar_evento_informa_referencia_banda_y_paso():
+    fases = []
+    picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=lambda payload: _respuesta("CAND"),
+        progreso=lambda fase, paso, total: fases.append(
+            (fase, paso, total)
+        ),
+    )
+
+    assert any(
+        "Referencia 1/3" in fase and "banda 1/6" in fase
+        for fase, _paso, _total in fases
+    )
+    assert any(
+        paso == total_pasos and total_pasos == 18
+        for _fase, paso, total_pasos in fases
+        if total_pasos is not None
+    )

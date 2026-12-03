@@ -943,9 +943,19 @@ def analizar_evento(
     *,
     max_candidatas: int | None = None,
     correlacionar_fn=None,
+    progreso=None,
 ) -> dict:
     correlacionar = correlacionar_fn or availability.correlacionar
     max_candidatas = _max_candidatas(max_candidatas)
+
+    def avisar(fase: str, paso: int = 0, total: int | None = None):
+        if progreso is None:
+            return
+        try:
+            progreso(fase, paso, total)
+        except Exception:  # noqa: BLE001 - el aviso no rompe el análisis
+            pass
+
     picks = _picks_evento(evento, arribos)
     if not picks:
         return {
@@ -955,6 +965,7 @@ def analizar_evento(
             "detalle": {},
         }
     intercepto, pendiente = _ajuste(evento, picks)
+    avisar("Preparando las estaciones candidatas…")
     candidatos = _candidatos(
         evento, detalle, intercepto, pendiente, max_candidatas
     )
@@ -965,6 +976,7 @@ def analizar_evento(
             "senal_estado": "sin_candidatas",
             "detalle": {},
         }
+    avisar(f"Consultando {len(candidatos)} candidatas…")
     referencias = sorted(
         (
             pick
@@ -980,8 +992,9 @@ def analizar_evento(
     # pueden revisar. Si no hay usadas, se cae a las no usadas.
     usadas = [pick for pick in referencias if pick.get("usada")]
     referencias_usadas = (usadas or referencias)[:3]
+    total_pasos = len(referencias_usadas) * len(BANDAS)
     referencias_fallidas = 0
-    for referencia in referencias_usadas:
+    for indice_ref, referencia in enumerate(referencias_usadas):
         excluidos = {
             referencia["stream"],
         }
@@ -994,15 +1007,29 @@ def analizar_evento(
             continue
         respuestas = []
         fallos = 0
-        for banda in BANDAS:
+        etiqueta_ref = _texto(referencia.get("station")) or _texto(
+            referencia.get("stream")
+        )
+        for indice_banda, banda in enumerate(BANDAS):
+            paso = indice_ref * len(BANDAS) + indice_banda
+            etiqueta_banda = _etiqueta_banda(banda)
+            fase = (
+                f"Referencia {indice_ref + 1}/{len(referencias_usadas)}: "
+                f"{etiqueta_ref} · banda {indice_banda + 1}/{len(BANDAS)}: "
+                f"{etiqueta_banda} Hz"
+            )
+            avisar(fase, paso, total_pasos)
             payload = _payload(referencia, disponibles, banda)
             try:
                 respuesta = correlacionar(payload)
             except availability.AvailabilityError:
                 fallos += 1
+                avisar(f"{fase} · sin datos", paso + 1, total_pasos)
                 continue
             respuestas.append((banda, respuesta))
+            avisar(f"{fase} · lista", paso + 1, total_pasos)
         if respuestas:
+            avisar("Combinando los resultados…", total_pasos, total_pasos)
             return _combinar(respuestas, disponibles, referencia)
         if fallos == len(BANDAS):
             referencias_fallidas += 1
@@ -1059,6 +1086,7 @@ def analizar(
     forzar: bool = False,
     correlacionar_fn=None,
     progreso=None,
+    progreso_fase=None,
     radio_km: float | None = None,
 ) -> dict:
     """Analiza la señal de las candidatas pendientes del reporte."""
@@ -1124,6 +1152,22 @@ def analizar(
         max_evento = max_candidatas
         if radio_km is not None:
             max_evento = max(max_candidatas, len(detalle))
+
+        def avisar_fase(fase, paso=0, total_pasos=None):
+            if progreso_fase is None:
+                return
+            try:
+                progreso_fase(
+                    indice,
+                    total_seleccionados,
+                    event_id,
+                    fase,
+                    paso,
+                    total_pasos,
+                )
+            except Exception:  # noqa: BLE001 - el aviso no rompe el lote
+                pass
+
         try:
             resultado = analizar_evento(
                 evento,
@@ -1131,6 +1175,7 @@ def analizar(
                 arribos.get(event_id, []),
                 max_candidatas=max_evento,
                 correlacionar_fn=correlacionar_fn,
+                progreso=avisar_fase,
             )
         except availability.AvailabilityError:
             # No se marca el evento: queda pendiente para reintentar.

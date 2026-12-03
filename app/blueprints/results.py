@@ -1366,6 +1366,8 @@ def estado_senal_picks(job_id: str, task_id: str):
         datos["procesados"] = int(info.get("procesados") or 0)
         datos["total"] = int(info.get("total") or 0)
         datos["evento"] = str(info.get("evento") or "")
+        datos["paso"] = int(info.get("paso") or 0)
+        datos["paso_total"] = int(info.get("paso_total") or 0)
     elif estado == "SUCCESS":
         valor = resultado.result or {}
         if isinstance(valor, dict) and valor.get("estado") == "ok":

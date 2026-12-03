@@ -71,16 +71,29 @@ def analizar_senal_picks(
             meta={"fase": "Preparando el análisis de señal…"},
         )
 
-        def progreso(indice, total, event_id):
-            self.update_state(
-                state="PROGRESS",
-                meta={
-                    "fase": f"Procesando {indice} de {total}: {event_id}",
-                    "procesados": indice,
-                    "total": total,
-                    "evento": event_id,
-                },
-            )
+        def progreso(
+            indice,
+            total,
+            event_id,
+            fase=None,
+            paso=None,
+            total_pasos=None,
+        ):
+            meta = {
+                "fase": (
+                    f"Evento {indice} de {total} · {fase}"
+                    if fase
+                    else f"Procesando {indice} de {total}: {event_id}"
+                ),
+                "procesados": indice,
+                "total": total,
+                "evento": event_id,
+            }
+            if paso is not None:
+                meta["paso"] = int(paso)
+            if total_pasos is not None:
+                meta["paso_total"] = int(total_pasos)
+            self.update_state(state="PROGRESS", meta=meta)
 
         try:
             resultado = picks_signal.analizar(
@@ -90,6 +103,7 @@ def analizar_senal_picks(
                 event_ids=event_ids,
                 forzar=forzar,
                 progreso=progreso,
+                progreso_fase=progreso,
                 radio_km=radio_km,
             )
         except availability.AvailabilityError as exc:

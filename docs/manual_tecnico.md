@@ -1585,8 +1585,8 @@ no suman a `senal_n` y no se confunden con una detección clara.
 
 Al terminar un lote o una corrida, el componente compartido
 `app/static/js/senal_progreso.js` muestra la tarjeta flotante de progreso, con
-`position-fixed`, spinner, barra, porcentaje y cuenta atrás antes de recargar.
-`senal_picks.js` delega en `window.RCSSenalProgreso` y mantiene su barra
+`position-fixed`, spinner, barra, porcentaje, tiempo transcurrido y el paso en
+curso. `senal_picks.js` delega en `window.RCSSenalProgreso` y mantiene su barra
 interna como resumen. Antes de recargar guarda `window.scrollY` en
 `sessionStorage` bajo `rcs:senal-scroll`; al cargar vuelve a esa posición y
 muestra un aviso temporal con el resultado. Los errores, pausas y
@@ -1594,8 +1594,12 @@ cancelaciones muestran la tarjeta, pero no recargan. La selección de Revisión
 se conserva en `localStorage` aunque el filtro actual oculte algún evento
 analizado; en ese caso se avisa cuántos quedaron fuera del filtro.
 
-La tarea informa `procesados`, `total` y `evento` en el estado `PROGRESS`. Al
-terminar guarda un resumen en `resultados/senal_ultimo_<fuente>.json`, que la
+La tarea informa `fase`, `procesados`, `total`, `evento`, `paso` y
+`paso_total` en el estado `PROGRESS`. `analizar_evento` avisa antes y después
+de cada banda con la referencia en curso; el frontend usa `paso/paso_total`
+para la barra y `fase` para el texto. Así un análisis de un solo evento
+también muestra avance (por banda) y no queda fijo en `1 de 1`.
+Al terminar guarda un resumen en `resultados/senal_ultimo_<fuente>.json`, que la
 pantalla muestra como **Último análisis**.
 
 La revisión acepta los parámetros `orden`, `senal` y `q`. `orden` puede ser

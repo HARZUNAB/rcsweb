@@ -686,3 +686,33 @@ def test_estado_senal_devuelve_resultado(app, client, login, monkeypatch):
     datos = respuesta.get_json()
     assert datos["estado"] == "ok"
     assert datos["resultado"]["con_senal"] == 1
+
+
+def test_estado_senal_expone_progreso_por_banda(
+    app, client, login, monkeypatch
+):
+    job = _job()
+
+    class Resultado:
+        state = "PROGRESS"
+        info = {
+            "fase": "Evento 1 de 1 · banda 2/6",
+            "procesados": 1,
+            "total": 1,
+            "evento": "seiscomp:000001",
+            "paso": 3,
+            "paso_total": 18,
+        }
+
+    monkeypatch.setattr(
+        "app.blueprints.results.celery.AsyncResult",
+        lambda task_id: Resultado(),
+    )
+    login()
+    respuesta = client.get(f"/jobs/{job.id}/indicios/senal/tarea-1")
+    assert respuesta.status_code == 200
+    datos = respuesta.get_json()
+    assert datos["estado"] == "PROGRESS"
+    assert datos["paso"] == 3
+    assert datos["paso_total"] == 18
+    assert "banda 2/6" in datos["fase"]

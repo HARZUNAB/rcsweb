@@ -194,25 +194,41 @@
     progresoTareas[tarea] = {
       procesados: Number(datos.procesados || 0),
       total: Number(datos.total || 0),
+      paso: Number(datos.paso || 0),
+      paso_total: Number(datos.paso_total || 0),
+      fase: datos.fase || "",
     };
     var procesados = 0;
     var total = 0;
+    var paso = 0;
+    var totalPasos = 0;
+    var fase = "";
     Object.keys(progresoTareas).forEach(function (clave) {
-      procesados += progresoTareas[clave].procesados;
-      total += progresoTareas[clave].total;
+      var item = progresoTareas[clave];
+      procesados += item.procesados;
+      total += item.total;
+      paso += item.paso;
+      totalPasos += item.paso_total;
+      if (item.fase) {
+        fase = item.fase;
+      }
     });
-    if (total <= 0) {
+    if (totalPasos > 0) {
       actualizarProgreso(
-        0,
-        datos.fase || "Analizando señal…"
+        Math.round((paso / totalPasos) * 100),
+        fase || "Analizando señal…"
       );
+      return;
+    }
+    if (total <= 0) {
+      actualizarProgreso(0, fase || "Analizando señal…");
       return;
     }
     var porcentaje = Math.round((procesados / total) * 100);
     var detalle = datos.evento ? " · " + datos.evento : "";
     actualizarProgreso(
       porcentaje,
-      "Procesando " + procesados + " de " + total + detalle
+      fase || "Procesando " + procesados + " de " + total + detalle
     );
   }
 
@@ -240,7 +256,9 @@
               return;
             }
             if (datos.estado === "PROGRESS") {
-              if (datos.total) {
+              if (datos.fase) {
+                estado(datos.fase, "text-secondary");
+              } else if (datos.total) {
                 estado(
                   "Analizando señal: " +
                     (datos.procesados || 0) +
