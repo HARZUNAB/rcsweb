@@ -4264,6 +4264,9 @@ def _anotar_senal(workspace, revision: dict) -> None:
     detalle = getattr(resultado, "detalle", None) or {}
     if not isinstance(detalle, dict):
         detalle = {}
+    dudosas = detalle.get("dudosas")
+    if not isinstance(dudosas, dict):
+        dudosas = {}
     labels = detalle.get("candidatas_labels")
     candidatas = (
         {str(label) for label in labels}
@@ -4296,6 +4299,11 @@ def _anotar_senal(workspace, revision: dict) -> None:
             )
         if referencia and etiqueta == referencia:
             return "Referencia", "text-bg-info text-dark"
+        if etiqueta in dudosas:
+            return (
+                str(dudosas[etiqueta].get("senal") or "Señal dudosa"),
+                "text-bg-warning text-dark",
+            )
         if candidatas is not None and etiqueta not in candidatas:
             return "Fuera del lote", "text-bg-light text-dark"
         if candidatas is None and limite and etiqueta not in primeras:
@@ -4314,6 +4322,7 @@ def _anotar_senal(workspace, revision: dict) -> None:
         "estaciones": estaciones,
         "actualizado": actualizado,
         "claras": claras,
+        "dudosas": dudosas,
         "referencia": referencia,
         "metricas": detalle.get("metricas") or {},
         "fases_no_usadas": _fases_no_usadas_revision(

@@ -1593,7 +1593,11 @@ de las estaciones seleccionadas. Una estación cuenta como señal clara si
 aparece en al menos dos bandas con `sta_lta_racha_s >= 0.7` y clasificación
 `podria_picarse` o `senal_detectada`. La correlación no es obligatoria: se
 guarda como contexto. La regla se aplica por estación y solo en el canal
-vertical.
+vertical. Si la estación tiene al menos dos verticales con datos y solo uno
+supera la regla, `_combinar` la marca como **dudosa** en
+`detalle["dudosas"]` y no la suma a las señales claras. Así se evita que un
+transitorio de un único canal, como `C.GO01..HNZ` sin señal en `BHZ`, cuente
+como señal confirmada.
 
 `_streams_verticales` ordena los canales verticales de la estación por utilidad
 para 1–25 Hz: HHZ/HNZ/EHZ/SHZ, luego BHZ y al final LHZ/VHZ. Incluye hasta tres

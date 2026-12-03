@@ -659,6 +659,10 @@ def _combinar(
     }
     etiquetas = set(por_estacion.values())
     bandas: dict[str, set[str]] = defaultdict(set)
+    canales: dict[str, dict[str, set[str]]] = defaultdict(
+        lambda: defaultdict(set)
+    )
+    canales_con_datos: dict[str, set[str]] = defaultdict(set)
     metricas: dict[str, dict] = {}
     con_datos = False
     for banda, respuesta in respuestas:
@@ -678,6 +682,8 @@ def _combinar(
             if etiqueta is None:
                 continue
             clave_metrica = _texto(item.get("stream")) or station
+            if item.get("status") == "CON_DATOS":
+                canales_con_datos[etiqueta].add(clave_metrica)
             metricas.setdefault(clave_metrica, {})[
                 _etiqueta_banda(banda)
             ] = {
@@ -696,12 +702,37 @@ def _combinar(
             racha = _numero(item.get("sta_lta_racha_s")) or 0.0
             if racha < RACHA_MIN:
                 continue
-            bandas[etiqueta].add(_etiqueta_banda(banda))
+            banda_etiqueta = _etiqueta_banda(banda)
+            bandas[etiqueta].add(banda_etiqueta)
+            canales[etiqueta][clave_metrica].add(banda_etiqueta)
     claras = {
         etiqueta: sorted(valores)
         for etiqueta, valores in bandas.items()
         if len(valores) >= MIN_BANDAS
     }
+    dudosas: dict[str, dict] = {}
+    for etiqueta, valores in list(claras.items()):
+        disponibles = canales_con_datos.get(etiqueta, set())
+        con_senal = canales.get(etiqueta) or {}
+        if len(disponibles) < 2 or len(con_senal) != 1:
+            continue
+        stream_ok = next(iter(con_senal))
+        sin_senal = sorted(disponibles - {stream_ok})
+        canal_ok = stream_ok.split(".")[-1] or stream_ok
+        canales_sin = ", ".join(
+            stream.split(".")[-1] or stream for stream in sin_senal
+        )
+        dudosas[etiqueta] = {
+            "senal": (
+                f"Dudosa: solo {canal_ok}; "
+                f"{canales_sin} sin señal"
+            ),
+            "stream": stream_ok,
+            "bandas": valores,
+            "canales_con_datos": sorted(disponibles),
+            "canales_sin_senal": sin_senal,
+        }
+        claras.pop(etiqueta)
     return {
         "senal_n": len(claras),
         "senal_estaciones": "; ".join(
@@ -721,6 +752,10 @@ def _combinar(
             "claras": {
                 etiqueta: valores
                 for etiqueta, valores in sorted(claras.items())
+            },
+            "dudosas": {
+                etiqueta: valores
+                for etiqueta, valores in sorted(dudosas.items())
             },
             "referencia": (
                 _texto((referencia or {}).get("stream"))

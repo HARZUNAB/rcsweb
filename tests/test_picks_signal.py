@@ -217,6 +217,50 @@ def test_analizar_evento_usa_el_vertical_con_datos():
     assert "C.GO02" in resultado["senal_estaciones"]
 
 
+def test_analizar_evento_marca_dudosa_si_solo_un_vertical_detecta():
+    evento = _evento()
+    detalle = [
+        {
+            "tipo": "sin_picar",
+            "network": "C1",
+            "station": "CAND",
+            "location": "",
+            "channel": "HNZ",
+            "distance_km": 80.0,
+            "streams": ["C1.CAND..HNZ", "C1.CAND..BHZ"],
+        }
+    ]
+
+    def falso(payload):
+        return {
+            "resultados": [
+                {
+                    "stream": candidato["stream"],
+                    "station": candidato["station"],
+                    "status": "CON_DATOS",
+                    "clasificacion": (
+                        "senal_detectada"
+                        if candidato["stream"].endswith("HNZ")
+                        else "sin_senal"
+                    ),
+                    "sta_lta_racha_s": (
+                        1.0 if candidato["stream"].endswith("HNZ") else 0.0
+                    ),
+                }
+                for candidato in payload["candidates"]
+            ]
+        }
+
+    resultado = picks_signal.analizar_evento(
+        evento, detalle, _tres_picks(), correlacionar_fn=falso
+    )
+
+    assert resultado["senal_n"] == 0
+    assert resultado["senal_estaciones"] == ""
+    assert "C1.CAND" in resultado["detalle"]["dudosas"]
+    assert "HNZ" in resultado["detalle"]["dudosas"]["C1.CAND"]["senal"]
+
+
 def test_analizar_evento_una_banda_no_confirma():
     respuesta = picks_signal.analizar_evento(
         _evento(),
@@ -581,6 +625,51 @@ def test_anotar_senal_marca_grupos_y_la_referencia(app, tmp_path):
     assert revision["senal"]["referencia"] == "C1.REF"
     assert revision["grupos"][0]["senal"] == "Referencia"
     assert revision["grupos"][1]["senal"].startswith("Clara")
+
+
+def test_anotar_senal_marca_grupo_dudoso(app, tmp_path):
+    from app.blueprints.results import _anotar_senal
+
+    workspace = _preparar_reporte(tmp_path)
+    fila = picks_coverage.leer(workspace, "seiscomp")[0]
+    picks_signal.guardar_resultado(
+        "seiscomp",
+        fila,
+        {
+            "senal_n": 0,
+            "senal_estaciones": "",
+            "senal_estado": "analizado",
+            "detalle": {
+                "candidatas": 1,
+                "candidatas_labels": ["C1.CAND"],
+                "claras": {},
+                "dudosas": {
+                    "C1.CAND": {
+                        "senal": "Dudosa: solo HNZ; BHZ sin señal"
+                    }
+                },
+            },
+        },
+    )
+    revision = {
+        "fuente": "seiscomp",
+        "evento": {"event_id": "seiscomp:000001"},
+        "sin_arribos": [],
+        "grupos": [
+            {
+                "red": "C1",
+                "estacion": "CAND",
+                "no_usadas": 1,
+                "usadas": 0,
+                "total": 1,
+            }
+        ],
+    }
+
+    _anotar_senal(workspace, revision)
+
+    assert revision["grupos"][0]["senal"].startswith("Dudosa")
+    assert revision["grupos"][0]["_senal_clase"] == "text-bg-warning text-dark"
 
 
 def test_analizar_guarda_el_resultado_en_la_base(app, tmp_path):

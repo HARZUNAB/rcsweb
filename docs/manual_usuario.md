@@ -301,10 +301,12 @@ Cuando el evento ya tiene análisis de señal, arriba de las solapas aparece
 bandas. La tabla **Sin arribos** agrega la columna **Señal**: **Clara** con las
 bandas que pasaron, **Sin señal clara**, **Sin datos**, **Pendiente** o
 **Fuera del lote** para las estaciones que no entraron en las candidatas
-analizadas. La tabla **Con arribos** muestra el mismo estado en las estaciones
-que tienen picks no usados; la estación que sirvió de referencia se marca
-**Referencia**. La disponibilidad de la forma de onda y la señal clara son datos
-distintos: una estación puede tener registro y no superar la regla.
+analizadas. Si una estación tiene varios verticales con datos y solo uno
+detecta señal, se muestra **Dudosa: solo HNZ; BHZ sin señal** y no se cuenta
+como señal clara. La tabla **Con arribos** muestra el mismo estado en las
+estaciones que tienen picks no usados; la estación que sirvió de referencia se
+marca **Referencia**. La disponibilidad de la forma de onda y la señal clara son
+datos distintos: una estación puede tener registro y no superar la regla.
 
 Si alguna estación aportó con una fase y dejó otra sin usar, el mismo recuadro
 agrega **Fases no usadas en estaciones que sí aportaron**, por ejemplo
