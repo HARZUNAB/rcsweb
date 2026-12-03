@@ -23,7 +23,7 @@ from app.domain.catalogs.stations import distancia_km
 
 LOG = logging.getLogger(__name__)
 
-RADIO_DEFECTO = 250.0
+RADIO_DEFECTO = 400.0
 CERCA_DEFECTO = 100.0
 MAX_CANDIDATAS_DEFECTO = 60
 

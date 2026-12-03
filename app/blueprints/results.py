@@ -674,6 +674,8 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
             ),
             "picks_senal_n": int(pick.get("senal_n") or 0),
             "picks_senal_estaciones": pick.get("senal_estaciones") or "",
+            "picks_senal_detalle": {},
+            "picks_senal_debiles_n": 0,
             "picks_senal_estado": pick.get("senal_estado") or "pendiente",
             "picks_n_usadas": int(pick.get("n_usadas") or 0),
         }
@@ -681,11 +683,18 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
             (event_id, picks_signal.huella_fila(pick))
         )
         if resultado_senal is not None:
+            detalle_ui = picks_signal.detalle_ui(
+                resultado_senal.detalle
+            )
             campos.update(
                 {
                     "picks_senal_n": int(resultado_senal.senal_n or 0),
                     "picks_senal_estaciones": (
                         resultado_senal.senal_estaciones or ""
+                    ),
+                    "picks_senal_detalle": detalle_ui,
+                    "picks_senal_debiles_n": len(
+                        detalle_ui.get("debiles") or {}
                     ),
                     "picks_senal_estado": (
                         resultado_senal.estado or "pendiente"
@@ -1299,6 +1308,7 @@ def analizar_senal_picks(job_id: str):
         return jsonify({"estado": "error", "mensaje": mensaje}), 400
 
     max_eventos = picks_signal.MAX_EVENTOS
+    radio_km = float(job.station_radius_km or 400)
     try:
         tarea = analizar_senal_picks_task.delay(
             job.id,
@@ -1306,6 +1316,7 @@ def analizar_senal_picks(job_id: str):
             max_eventos=max_eventos,
             event_ids=event_ids or None,
             forzar=forzar,
+            radio_km=radio_km,
         )
     except Exception:  # noqa: BLE001 - el usuario necesita un mensaje claro
         return jsonify(

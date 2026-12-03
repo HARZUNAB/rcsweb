@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from app.domain.catalogs import canonical
 from app.extensions import db
-from app.models import PicksSignalRun, PicksSignalRunItem, utcnow
+from app.models import Job, PicksSignalRun, PicksSignalRunItem, utcnow
 from app.services import availability, picks_coverage, picks_signal
 from app.services.workspace import ruta_workspace
 
@@ -215,6 +215,15 @@ def procesar_lote(
         event_id = str(arribo.get("event_id") or "").strip()
         if event_id:
             arribos[event_id].append(arribo)
+    job = db.session.get(Job, run.job_id)
+    radio_km = float(getattr(job, "station_radius_km", None) or 400)
+    sin_arribos_por_evento: dict[str, list[dict]] = defaultdict(list)
+    for estacion in canonical.leer_estaciones_sin_arribos(
+        workspace, run.source_id
+    ):
+        event_id = str(estacion.get("event_id") or "").strip()
+        if event_id:
+            sin_arribos_por_evento[event_id].append(estacion)
 
     items = db.session.scalars(
         select(PicksSignalRunItem)
@@ -253,10 +262,18 @@ def procesar_lote(
             db.session.commit()
             continue
         try:
-            resultado = picks_signal.analizar_evento(
+            detalle = picks_signal.detalle_ampliado(
                 evento,
                 fila.get("detalle") or [],
                 arribos.get(event_id, []),
+                sin_arribos_por_evento.get(event_id, []),
+                radio_km,
+            )
+            resultado = picks_signal.analizar_evento(
+                evento,
+                detalle,
+                arribos.get(event_id, []),
+                max_candidatas=max(len(detalle), picks_signal.MAX_CANDIDATAS),
                 correlacionar_fn=correlacionar_fn,
             )
         except availability.AvailabilityError as exc:

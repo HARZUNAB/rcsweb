@@ -918,6 +918,14 @@ verde con el resumen, la cuenta atrás **Actualizando el listado en 3 s…** y e
 aviso de cuántos eventos seleccionados se conservaron. Si falla, la tarjeta
 queda en rojo con el motivo y un botón para cerrarla, sin recargar.
 
+El análisis revisa **todas las estaciones dentro del radio de extracción del
+trabajo** (400 km en la configuración habitual), sean **sin picar** o
+**picadas no usadas**. Ambas categorías tienen el mismo peso y se ordenan por
+distancia. La referencia se toma de una estación usada en la solución, para
+que una estación cercana excluida por el analista no quede descartada por ser
+la referencia. Las estaciones lejanas con señal atenuada se muestran como
+**señal débil**, sin sumarse al conteo de señal clara.
+
 La recarga conserva los filtros activos, el grupo o perfil seleccionado, la
 posición de desplazamiento y los eventos marcados con casilla. Al volver a
 cargar aparece un aviso temporal que confirma que el listado se actualizó.

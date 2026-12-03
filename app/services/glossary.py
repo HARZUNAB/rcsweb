@@ -507,7 +507,7 @@ TERMINOS = {
         "titulo": "Radio de búsqueda de picks",
         "texto": (
             "Distancia máxima para considerar una estación cercana. Se "
-            "configura con RCS_PICKS_RADIO_KM; por defecto 250 km."
+            "configura con RCS_PICKS_RADIO_KM; por defecto 400 km."
         ),
         "grupo": "picks",
     },

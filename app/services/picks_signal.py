@@ -29,6 +29,7 @@ from app.services import availability, picks_coverage
 LOG = logging.getLogger(__name__)
 
 BANDAS = (
+    (0.5, 5.0),
     (1.0, 5.0),
     (1.0, 10.0),
     (2.0, 15.0),
@@ -440,7 +441,12 @@ def _prioridad_canal(stream: str) -> int:
 def _streams_verticales(item: dict) -> list[str]:
     """Verticales de la estación, del más apto al menos apto."""
     stream_ids = []
-    for stream in item.get("streams") or []:
+    valor = item.get("streams") or item.get("stream_ids") or []
+    if isinstance(valor, str):
+        candidatos = [parte.strip() for parte in valor.split(";")]
+    else:
+        candidatos = list(valor)
+    for stream in candidatos:
         limpio = _texto(stream)
         if limpio and _es_vertical(limpio) and limpio not in stream_ids:
             stream_ids.append(limpio)
@@ -463,6 +469,121 @@ def _streams_verticales(item: dict) -> list[str]:
 def _stream_vertical(item: dict) -> str:
     streams = _streams_verticales(item)
     return streams[0] if streams else ""
+
+
+def _distancia_evento(evento: dict, fila: dict) -> float | None:
+    """Distancia de una estación al evento, con respaldo desde coordenadas.
+
+    En los arribos canónicos ``distance_km`` viene en grados (distancia de
+    SeisComp), no en kilómetros. Por eso se prioriza el cálculo geodésico.
+    """
+    lat_evento = _numero(evento.get("latitude"))
+    lon_evento = _numero(evento.get("longitude"))
+    lat = _numero(fila.get("station_latitude"))
+    lon = _numero(fila.get("station_longitude"))
+    if None not in (lat_evento, lon_evento, lat, lon):
+        return distancia_km(lat_evento, lon_evento, lat, lon)
+    return _numero(fila.get("distance_km"))
+
+
+def _item_detalle(
+    tipo: str,
+    fila: dict,
+    distancia: float,
+    fases: list[str] | None = None,
+) -> dict:
+    return {
+        "tipo": tipo,
+        "network": _texto(fila.get("network")),
+        "station": _texto(fila.get("station")),
+        "location": _texto(fila.get("location")),
+        "channel": _texto(fila.get("channel")),
+        "distance_km": round(float(distancia), 1),
+        "fase": "",
+        "fases": sorted(
+            {_texto(fase) for fase in (fases or []) if _texto(fase)}
+        ),
+        "streams": _streams_verticales(fila),
+        "evidence": _texto(fila.get("evidence")),
+        "waveform_status": _texto(fila.get("waveform_status")),
+        "availability_source": _texto(fila.get("availability_source")),
+    }
+
+
+def detalle_ampliado(
+    evento: dict,
+    detalle: list[dict] | None,
+    arribos: list[dict] | None,
+    sin_arribos: list[dict] | None,
+    radio_km: float | None,
+) -> list[dict]:
+    """Agrega estaciones hasta el radio de revisión, sin duplicar.
+
+    Incluye tanto estaciones sin picar como picadas no usadas. Es la misma
+    lista revisable: lo importante es que estén dentro del radio y tengan
+    verticales disponibles.
+    """
+    base = [item for item in (detalle or []) if isinstance(item, dict)]
+    if radio_km is None:
+        return base
+    radio = float(radio_km)
+    vistos: set[tuple[str, str]] = set()
+    salida: list[dict] = []
+    for item in base:
+        red = _texto(item.get("network"))
+        estacion = _texto(item.get("station"))
+        if red and estacion:
+            vistos.add((red, estacion))
+        salida.append(item)
+    for arribo in arribos or []:
+        if not isinstance(arribo, dict):
+            continue
+        if not _texto(arribo.get("phase")).upper().startswith("P"):
+            continue
+        if arribo.get("is_used_in_solution") is True:
+            continue
+        red = _texto(arribo.get("network"))
+        estacion = _texto(arribo.get("station"))
+        clave = (red, estacion)
+        if not red or not estacion or clave in vistos:
+            continue
+        distancia = _distancia_evento(evento, arribo)
+        if distancia is None or distancia > radio:
+            continue
+        if not _streams_verticales(arribo):
+            continue
+        salida.append(
+            _item_detalle(
+                "no_usada",
+                arribo,
+                distancia,
+                [arribo.get("phase")],
+            )
+        )
+        vistos.add(clave)
+    for fila in sin_arribos or []:
+        if not isinstance(fila, dict):
+            continue
+        red = _texto(fila.get("network"))
+        estacion = _texto(fila.get("station"))
+        clave = (red, estacion)
+        if not red or not estacion or clave in vistos:
+            continue
+        if _texto(fila.get("evidence")).upper() == "SIN_EVIDENCIA":
+            continue
+        if _texto(fila.get("waveform_status")).upper() == "SIN_DATOS":
+            continue
+        distancia = _distancia_evento(evento, fila)
+        if distancia is None or distancia > radio:
+            continue
+        if not _streams_verticales(fila):
+            continue
+        salida.append(_item_detalle("sin_picar", fila, distancia))
+        vistos.add(clave)
+    salida.sort(
+        key=lambda item: (_numero(item.get("distance_km")) or 0.0)
+    )
+    return salida
 
 
 def _etiqueta(network: str, station: str) -> str:
@@ -582,9 +703,12 @@ def _candidatos(
                     "distancia": distancia,
                     "streams": [],
                     "vistos": set(),
+                    "origen": _texto(item.get("tipo")) or "sin_picar",
                 },
             )
             grupo["distancia"] = min(grupo["distancia"], distancia)
+            if _texto(item.get("tipo")) == "no_usada":
+                grupo["origen"] = "no_usada"
             if stream in grupo["vistos"]:
                 continue
             grupo["vistos"].add(stream)
@@ -597,6 +721,7 @@ def _candidatos(
                     "distance_km": round(distancia, 1),
                     "expected_time": esperado.isoformat(),
                     "etiqueta": _etiqueta(network, station),
+                    "origen": grupo["origen"],
                     "_prioridad_canal": _prioridad_canal(stream),
                 }
             )
@@ -663,6 +788,7 @@ def _combinar(
         lambda: defaultdict(set)
     )
     canales_con_datos: dict[str, set[str]] = defaultdict(set)
+    debiles: dict[str, set[str]] = defaultdict(set)
     metricas: dict[str, dict] = {}
     con_datos = False
     for banda, respuesta in respuestas:
@@ -696,6 +822,9 @@ def _combinar(
                 "motivo": item.get("motivo"),
             }
             if item.get("status") != "CON_DATOS":
+                continue
+            if item.get("clasificacion") == "senal_debil":
+                debiles[etiqueta].add(_etiqueta_banda(banda))
                 continue
             if item.get("clasificacion") not in ESTADOS_SENAL:
                 continue
@@ -733,6 +862,32 @@ def _combinar(
             "canales_sin_senal": sin_senal,
         }
         claras.pop(etiqueta)
+    debiles_final = {
+        etiqueta: sorted(valores)
+        for etiqueta, valores in debiles.items()
+        if len(valores) >= MIN_BANDAS
+        and etiqueta not in claras
+        and etiqueta not in dudosas
+    }
+    distancias = {
+        candidato["etiqueta"]: candidato.get("distance_km")
+        for candidato in candidatos
+    }
+    origenes = {
+        candidato["etiqueta"]: candidato.get("origen") or "sin_picar"
+        for candidato in candidatos
+    }
+    if referencia:
+        etiqueta_referencia = _texto(referencia.get("station"))
+        if not etiqueta_referencia:
+            partes = _texto(referencia.get("stream")).split(".")
+            if len(partes) >= 2:
+                etiqueta_referencia = _etiqueta(partes[0], partes[1])
+        if etiqueta_referencia:
+            distancias.setdefault(
+                etiqueta_referencia, referencia.get("distance_km")
+            )
+            origenes.setdefault(etiqueta_referencia, "referencia")
     return {
         "senal_n": len(claras),
         "senal_estaciones": "; ".join(
@@ -756,6 +911,20 @@ def _combinar(
             "dudosas": {
                 etiqueta: valores
                 for etiqueta, valores in sorted(dudosas.items())
+            },
+            "debiles": {
+                etiqueta: valores
+                for etiqueta, valores in sorted(debiles_final.items())
+            },
+            "distancias": {
+                etiqueta: valor
+                for etiqueta, valor in distancias.items()
+                if etiqueta
+            },
+            "origenes": {
+                etiqueta: valor
+                for etiqueta, valor in origenes.items()
+                if etiqueta
             },
             "referencia": (
                 _texto((referencia or {}).get("stream"))
@@ -806,7 +975,11 @@ def analizar_evento(
         ),
         key=lambda item: item["distance_km"],
     )
-    referencias_usadas = referencias[:3]
+    # La referencia debe ser una estación usada en la solución: así las
+    # estaciones cercanas picadas pero no usadas quedan como candidatas y se
+    # pueden revisar. Si no hay usadas, se cae a las no usadas.
+    usadas = [pick for pick in referencias if pick.get("usada")]
+    referencias_usadas = (usadas or referencias)[:3]
     referencias_fallidas = 0
     for referencia in referencias_usadas:
         excluidos = {
@@ -886,6 +1059,7 @@ def analizar(
     forzar: bool = False,
     correlacionar_fn=None,
     progreso=None,
+    radio_km: float | None = None,
 ) -> dict:
     """Analiza la señal de las candidatas pendientes del reporte."""
     workspace = Path(workspace)
@@ -905,6 +1079,7 @@ def analizar(
             "con_senal": 0,
             "sin_senal": 0,
             "sin_datos": 0,
+            "debiles": 0,
             "errores": 0,
         }
     eventos = {
@@ -916,10 +1091,19 @@ def analizar(
         event_id = _texto(arribo.get("event_id"))
         if event_id:
             arribos[event_id].append(arribo)
+    sin_arribos_por_evento: dict[str, list[dict]] = defaultdict(list)
+    if radio_km is not None:
+        for estacion in canonical.leer_estaciones_sin_arribos(
+            workspace, fuente
+        ):
+            event_id = _texto(estacion.get("event_id"))
+            if event_id:
+                sin_arribos_por_evento[event_id].append(estacion)
     procesados = 0
     con_senal = 0
     sin_senal = 0
     sin_datos = 0
+    debiles = 0
     errores = 0
     cambios: dict[str, dict] = {}
     total_seleccionados = len(seleccionadas)
@@ -930,12 +1114,22 @@ def analizar(
         evento = eventos.get(event_id)
         if evento is None:
             continue
+        detalle = detalle_ampliado(
+            evento,
+            fila.get("detalle") or [],
+            arribos.get(event_id, []),
+            sin_arribos_por_evento.get(event_id, []),
+            radio_km,
+        )
+        max_evento = max_candidatas
+        if radio_km is not None:
+            max_evento = max(max_candidatas, len(detalle))
         try:
             resultado = analizar_evento(
                 evento,
-                fila.get("detalle") or [],
+                detalle,
                 arribos.get(event_id, []),
-                max_candidatas=max_candidatas,
+                max_candidatas=max_evento,
                 correlacionar_fn=correlacionar_fn,
             )
         except availability.AvailabilityError:
@@ -954,6 +1148,8 @@ def analizar(
             sin_datos += 1
         elif resultado["senal_n"]:
             con_senal += 1
+        elif (resultado.get("detalle") or {}).get("debiles"):
+            debiles += 1
         else:
             sin_senal += 1
     if cambios:
@@ -964,8 +1160,28 @@ def analizar(
         "con_senal": con_senal,
         "sin_senal": sin_senal,
         "sin_datos": sin_datos,
+        "debiles": debiles,
         "errores": errores,
         "actualizado": datetime.now(UTC).isoformat(),
+    }
+
+
+def detalle_ui(detalle) -> dict:
+    """Resumen del detalle de señal para la interfaz, sin métricas crudas."""
+    if isinstance(detalle, str):
+        try:
+            detalle = json.loads(detalle)
+        except (TypeError, ValueError):
+            return {}
+    if not isinstance(detalle, dict):
+        return {}
+    return {
+        "referencia": _texto(detalle.get("referencia")),
+        "claras": detalle.get("claras") or {},
+        "dudosas": detalle.get("dudosas") or {},
+        "debiles": detalle.get("debiles") or {},
+        "distancias": detalle.get("distancias") or {},
+        "origenes": detalle.get("origenes") or {},
     }
 
 
@@ -978,6 +1194,8 @@ __all__ = [
     "analizar_evento",
     "campos_desde_resultado",
     "completar_reporte",
+    "detalle_ampliado",
+    "detalle_ui",
     "guardar_resultado",
     "guardar_resumen",
     "huella_fila",

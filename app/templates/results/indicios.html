@@ -673,13 +673,20 @@
                 </form>
                 {% endif %}
                 {% elif fila.picks_senal_estado == 'analizado' %}
-                  {% if fila.picks_senal_n %}
+                  {% if fila.picks_senal_n or fila.picks_senal_debiles_n %}
                   <button type="button"
                           class="btn btn-link btn-sm p-0 align-baseline text-success js-senal-detalle"
                           data-senal-estaciones="{{ fila.picks_senal_estaciones or '' }}"
                           data-senal-distancias='{{ fila.picks_distancias|tojson }}'
+                          data-senal-detalle='{{ (fila.picks_senal_detalle or {})|tojson }}'
                           title="Ver estaciones, bandas y distancia de la señal">
+                    {% if fila.picks_senal_n %}
                     {{ fila.picks_senal_n }} con señal
+                    {% endif %}
+                    {% if fila.picks_senal_debiles_n %}
+                    {% if fila.picks_senal_n %}+{% endif %}
+                    {{ fila.picks_senal_debiles_n }} débil{{ '' if fila.picks_senal_debiles_n == 1 else 'es' }}
+                    {% endif %}
                     <span aria-hidden="true">ⓘ</span>
                   </button>
                   {% else %}

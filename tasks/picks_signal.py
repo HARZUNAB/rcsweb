@@ -44,6 +44,7 @@ def analizar_senal_picks(
     max_eventos: int = 50,
     event_ids: list[str] | None = None,
     forzar: bool = False,
+    radio_km: float | None = None,
 ) -> dict:
     """Analiza las formas de onda de las candidatas pendientes.
 
@@ -89,6 +90,7 @@ def analizar_senal_picks(
                 event_ids=event_ids,
                 forzar=forzar,
                 progreso=progreso,
+                radio_km=radio_km,
             )
         except availability.AvailabilityError as exc:
             log.warning("Correlación no disponible: %s", exc)

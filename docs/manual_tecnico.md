@@ -1507,7 +1507,7 @@ sus fases haya quedado fuera. Esas fases se informan en
 El radio y los umbrales se controlan con:
 
 ```text
-RCS_PICKS_RADIO_KM=250
+RCS_PICKS_RADIO_KM=400
 RCS_PICKS_CERCA_KM=100
 RCS_PICKS_MAX_CANDIDATAS=60
 RCS_SENAL_MAX_CANDIDATAS=30
@@ -1560,10 +1560,28 @@ modifica la selección ni el flujo de **Agregar a la bandeja**.
 La celda **N con señal** incluye un botón `.js-senal-detalle` con
 `data-senal-estaciones`, el mismo texto de `picks_senal_estaciones`
 (`ETIQUETA (bandas); ...`), y `data-senal-distancias`, un JSON con
-`{etiqueta: km}` derivado de `picks_detalle`. `senal_picks.js` inicializa un
-popover de Bootstrap que separa por `;`, muestra cada estación en una lista y
-agrega `· 35.2 km` si la etiqueta tiene distancia. Si el campo está vacío,
-indica «Sin detalle disponible»; si falta la distancia, no se inventa.
+`{etiqueta: km}` derivado de `picks_detalle`. Además recibe
+`data-senal-detalle`, un JSON con `claras`, `dudosas`, `debiles`,
+`distancias`, `origenes` y `referencia`. `senal_picks.js` inicializa un
+popover de Bootstrap con la clase `rcs-senal-popover` que muestra una tabla
+ordenada por distancia: **Distancia · Estación · Origen · Bandas · Estado**.
+Cada estación queda en una fila y el origen distingue **Sin picar**,
+**Picada no usada** y la **Referencia usada**. Si no hay detalle nuevo,
+mantiene el respaldo de `senal_estaciones`; si falta la distancia, no se
+inventa.
+
+El análisis de señal usa el radio del trabajo (`station_radius_km`, 400 km en
+la configuración habitual) y construye candidatas desde los archivos
+canónicos, no solo desde el `detalle` del reporte. `detalle_ampliado`
+agrega estaciones sin picar y arribos no usados hasta ese radio, sin duplicar.
+La referencia se elige primero entre los picks verticales usados
+(`is_used_in_solution=True`); si no hay, cae a los no usados. Así una estación
+cercana picada pero no usada queda como candidata.
+
+La regla incluye una banda baja `0.5–5 Hz` y conserva `senal_debil` en
+`detalle["debiles"]` cuando la correlación es aceptable pero STA/LTA no
+alcanza el umbral de señal clara. Esas estaciones se muestran como **Débil**,
+no suman a `senal_n` y no se confunden con una detección clara.
 
 Al terminar un lote o una corrida, el componente compartido
 `app/static/js/senal_progreso.js` muestra la tarjeta flotante de progreso, con

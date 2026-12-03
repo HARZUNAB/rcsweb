@@ -756,16 +756,30 @@
           '">Analizar</button>';
       }
     } else if (estado === "analizado") {
-      if (Number(solucion.picks_senal_n) > 0) {
+      const debilesN = Number(solucion.picks_senal_debiles_n || 0);
+      if (Number(solucion.picks_senal_n) > 0 || debilesN > 0) {
+        const senalN = Number(solucion.picks_senal_n || 0);
+        let etiquetaSenal = "";
+        if (senalN > 0) {
+          etiquetaSenal = senalN + " con señal";
+        }
+        if (debilesN > 0) {
+          etiquetaSenal +=
+            (etiquetaSenal ? " + " : "") +
+            debilesN +
+            (debilesN === 1 ? " débil" : " débiles");
+        }
         html +=
           '<button type="button" class="btn btn-link btn-sm p-0 align-baseline text-success js-senal-detalle"' +
           ' data-senal-estaciones="' +
           esc(solucion.picks_senal_estaciones || "") +
           '" data-senal-distancias="' +
           esc(JSON.stringify(solucion.picks_distancias || {})) +
+          '" data-senal-detalle="' +
+          esc(JSON.stringify(solucion.picks_senal_detalle || {})) +
           '" title="Ver estaciones, bandas y distancia de la señal">' +
-          esc(solucion.picks_senal_n) +
-          ' con señal <span aria-hidden="true">ⓘ</span></button>';
+          esc(etiquetaSenal) +
+          ' <span aria-hidden="true">ⓘ</span></button>';
       } else {
         html += '<span class="text-secondary">sin señal clara</span>';
       }

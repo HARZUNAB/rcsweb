@@ -146,7 +146,7 @@ class Config:
 
     # Cobertura de picks cercanos
     RCS_PICKS_RADIO_KM = float(
-        os.environ.get("RCS_PICKS_RADIO_KM") or 250
+        os.environ.get("RCS_PICKS_RADIO_KM") or 400
     )
     RCS_PICKS_CERCA_KM = float(
         os.environ.get("RCS_PICKS_CERCA_KM") or 100
@@ -155,7 +155,7 @@ class Config:
         os.environ.get("RCS_PICKS_MAX_CANDIDATAS") or 60
     )
     RCS_SENAL_MAX_CANDIDATAS = int(
-        os.environ.get("RCS_SENAL_MAX_CANDIDATAS") or 30
+        os.environ.get("RCS_SENAL_MAX_CANDIDATAS") or 120
     )
 
 

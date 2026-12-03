@@ -25,7 +25,144 @@
     return String(parte).split("(")[0].trim();
   }
 
+  function detalleSenal(elemento) {
+    var texto = elemento.getAttribute("data-senal-detalle") || "";
+    if (!texto) {
+      return {};
+    }
+    try {
+      var datos = JSON.parse(texto);
+      return datos && typeof datos === "object" ? datos : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function textoOrigen(origen) {
+    if (origen === "no_usada") {
+      return "Picada no usada";
+    }
+    if (origen === "sin_picar") {
+      return "Sin picar";
+    }
+    return "—";
+  }
+
+  function etiquetaStream(stream) {
+    return String(stream || "").split(".").slice(0, 2).join(".");
+  }
+
+  function tablaSenal(detalle, distancias) {
+    var filas = [];
+    var vistos = {};
+    function agregar(mapa, estado, motivoDefecto) {
+      Object.keys(mapa || {}).forEach(function (etiqueta) {
+        if (vistos[etiqueta]) {
+          return;
+        }
+        vistos[etiqueta] = true;
+        var valor = mapa[etiqueta];
+        var bandas = Array.isArray(valor)
+          ? valor
+          : (valor && valor.bandas) || [];
+        var motivo =
+          (valor && valor.senal) || motivoDefecto || "";
+        filas.push({
+          etiqueta: etiqueta,
+          bandas: bandas,
+          estado: estado,
+          motivo: motivo,
+        });
+      });
+    }
+    agregar(detalle.claras, "Con señal");
+    agregar(detalle.debiles, "Débil");
+    agregar(detalle.dudosas, "Dudosa");
+    if (!filas.length) {
+      return "";
+    }
+    filas.sort(function (a, b) {
+      var da = Number(distancias[a.etiqueta]);
+      var db = Number(distancias[b.etiqueta]);
+      if (Number.isFinite(da) && Number.isFinite(db) && da !== db) {
+        return da - db;
+      }
+      if (Number.isFinite(da) && !Number.isFinite(db)) {
+        return -1;
+      }
+      if (!Number.isFinite(da) && Number.isFinite(db)) {
+        return 1;
+      }
+      return a.etiqueta.localeCompare(b.etiqueta);
+    });
+    var html =
+      "<table class='table table-sm align-middle mb-0 rcs-senal-tabla'>" +
+      "<thead><tr>" +
+      "<th class='text-end'>Dist.</th>" +
+      "<th>Estación</th>" +
+      "<th>Origen</th>" +
+      "<th>Bandas (Hz)</th>" +
+      "<th>Estado</th>" +
+      "</tr></thead><tbody>";
+    filas.forEach(function (fila) {
+      var distancia = Number(distancias[fila.etiqueta]);
+      var textoDistancia = Number.isFinite(distancia)
+        ? distancia.toFixed(1) + " km"
+        : "—";
+      var origen = textoOrigen((detalle.origenes || {})[fila.etiqueta]);
+      var estado = fila.estado;
+      html +=
+        "<tr>" +
+        "<td class='text-end text-nowrap'>" +
+        escaparSenal(textoDistancia) +
+        "</td>" +
+        "<td class='text-nowrap'>" +
+        escaparSenal(fila.etiqueta) +
+        "</td>" +
+        "<td class='text-nowrap'>" +
+        escaparSenal(origen) +
+        "</td>" +
+        "<td class='text-nowrap'>" +
+        escaparSenal((fila.bandas || []).join(", ")) +
+        "</td>" +
+        "<td class='text-nowrap'" +
+        (fila.motivo
+          ? " title='" + escaparSenal(fila.motivo) + "'"
+          : "") +
+        ">" +
+        escaparSenal(estado) +
+        "</td>" +
+        "</tr>";
+    });
+    html += "</tbody></table>";
+    if (detalle.referencia) {
+      var referencia = etiquetaStream(detalle.referencia);
+      var distReferencia = Number(distancias[referencia]);
+      var sufijo = Number.isFinite(distReferencia)
+        ? " · " + distReferencia.toFixed(1) + " km"
+        : "";
+      html =
+        "<div class='small text-secondary mb-1'>Referencia usada: " +
+        escaparSenal(referencia + sufijo) +
+        "</div>" +
+        html;
+    }
+    return html;
+  }
+
   function contenidoSenal(elemento) {
+    var detalle = detalleSenal(elemento);
+    var distancias = Object.assign(
+      {},
+      distanciasSenal(elemento),
+      detalle.distancias || {}
+    );
+    if (detalle.claras || detalle.debiles || detalle.dudosas) {
+      var tabla = tablaSenal(detalle, distancias);
+      if (tabla) {
+        return tabla;
+      }
+    }
     var texto = elemento.getAttribute("data-senal-estaciones") || "";
     var partes = texto
       .split(";")
@@ -38,11 +175,24 @@
     if (!partes.length) {
       return "Sin detalle disponible";
     }
-    var distancias = distanciasSenal(elemento);
+    partes.sort(function (a, b) {
+      var da = Number(distancias[etiquetaSenal(a)]);
+      var db = Number(distancias[etiquetaSenal(b)]);
+      if (Number.isFinite(da) && Number.isFinite(db) && da !== db) {
+        return da - db;
+      }
+      if (Number.isFinite(da) && !Number.isFinite(db)) {
+        return -1;
+      }
+      if (!Number.isFinite(da) && Number.isFinite(db)) {
+        return 1;
+      }
+      return a.localeCompare(b);
+    });
     return (
       "<div class='text-secondary mb-1'>" +
       "Bandas donde se confirmó la señal (Hz)</div>" +
-      "<ul class='mb-0 ps-3'>" +
+      "<ul class='mb-0 ps-3 rcs-senal-lista'>" +
       partes
         .map(function (parte) {
           var distancia = distancias[etiquetaSenal(parte)];
@@ -76,6 +226,7 @@
           container: "body",
           html: true,
           sanitize: true,
+          customClass: "rcs-senal-popover",
           content: contenidoSenal(elemento),
         });
       });

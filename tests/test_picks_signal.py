@@ -722,3 +722,84 @@ def test_payload_incluye_tiempo_esperado_por_distancia_hipocentral(tmp_path):
     assert candidata["station"] == "AVAIL C1.CAND..HNZ"
     assert candidata["expected_time"]
     assert json.loads(json.dumps(capturado)) == capturado
+
+
+def test_detalle_ampliado_incluye_sin_picar_y_no_usada_hasta_el_radio():
+    evento = _evento()
+    base = _detalle_candidata("CERCANA", distancia=50.0)
+    arribos = [
+        _arribo("LEJANA", -32.7, segundos=30, usada=False),
+    ]
+    sin_arribos = [
+        {
+            "network": "C1",
+            "station": "SINPICAR",
+            "location": "",
+            "channel": "HNZ",
+            "streams": "C1.SINPICAR..HNZ",
+            "station_latitude": -31.8,
+            "station_longitude": -71.0,
+            "evidence": "NO_CONSULTADO",
+            "waveform_status": "NO_CONSULTADO",
+        }
+    ]
+
+    detalle = picks_signal.detalle_ampliado(
+        evento, base, arribos, sin_arribos, 400
+    )
+
+    etiquetas = [item["station"] for item in detalle]
+    assert etiquetas == ["CERCANA", "SINPICAR", "LEJANA"]
+    origenes = {item["station"]: item["tipo"] for item in detalle}
+    assert origenes["CERCANA"] == "sin_picar"
+    assert origenes["SINPICAR"] == "sin_picar"
+    assert origenes["LEJANA"] == "no_usada"
+    assert detalle[0]["distance_km"] < detalle[1]["distance_km"]
+
+    solo_250 = picks_signal.detalle_ampliado(
+        evento, base, arribos, sin_arribos, 250
+    )
+    assert [item["station"] for item in solo_250] == [
+        "CERCANA",
+        "SINPICAR",
+    ]
+
+
+def test_referencia_prioriza_estacion_usada_y_deja_la_no_usada_como_candidata():
+    evento = _evento()
+    detalle = _detalle_candidata("CERCANA", distancia=10.0)
+    detalle[0]["tipo"] = "no_usada"
+    picks = [
+        _arribo("CERCANA", -30.05, segundos=5, usada=False),
+        _arribo("USADA", -30.5, segundos=10, usada=True),
+        _arribo("USADA2", -30.6, segundos=12, usada=True),
+    ]
+    capturado = {}
+
+    def falso(payload):
+        capturado["reference"] = payload["reference"]["stream"]
+        return _respuesta("CERCANA")
+
+    resultado = picks_signal.analizar_evento(
+        evento, detalle, picks, correlacionar_fn=falso
+    )
+
+    assert capturado["reference"] == "C1.USADA..HNZ"
+    assert "C1.CERCANA" in resultado["detalle"]["claras"]
+    assert resultado["detalle"]["origenes"]["C1.CERCANA"] == "no_usada"
+
+
+def test_senal_debil_no_cuenta_como_clara_pero_queda_en_el_detalle():
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=lambda payload: _respuesta(
+            "CAND", clasificacion="senal_debil", racha=0.0
+        ),
+    )
+
+    assert resultado["senal_n"] == 0
+    assert resultado["senal_estaciones"] == ""
+    assert len(resultado["detalle"]["debiles"]["C1.CAND"]) >= 2
+    assert resultado["detalle"]["origenes"]["C1.CAND"] == "sin_picar"

@@ -96,8 +96,8 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 |---|---|---|---|---|
 | `RCS_PICKS_CERCA_KM` | `app/config.py:151` | `100` | regla | Distancia para prioridad alta de una estación cercana. |
 | `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:154` | `60` | regla | Máximo de estaciones candidatas por evento. |
-| `RCS_PICKS_RADIO_KM` | `app/config.py:148` | `250` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
-| `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:157` | `30` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
+| `RCS_PICKS_RADIO_KM` | `app/config.py:148` | `400` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
+| `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:157` | `120` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
 
 **Disponibilidad de ondas**
 

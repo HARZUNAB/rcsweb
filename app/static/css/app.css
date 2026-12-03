@@ -823,3 +823,25 @@ footer {
     background: var(--bs-light);
   }
 }
+
+/* Popover de señal: tabla amplia, una estación por fila y orden por distancia. */
+.rcs-senal-popover {
+  max-width: min(46rem, calc(100vw - 2rem));
+}
+
+.rcs-senal-popover .popover-body {
+  max-height: 70vh;
+  overflow: auto;
+  white-space: nowrap;
+}
+
+.rcs-senal-popover .rcs-senal-tabla {
+  font-size: 0.8rem;
+  margin-bottom: 0;
+}
+
+.rcs-senal-popover .rcs-senal-tabla th,
+.rcs-senal-popover .rcs-senal-tabla td,
+.rcs-senal-popover .rcs-senal-lista li {
+  white-space: nowrap;
+}

@@ -1524,6 +1524,7 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     ).get_data(as_text=True)
     assert "2 con señal" in grupo
     assert "C1.V18A (1-10,2-15)" in grupo
+    assert "data-senal-detalle=" in grupo
     assert "Consistente" in grupo
     assert "Podría estar publicado" in grupo
     assert "Responsable" in grupo
