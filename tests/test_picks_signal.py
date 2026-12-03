@@ -140,6 +140,41 @@ def test_candidatos_prioriza_verticales_de_mayor_frecuencia():
     ]
 
 
+def test_candidatos_limita_por_estacion_e_incluye_sus_verticales():
+    evento = _evento()
+    detalle = [
+        {
+            "tipo": "sin_picar",
+            "network": "C1",
+            "station": "CERCA",
+            "location": "",
+            "channel": "HNZ",
+            "distance_km": 50.0,
+            "streams": ["C1.CERCA..LHZ", "C1.CERCA..BHZ", "C1.CERCA..HNZ"],
+        },
+        {
+            "tipo": "sin_picar",
+            "network": "C1",
+            "station": "LEJOS",
+            "location": "",
+            "channel": "HNZ",
+            "distance_km": 100.0,
+            "streams": ["C1.LEJOS..HNZ"],
+        },
+    ]
+    picks = picks_signal._picks_evento(evento, _tres_picks())
+    intercepto, pendiente = picks_signal._ajuste(evento, picks)
+    candidatos = picks_signal._candidatos(
+        evento, detalle, intercepto, pendiente, 1
+    )
+    assert {item["etiqueta"] for item in candidatos} == {"C1.CERCA"}
+    assert [item["stream"] for item in candidatos] == [
+        "C1.CERCA..HNZ",
+        "C1.CERCA..BHZ",
+        "C1.CERCA..LHZ",
+    ]
+
+
 def test_analizar_evento_usa_el_vertical_con_datos():
     evento = _evento()
     detalle = [
@@ -496,6 +531,56 @@ def test_anotar_senal_en_el_detalle(app, tmp_path):
     assert revision["sin_arribos"][0]["senal"].startswith("Clara")
     assert revision["sin_arribos"][1]["senal"] == "Sin señal clara"
     assert ("senal", "Señal") in revision["columnas_sin_arribos"]
+
+
+def test_anotar_senal_marca_grupos_y_la_referencia(app, tmp_path):
+    from app.blueprints.results import _anotar_senal
+
+    workspace = _preparar_reporte(tmp_path)
+    fila = picks_coverage.leer(workspace, "seiscomp")[0]
+    picks_signal.guardar_resultado(
+        "seiscomp",
+        fila,
+        {
+            "senal_n": 1,
+            "senal_estaciones": "C1.CAND (2-15,3-10)",
+            "senal_estado": "analizado",
+            "detalle": {
+                "candidatas": 2,
+                "candidatas_labels": ["C1.CAND", "C1.OTHER"],
+                "claras": {"C1.CAND": ["2-15", "3-10"]},
+                "referencia": "C1.REF..HNZ",
+            },
+        },
+    )
+    revision = {
+        "fuente": "seiscomp",
+        "evento": {"event_id": "seiscomp:000001"},
+        "sin_arribos": [],
+        "grupos": [
+            {
+                "red": "C1",
+                "estacion": "REF",
+                "no_usadas": 0,
+                "usadas": 1,
+                "total": 1,
+            },
+            {
+                "red": "C1",
+                "estacion": "CAND",
+                "no_usadas": 1,
+                "usadas": 0,
+                "total": 1,
+            },
+        ],
+        "columnas_sin_arribos": [("formas_onda", "Formas de onda")],
+    }
+
+    _anotar_senal(workspace, revision)
+
+    assert revision["senal"]["referencia"] == "C1.REF"
+    assert revision["grupos"][0]["senal"] == "Referencia"
+    assert revision["grupos"][1]["senal"].startswith("Clara")
 
 
 def test_analizar_guarda_el_resultado_en_la_base(app, tmp_path):

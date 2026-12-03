@@ -449,6 +449,17 @@ descripcion = "Máximo de estaciones candidatas por evento."
 seccion = "D.1"
 
 [[parametros]]
+nombre = "RCS_SENAL_MAX_CANDIDATAS"
+tipo = "entorno"
+modulo = "app/config.py"
+simbolo = "RCS_SENAL_MAX_CANDIDATAS"
+defecto = "30"
+ambito = "regla"
+grupo = "Cobertura de picks"
+descripcion = "Máximo de estaciones candidatas por evento en el análisis de señal."
+seccion = "D.1"
+
+[[parametros]]
 nombre = "RCS_DISPONIBILIDAD_PORT"
 tipo = "entorno"
 modulo = "app/services/availability_service.py"

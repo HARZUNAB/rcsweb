@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
-from flask import has_app_context
+from flask import current_app, has_app_context
 from sqlalchemy import select
 
 from app.domain.catalogs import canonical
@@ -28,12 +28,18 @@ from app.services import availability, picks_coverage
 
 LOG = logging.getLogger(__name__)
 
-BANDAS = ((1.0, 5.0), (1.0, 10.0), (2.0, 15.0))
+BANDAS = (
+    (1.0, 5.0),
+    (1.0, 10.0),
+    (2.0, 15.0),
+    (3.0, 10.0),
+    (2.0, 25.0),
+)
 MIN_BANDAS = 2
 STA_LTA_MIN = 3.0
 RACHA_MIN = 0.7
 MAX_EVENTOS = 50
-MAX_CANDIDATAS = 20
+MAX_CANDIDATAS = 30
 ESTADOS_SENAL = {"podria_picarse", "senal_detectada"}
 ESTADOS_TERMINALES = {"analizado", "sin_datos", "sin_candidatas"}
 
@@ -56,6 +62,21 @@ PARAMETROS = {
     "cc_min": 0.5,
     "sta_lta_min": STA_LTA_MIN,
 }
+
+
+def _max_candidatas(valor: int | None = None) -> int:
+    """Candidatas por evento, configurables sin reiniciar la regla."""
+    if valor is not None:
+        return max(1, int(valor))
+    if has_app_context():
+        try:
+            configurado = current_app.config.get(
+                "RCS_SENAL_MAX_CANDIDATAS", MAX_CANDIDATAS
+            )
+            return max(1, int(configurado))
+        except (TypeError, ValueError):
+            pass
+    return MAX_CANDIDATAS
 
 
 def _texto(valor) -> str:
@@ -529,7 +550,8 @@ def _candidatos(
     profundidad = _numero(evento.get("depth_km")) or 0.0
     if instante is None:
         return []
-    salida = []
+    max_candidatas = _max_candidatas(max_candidatas)
+    por_estacion: dict[tuple[str, str], dict] = {}
     for item in detalle:
         streams = _streams_verticales(item)
         distancia = _numero(item.get("distance_km"))
@@ -551,7 +573,22 @@ def _candidatos(
                 station = station_base
                 location = location_base
                 canal = stream.split(".")[-1]
-            salida.append(
+            if not network or not station:
+                continue
+            clave = (network, station)
+            grupo = por_estacion.setdefault(
+                clave,
+                {
+                    "distancia": distancia,
+                    "streams": [],
+                    "vistos": set(),
+                },
+            )
+            grupo["distancia"] = min(grupo["distancia"], distancia)
+            if stream in grupo["vistos"]:
+                continue
+            grupo["vistos"].add(stream)
+            grupo["streams"].append(
                 {
                     "stream": stream,
                     "station": (
@@ -563,16 +600,23 @@ def _candidatos(
                     "_prioridad_canal": _prioridad_canal(stream),
                 }
             )
-    salida.sort(
-        key=lambda item: (
-            item["distance_km"],
-            item["_prioridad_canal"],
-            item["stream"],
-        )
+    ordenados = sorted(
+        por_estacion.items(),
+        key=lambda par: (par[1]["distancia"], par[0][0], par[0][1]),
     )
-    for candidato in salida:
-        candidato.pop("_prioridad_canal", None)
-    return salida[:max_candidatas]
+    salida = []
+    for _clave, grupo in ordenados[:max_candidatas]:
+        streams = sorted(
+            grupo["streams"],
+            key=lambda item: (
+                item["_prioridad_canal"],
+                item["stream"],
+            ),
+        )
+        for candidato in streams:
+            candidato.pop("_prioridad_canal", None)
+        salida.extend(streams)
+    return salida
 
 
 def _payload(
@@ -607,6 +651,7 @@ def _etiqueta_banda(banda: tuple[float, float]) -> str:
 def _combinar(
     respuestas: list[tuple[tuple[float, float], dict]],
     candidatos: list[dict],
+    referencia: dict | None = None,
 ) -> dict:
     por_estacion = {
         candidato["station"]: candidato["etiqueta"]
@@ -614,6 +659,7 @@ def _combinar(
     }
     etiquetas = set(por_estacion.values())
     bandas: dict[str, set[str]] = defaultdict(set)
+    metricas: dict[str, dict] = {}
     con_datos = False
     for banda, respuesta in respuestas:
         for item in respuesta.get("resultados", []):
@@ -631,6 +677,18 @@ def _combinar(
                         etiqueta = posible
             if etiqueta is None:
                 continue
+            clave_metrica = _texto(item.get("stream")) or station
+            metricas.setdefault(clave_metrica, {})[
+                _etiqueta_banda(banda)
+            ] = {
+                "status": item.get("status"),
+                "clasificacion": item.get("clasificacion"),
+                "cc_max": item.get("cc_max"),
+                "lag_s": item.get("lag_s"),
+                "sta_lta_max": item.get("sta_lta_max"),
+                "sta_lta_racha_s": item.get("sta_lta_racha_s"),
+                "motivo": item.get("motivo"),
+            }
             if item.get("status") != "CON_DATOS":
                 continue
             if item.get("clasificacion") not in ESTADOS_SENAL:
@@ -664,6 +722,12 @@ def _combinar(
                 etiqueta: valores
                 for etiqueta, valores in sorted(claras.items())
             },
+            "referencia": (
+                _texto((referencia or {}).get("stream"))
+                if referencia
+                else ""
+            ),
+            "metricas": metricas,
         },
     }
 
@@ -673,10 +737,11 @@ def analizar_evento(
     detalle: list[dict],
     arribos: list[dict],
     *,
-    max_candidatas: int = MAX_CANDIDATAS,
+    max_candidatas: int | None = None,
     correlacionar_fn=None,
 ) -> dict:
     correlacionar = correlacionar_fn or availability.correlacionar
+    max_candidatas = _max_candidatas(max_candidatas)
     picks = _picks_evento(evento, arribos)
     if not picks:
         return {
@@ -730,7 +795,7 @@ def analizar_evento(
                 continue
             respuestas.append((banda, respuesta))
         if respuestas:
-            return _combinar(respuestas, disponibles)
+            return _combinar(respuestas, disponibles, referencia)
         if fallos == len(BANDAS):
             referencias_fallidas += 1
     if referencias_usadas and referencias_fallidas == len(referencias_usadas):
@@ -782,13 +847,14 @@ def analizar(
     *,
     event_ids: set[str] | None = None,
     max_eventos: int = MAX_EVENTOS,
-    max_candidatas: int = MAX_CANDIDATAS,
+    max_candidatas: int | None = None,
     forzar: bool = False,
     correlacionar_fn=None,
     progreso=None,
 ) -> dict:
     """Analiza la señal de las candidatas pendientes del reporte."""
     workspace = Path(workspace)
+    max_candidatas = _max_candidatas(max_candidatas)
     if event_ids is not None:
         event_ids = {
             _texto(item) for item in event_ids if _texto(item)

@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 68 variables de entorno, 101 constantes y 17 parámetros de scripts.
+Resumen: 69 variables de entorno, 101 constantes y 17 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -29,8 +29,8 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
-| `ADMIN_PASSWORD` | `app/cli.py:43` | `admin` | despliegue | Clave inicial del administrador. Cambiar antes del primer arranque. |
-| `ADMIN_USERNAME` | `app/cli.py:42` | `admin` | despliegue | Usuario administrador inicial creado por seed-admin. |
+| `ADMIN_PASSWORD` | `app/cli.py:44` | `admin` | despliegue | Clave inicial del administrador. Cambiar antes del primer arranque. |
+| `ADMIN_USERNAME` | `app/cli.py:43` | `admin` | despliegue | Usuario administrador inicial creado por seed-admin. |
 | `APP_VERSION` | `app/config.py:30` | `0.8.0` | despliegue | Versión visible de la aplicación. |
 | `CARTOPY_DATA_DIR` | `app/services/plot_cli.py:31` | `—` | despliegue | Datos de Cartopy para mapas offline. |
 | `DATOS_PATH` | `app/config.py:60` | `/data` | despliegue | Datos externos montados dentro del contenedor. |
@@ -97,6 +97,7 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `RCS_PICKS_CERCA_KM` | `app/config.py:151` | `100` | regla | Distancia para prioridad alta de una estación cercana. |
 | `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:154` | `60` | regla | Máximo de estaciones candidatas por evento. |
 | `RCS_PICKS_RADIO_KM` | `app/config.py:148` | `250` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
+| `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:157` | `30` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
 
 **Disponibilidad de ondas**
 
@@ -211,10 +212,10 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Constante | Módulo | Valor | Ámbito | Efecto |
 |---|---|---|---|---|
-| `CRUCE_AMPLIO_GRADOS` | `app/services/indicios.py:1337` | `2.0` | regla | Tolerancia geográfica del cruce amplio, en grados. |
-| `CRUCE_AMPLIO_SEG` | `app/services/indicios.py:1336` | `6.0` | regla | Tolerancia temporal del cruce amplio, en segundos. |
-| `CRUCE_ESTRICTO_GRADOS` | `app/services/indicios.py:1335` | `1.0` | regla | Tolerancia geográfica del cruce estricto, en grados. |
-| `CRUCE_ESTRICTO_SEG` | `app/services/indicios.py:1334` | `3.0` | regla | Tolerancia temporal del cruce estricto, en segundos. |
+| `CRUCE_AMPLIO_GRADOS` | `app/services/indicios.py:1347` | `2.0` | regla | Tolerancia geográfica del cruce amplio, en grados. |
+| `CRUCE_AMPLIO_SEG` | `app/services/indicios.py:1346` | `6.0` | regla | Tolerancia temporal del cruce amplio, en segundos. |
+| `CRUCE_ESTRICTO_GRADOS` | `app/services/indicios.py:1345` | `1.0` | regla | Tolerancia geográfica del cruce estricto, en grados. |
+| `CRUCE_ESTRICTO_SEG` | `app/services/indicios.py:1344` | `3.0` | regla | Tolerancia temporal del cruce estricto, en segundos. |
 | `ESQUEMA_INDICIOS` | `app/services/indicios.py:47` | `8` | regla | Versión del esquema de indicios. |
 | `FACTOR_RESIDUAL_EXTREMO` | `app/services/indicios.py:39` | `10.0` | regla | Factor para clasificar residual extremo. |
 | `MAX_PARES_DETALLE` | `app/services/indicios.py:46` | `40` | regla | Máximo de pares guardados en el detalle. |
@@ -233,14 +234,14 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `UMBRAL_SISTEMATICO_MEDIANA` | `app/services/indicios.py:42` | `2.0` | regla | Residual mediano para un sesgo sistemático. |
 | `UMBRAL_SISTEMATICO_PROPORCION` | `app/services/indicios.py:41` | `0.7` | regla | Proporción mínima para un sesgo sistemático. |
 | `UMBRAL_TIEMPO_FUERA_DE_ORDEN_S` | `app/services/indicios.py:34` | `2.0` | regla | Diferencia temporal fuera de orden, en segundos. |
-| `VENTANA_AMPLIADA_KM` | `app/services/indicios.py:1330` | `300.0` | regla | Ventana geográfica para sugerir una posible relación local, en km. |
-| `VENTANA_AMPLIADA_SEG` | `app/services/indicios.py:1329` | `600.0` | regla | Ventana temporal para sugerir una posible relación local, en segundos. |
-| `VENTANA_CANDIDATO_KM` | `app/services/indicios.py:1328` | `50.0` | regla | Ventana geográfica para buscar candidato, en km. |
-| `VENTANA_CANDIDATO_SEG` | `app/services/indicios.py:1327` | `120.0` | regla | Ventana temporal para buscar candidato, en segundos. |
-| `VENTANA_COMPATIBLE_MAG` | `app/services/indicios.py:1333` | `0.5` | regla | Diferencia de magnitud compatible. |
-| `VENTANA_COMPATIBLE_PROF_KM` | `app/services/indicios.py:1332` | `20.0` | regla | Diferencia de profundidad compatible, en km. |
-| `VENTANA_COMPATIBLE_SEG` | `app/services/indicios.py:1331` | `6.0` | regla | Diferencia temporal para considerar compatible, en segundos. |
-| `VERSION_CRUCE` | `app/services/indicios.py:1326` | `5` | regla | Versión del cruce con Eventquery. |
+| `VENTANA_AMPLIADA_KM` | `app/services/indicios.py:1340` | `300.0` | regla | Ventana geográfica para sugerir una posible relación local, en km. |
+| `VENTANA_AMPLIADA_SEG` | `app/services/indicios.py:1339` | `600.0` | regla | Ventana temporal para sugerir una posible relación local, en segundos. |
+| `VENTANA_CANDIDATO_KM` | `app/services/indicios.py:1338` | `50.0` | regla | Ventana geográfica para buscar candidato, en km. |
+| `VENTANA_CANDIDATO_SEG` | `app/services/indicios.py:1337` | `120.0` | regla | Ventana temporal para buscar candidato, en segundos. |
+| `VENTANA_COMPATIBLE_MAG` | `app/services/indicios.py:1343` | `0.5` | regla | Diferencia de magnitud compatible. |
+| `VENTANA_COMPATIBLE_PROF_KM` | `app/services/indicios.py:1342` | `20.0` | regla | Diferencia de profundidad compatible, en km. |
+| `VENTANA_COMPATIBLE_SEG` | `app/services/indicios.py:1341` | `6.0` | regla | Diferencia temporal para considerar compatible, en segundos. |
+| `VERSION_CRUCE` | `app/services/indicios.py:1336` | `5` | regla | Versión del cruce con Eventquery. |
 
 **Interfaz**
 

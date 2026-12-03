@@ -301,7 +301,9 @@ Cuando el evento ya tiene análisis de señal, arriba de las solapas aparece
 bandas. La tabla **Sin arribos** agrega la columna **Señal**: **Clara** con las
 bandas que pasaron, **Sin señal clara**, **Sin datos**, **Pendiente** o
 **Fuera del lote** para las estaciones que no entraron en las candidatas
-analizadas. La disponibilidad de la forma de onda y la señal clara son datos
+analizadas. La tabla **Con arribos** muestra el mismo estado en las estaciones
+que tienen picks no usados; la estación que sirvió de referencia se marca
+**Referencia**. La disponibilidad de la forma de onda y la señal clara son datos
 distintos: una estación puede tener registro y no superar la regla.
 
 Si alguna estación aportó con una fase y dejó otra sin usar, el mismo recuadro
@@ -932,10 +934,12 @@ La celda **Sin aportar** cambia según el resultado:
 - **sin datos:** no se pudieron leer las formas de onda;
 - **sin candidatas:** no quedaron estaciones para analizar.
 
-La regla usa las bandas 1–5, 1–10 y 2–15 Hz, exige al menos dos bandas con
-STA/LTA ≥3 y una racha ≥0.7 s en el canal vertical. La correlación se muestra
-como información, no como condición. Una estación muy cercana o varias
-estaciones candidatas suben la prioridad.
+La regla usa las bandas 1–5, 1–10, 2–15, 3–10 y 2–25 Hz, exige al menos dos
+bandas con STA/LTA ≥3 y una racha ≥0.7 s en el canal vertical. El lote analiza
+hasta 30 estaciones por evento, contando la estación y no cada uno de sus
+canales verticales. La correlación se muestra como información, no como
+condición. Una estación muy cercana o varias estaciones candidatas suben la
+prioridad.
 
 Los eventos que solo tienen cobertura de picks no se evaluaron contra
 Eventquery ni con la clasificación de solución. Por eso, en **Cruce Eventquery**

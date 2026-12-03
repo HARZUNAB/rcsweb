@@ -1468,6 +1468,7 @@ El radio y los umbrales se controlan con:
 RCS_PICKS_RADIO_KM=250
 RCS_PICKS_CERCA_KM=100
 RCS_PICKS_MAX_CANDIDATAS=60
+RCS_SENAL_MAX_CANDIDATAS=30
 ```
 
 El listado de revisión une `indicios_<fuente>.csv` con
@@ -1586,17 +1587,21 @@ a `pending` y se puede reanudar. Los resultados ya calculados se guardan en
 `picks_signal.analizar_evento` calcula el tiempo esperado de P con un ajuste
 lineal sobre la distancia hipocentral; si hay menos de tres picks usa
 `t ≈ d/6`. Luego consulta el servicio `disponibilidad` con las bandas 1–5,
-1–10 y 2–15 Hz y hasta 20 candidatas por evento. Una estación cuenta como señal clara si aparece en al menos dos
-bandas con `sta_lta_racha_s >= 0.7` y clasificación `podria_picarse` o
-`senal_detectada`. La correlación no es obligatoria: se guarda como contexto.
-La regla se aplica por estación y solo en el canal vertical.
+1–10, 2–15, 3–10 y 2–25 Hz. El lote se cuenta por estación (30 por defecto,
+configurable con `RCS_SENAL_MAX_CANDIDATAS`): se incluyen todos los verticales
+de las estaciones seleccionadas. Una estación cuenta como señal clara si
+aparece en al menos dos bandas con `sta_lta_racha_s >= 0.7` y clasificación
+`podria_picarse` o `senal_detectada`. La correlación no es obligatoria: se
+guarda como contexto. La regla se aplica por estación y solo en el canal
+vertical.
 
 `_streams_verticales` ordena los canales verticales de la estación por utilidad
-para 1–15 Hz: HHZ/HNZ/EHZ/SHZ, luego BHZ y al final LHZ/VHZ. Incluye hasta tres
+para 1–25 Hz: HHZ/HNZ/EHZ/SHZ, luego BHZ y al final LHZ/VHZ. Incluye hasta tres
 verticales por estación y `_combinar` agrupa por estación, de modo que si un
 vertical no tiene datos pero otro sí, la estación puede confirmarse. El detalle
-guardado incluye `candidatas_labels` para marcar en la ficha qué estaciones
-entraron en el lote analizado.
+guardado incluye `candidatas_labels`, la estación de referencia y las métricas
+por stream y banda (`cc_max`, `lag_s`, `sta_lta_max`, `sta_lta_racha_s`,
+`clasificacion` y `motivo`).
 
 La ficha del evento anota el resumen de señal y una columna **Señal** en
 **Sin arribos**; `picks_signal.resultado_evento` busca el resultado vigente por

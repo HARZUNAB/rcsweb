@@ -742,6 +742,9 @@
               <tr class="table-light">
                 <td colspan="{{ revision_estaciones.columnas_arribos|length }}">
                   <strong>{{ grupo.etiqueta }}</strong>
+                  {% if grupo.senal %}
+                  <span class="badge {{ grupo._senal_clase }} ms-1">{{ grupo.senal }}</span>
+                  {% endif %}
                   <span class="text-secondary small">
                     {{ grupo.total }} arribo{{ '' if grupo.total == 1 else 's' }}
                     · {{ grupo.usadas }} usada{{ '' if grupo.usadas == 1 else 's' }}

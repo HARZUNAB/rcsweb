@@ -154,6 +154,9 @@ class Config:
     RCS_PICKS_MAX_CANDIDATAS = int(
         os.environ.get("RCS_PICKS_MAX_CANDIDATAS") or 60
     )
+    RCS_SENAL_MAX_CANDIDATAS = int(
+        os.environ.get("RCS_SENAL_MAX_CANDIDATAS") or 30
+    )
 
 
 class TestConfig(Config):

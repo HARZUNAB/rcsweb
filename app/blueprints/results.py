@@ -4281,12 +4281,41 @@ def _anotar_senal(workspace, revision: dict) -> None:
         if not limite or len(primeras) < limite:
             primeras.add(etiqueta)
 
+    referencia_stream = str(detalle.get("referencia") or "")
+    referencia = ""
+    if referencia_stream:
+        partes = referencia_stream.split(".")
+        if len(partes) >= 2:
+            referencia = f"{partes[0]}.{partes[1]}"
+
+    def _estado_estacion(etiqueta: str) -> tuple[str, str]:
+        if etiqueta in claras:
+            return (
+                "Clara: " + ", ".join(claras[etiqueta]),
+                "text-bg-success",
+            )
+        if referencia and etiqueta == referencia:
+            return "Referencia", "text-bg-info text-dark"
+        if candidatas is not None and etiqueta not in candidatas:
+            return "Fuera del lote", "text-bg-light text-dark"
+        if candidatas is None and limite and etiqueta not in primeras:
+            return "Fuera del lote", "text-bg-light text-dark"
+        if estado == "analizado":
+            return "Sin señal clara", "text-bg-secondary"
+        if estado == "sin_datos":
+            return "Sin datos", "text-bg-warning text-dark"
+        if estado == "sin_candidatas":
+            return "Sin candidatas", "text-bg-light text-dark"
+        return "Pendiente", "text-bg-light text-dark"
+
     revision["senal"] = {
         "estado": estado,
         "n": senal_n,
         "estaciones": estaciones,
         "actualizado": actualizado,
         "claras": claras,
+        "referencia": referencia,
+        "metricas": detalle.get("metricas") or {},
         "fases_no_usadas": _fases_no_usadas_revision(
             picks_coverage.fila_evento(workspace, fuente, event_id)
         ),
@@ -4306,27 +4335,14 @@ def _anotar_senal(workspace, revision: dict) -> None:
 
     for fila in revision.get("sin_arribos") or []:
         etiqueta = _etiqueta_estacion_senal(fila)
-        if etiqueta in claras:
-            fila["senal"] = "Clara: " + ", ".join(claras[etiqueta])
-            fila["_senal_clase"] = "text-bg-success"
-        elif candidatas is not None and etiqueta not in candidatas:
-            fila["senal"] = "Fuera del lote"
-            fila["_senal_clase"] = "text-bg-light text-dark"
-        elif candidatas is None and limite and etiqueta not in primeras:
-            fila["senal"] = "Fuera del lote"
-            fila["_senal_clase"] = "text-bg-light text-dark"
-        elif estado == "analizado":
-            fila["senal"] = "Sin señal clara"
-            fila["_senal_clase"] = "text-bg-secondary"
-        elif estado == "sin_datos":
-            fila["senal"] = "Sin datos"
-            fila["_senal_clase"] = "text-bg-warning text-dark"
-        elif estado == "sin_candidatas":
-            fila["senal"] = "Sin candidatas"
-            fila["_senal_clase"] = "text-bg-light text-dark"
-        else:
-            fila["senal"] = "Pendiente"
-            fila["_senal_clase"] = "text-bg-light text-dark"
+        fila["senal"], fila["_senal_clase"] = _estado_estacion(etiqueta)
+
+    for grupo in revision.get("grupos") or []:
+        etiqueta = _etiqueta_estacion_senal(grupo)
+        es_referencia = bool(referencia and etiqueta == referencia)
+        if not grupo.get("no_usadas") and not es_referencia:
+            continue
+        grupo["senal"], grupo["_senal_clase"] = _estado_estacion(etiqueta)
 
 
 def _revision_de_fila(
