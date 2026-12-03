@@ -1009,8 +1009,14 @@ mensajes. El trabajo puede continuar aunque una fuente no aporte datos.
 Un archivo válido pero sin eventos ya no invalida la solicitud. Los validadores
 de Eventquery, Seisan y SeisComp devuelven `ok=True`, `eventos=0` y una
 advertencia; el `JobSource` queda con `status="empty"` y el mensaje
-correspondiente. Un archivo inexistente, de 0 bytes, con columnas faltantes o
-ilegible sigue siendo error.
+correspondiente. Un archivo descargado de 0 bytes también se considera sin
+datos. Siguen siendo error un archivo inexistente, con columnas faltantes o
+ilegible; en la carga manual un archivo de 0 bytes se rechaza antes del
+validador.
+
+La conexión SSH distingue el motivo en el mensaje: credenciales rechazadas
+(`Permission denied`), clave de servidor cambiada, red/servicio no disponible o
+error genérico. El detalle completo queda en `logs/fetch.log`.
 
 El alta:
 

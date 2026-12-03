@@ -142,7 +142,11 @@ def validar_eventquery(ruta: Path, periodo_inicio=None, periodo_fin=None) -> dic
         resultado["errores"].append("No se encontró el archivo.")
         return resultado
     if ruta.stat().st_size == 0:
-        resultado["errores"].append("El archivo está vacío.")
+        resultado["vacia"] = True
+        resultado["ok"] = True
+        resultado["advertencias"].append(
+            "El catálogo no trajo eventos en el período seleccionado."
+        )
         return resultado
 
     try:
@@ -194,7 +198,11 @@ def validar_seisan(ruta: Path, periodo_inicio=None, periodo_fin=None) -> dict:
         resultado["errores"].append("No se encontró select.out.")
         return resultado
     if ruta.stat().st_size == 0:
-        resultado["errores"].append("El archivo está vacío.")
+        resultado["vacia"] = True
+        resultado["ok"] = True
+        resultado["advertencias"].append(
+            "El select de Seisan no trajo eventos en el período seleccionado."
+        )
         return resultado
 
     instantes_cabecera = []
@@ -261,7 +269,12 @@ def validar_seiscomp(ruta: Path, periodo_inicio=None, periodo_fin=None) -> dict:
         resultado["errores"].append("No se encontró el catálogo de SeisComp.")
         return resultado
     if ruta.stat().st_size == 0:
-        resultado["errores"].append("El archivo está vacío.")
+        resultado["vacia"] = True
+        resultado["ok"] = True
+        resultado["advertencias"].append(
+            "El catálogo de SeisComp no trajo eventos en el período "
+            "seleccionado."
+        )
         return resultado
 
     try:

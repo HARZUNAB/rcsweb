@@ -132,6 +132,7 @@ class Conexion:
         self.log = log or (lambda _t: None)
         self._dir = None
         self._askpass = None
+        self._ultima_salida = ""
 
     def __enter__(self):
         self._preparar()
@@ -172,8 +173,12 @@ class Conexion:
                 bufsize=1, env=self._entorno())
         except OSError as e:
             raise RuntimeError("No se pudo ejecutar %s: %s" % (args[0], e))
+        lineas = []
         for linea in p.stdout:
-            self.log(linea.rstrip("\n"))
+            limpia = linea.rstrip("\n")
+            lineas.append(limpia)
+            self.log(limpia)
+        self._ultima_salida = "\n".join(lineas)
         p.wait()
         return p.returncode
 
@@ -185,15 +190,35 @@ class Conexion:
                 env=self._entorno())
         except OSError as e:
             raise RuntimeError("No se pudo ejecutar %s: %s" % (args[0], e))
+        self._ultima_salida = p.stdout or ""
         return p.returncode, p.stdout
 
     def _remoto(self):
         return "%s@%s" % (USUARIO_REMOTO, IP_REMOTA)
 
+    def _error_ssh(self):
+        salida = (self._ultima_salida or "").lower()
+        if "permission denied" in salida:
+            raise RuntimeError(
+                "El servidor rechazó el usuario o la contraseña. "
+                "Verifique las credenciales SSH."
+            )
+        if "host key verification failed" in salida:
+            raise RuntimeError(
+                "La clave del servidor SSH cambió. Revise la configuración "
+                "de known_hosts."
+            )
+        if "refused" in salida or "timed out" in salida:
+            raise RuntimeError(
+                "No se pudo conectar con el servidor. Verifique la red y el "
+                "servicio SSH."
+            )
+        raise RuntimeError("La conexión SSH falló. Revise el registro.")
+
     def _ssh(self, comando):
         args = ["ssh"] + OPCIONES_SSH + [self._remoto(), comando]
         if self._correr(args) != 0:
-            raise RuntimeError("La conexión SSH falló. Revise el registro.")
+            self._error_ssh()
 
     def ssh_login(self, comando):
         """
@@ -210,8 +235,10 @@ class Conexion:
         args = ["ssh"] + OPCIONES_SSH + [
             self._remoto(), "bash -lc %s" % shlex.quote(cmd)]
         codigo, salida = self._capturar(args)
+        if codigo != 0:
+            self._error_ssh()
         rutas = [l.strip() for l in salida.splitlines() if l.strip()]
-        if codigo != 0 or not rutas:
+        if not rutas:
             raise RuntimeError(
                 "No se encontró '%s' en el PATH de %s@%s. Revise que el shell "
                 "de login cargue el entorno (Seisan/eventquery2)."
@@ -222,14 +249,13 @@ class Conexion:
         destino = "%s:%s" % (self._remoto(), remoto)
         args = ["scp"] + OPCIONES_SSH + [local, destino]
         if self._correr(args) != 0:
-            raise RuntimeError("Falló la subida de %s al servidor." % local)
+            self._error_ssh()
 
     def bajar(self, remoto, local):
         origen = "%s:%s" % (self._remoto(), remoto)
         args = ["scp"] + OPCIONES_SSH + [origen, local]
         if self._correr(args) != 0:
-            raise RuntimeError(
-                "Falló la bajada de %s desde el servidor." % remoto)
+            self._error_ssh()
 
 
 def _ruta_tmp(nombre):

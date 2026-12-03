@@ -123,7 +123,12 @@ Paneles, revisión y señal de las fuentes locales; no se generan no publicados,
 no actualizados ni repetidos. Si **ninguna** fuente local tiene eventos, el
 trabajo queda en borrador y no se encola.
 
-Un archivo inexistente, vacío o con columnas inválidas sí es un error.
+Un catálogo descargado de 0 bytes también aparece como **Sin datos**. En la
+carga manual, un archivo de 0 bytes se rechaza. Un archivo inexistente, con
+columnas inválidas o ilegible sí es un error.
+
+Si la descarga falla por SSH, el mensaje indica si el problema es de
+credenciales, de red o de la clave del servidor.
 
 La contraseña SSH se usa solo para la descarga y no se guarda. La fuente de
 referencia se descarga siempre como catálogo de referencia; no es una fuente

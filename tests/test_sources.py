@@ -142,6 +142,23 @@ def test_validar_seisan_sin_eventos_es_advertencia(tmp_path):
     assert resultado["advertencias"]
 
 
+def test_validar_archivos_de_cero_bytes_son_sin_datos(tmp_path):
+    for codigo, nombre in (
+        ("eventquery", "eventquery.csv"),
+        ("seisan", "select.out"),
+        ("seiscomp", "seiscomp.csv"),
+    ):
+        ruta = tmp_path / nombre
+        ruta.write_bytes(b"")
+
+        resultado = validar_fuente(codigo, ruta, INICIO, FIN)
+
+        assert resultado["ok"] is True
+        assert resultado["vacia"] is True
+        assert resultado["eventos"] == 0
+        assert resultado["advertencias"]
+
+
 def test_validar_eventquery_sin_columnas(tmp_path):
     ruta = tmp_path / "malo.csv"
     ruta.write_text("a,b\n1,2\n", encoding="utf-8")
