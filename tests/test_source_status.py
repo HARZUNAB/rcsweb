@@ -63,7 +63,7 @@ def test_valida_fuente_directa_y_guarda_advertencia(app, monkeypatch):
 
     db.session.expire_all()
     source = db.session.get(JobSource, source.id)
-    assert source.status == "ok"
+    assert source.status == "empty"
     assert "no tiene eventos" in source.message
     assert _AdaptadorFalso.llamadas == 1
 

@@ -114,6 +114,34 @@ def test_validar_archivo_inexistente(tmp_path):
     assert resultado["errores"]
 
 
+def test_validar_eventquery_sin_eventos_es_advertencia(tmp_path):
+    ruta = tmp_path / "eventquery_vacia.csv"
+    ruta.write_text(
+        "time,latitude,longitude,depth [km],magnitude,magnitude_type,"
+        "region_name,felt\n",
+        encoding="utf-8",
+    )
+
+    resultado = validar_fuente("eventquery", ruta, INICIO, FIN)
+
+    assert resultado["ok"] is True
+    assert resultado["vacia"] is True
+    assert resultado["eventos"] == 0
+    assert resultado["advertencias"]
+
+
+def test_validar_seisan_sin_eventos_es_advertencia(tmp_path):
+    ruta = tmp_path / "select_vacio.out"
+    ruta.write_text("Sin eventos en la ventana\n", encoding="latin-1")
+
+    resultado = validar_fuente("seisan", ruta, INICIO, FIN)
+
+    assert resultado["ok"] is True
+    assert resultado["vacia"] is True
+    assert resultado["eventos"] == 0
+    assert resultado["advertencias"]
+
+
 def test_validar_eventquery_sin_columnas(tmp_path):
     ruta = tmp_path / "malo.csv"
     ruta.write_text("a,b\n1,2\n", encoding="utf-8")
@@ -133,4 +161,7 @@ def test_validar_seiscomp_sin_eventos(tmp_path):
 
     resultado = validar_fuente("seiscomp", ruta, INICIO, FIN)
 
-    assert resultado["ok"] is False
+    assert resultado["ok"] is True
+    assert resultado["vacia"] is True
+    assert resultado["eventos"] == 0
+    assert resultado["advertencias"]

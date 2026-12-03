@@ -60,6 +60,51 @@ def test_plan_ambas_fuentes():
     assert pasos[-1].post is None
 
 
+def test_plan_sin_referencia_omite_pasos_globales():
+    pasos = pipeline._construir_pasos(
+        _job(),
+        "eventquery_20261001000000_20261031235959.csv",
+        ["seiscomp"],
+        referencia_activa=False,
+    )
+
+    claves = _claves(pasos)
+    assert "normalizar_eventquery" not in claves
+    assert "convertir_seiscomp" in claves
+    assert "comparar_seiscomp" not in claves
+    assert "generar_indicios" in claves
+    assert "detectar_repetidos" not in claves
+
+
+def test_fuentes_activas_omite_vacias_y_errores():
+    job = SimpleNamespace(
+        sources=[
+            SimpleNamespace(
+                kind="eventquery", role="referencia", status="empty"
+            ),
+            SimpleNamespace(
+                kind="seiscomp", role="local_principal", status="ok"
+            ),
+            SimpleNamespace(
+                kind="seisan", role="local_secundaria", status="empty"
+            ),
+            SimpleNamespace(
+                kind="central", role="local_secundaria", status="error"
+            ),
+        ]
+    )
+    fuentes = [
+        ("seiscomp", "local_export", "SeisComp"),
+        ("seisan", "local_select", "Seisan"),
+        ("central", "local_db", "Central"),
+    ]
+
+    assert pipeline._fuentes_activas(job, fuentes) == [
+        ("seiscomp", "local_export", "SeisComp")
+    ]
+    assert pipeline._referencia_activa(job) is False
+
+
 def test_plan_sin_fuente_local_falla():
     try:
         pipeline._construir_pasos(_job(), "eventquery_20261001000000_20261031235959.csv", [])

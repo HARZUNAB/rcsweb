@@ -235,13 +235,13 @@ def _guardar_archivo(
     return destino
 
 
-def _crear_job(request: CatalogRequest, workspace: Path) -> Job:
+def _crear_job(request: CatalogRequest, workspace: Path) -> Job | None:
     referencia = fuentes_manifest.referencia()
     locales = []
     for archivo in request.files:
         if (
             archivo.kind != referencia.id
-            and archivo.status == "ok"
+            and archivo.status in ("ok", "empty")
             and archivo.stored_path
         ):
             definicion = fuentes_manifest.por_id(archivo.kind)
@@ -307,7 +307,16 @@ def _crear_job(request: CatalogRequest, workspace: Path) -> Job:
     db.session.add(job)
     db.session.commit()
     job_workspace = crear_workspace(job.id)
+    archivos = {archivo.kind: archivo for archivo in request.files}
 
+    def _estado(codigo: str) -> tuple[str, str | None]:
+        archivo = archivos.get(codigo)
+        if archivo is None:
+            return "ok", None
+        estado = archivo.status if archivo.status in ("ok", "empty") else "ok"
+        return estado, archivo.message
+
+    estado_ref, mensaje_ref = _estado(referencia.id)
     db.session.add(
         JobSource(
             job_id=job.id,
@@ -316,11 +325,14 @@ def _crear_job(request: CatalogRequest, workspace: Path) -> Job:
             format=referencia.format,
             role="referencia",
             priority=0,
+            status=estado_ref,
+            message=mensaje_ref,
             capabilities=sorted(referencia.capacidades),
         )
     )
     for indice, local in enumerate(locales, start=1):
         definicion = local["definicion"]
+        estado, mensaje = _estado(local["kind"])
         db.session.add(
             JobSource(
                 job_id=job.id,
@@ -333,6 +345,8 @@ def _crear_job(request: CatalogRequest, workspace: Path) -> Job:
                     else "local_secundaria"
                 ),
                 priority=indice,
+                status=estado,
+                message=mensaje,
                 capabilities=sorted(
                     definicion.capacidades if definicion else frozenset()
                 ),
@@ -340,7 +354,7 @@ def _crear_job(request: CatalogRequest, workspace: Path) -> Job:
         )
 
     for archivo in request.files:
-        if archivo.status != "ok" or not archivo.stored_path:
+        if archivo.status not in ("ok", "empty") or not archivo.stored_path:
             continue
         origen = workspace / archivo.stored_path
         if not origen.is_file():
@@ -360,6 +374,26 @@ def _crear_job(request: CatalogRequest, workspace: Path) -> Job:
         )
     db.session.commit()
     validar_fuentes_directas(job)
+    activos = [
+        source
+        for source in job.sources
+        if source.role != "referencia"
+        and source.status not in ("empty", "error")
+    ]
+    if not activos:
+        mensaje = (
+            "Ninguna fuente local tiene eventos en el período seleccionado. "
+            "Ajuste las fechas o cargue otro catálogo."
+        )
+        job.status = "failed"
+        job.current_step = "Sin datos"
+        job.error = mensaje
+        request.status = "failed"
+        request.current_step = "Sin datos"
+        request.error = mensaje
+        request.finished_at = datetime.now(UTC)
+        db.session.commit()
+        return None
 
     registrar(
         "job.create",
@@ -511,7 +545,15 @@ def ejecutar_solicitud(request_id: str, password: str) -> dict:
                 request.period_end,
             )
             validaciones[archivo.kind] = resultado
-            archivo.status = "ok" if resultado["ok"] else "error"
+            if not resultado["ok"]:
+                archivo.status = "error"
+            elif (
+                resultado.get("vacia")
+                or resultado.get("eventos", 0) == 0
+            ):
+                archivo.status = "empty"
+            else:
+                archivo.status = "ok"
             archivo.message = "\n".join(resultado["errores"] + resultado["advertencias"]) or None
         db.session.commit()
 
@@ -530,6 +572,13 @@ def ejecutar_solicitud(request_id: str, password: str) -> dict:
             return {"solicitud": request.id, "estado": "failed"}
 
         job = _crear_job(request, workspace)
+        if job is None:
+            log.escribir("ERROR: " + (request.error or "Sin datos locales."))
+            return {
+                "solicitud": request.id,
+                "estado": "failed",
+                "error": request.error,
+            }
         request.status = "done"
         request.progress = 100
         request.current_step = "Trabajo creado"

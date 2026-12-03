@@ -83,6 +83,10 @@ def _contexto_detalle(job: Job) -> dict:
             codigo,
         ),
     )
+    referencia_vacia = any(
+        source.kind == referencia.id and source.status == "empty"
+        for source in job.sources
+    )
     resumen_indicios = indicios.leer_resumen(workspace)
     extras_cruce: list[dict] = []
     eventos_sin_cruce: list[dict] = []
@@ -117,6 +121,7 @@ def _contexto_detalle(job: Job) -> dict:
         "etiquetas": fuentes_manifest.etiquetas(),
         "aliases": {source.kind: source.alias_mostrado for source in job.sources},
         "fuentes": fuentes,
+        "referencia_vacia": referencia_vacia,
         "paneles": datasets_disponibles(workspace),
     }
 
@@ -331,21 +336,6 @@ def nuevo():
                         resultado = adapter.validar_periodo(
                             job, disponibilidad.get(definicion.id)
                         )
-                        if (
-                            resultado.get("ok")
-                            and resultado.get("eventos", 0) == 0
-                            and len(seleccionadas) == 1
-                        ):
-                            resultado["ok"] = False
-                            resultado["errores"] = list(
-                                resultado.get("advertencias", [])
-                            ) + [
-                                f"{definicion.label} no tiene eventos en el "
-                                "período seleccionado y es la única fuente "
-                                "local. Ajuste las fechas o seleccione otra "
-                                "fuente."
-                            ]
-                            resultado["advertencias"] = []
                     else:
                         ruta = rutas.get(source.kind)
                         validador = definicion.validator if definicion else source.kind
@@ -355,6 +345,7 @@ def nuevo():
                                 "errores": ["No se encontró el archivo cargado."],
                                 "advertencias": [],
                                 "eventos": 0,
+                                "vacia": False,
                             }
                         else:
                             resultado = validar_fuente(
@@ -364,7 +355,15 @@ def nuevo():
                                 job.period_end,
                             )
                     validaciones[source.kind] = resultado
-                    source.status = "ok" if resultado["ok"] else "error"
+                    if not resultado["ok"]:
+                        source.status = "error"
+                    elif (
+                        resultado.get("vacia")
+                        or resultado.get("eventos", 0) == 0
+                    ):
+                        source.status = "empty"
+                    else:
+                        source.status = "ok"
                     mensajes = resultado["errores"] + resultado["advertencias"]
                     source.message = "\n".join(mensajes) if mensajes else None
                 db.session.commit()
@@ -376,7 +375,14 @@ def nuevo():
                 flash("No se pudo validar los catálogos. Revise el detalle.", "danger")
                 return redirect(url_for("jobs.detalle", job_id=job.id))
 
-            todo_ok = all(resultado["ok"] for resultado in validaciones.values())
+            locales_con_datos = any(
+                validaciones.get(opcion["fuente"].id, {}).get("eventos", 0) > 0
+                for opcion in seleccionadas
+            )
+            todo_ok = (
+                all(resultado["ok"] for resultado in validaciones.values())
+                and locales_con_datos
+            )
             meta = {
                 "inicio": job.inicio14,
                 "fin": job.fin14,
@@ -403,18 +409,29 @@ def nuevo():
 
             if not todo_ok:
                 job.status = "draft"
-                job.current_step = "Validación fallida"
-                job.error = (
-                    "Alguna fuente no pasó la validación. "
-                    "Revise el detalle y cree un trabajo nuevo."
-                )
+                if locales_con_datos:
+                    job.current_step = "Validación fallida"
+                    job.error = (
+                        "Alguna fuente no pasó la validación. "
+                        "Revise el detalle y cree un trabajo nuevo."
+                    )
+                    aviso = (
+                        "El trabajo quedó en borrador: hay fuentes inválidas. "
+                        "Revise el detalle antes de volver a intentar."
+                    )
+                else:
+                    job.current_step = "Sin datos"
+                    job.error = (
+                        "Ninguna fuente local tiene eventos en el período "
+                        "seleccionado. Ajuste las fechas o cargue otro catálogo."
+                    )
+                    aviso = (
+                        "El trabajo quedó en borrador: ninguna fuente local "
+                        "tiene eventos en el período."
+                    )
                 db.session.commit()
                 registrar("job.create", entity=job.id, meta=meta)
-                flash(
-                    "El trabajo quedó en borrador: hay fuentes inválidas. "
-                    "Revise el detalle antes de volver a intentar.",
-                    "danger",
-                )
+                flash(aviso, "danger")
                 return redirect(url_for("jobs.detalle", job_id=job.id))
 
             job.status = "queued"

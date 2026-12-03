@@ -865,6 +865,7 @@ class Adaptador(Base):
             "errores": [],
             "advertencias": [],
             "eventos": 0,
+            "vacia": False,
             "desde": None,
             "hasta": None,
         }
@@ -939,6 +940,7 @@ class Adaptador(Base):
                 )
             if texto_rango:
                 mensaje += f" Rango disponible en la base: {texto_rango}."
+            resultado["vacia"] = True
             resultado["advertencias"].append(mensaje)
             resultado["ok"] = True
             return resultado

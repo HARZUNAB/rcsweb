@@ -48,6 +48,7 @@ def _resultado(codigo: str) -> dict:
         "errores": [],
         "advertencias": [],
         "eventos": 0,
+        "vacia": False,
         "desde": None,
         "hasta": None,
     }
@@ -172,7 +173,12 @@ def validar_eventquery(ruta: Path, periodo_inicio=None, periodo_fin=None) -> dic
         resultado["eventos"] += 1
 
     if resultado["eventos"] == 0:
-        resultado["errores"].append("No hay eventos válidos (fecha y coordenadas).")
+        resultado["vacia"] = True
+        resultado["ok"] = True
+        resultado["advertencias"].append(
+            "El catálogo no tiene eventos válidos (fecha y coordenadas) "
+            "en el período seleccionado."
+        )
         return resultado
 
     resultado["desde"] = min(instantes)
@@ -235,8 +241,10 @@ def validar_seisan(ruta: Path, periodo_inicio=None, periodo_fin=None) -> dict:
     instantes = instantes_cabecera or instantes_evento
     resultado["eventos"] = len(instantes)
     if not instantes:
-        resultado["errores"].append(
-            "No se encontraron eventos de Seisan (líneas con año, mes, día y hora)."
+        resultado["vacia"] = True
+        resultado["ok"] = True
+        resultado["advertencias"].append(
+            "No se encontraron eventos de Seisan en el período seleccionado."
         )
         return resultado
 
@@ -280,7 +288,12 @@ def validar_seiscomp(ruta: Path, periodo_inicio=None, periodo_fin=None) -> dict:
         resultado["eventos"] += 1
 
     if resultado["eventos"] == 0:
-        resultado["errores"].append("No hay eventos válidos (fecha y coordenadas).")
+        resultado["vacia"] = True
+        resultado["ok"] = True
+        resultado["advertencias"].append(
+            "El catálogo de SeisComp no tiene eventos válidos "
+            "en el período seleccionado."
+        )
         return resultado
 
     resultado["desde"] = min(instantes)

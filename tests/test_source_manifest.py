@@ -578,8 +578,9 @@ def test_sin_eventos_en_la_unica_fuente_deja_borrador(
     central = db.session.execute(
         db.select(JobSource).filter_by(job_id=job.id, kind="central_tmp")
     ).scalar_one()
-    assert central.status == "error"
-    assert "única fuente local" in (central.message or "")
+    assert central.status == "empty"
+    assert "no tiene eventos" in (central.message or "")
+    assert "Ninguna fuente local tiene eventos" in (job.error or "")
     assert sin_celery == []
 
 
@@ -629,7 +630,7 @@ def test_sin_eventos_con_otra_fuente_encola(
     central = db.session.execute(
         db.select(JobSource).filter_by(job_id=job.id, kind="central_tmp")
     ).scalar_one()
-    assert central.status == "ok"
+    assert central.status == "empty"
     assert "no tiene eventos" in (central.message or "")
     assert {archivo.kind for archivo in job.files} == {"ref_x", "local_a"}
     assert sin_celery == [job.id]

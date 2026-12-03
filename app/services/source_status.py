@@ -39,7 +39,12 @@ def validar_fuentes_directas(job, *, solo_sin_mensaje: bool = True) -> bool:
         mensajes = list(resultado.get("errores", [])) + list(
             resultado.get("advertencias", [])
         )
-        source.status = "ok" if resultado.get("ok") else "error"
+        if not resultado.get("ok"):
+            source.status = "error"
+        elif resultado.get("vacia") or resultado.get("eventos", 0) == 0:
+            source.status = "empty"
+        else:
+            source.status = "ok"
         # El mensaje vacío marca la validación sin observaciones.
         source.message = "\n".join(mensajes) if mensajes else ""
         cambiado = True

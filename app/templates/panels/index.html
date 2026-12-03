@@ -184,6 +184,13 @@
 </div>
 {% endif %}
 
+{% if referencia_vacia %}
+<div class="alert alert-info small mb-3">
+  <strong>Eventquery no tiene eventos en el período.</strong>
+  Se muestran solo los paneles de las fuentes locales.
+</div>
+{% endif %}
+
 {% if datos.es_referencia and datos.tiene_soluciones_locales %}
 <div class="alert alert-info small mb-3">
   Las señales corresponden a la solución local cruzada con Eventquery.

@@ -1004,6 +1004,42 @@ La fuente no devolvió eventos en el período seleccionado.
 La página del trabajo muestra el bloque **Advertencias de fuentes** con esos
 mensajes. El trabajo puede continuar aunque una fuente no aporte datos.
 
+#### Fuentes sin eventos
+
+Un archivo válido pero sin eventos ya no invalida la solicitud. Los validadores
+de Eventquery, Seisan y SeisComp devuelven `ok=True`, `eventos=0` y una
+advertencia; el `JobSource` queda con `status="empty"` y el mensaje
+correspondiente. Un archivo inexistente, de 0 bytes, con columnas faltantes o
+ilegible sigue siendo error.
+
+El alta:
+
+- encola si al menos una fuente local tiene eventos;
+- omite las fuentes vacías;
+- deja el trabajo en borrador si todas las fuentes locales están vacías;
+- permite Eventquery vacío.
+
+El pipeline clasifica las fuentes antes de construir el plan:
+
+- si Eventquery está vacío, omite `normalizar_eventquery`, las comparaciones,
+  `cruzar_no_publicados` y `detectar_repetidos`;
+- si una fuente local está vacía, omite sus pasos de conversión;
+- mantiene la conversión y el catálogo de las fuentes locales activas,
+  `generar_indicios`, Paneles, cobertura, señal y revisión local;
+- `construir_resultados()` recibe solo las fuentes activas.
+
+Resultado sin Eventquery:
+
+```text
+Sí:  catálogos locales, Paneles locales, indicios locales,
+     calidad, cobertura, señal y revisión.
+No:  no publicados, no actualizados, repetidos contra Eventquery,
+     cruce Eventquery y panel Eventquery.
+```
+
+La ficha del trabajo y el índice de Paneles muestran el aviso
+**Eventquery no tiene eventos en el período** cuando corresponde.
+
 Comparación:
 
 - **No publicados:** solo eventos con `Publicado = No` que no aparecen en

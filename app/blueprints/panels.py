@@ -90,6 +90,14 @@ def _job_panel(job_id: str) -> Job:
     return job
 
 
+def _referencia_vacia(job: Job) -> bool:
+    referencia = fuentes_manifest.referencia().id
+    return any(
+        source.kind == referencia and source.status == "empty"
+        for source in job.sources
+    )
+
+
 def _titulo_tipo(tipo: str) -> str:
     return "Todos los tipos" if not tipo else TIPOS_PLURAL.get(tipo, tipo)
 
@@ -1918,6 +1926,7 @@ def index(job_id: str):
         ),
         calidad_incompleta=bool(fuentes_sin_calidad),
         fuentes_sin_calidad=fuentes_sin_calidad,
+        referencia_vacia=_referencia_vacia(job),
         analistas=analistas,
         hay_sin_analista=hay_sin_analista,
         analista_actual=analista_actual,
@@ -2182,6 +2191,7 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         ),
         calidad_incompleta=bool(fuentes_sin_calidad),
         fuentes_sin_calidad=fuentes_sin_calidad,
+        referencia_vacia=_referencia_vacia(job),
         analistas=analistas,
         hay_sin_analista=hay_sin_analista,
         analista_actual=analista_actual,

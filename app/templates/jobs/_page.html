@@ -97,6 +97,8 @@
         <strong>{{ source.kind }}</strong>
         {% if source.status == 'ok' %}
           <span class="badge text-bg-success">OK</span>
+        {% elif source.status == 'empty' %}
+          <span class="badge text-bg-warning text-dark">Sin datos</span>
         {% else %}
           <span class="badge text-bg-danger">Error</span>
         {% endif %}
@@ -124,6 +126,13 @@
       {% endfor %}
     </div>
     {% endif %}
+  {% endif %}
+
+  {% if referencia_vacia and job.status == 'done' %}
+  <div class="alert alert-info border small mt-3 mb-0" role="alert">
+    <strong>Eventquery no tiene eventos en el período.</strong>
+    Se muestran solo los resultados y paneles de las fuentes locales.
+  </div>
   {% endif %}
 
   {% if job.status == 'done' %}

@@ -79,6 +79,80 @@ def test_crear_trabajo_encola_y_guarda_archivos(client, login, samples, sin_cele
     assert respuesta.headers["Location"].endswith(f"/jobs/{job.id}")
 
 
+def test_fuente_vacia_no_bloquea_el_trabajo(
+    client, login, samples, sin_celery, tmp_path
+):
+    login()
+    eventquery = tmp_path / "eventquery_vacia.csv"
+    eventquery.write_text(
+        "time,latitude,longitude,depth [km],magnitude,magnitude_type,"
+        "region_name,felt\n",
+        encoding="utf-8",
+    )
+    seisan = tmp_path / "select_vacio.out"
+    seisan.write_text("Sin eventos en la ventana\n", encoding="latin-1")
+    datos = {
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31",
+        "incluir_seisan": "y",
+        "incluir_seiscomp": "y",
+        "primary_source": "seiscomp",
+        "seisan": (open(seisan, "rb"), "select.out"),
+        "seiscomp": (
+            open(
+                samples / "seiscomp_20261001000000_20261031235959.csv",
+                "rb",
+            ),
+            "seiscomp.csv",
+        ),
+        "eventquery": (open(eventquery, "rb"), "eventquery.csv"),
+    }
+
+    respuesta = client.post(
+        "/jobs/new/subir", data=datos, content_type="multipart/form-data"
+    )
+
+    assert respuesta.status_code == 302
+    job = db.session.execute(db.select(Job)).scalar_one()
+    assert job.status == "queued"
+    estados = {source.kind: source.status for source in job.sources}
+    assert estados["eventquery"] == "empty"
+    assert estados["seisan"] == "empty"
+    assert estados["seiscomp"] == "ok"
+
+
+def test_todas_las_fuentes_locales_vacias_no_encola(
+    client, login, samples, sin_celery, tmp_path
+):
+    login()
+    eventquery = tmp_path / "eventquery_vacia.csv"
+    eventquery.write_text(
+        "time,latitude,longitude,depth [km],magnitude,magnitude_type,"
+        "region_name,felt\n",
+        encoding="utf-8",
+    )
+    seisan = tmp_path / "select_vacio.out"
+    seisan.write_text("Sin eventos en la ventana\n", encoding="latin-1")
+    datos = {
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31",
+        "incluir_seisan": "y",
+        "primary_source": "seisan",
+        "seisan": (open(seisan, "rb"), "select.out"),
+        "eventquery": (open(eventquery, "rb"), "eventquery.csv"),
+    }
+
+    respuesta = client.post(
+        "/jobs/new/subir", data=datos, content_type="multipart/form-data"
+    )
+
+    assert respuesta.status_code == 302
+    job = db.session.execute(db.select(Job)).scalar_one()
+    assert job.status == "draft"
+    assert sin_celery == []
+    assert "Ninguna fuente local tiene eventos" in (job.error or "")
+
+
 def test_crear_trabajo_seiscomp_por_defecto(client, login, samples, sin_celery):
     login()
     datos = {

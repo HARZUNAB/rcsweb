@@ -248,3 +248,80 @@ def test_pipeline_solo_seiscomp(app, tmp_path):
 
         assert (workspace / "resultados/repetidos_seiscomp_estricto.csv").is_file()
         assert not (workspace / "informes/rep_seisan_estricto.txt").exists()
+
+
+def test_pipeline_sin_eventquery_procesa_fuentes_locales(app, tmp_path):
+    app.config["RCS_CORE_PATH"] = CORE
+    app.config["RCS_CORE_DATA"] = CORE_DATA
+
+    with app.app_context():
+        job = Job(
+            id=nuevo_uuid(),
+            period_start=datetime(2026, 10, 1, tzinfo=UTC),
+            period_end=datetime(2026, 10, 31, 23, 59, 59, tzinfo=UTC),
+            status="queued",
+            origin="upload",
+        )
+        db.session.add(job)
+        db.session.commit()
+        workspace = crear_workspace(job.id)
+
+        eventquery = tmp_path / "eventquery_vacia.csv"
+        eventquery.write_text(
+            "time,latitude,longitude,depth [km],magnitude,magnitude_type,"
+            "region_name,felt\n",
+            encoding="utf-8",
+        )
+        for kind, origen in (
+            ("eventquery", eventquery),
+            (
+                "seiscomp",
+                SAMPLES / "seiscomp_20261001000000_20261031235959.csv",
+            ),
+        ):
+            nombre = (
+                "eventquery_20261001000000_20261031235959.csv"
+                if kind == "eventquery"
+                else "seiscomp_20261001000000_20261031235959.csv"
+            )
+            destino = workspace / "inputs" / nombre_entrada(kind, nombre)
+            shutil.copy2(origen, destino)
+            db.session.add(
+                JobFile(
+                    job_id=job.id,
+                    kind=kind,
+                    original_name=nombre,
+                    stored_name=f"inputs/{nombre_entrada(kind, nombre)}",
+                    size=destino.stat().st_size,
+                )
+            )
+        db.session.add(
+            JobSource(job_id=job.id, kind="eventquery", role="referencia")
+        )
+        db.session.add(
+            JobSource(
+                job_id=job.id, kind="seiscomp", role="local_principal"
+            )
+        )
+        db.session.commit()
+
+        resultado = ejecutar_pipeline(job.id)
+        assert resultado["estado"] == "done"
+
+        db.session.expire_all()
+        job = db.session.get(Job, job.id)
+        assert job.status == "done"
+        pasos = [paso.script for paso in sorted(job.steps, key=lambda p: p.orden)]
+        assert "normalizar_eventquery" not in pasos
+        assert "comparar_seiscomp" not in pasos
+        assert "detectar_repetidos" not in pasos
+        assert "convertir_seiscomp" in pasos
+        assert "generar_indicios" in pasos
+
+        indice = cargar_indice(workspace)
+        assert indice["no_publicados"] == {}
+        assert indice["no_actualizados"] == {}
+        assert indice["repetidos"] == {}
+        assert "seiscomp" in indice["catalogos"]
+        assert len(leer_canonico(workspace, "seiscomp")) == 4
+        assert leer_canonico(workspace, "eventquery") == []

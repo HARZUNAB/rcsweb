@@ -117,6 +117,14 @@ La validación se hace al crear el trabajo y, si faltaba, al abrirlo. El trabajo
 puede continuar con las otras fuentes; la advertencia sirve para que el usuario
 sepa que esa fuente no aportó al análisis.
 
+Un archivo válido pero sin eventos aparece como **Sin datos** y no bloquea el
+trabajo. Si Eventquery no tiene eventos, se ejecutan igualmente los catálogos,
+Paneles, revisión y señal de las fuentes locales; no se generan no publicados,
+no actualizados ni repetidos. Si **ninguna** fuente local tiene eventos, el
+trabajo queda en borrador y no se encola.
+
+Un archivo inexistente, vacío o con columnas inválidas sí es un error.
+
 La contraseña SSH se usa solo para la descarga y no se guarda. La fuente de
 referencia se descarga siempre como catálogo de referencia; no es una fuente
 local de Resultados.

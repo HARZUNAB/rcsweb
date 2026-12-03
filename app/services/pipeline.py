@@ -43,6 +43,8 @@ from ..models import Job, JobArtifact, JobStep
 from .audit import registrar
 from .indicios import generar_indicios
 from .results import construir_resultados
+from .source_status import validar_fuentes_directas
+from .validators import validar_fuente
 from .workspace import (
     crear_workspace,
     leer_log,
@@ -281,7 +283,7 @@ def _avisar_fuentes_vacias(job: Job, workspace: Path, fuentes) -> None:
             continue
         if leer_canonico(workspace, source_id):
             continue
-        source.status = "ok"
+        source.status = "empty"
         source.message = (
             "La fuente no devolvió eventos en el período seleccionado."
         )
@@ -337,6 +339,65 @@ def _normalizar_fuentes(fuentes) -> list[tuple[str, str, str]]:
         (sid, fuentes_manifest.formato_de(sid) or fmt, alias)
         for sid, fmt, alias in fuentes
     ]
+
+
+def _clasificar_fuentes(job: Job, workspace: Path) -> None:
+    """Valida las entradas y deja ``JobSource.status`` en ok/empty/error."""
+    validar_fuentes_directas(job)
+    for source in job.sources:
+        definicion = fuentes_manifest.por_id(source.kind)
+        if definicion is None or not definicion.requires_file:
+            continue
+        ruta = workspace / nombre_canonico(
+            source.kind, job.inicio14, job.fin14
+        )
+        if not ruta.is_file():
+            source.status = "error"
+            source.message = "No se encontró el archivo de entrada."
+            continue
+        validador = definicion.validator or definicion.format
+        resultado = validar_fuente(
+            validador,
+            ruta,
+            job.period_start,
+            job.period_end,
+        )
+        if not resultado.get("ok"):
+            source.status = "error"
+        elif (
+            resultado.get("vacia")
+            or resultado.get("eventos", 0) == 0
+        ):
+            source.status = "empty"
+        else:
+            source.status = "ok"
+        mensajes = list(resultado.get("errores", [])) + list(
+            resultado.get("advertencias", [])
+        )
+        source.message = "\n".join(mensajes) if mensajes else None
+    db.session.commit()
+
+
+def _fuentes_activas(
+    job: Job, fuentes: list[tuple[str, str, str]]
+) -> list[tuple[str, str, str]]:
+    if not job.sources:
+        return list(fuentes)
+    activas = {
+        source.kind
+        for source in job.sources
+        if source.role != "referencia"
+        and source.status not in ("empty", "error")
+    }
+    return [fuente for fuente in fuentes if fuente[0] in activas]
+
+
+def _referencia_activa(job: Job) -> bool:
+    referencia = fuentes_manifest.referencia().id
+    source = next(
+        (item for item in job.sources if item.kind == referencia), None
+    )
+    return source is None or source.status not in ("empty", "error")
 
 
 def _planes_a_pasos(
@@ -455,20 +516,30 @@ def _residuales_habilitados() -> bool:
         return valor.strip().lower() not in {"0", "false", "no", "off"}
 
 
-def _construir_pasos(job: Job, eventquery: str, fuentes) -> list[Paso]:
+def _construir_pasos(
+    job: Job,
+    eventquery: str,
+    fuentes,
+    *,
+    referencia_activa: bool = True,
+) -> list[Paso]:
     fuentes = _normalizar_fuentes(fuentes)
     if not fuentes:
         raise PipelineError("El trabajo no tiene ninguna fuente local seleccionada.")
 
     referencia = fuentes_manifest.referencia()
-    pasos = _planes_a_pasos(
-        obtener_adaptador(referencia.format),
-        referencia.id,
-        referencia.format,
-        job,
-        eventquery,
-        es_referencia=True,
-    )
+    pasos = []
+    if referencia_activa:
+        pasos.extend(
+            _planes_a_pasos(
+                obtener_adaptador(referencia.format),
+                referencia.id,
+                referencia.format,
+                job,
+                eventquery,
+                es_referencia=True,
+            )
+        )
     locales = []
     for source_id, formato, alias in fuentes:
         adapter = obtener_adaptador(formato)
@@ -487,30 +558,31 @@ def _construir_pasos(job: Job, eventquery: str, fuentes) -> list[Paso]:
         )
 
     new2 = f"datos/new_2_{eventquery}"
-    for source_id, _formato, alias, adapter in locales:
-        prefijo = adapter.prefijo_salida(source_id)
-        pasos.append(
-            Paso(
-                f"comparar_{source_id}",
-                f"Comparar contra {alias}",
-                "compara.py",
-                [
-                    new2,
-                    adapter.catalogo(job, eventquery),
-                    prefijo,
-                ],
+    if referencia_activa:
+        for source_id, _formato, alias, adapter in locales:
+            prefijo = adapter.prefijo_salida(source_id)
+            pasos.append(
+                Paso(
+                    f"comparar_{source_id}",
+                    f"Comparar contra {alias}",
+                    "compara.py",
+                    [
+                        new2,
+                        adapter.catalogo(job, eventquery),
+                        prefijo,
+                    ],
+                )
             )
-        )
 
-    tipos = {adapter.tipo for _sid, _fmt, _alias, adapter in locales}
-    if len(locales) == 2 and tipos == {"select", "export"}:
-        pasos.append(
-            Paso(
-                "cruzar_no_publicados",
-                "Cruzar no publicados entre fuentes",
-                "cruza_nopub.py",
+        tipos = {adapter.tipo for _sid, _fmt, _alias, adapter in locales}
+        if len(locales) == 2 and tipos == {"select", "export"}:
+            pasos.append(
+                Paso(
+                    "cruzar_no_publicados",
+                    "Cruzar no publicados entre fuentes",
+                    "cruza_nopub.py",
+                )
             )
-        )
 
     for _source_id, _formato, _alias, adapter in locales:
         if "excluidos" not in adapter.capacidades:
@@ -557,14 +629,15 @@ def _construir_pasos(job: Job, eventquery: str, fuentes) -> list[Paso]:
         )
     )
 
-    pasos.append(
-        Paso(
-            "detectar_repetidos",
-            "Detectar eventos repetidos",
-            "repetidos.py",
-            args_repetidos,
+    if referencia_activa:
+        pasos.append(
+            Paso(
+                "detectar_repetidos",
+                "Detectar eventos repetidos",
+                "repetidos.py",
+                args_repetidos,
+            )
         )
-    )
     return pasos
 
 def _registrar_artefactos(job: Job, workspace: Path) -> None:
@@ -674,13 +747,28 @@ def ejecutar_pipeline(job_id: str) -> dict:
     try:
         preparar_entradas(job)
         _log(job)
+        _clasificar_fuentes(job, workspace)
 
         referencia = fuentes_manifest.referencia()
         eventquery = nombre_canonico(
             referencia.id, job.inicio14, job.fin14
         )
         fuentes = _fuentes_job(job)
-        pasos = _construir_pasos(job, eventquery, fuentes)
+        activas = _fuentes_activas(job, fuentes)
+        if not activas:
+            mensaje = (
+                "Ninguna fuente local tiene eventos en el período seleccionado."
+            )
+            log.escribir(f"ERROR: {mensaje}")
+            _terminar(job, "failed", error=mensaje, paso="Sin datos")
+            return {"job_id": job_id, "estado": "failed", "error": mensaje}
+        referencia_activa = _referencia_activa(job)
+        pasos = _construir_pasos(
+            job,
+            eventquery,
+            activas,
+            referencia_activa=referencia_activa,
+        )
 
         # Se crean todas las filas de pasos al inicio para que la UI muestre el
         # plan completo desde el primer segundo.
@@ -736,7 +824,7 @@ def ejecutar_pipeline(job_id: str) -> dict:
         job.progress = max(job.progress, 95)
         db.session.commit()
 
-        construir_resultados(workspace, [fuente[0] for fuente in fuentes])
+        construir_resultados(workspace, [fuente[0] for fuente in activas])
         _registrar_artefactos(job, workspace)
         log.escribir("")
         log.escribir("Pipeline terminado correctamente.")
