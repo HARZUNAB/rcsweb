@@ -12,6 +12,32 @@
   var estadoEl = document.getElementById("panel-senal-estado");
   var botonTodo = document.getElementById("panel-analizar-senal");
   var enCurso = false;
+  var progresoTareas = {};
+
+  function progresoUI() {
+    return window.RCSSenalProgreso || null;
+  }
+
+  function iniciarProgreso(mensaje) {
+    var componente = progresoUI();
+    if (componente) {
+      componente.iniciar(mensaje);
+    }
+  }
+
+  function actualizarProgreso(porcentaje, mensaje) {
+    var componente = progresoUI();
+    if (componente) {
+      componente.actualizar(porcentaje, mensaje);
+    }
+  }
+
+  function errorProgreso(mensaje) {
+    var componente = progresoUI();
+    if (componente) {
+      componente.error(mensaje);
+    }
+  }
 
   function csrfToken() {
     var meta = document.querySelector('meta[name="csrf-token"]');
@@ -33,9 +59,37 @@
   function bloquear(deshabilitado) {
     botonesSenal().forEach(function (boton) {
       boton.disabled = deshabilitado;
+      if (!deshabilitado && boton.dataset.textoOriginal) {
+        boton.textContent = boton.dataset.textoOriginal;
+        delete boton.dataset.textoOriginal;
+      }
     });
-    if (botonTodo && deshabilitado) {
-      botonTodo.disabled = true;
+    if (botonTodo) {
+      if (deshabilitado) {
+        botonTodo.disabled = true;
+        if (!botonTodo.dataset.textoOriginal) {
+          botonTodo.dataset.textoOriginal = botonTodo.textContent;
+        }
+        botonTodo.textContent = "Analizando…";
+      } else if (botonTodo.dataset.textoOriginal) {
+        botonTodo.textContent = botonTodo.dataset.textoOriginal;
+        delete botonTodo.dataset.textoOriginal;
+      }
+    }
+  }
+
+  function marcarBoton(boton, activo) {
+    if (!boton) {
+      return;
+    }
+    if (activo) {
+      if (!boton.dataset.textoOriginal) {
+        boton.dataset.textoOriginal = boton.textContent;
+      }
+      boton.textContent = "Analizando…";
+    } else if (boton.dataset.textoOriginal) {
+      boton.textContent = boton.dataset.textoOriginal;
+      delete boton.dataset.textoOriginal;
     }
   }
 
@@ -77,8 +131,12 @@
     if (!botonTodo) {
       return;
     }
+    if (enCurso) {
+      botonTodo.disabled = true;
+      return;
+    }
     var pendientes = seleccionadosPendientes().length;
-    botonTodo.disabled = enCurso || pendientes === 0;
+    botonTodo.disabled = pendientes === 0;
     botonTodo.textContent = pendientes
       ? "Analizar señal (" + pendientes + ")"
       : "Analizar señal";
@@ -132,6 +190,32 @@
       });
   }
 
+  function progresoAgrupado(tarea, datos) {
+    progresoTareas[tarea] = {
+      procesados: Number(datos.procesados || 0),
+      total: Number(datos.total || 0),
+    };
+    var procesados = 0;
+    var total = 0;
+    Object.keys(progresoTareas).forEach(function (clave) {
+      procesados += progresoTareas[clave].procesados;
+      total += progresoTareas[clave].total;
+    });
+    if (total <= 0) {
+      actualizarProgreso(
+        0,
+        datos.fase || "Analizando señal…"
+      );
+      return;
+    }
+    var porcentaje = Math.round((procesados / total) * 100);
+    var detalle = datos.evento ? " · " + datos.evento : "";
+    actualizarProgreso(
+      porcentaje,
+      "Procesando " + procesados + " de " + total + detalle
+    );
+  }
+
   function esperar(tarea) {
     var destino = urlEstado.replace("__TASK__", encodeURIComponent(tarea));
     return new Promise(function (resolver, rechazar) {
@@ -155,14 +239,17 @@
               );
               return;
             }
-            if (datos.estado === "PROGRESS" && datos.total) {
-              estado(
-                "Analizando señal: " +
-                  (datos.procesados || 0) +
-                  " de " +
-                  datos.total,
-                "text-secondary"
-              );
+            if (datos.estado === "PROGRESS") {
+              if (datos.total) {
+                estado(
+                  "Analizando señal: " +
+                    (datos.procesados || 0) +
+                    " de " +
+                    datos.total,
+                  "text-secondary"
+                );
+              }
+              progresoAgrupado(tarea, datos);
             }
             intentos += 1;
             if (intentos > 600) {
@@ -177,7 +264,28 @@
     });
   }
 
-  function analizar(items, forzar) {
+  function resumenResultados(resultados) {
+    var eventos = 0;
+    var conSenal = 0;
+    var errores = 0;
+    resultados.forEach(function (datos) {
+      var resultado = (datos && datos.resultado) || {};
+      eventos += Number(resultado.eventos || 0);
+      conSenal += Number(resultado.con_senal || 0);
+      errores += Number(resultado.errores || 0);
+    });
+    var partes = [
+      eventos + " evento" + (eventos === 1 ? "" : "s") + " procesado" +
+        (eventos === 1 ? "" : "s"),
+      conSenal + " con señal",
+    ];
+    if (errores) {
+      partes.push(errores + " con error");
+    }
+    return partes.join(" · ");
+  }
+
+  function analizar(items, forzar, origen) {
     if (enCurso) {
       return;
     }
@@ -189,7 +297,10 @@
     }
     enCurso = true;
     bloquear(true);
+    marcarBoton(origen, true);
     estado("Encolando el análisis de señal…", "text-secondary");
+    iniciarProgreso("Encolando el análisis de señal…");
+    progresoTareas = {};
     var tareas = [];
     Promise.all(
       fuentes.map(function (fuente) {
@@ -203,16 +314,42 @@
           throw new Error("No se encoló ningún análisis.");
         }
         estado("Analizando señal…", "text-secondary");
+        actualizarProgreso(0, "Analizando señal…");
         return Promise.all(tareas.map(esperar));
       })
-      .then(function () {
-        estado("Análisis completado. Actualizando el listado…", "text-success");
-        window.setTimeout(function () {
-          window.location.reload();
-        }, 800);
+      .then(function (resultados) {
+        var resumen = resumenResultados(resultados || []);
+        var seleccion = window.PanelesSeleccion
+          ? window.PanelesSeleccion.contar()
+          : 0;
+        var mensaje = "Análisis de señal completado: " + resumen + ".";
+        if (seleccion > 0) {
+          mensaje +=
+            " Se conservaron " +
+            seleccion +
+            " evento" +
+            (seleccion === 1 ? "" : "s") +
+            " seleccionado" +
+            (seleccion === 1 ? "" : "s") +
+            ".";
+        }
+        estado(
+          "Análisis completado. Actualizando el listado…",
+          "text-success"
+        );
+        var componente = progresoUI();
+        if (componente) {
+          componente.recargar(mensaje, { segundos: 3 });
+        } else {
+          window.setTimeout(function () {
+            window.location.reload();
+          }, 800);
+        }
       })
       .catch(function (error) {
-        estado(error.message || "No se pudo analizar la señal.", "text-danger");
+        var mensaje = error.message || "No se pudo analizar la señal.";
+        estado(mensaje, "text-danger");
+        errorProgreso(mensaje);
         enCurso = false;
         bloquear(false);
         actualizarBoton();
@@ -225,6 +362,7 @@
       return;
     }
     evento.preventDefault();
+    marcarBoton(boton, true);
     analizar(
       [
         {
@@ -232,7 +370,8 @@
           fuente: boton.dataset.senalFuente,
         },
       ],
-      boton.dataset.senalForzar === "1"
+      boton.dataset.senalForzar === "1",
+      boton
     );
   });
 

@@ -910,10 +910,17 @@ reglas actuales: filtrar por un analista, eventos del mismo analista y máximo
 50 por lote.
 
 Al terminar un análisis, la lista se recarga automáticamente para mostrar el
-nuevo estado de las filas. Mientras corre y al finalizar aparece un aviso
-flotante en la esquina inferior derecha, de modo que el resultado se vea aunque
-la barra de progreso quede arriba. La recarga conserva los filtros activos y la
-posición de desplazamiento.
+nuevo estado de las filas. Desde el primer momento aparece una tarjeta
+flotante fija en la esquina inferior derecha, con spinner, barra, porcentaje y
+el evento en curso; sigue visible aunque se desplace por los grupos o el
+listado, y el botón cambia a **Analizando…**. Al completar, la tarjeta queda en
+verde con el resumen, la cuenta atrás **Actualizando el listado en 3 s…** y el
+aviso de cuántos eventos seleccionados se conservaron. Si falla, la tarjeta
+queda en rojo con el motivo y un botón para cerrarla, sin recargar.
+
+La recarga conserva los filtros activos, el grupo o perfil seleccionado, la
+posición de desplazamiento y los eventos marcados con casilla. Al volver a
+cargar aparece un aviso temporal que confirma que el listado se actualizó.
 
 Mientras el trabajo está en curso se muestra una barra con
 `procesados de total` y el evento actual. Al terminar queda el resumen del

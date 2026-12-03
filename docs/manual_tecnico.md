@@ -1565,11 +1565,16 @@ popover de Bootstrap que separa por `;`, muestra cada estación en una lista y
 agrega `· 35.2 km` si la etiqueta tiene distancia. Si el campo está vacío,
 indica «Sin detalle disponible»; si falta la distancia, no se inventa.
 
-Al terminar un lote o una corrida, `senal_picks.js` muestra un aviso fijo con
-`position-fixed` y recarga la misma URL después de 2,5 s para reflejar el nuevo
-estado en la tabla. Antes de recargar guarda `window.scrollY` en
-`sessionStorage` bajo `rcs:senal-scroll`; al cargar vuelve a esa posición. Los
-errores, pausas y cancelaciones muestran el aviso, pero no recargan.
+Al terminar un lote o una corrida, el componente compartido
+`app/static/js/senal_progreso.js` muestra la tarjeta flotante de progreso, con
+`position-fixed`, spinner, barra, porcentaje y cuenta atrás antes de recargar.
+`senal_picks.js` delega en `window.RCSSenalProgreso` y mantiene su barra
+interna como resumen. Antes de recargar guarda `window.scrollY` en
+`sessionStorage` bajo `rcs:senal-scroll`; al cargar vuelve a esa posición y
+muestra un aviso temporal con el resultado. Los errores, pausas y
+cancelaciones muestran la tarjeta, pero no recargan. La selección de Revisión
+se conserva en `localStorage` aunque el filtro actual oculte algún evento
+analizado; en ese caso se avisa cuántos quedaron fuera del filtro.
 
 La tarea informa `procesados`, `total` y `evento` en el estado `PROGRESS`. Al
 terminar guarda un resumen en `resultados/senal_ultimo_<fuente>.json`, que la
@@ -3151,9 +3156,14 @@ Con permiso `trabajos.crear` y `resultados.ver`, y con la correlación
 configurada, aparecen **Analizar** por evento y **Analizar señal** para la
 selección del índice. `paneles_senal.js` envía a `results.analizar_senal_picks`,
 agrupa las fuentes cuando el dataset es `observaciones`, consulta
-`results.estado_senal_picks` y recarga conservando el perfil o territorio.
-`senal_picks.js` expone `window.RCSSenalPicks.inicializarPopovers()` porque las
-filas del índice se renderizan dinámicamente.
+`results.estado_senal_picks` y recarga conservando el perfil o territorio. La
+selección de Paneles se guarda en `sessionStorage` bajo
+`rcs-paneles-seleccion:<job>:<dataset>` y se restaura al cargar; solo un cambio
+explícito de grupo la limpia. El progreso usa `window.RCSSenalProgreso`
+(`senal_progreso.js`), que conserva `window.scrollY` y muestra el aviso de
+éxito después de la recarga. `senal_picks.js` expone
+`window.RCSSenalPicks.inicializarPopovers()` porque las filas del índice se
+renderizan dinámicamente.
 
 ##### Sincronización mapa ↔ listado
 

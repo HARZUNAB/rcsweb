@@ -103,16 +103,30 @@
   }
 
   function sincronizar() {
-    const valores = new Set(seleccion);
+    // Conserva los IDs guardados aunque el filtro actual los oculte: al
+    // recargar tras un análisis de señal la selección debe seguir viva.
     casillas().forEach(function (caja) {
       const valor = String(caja.value);
-      const incluir = valores.has(valor) && !caja.disabled;
-      caja.checked = incluir;
-      if (!incluir) {
-        seleccion.delete(valor);
-      }
+      caja.checked = seleccion.has(valor) && !caja.disabled;
     });
     actualizar();
+    const visibles = new Set(
+      casillas().map(function (caja) {
+        return String(caja.value);
+      })
+    );
+    const ocultos = Array.from(seleccion).filter(function (valor) {
+      return !visibles.has(String(valor));
+    }).length;
+    if (ocultos > 0 && aviso && !aviso.textContent) {
+      aviso.textContent =
+        ocultos +
+        " evento" +
+        (ocultos === 1 ? "" : "s") +
+        " seleccionado" +
+        (ocultos === 1 ? "" : "s") +
+        " quedó fuera del filtro actual. Limpie los filtros para verlo.";
+    }
   }
 
   if (!analista) {

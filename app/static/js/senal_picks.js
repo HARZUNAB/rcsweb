@@ -148,6 +148,15 @@
     if (!mensaje) {
       return;
     }
+    var componente = window.RCSSenalProgreso;
+    if (componente) {
+      if (clase === "alert-danger") {
+        componente.error(mensaje);
+      } else {
+        componente.mensaje(mensaje, clase);
+      }
+      return;
+    }
     if (!avisoFlotante) {
       avisoFlotante = document.createElement("div");
       avisoFlotante.id = "senal-aviso-flotante";
@@ -165,7 +174,25 @@
     avisoFlotante.textContent = mensaje;
   }
 
-  function programarRecarga() {
+  function iniciarAviso(mensaje) {
+    texto(mensaje, "text-secondary");
+    var componente = window.RCSSenalProgreso;
+    if (componente) {
+      componente.iniciar(mensaje || "Analizando señal…");
+    } else {
+      mostrarAviso(mensaje, "alert-info");
+    }
+  }
+
+  function programarRecarga(mensaje) {
+    var componente = window.RCSSenalProgreso;
+    if (componente) {
+      componente.recargar(
+        mensaje || "Análisis de señal completado.",
+        { segundos: 3 }
+      );
+      return;
+    }
     if (recargaTimer) {
       window.clearTimeout(recargaTimer);
     }
@@ -228,7 +255,12 @@
     if (mensaje) {
       texto(mensaje, clase || "text-secondary");
       if (enCurso) {
-        mostrarAviso(mensaje, claseAviso(clase));
+        var componente = window.RCSSenalProgreso;
+        if (componente) {
+          componente.actualizar(porcentaje, mensaje);
+        } else {
+          mostrarAviso(mensaje, claseAviso(clase));
+        }
       }
     }
   }
@@ -336,13 +368,13 @@
           mostrarActualizar();
           terminar();
           if (Number(resultado.eventos || 0) > 0) {
-            mostrarAviso(
-              resumenTexto + " · Actualizando la lista…",
-              Number(resultado.errores || 0)
-                ? "alert-warning"
-                : "alert-success"
+            programarRecarga(
+              "Análisis de señal completado: " + resumenTexto + "."
             );
-            programarRecarga();
+          } else if (window.RCSSenalProgreso) {
+            window.RCSSenalProgreso.completar(
+              "Análisis terminado: no había eventos pendientes."
+            );
           } else {
             mostrarAviso(
               "Análisis terminado: no había eventos pendientes.",
@@ -377,8 +409,7 @@
           );
         } else {
           var fase = datos.fase || "Analizando señal…";
-          texto(fase, "text-secondary");
-          mostrarAviso(fase, "alert-info");
+          progreso(0, fase);
         }
       })
       .catch(function () {
@@ -404,8 +435,7 @@
     }
     enCurso = true;
     bloquearBotones(true);
-    texto("Encolando el análisis…", "text-secondary");
-    mostrarAviso("Encolando el análisis…", "alert-info");
+    iniciarAviso("Encolando el análisis…");
     fetch(raiz.dataset.url, {
       method: "POST",
       body: datos,
@@ -532,11 +562,9 @@
           texto("Corrida completada.", "text-success");
           mostrarActualizar();
           finalizarCorrida(datos);
-          mostrarAviso(
-            resumenCorrida(datos) + " · Actualizando la lista…",
-            Number(datos.errores || 0) ? "alert-warning" : "alert-success"
+          programarRecarga(
+            "Corrida completada: " + resumenCorrida(datos) + "."
           );
-          programarRecarga();
           return;
         }
         if (datos.estado === "cancelled") {
@@ -595,8 +623,7 @@
     }
     enCurso = true;
     bloquearBotones(true);
-    texto("Creando corrida…", "text-secondary");
-    mostrarAviso("Creando corrida…", "alert-info");
+    iniciarAviso("Creando corrida…");
     var parametros = new URLSearchParams(window.location.search);
     var datos = new FormData();
     datos.append("csrf_token", csrfToken());

@@ -67,10 +67,13 @@
   );
   const seleccionarTodos = document.getElementById("panel-seleccionar-todos");
   const jobId = listadoEl ? listadoEl.dataset.jobId || "" : "";
+  const dataset = listadoEl ? listadoEl.dataset.dataset || "" : "";
   const puedeAnalizarSenal =
     listadoEl && listadoEl.dataset.puedeAnalizarSenal === "1";
   const LIMITE = 200;
   const seleccionados = new Set();
+  const CLAVE_SELECCION =
+    "rcs-paneles-seleccion:" + jobId + ":" + dataset;
   const historicos = {};
   let mostrarHistorico = false;
   let cargandoHistorico = false;
@@ -96,6 +99,46 @@
     trazaMapa: null,
     trazaPerfil: null,
   };
+
+  function idsValidos() {
+    return new Set(
+      (datos.eventos || []).map(function (evento) {
+        return String(evento.id);
+      })
+    );
+  }
+
+  function cargarSeleccion() {
+    try {
+      const guardados = JSON.parse(
+        window.sessionStorage.getItem(CLAVE_SELECCION) || "[]"
+      );
+      if (!Array.isArray(guardados)) {
+        return;
+      }
+      const validos = idsValidos();
+      guardados.map(String).forEach(function (id) {
+        if (validos.has(id)) {
+          seleccionados.add(id);
+        }
+      });
+    } catch (error) {
+      // Sin almacenamiento: la selección empieza vacía.
+    }
+  }
+
+  function guardarSeleccion() {
+    try {
+      window.sessionStorage.setItem(
+        CLAVE_SELECCION,
+        JSON.stringify(Array.from(seleccionados))
+      );
+    } catch (error) {
+      // Sin almacenamiento: la selección sigue en memoria.
+    }
+  }
+
+  cargarSeleccion();
 
   const COLORES_TIPO = {
     no_publicado: "#dc3545",
@@ -398,12 +441,15 @@
     window.history.replaceState(null, "", url.toString());
   }
 
-  function seleccionarGrupo(tipo, id) {
+  function seleccionarGrupo(tipo, id, conservarSeleccion) {
     estado.grupo = { tipo: tipo, id: id };
     actualizarUrlGrupo(tipo, id);
     estado.evento = null;
     document.dispatchEvent(new CustomEvent("rcs:punto-deseleccionado"));
-    seleccionados.clear();
+    if (!conservarSeleccion) {
+      seleccionados.clear();
+      guardarSeleccion();
+    }
     document.querySelectorAll(".fila-panel").forEach(function (fila) {
       const activo = fila.dataset.grupo === tipo && fila.dataset.id === id;
       fila.classList.toggle("table-active", activo);
@@ -2141,6 +2187,7 @@
       } else {
         seleccionados.delete(caja.value);
       }
+      guardarSeleccion();
       actualizarSeleccion();
     });
   }
@@ -2158,6 +2205,7 @@
           seleccionados.delete(caja.value);
         }
       });
+      guardarSeleccion();
       actualizarSeleccion();
     });
   }
@@ -2319,7 +2367,14 @@
   ajustarMargenes();
   window.addEventListener("resize", ajustarMargenes);
 
-  if (listadoEl && listadoEl.dataset.scroll === "1") {
+  if (
+    listadoEl &&
+    listadoEl.dataset.scroll === "1" &&
+    !(
+      window.RCSSenalProgreso &&
+      window.RCSSenalProgreso.hayScrollPendiente()
+    )
+  ) {
     window.setTimeout(desplazarAlListado, 250);
   }
 
@@ -2380,16 +2435,27 @@
   const grupoInicial = gruposEl ? gruposEl.dataset.grupoInicial || "" : "";
   const identInicial = gruposEl ? gruposEl.dataset.identInicial || "" : "";
   if (grupoInicial && identInicial) {
-    seleccionarGrupo(grupoInicial, identInicial);
+    seleccionarGrupo(grupoInicial, identInicial, true);
   } else if (datos.perfiles && datos.perfiles.length) {
-    seleccionarGrupo("perfil", datos.perfiles[0].id);
+    seleccionarGrupo("perfil", datos.perfiles[0].id, true);
   } else if (datos.territorios && datos.territorios.length) {
-    seleccionarGrupo("territorio", datos.territorios[0].nombre);
+    seleccionarGrupo("territorio", datos.territorios[0].nombre, true);
   }
   const filaActiva = gruposEl
     ? gruposEl.querySelector(".fila-panel.table-active")
     : null;
-  if (filaActiva) {
+  const scrollPendiente =
+    window.RCSSenalProgreso &&
+    window.RCSSenalProgreso.hayScrollPendiente();
+  if (filaActiva && !scrollPendiente) {
     filaActiva.scrollIntoView({ block: "nearest" });
   }
+
+  window.PanelesSeleccion = {
+    clave: CLAVE_SELECCION,
+    contar: function () {
+      return seleccionados.size;
+    },
+    guardar: guardarSeleccion,
+  };
 })();
