@@ -40,6 +40,11 @@ BANDAS = (
 MIN_BANDAS = 2
 STA_LTA_MIN = 3.0
 RACHA_MIN = 0.7
+# Estaciones con pick propio: la ventana está centrada en el pick real, así
+# que se acepta un onset impulsivo con menos persistencia. La S se acepta con
+# un umbral más bajo y la coherencia S-P sigue siendo obligatoria.
+RACHA_MIN_PROPIO = 0.2
+S_STA_LTA_MIN_PROPIO = 2.0
 MAX_EVENTOS = 50
 MAX_CANDIDATAS = 30
 VP_VS_DEFECTO = 1.73
@@ -655,14 +660,6 @@ def detalle_ampliado(
     if radio_km is None:
         return base
     radio = float(radio_km)
-    vistos: set[tuple[str, str]] = set()
-    salida: list[dict] = []
-    for item in base:
-        red = _texto(item.get("network"))
-        estacion = _texto(item.get("station"))
-        if red and estacion:
-            vistos.add((red, estacion))
-        salida.append(item)
     picks_s: dict[tuple[str, str], str] = {}
     for arribo in arribos or []:
         if not isinstance(arribo, dict):
@@ -675,41 +672,49 @@ def detalle_ampliado(
         )
         if clave[0] and clave[1] and clave not in picks_s:
             picks_s[clave] = _texto(arribo.get("pick_time"))
+
+    # Los archivos canónicos mandan: al reanalizar no se reutiliza el detalle
+    # antiguo, que puede no traer las horizontales ni los picks propios.
+    canonicos: dict[tuple[str, str], dict] = {}
+    presentes: set[tuple[str, str]] = set()
     for arribo in arribos or []:
         if not isinstance(arribo, dict):
             continue
         if not _texto(arribo.get("phase")).upper().startswith("P"):
             continue
-        if arribo.get("is_used_in_solution") is True:
-            continue
         red = _texto(arribo.get("network"))
         estacion = _texto(arribo.get("station"))
         clave = (red, estacion)
-        if not red or not estacion or clave in vistos:
+        if not red or not estacion:
+            continue
+        presentes.add(clave)
+        if arribo.get("is_used_in_solution") is True:
+            continue
+        if clave in canonicos:
             continue
         distancia = _distancia_evento(evento, arribo)
         if distancia is None or distancia > radio:
             continue
         if not _streams_verticales(arribo):
             continue
-        salida.append(
-            _item_detalle(
-                "no_usada",
-                arribo,
-                distancia,
-                [arribo.get("phase")],
-                pick_time=_texto(arribo.get("pick_time")),
-                pick_s_time=picks_s.get(clave, ""),
-            )
+        canonicos[clave] = _item_detalle(
+            "no_usada",
+            arribo,
+            distancia,
+            [arribo.get("phase")],
+            pick_time=_texto(arribo.get("pick_time")),
+            pick_s_time=picks_s.get(clave, ""),
         )
-        vistos.add(clave)
     for fila in sin_arribos or []:
         if not isinstance(fila, dict):
             continue
         red = _texto(fila.get("network"))
         estacion = _texto(fila.get("station"))
         clave = (red, estacion)
-        if not red or not estacion or clave in vistos:
+        if not red or not estacion:
+            continue
+        presentes.add(clave)
+        if clave in canonicos:
             continue
         if _texto(fila.get("evidence")).upper() == "SIN_EVIDENCIA":
             continue
@@ -720,8 +725,15 @@ def detalle_ampliado(
             continue
         if not _streams_verticales(fila):
             continue
-        salida.append(_item_detalle("sin_picar", fila, distancia))
-        vistos.add(clave)
+        canonicos[clave] = _item_detalle("sin_picar", fila, distancia)
+    for item in base:
+        red = _texto(item.get("network"))
+        estacion = _texto(item.get("station"))
+        clave = (red, estacion)
+        if not red or not estacion or clave in presentes:
+            continue
+        canonicos.setdefault(clave, item)
+    salida = list(canonicos.values())
     salida.sort(
         key=lambda item: (_numero(item.get("distance_km")) or 0.0)
     )
@@ -937,6 +949,7 @@ def _candidatos(
                     "etiqueta": _etiqueta(network, station),
                     "origen": grupo["origen"],
                     "componente": componente,
+                    "pick_propio": bool(_texto(item.get("pick_time"))),
                     "_prioridad_canal": _prioridad_canal(stream),
                 }
             )
@@ -1009,6 +1022,11 @@ def _combinar(
         for candidato in candidatos
         if _texto(candidato.get("stream"))
     }
+    propio_por_stream = {
+        _texto(candidato.get("stream")): bool(candidato.get("pick_propio"))
+        for candidato in candidatos
+        if _texto(candidato.get("stream"))
+    }
     etiquetas = set(por_estacion.values())
     bandas: dict[str, set[str]] = defaultdict(set)
     canales: dict[str, dict[str, set[str]]] = defaultdict(
@@ -1047,6 +1065,7 @@ def _combinar(
                     else "vertical"
                 )
             es_vertical = componente == "vertical"
+            propio = propio_por_stream.get(clave_metrica, False)
             banda_etiqueta = _etiqueta_banda(banda)
             if item.get("status") == "CON_DATOS" and es_vertical:
                 canales_con_datos[etiqueta].add(clave_metrica)
@@ -1056,6 +1075,7 @@ def _combinar(
                 "status": item.get("status"),
                 "clasificacion": item.get("clasificacion"),
                 "componente": componente,
+                "pick_propio": propio,
                 "cc_max": item.get("cc_max"),
                 "lag_s": item.get("lag_s"),
                 "sta_lta_max": item.get("sta_lta_max"),
@@ -1072,7 +1092,13 @@ def _combinar(
                 s_disponible = True
             s_sta = _numero(item.get("s_sta_lta_max"))
             s_racha = _numero(item.get("s_sta_lta_racha_s")) or 0.0
-            if s_sta is not None and s_sta >= STA_LTA_MIN and s_racha >= RACHA_MIN:
+            s_umbral = S_STA_LTA_MIN_PROPIO if propio else STA_LTA_MIN
+            s_persistencia_ok = propio or s_racha >= RACHA_MIN
+            if (
+                s_sta is not None
+                and s_sta >= s_umbral
+                and s_persistencia_ok
+            ):
                 s_bandas[etiqueta].add(banda_etiqueta)
                 s_p_obs = _numero(item.get("s_p_observado_s"))
                 s_p_esp = _numero(item.get("s_p_esperado_s"))
@@ -1082,21 +1108,31 @@ def _combinar(
                     and abs(s_p_obs - s_p_esp) <= tolerancia_sp
                 ):
                     s_confirma[etiqueta].add(banda_etiqueta)
-            # La P se confirma solo con componentes verticales. Las
-            # horizontales aportan la S y no deben contar como un canal
-            # vertical adicional ni volver "dudosa" a la estación.
-            if not es_vertical:
-                continue
-            if item.get("clasificacion") == "senal_debil":
-                debiles[etiqueta].add(banda_etiqueta)
-                continue
-            if item.get("clasificacion") not in ESTADOS_SENAL:
-                continue
+            # La P se acepta en verticales y, para estaciones con pick propio,
+            # también en horizontales como respaldo. Las horizontales no
+            # cuentan como un vertical adicional en la regla de "Dudosa".
+            sta = _numero(item.get("sta_lta_max"))
             racha = _numero(item.get("sta_lta_racha_s")) or 0.0
-            if racha < RACHA_MIN:
-                continue
-            bandas[etiqueta].add(banda_etiqueta)
-            canales[etiqueta][clave_metrica].add(banda_etiqueta)
+            if propio:
+                p_ok = (
+                    sta is not None
+                    and sta >= STA_LTA_MIN
+                    and racha >= RACHA_MIN_PROPIO
+                )
+            else:
+                p_ok = (
+                    item.get("clasificacion") in ESTADOS_SENAL
+                    and racha >= RACHA_MIN
+                )
+            if p_ok:
+                bandas[etiqueta].add(banda_etiqueta)
+                if es_vertical:
+                    canales[etiqueta][clave_metrica].add(banda_etiqueta)
+            elif (
+                es_vertical
+                and item.get("clasificacion") == "senal_debil"
+            ):
+                debiles[etiqueta].add(banda_etiqueta)
     claras = {
         etiqueta: sorted(valores)
         for etiqueta, valores in bandas.items()
@@ -1556,10 +1592,17 @@ def _resumen_metricas(metricas) -> dict:
                 registro["lag_s"] = lag
                 registro["motivo"] = _texto(info.get("motivo"))
                 registro["banda"] = _texto(banda)
-            # La P solo se acredita en verticales.
-            if componente == "vertical" and sta is not None and (
+            # La P se acredita en el componente con mayor STA/LTA; los
+            # verticales tienen prioridad en caso de empate. Así la tabla
+            # muestra la evidencia horizontal cuando es el único respaldo.
+            if sta is not None and (
                 registro["p_sta_lta_max"] is None
                 or sta > registro["p_sta_lta_max"]
+                or (
+                    sta == registro["p_sta_lta_max"]
+                    and componente == "vertical"
+                    and registro["p_componente"] != "vertical"
+                )
             ):
                 registro["p_sta_lta_max"] = sta
                 registro["p_canal"] = canal

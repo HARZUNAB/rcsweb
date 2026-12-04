@@ -521,6 +521,85 @@ def test_detalle_ampliado_conserva_horizontales_de_la_estacion():
     ]
 
 
+def test_detalle_ampliado_refresca_detalle_antiguo_con_canonicos():
+    evento = _evento()
+    base = [
+        {
+            "tipo": "no_usada",
+            "network": "C1",
+            "station": "BO02",
+            "location": "",
+            "channel": "HHZ",
+            "distance_km": 101.7,
+            "streams": ["C1.BO02..HHZ"],
+        }
+    ]
+    arribo_p = _arribo("BO02", -30.4, segundos=12, usada=False)
+    arribo_p["pick_time"] = "2026-01-01 00:00:10.250000"
+    arribo_s = _arribo("BO02", -30.4, segundos=22, usada=False, fase="S")
+    arribo_s["pick_time"] = "2026-01-01 00:00:19.750000"
+
+    detalle = picks_signal.detalle_ampliado(
+        evento, base, [arribo_p, arribo_s], [], 400.0
+    )
+
+    assert len(detalle) == 1
+    item = detalle[0]
+    assert item["tipo"] == "no_usada"
+    assert item["pick_time"] == "2026-01-01 00:00:10.250000"
+    assert item["pick_s_time"] == "2026-01-01 00:00:19.750000"
+    assert item["streams"][0].endswith("Z")
+    assert any(stream.endswith(("E", "N")) for stream in item["streams"])
+
+
+def test_pick_propio_acepta_racha_corta_y_s_horizontal():
+    evento = _evento()
+    detalle = [
+        {
+            "tipo": "no_usada",
+            "network": "C1",
+            "station": "BO02",
+            "location": "",
+            "channel": "HHZ",
+            "distance_km": 101.7,
+            "streams": ["C1.BO02..HHZ"],
+            "pick_time": "2026-01-01 00:00:10.250000",
+            "pick_s_time": "2026-01-01 00:00:19.750000",
+        }
+    ]
+
+    def falso(payload):
+        resultados = []
+        for candidato in payload["candidates"]:
+            vertical = candidato["stream"].endswith("Z")
+            resultados.append(
+                {
+                    "stream": candidato["stream"],
+                    "station": candidato["station"],
+                    "status": "CON_DATOS",
+                    # La clasificación del sidecar puede ser conservadora por
+                    # la racha corta; _combinar usa las métricas del pick
+                    # propio.
+                    "clasificacion": "sin_senal",
+                    "sta_lta_max": 4.2 if vertical else 4.7,
+                    "sta_lta_racha_s": 0.38 if vertical else 0.48,
+                    "s_sta_lta_max": 1.0 if vertical else 4.6,
+                    "s_sta_lta_racha_s": 0.0 if vertical else 0.5,
+                    "s_p_observado_s": 9.5,
+                    "s_p_esperado_s": 9.5,
+                }
+            )
+        return {"resultados": resultados}
+
+    resultado = picks_signal.analizar_evento(
+        evento, detalle, _tres_picks(), correlacionar_fn=falso
+    )
+
+    assert resultado["senal_n"] == 1
+    assert "C1.BO02" in resultado["detalle"]["claras"]
+    assert "C1.BO02" not in resultado["detalle"]["solo_p"]
+
+
 def test_analizar_evento_marca_dudosa_si_solo_un_vertical_detecta():
     evento = _evento()
     detalle = [

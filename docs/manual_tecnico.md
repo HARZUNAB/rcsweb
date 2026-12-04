@@ -1615,8 +1615,11 @@ marca cada stream con `componente` (`vertical` u `horizontal`), reserva al
 menos una horizontal cuando existe y no deja que las horizontales cuenten como
 un vertical adicional en la regla de **Dudosa**. Para una estación picada pero
 no usada, `detalle_ampliado` conserva su `pick_time` y `pick_s_time`; la
-ventana de esa candidata se centra en sus propios picks. Para una estación sin
-picar se usa el ajuste `t = a + b·distancia` de los picks usados. Las horas del
+ventana de esa candidata se centra en sus propios picks. El detalle se
+reconstruye desde los archivos canónicos y no reutiliza el detalle antiguo de
+una estación presente en `arribos` o `estaciones_sin_arribos`; así se aplican
+las horizontales y los picks nuevos al reanalizar. Para una estación sin picar
+se usa el ajuste `t = a + b·distancia` de los picks usados. Las horas del
 catálogo son locales y se convierten a UTC con `RCS_TIMEZONE` (por defecto
 `America/Santiago`) al construir el payload del sidecar.
 
@@ -1631,12 +1634,16 @@ ajuste de picks y `Vp/Vs = RCS_SENAL_VP_VS` (1.73 por defecto). El candidato
 lleva `expected_s_time` al sidecar. `core.correlacion.analizar` extiende la
 ventana de la traza hasta el S esperado y calcula `s_sta_lta_max`,
 `s_sta_lta_racha_s`, `s_p_observado_s` y `s_p_esperado_s`. `_combinar` acepta
-la P solo desde verticales y la S desde horizontales o, como respaldo, desde el
-vertical; exige al menos dos bandas con S sobre el umbral y
-`|S-P observado - esperado| <= RCS_SENAL_SP_TOLERANCIA_S` para confirmar la
-estación. Las que solo tienen P se mueven a `detalle["solo_p"]` y no cuentan en
-`senal_n`. Si el sidecar no envía métricas de S, `detalle["s_verificada"]`
-queda en `false` y se mantiene el criterio P anterior.
+la P desde verticales y, para estaciones con pick propio, desde horizontales
+como respaldo; la S se busca en horizontales o, como respaldo, en el vertical.
+En picks propios se acepta un onset impulsivo: P desde `STA/LTA >= 3` con
+`racha >= RACHA_MIN_PROPIO` (0.2 s) y S desde `s_sta_lta_max >=
+S_STA_LTA_MIN_PROPIO` (2.0), sin exigir la racha de 0.7 s. Para estaciones sin
+pick se mantienen los umbrales estrictos. En ambos casos se exigen al menos dos
+bandas con S y `|S-P observado - esperado| <= RCS_SENAL_SP_TOLERANCIA_S` para
+confirmar la estación. Las que solo tienen P se mueven a `detalle["solo_p"]` y
+no cuentan en `senal_n`. Si el sidecar no envía métricas de S,
+`detalle["s_verificada"]` queda en `false` y se mantiene el criterio P anterior.
 `RCS_SENAL_SP_VERIFICAR=0` desactiva la exigencia sin reconstruir el sidecar.
 El límite del sidecar (`core.correlacion.MAX_CANDIDATOS`) es 500 para cubrir
 las estaciones de 400 km con hasta tres componentes; si se cambia, hay que

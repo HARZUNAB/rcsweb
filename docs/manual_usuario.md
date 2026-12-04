@@ -1009,20 +1009,24 @@ La celda **Sin aportar** cambia según el resultado:
 - **sin candidatas:** no quedaron estaciones para analizar.
 
 La regla usa las bandas 0.5–5, 1–5, 1–10, 2–15, 3–10 y 2–25 Hz, exige al menos
-dos bandas con STA/LTA ≥3 y una racha ≥0.7 s en un canal vertical. Para contar
-como **señal clara** se exige además una S coherente: la S se busca en canales
-horizontales (`HHE`/`HHN`, `HNE`/`HNN`) y, como respaldo, en el vertical. El
+dos bandas con STA/LTA ≥3. Para estaciones sin pick se exige además una racha
+≥0.7 s en un canal vertical. Para estaciones picadas pero no usadas, la ventana
+se centra en sus propios picks P y S, se acepta un onset impulsivo con racha
+≥0.2 s y la P puede venir de una horizontal como respaldo. Para contar como
+**señal clara** se exige una S coherente: la S se busca en canales horizontales
+(`HHE`/`HHN`, `HNE`/`HNN`) y, como respaldo, en el vertical. En picks propios
+basta con `S STA/LTA ≥2`; en estaciones sin pick se mantiene el umbral 3. El
 S-P observado debe estar dentro de la tolerancia configurada (6 s por defecto)
 del S-P esperado para la distancia, usando Vp/Vs 1.73 si el evento no tiene un
 Wadati válido. Si la verificación S-P está desactivada o el servicio no devuelve
-datos de S, se mantiene el criterio P anterior. Para estaciones picadas pero no
-usadas, la ventana se centra en sus propios picks P y S; para estaciones sin
-picar se usa el ajuste de picks usados. El lote revisa las estaciones dentro del
-radio de extracción del trabajo (400 km en la configuración habitual) y usa un
-máximo configurable de candidatas (120 por defecto). Cada estación aporta hasta
-tres streams: verticales para P y horizontales para S. La correlación se
-muestra como evidencia. Una estación muy cercana o varias estaciones candidatas
-suben la prioridad.
+datos de S, se mantiene el criterio P anterior. Para estaciones sin picar se usa
+el ajuste de picks usados. El lote revisa las estaciones dentro del radio de
+extracción del trabajo (400 km en la configuración habitual) y usa un máximo
+configurable de candidatas (120 por defecto). Cada estación aporta hasta tres
+streams: verticales para P, horizontales para S y, en picks propios, una
+horizontal adicional como respaldo de P. La correlación se muestra como
+evidencia. Una estación muy cercana o varias estaciones candidatas suben la
+prioridad.
 
 Los eventos que solo tienen cobertura de picks no se evaluaron contra
 Eventquery ni con la clasificación de solución. Por eso, en **Cruce Eventquery**
