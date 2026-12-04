@@ -1859,3 +1859,52 @@ def test_contexto_publicacion_usa_atribucion_fuera_de_sin_cruce(app):
     assert contexto["candidato"]["analista"] == "ana"
     assert contexto["cruce"] == "con_cruce"
     assert "atribución" in contexto["grupo"]["criterio"]["texto"]
+
+
+def test_aplicar_senal_completa_distancias_desde_canonicos():
+    from app.blueprints.panels import _aplicar_senal
+
+    class Resultado:
+        detalle = {
+            "claras": {"C1.LEJANA": ["1-10"]},
+            "distancias": {"C1.LEJANA": 350.0},
+            "origenes": {"C1.LEJANA": "sin_picar"},
+        }
+        senal_n = 1
+        senal_estaciones = "C1.LEJANA (1-10)"
+        estado = "analizado"
+        analizado_en = None
+
+    datos = {
+        "picks_total": 3,
+        "picks_distancias": {"C1.CERCA": 50.0},
+        "picks_senal_estado": "analizado",
+    }
+    resultado = _aplicar_senal(
+        datos,
+        Resultado(),
+        {"C1.LEJANA": 340.0, "C1.CERCA": 50.0},
+    )
+
+    assert resultado["picks_distancias"]["C1.LEJANA"] == 350.0
+    assert resultado["picks_distancias"]["C1.CERCA"] == 50.0
+    assert (
+        resultado["picks_senal_detalle"]["distancias"]["C1.LEJANA"]
+        == 350.0
+    )
+
+
+def test_aplicar_senal_sin_resultado_conserva_distancias():
+    from app.blueprints.panels import _aplicar_senal
+
+    datos = {
+        "picks_total": 2,
+        "picks_distancias": {"C1.CERCA": 50.0},
+        "picks_senal_estado": "pendiente",
+    }
+    resultado = _aplicar_senal(
+        datos, None, {"C1.LEJANA": 340.0}
+    )
+
+    assert resultado["picks_distancias"]["C1.LEJANA"] == 340.0
+    assert resultado["picks_distancias"]["C1.CERCA"] == 50.0

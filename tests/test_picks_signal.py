@@ -826,3 +826,53 @@ def test_analizar_evento_informa_referencia_banda_y_paso():
         for _fase, paso, total_pasos in fases
         if total_pasos is not None
     )
+
+
+def test_distancias_canonicas_incluye_estaciones_y_usa_coordenadas(
+    tmp_path,
+):
+    workspace = _preparar_reporte(tmp_path)
+    canonical.escribir_registros(
+        canonical.ruta_arribos(workspace, "seiscomp"),
+        [
+            *_tres_picks(),
+            _arribo("LEJANA", -32.7, segundos=30, usada=False),
+        ],
+    )
+
+    distancias = picks_signal.distancias_canonicas(
+        workspace, "seiscomp"
+    )["seiscomp:000001"]
+
+    assert "C1.CAND" in distancias
+    assert 30 < distancias["C1.CAND"] < 60
+    assert 250 < distancias["C1.LEJANA"] < 350
+
+
+def test_detalle_ui_resume_metricas_por_estacion():
+    detalle = {
+        "claras": {"C1.X": ["1-10"]},
+        "metricas": {
+            "C1.X..HNZ": {
+                "1-10": {
+                    "cc_max": 0.72,
+                    "lag_s": 1.23,
+                    "sta_lta_max": 8.4,
+                    "motivo": "Correlación y STA/LTA.",
+                },
+                "2-15": {
+                    "cc_max": -0.2,
+                    "lag_s": -3.0,
+                    "sta_lta_max": 12.0,
+                    "motivo": "STA/LTA sobre el umbral.",
+                },
+            }
+        },
+    }
+
+    resumen = picks_signal.detalle_ui(detalle)["metricas"]["C1.X"]
+
+    assert resumen["cc_max"] == 0.72
+    assert resumen["lag_s"] == 1.23
+    assert resumen["sta_lta_max"] == 12.0
+    assert resumen["banda"] == "1-10"

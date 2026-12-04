@@ -826,7 +826,7 @@ footer {
 
 /* Popover de señal: tabla amplia, una estación por fila y orden por distancia. */
 .rcs-senal-popover {
-  max-width: min(46rem, calc(100vw - 2rem));
+  max-width: min(64rem, calc(100vw - 2rem));
 }
 
 .rcs-senal-popover .popover-body {

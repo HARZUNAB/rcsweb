@@ -102,6 +102,7 @@
       "<th>Estación</th>" +
       "<th>Origen</th>" +
       "<th>Bandas (Hz)</th>" +
+      "<th>Evidencia</th>" +
       "<th>Estado</th>" +
       "</tr></thead><tbody>";
     filas.forEach(function (fila) {
@@ -110,7 +111,26 @@
         ? distancia.toFixed(1) + " km"
         : "—";
       var origen = textoOrigen((detalle.origenes || {})[fila.etiqueta]);
-      var estado = fila.estado;
+      var metrica = (detalle.metricas || {})[fila.etiqueta] || {};
+      var evidencia = [];
+      var cc = Number(metrica.cc_max);
+      if (Number.isFinite(cc)) {
+        evidencia.push("CC " + cc.toFixed(2));
+      }
+      var sta = Number(metrica.sta_lta_max);
+      if (Number.isFinite(sta)) {
+        evidencia.push("STA/LTA " + sta.toFixed(1));
+      }
+      var lag = Number(metrica.lag_s);
+      if (Number.isFinite(lag)) {
+        evidencia.push("lag " + lag.toFixed(2) + " s");
+      }
+      var textoEvidencia = evidencia.join(" · ") || "—";
+      var detalleEvidencia = metrica.motivo || "";
+      if (metrica.banda) {
+        detalleEvidencia +=
+          (detalleEvidencia ? " · banda " : "banda ") + metrica.banda;
+      }
       html +=
         "<tr>" +
         "<td class='text-end text-nowrap'>" +
@@ -126,11 +146,18 @@
         escaparSenal((fila.bandas || []).join(", ")) +
         "</td>" +
         "<td class='text-nowrap'" +
+        (detalleEvidencia
+          ? " title='" + escaparSenal(detalleEvidencia) + "'"
+          : "") +
+        ">" +
+        escaparSenal(textoEvidencia) +
+        "</td>" +
+        "<td class='text-nowrap'" +
         (fila.motivo
           ? " title='" + escaparSenal(fila.motivo) + "'"
           : "") +
         ">" +
-        escaparSenal(estado) +
+        escaparSenal(fila.estado) +
         "</td>" +
         "</tr>";
     });

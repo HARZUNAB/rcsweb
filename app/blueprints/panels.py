@@ -318,33 +318,42 @@ def _datos_picks(calidad: dict, pick: dict) -> dict:
     }
 
 
-def _aplicar_senal(datos: dict, resultado) -> dict:
+def _aplicar_senal(
+    datos: dict,
+    resultado,
+    distancias: dict | None = None,
+) -> dict:
     """Completa un evento con el detalle vigente de la base de señal."""
-    if resultado is None:
-        return datos
-    detalle = picks_signal.detalle_ui(
-        getattr(resultado, "detalle", None)
-    )
-    datos["picks_senal_n"] = int(
-        getattr(resultado, "senal_n", 0) or 0
-    )
-    datos["picks_senal_estaciones"] = (
-        getattr(resultado, "senal_estaciones", "") or ""
-    )
-    datos["picks_senal_estado"] = (
-        getattr(resultado, "estado", "") or "pendiente"
-    )
+    combinadas = dict(distancias or {})
+    combinadas.update(datos.get("picks_distancias") or {})
+    detalle: dict = {}
+    if resultado is not None:
+        detalle = picks_signal.detalle_ui(
+            getattr(resultado, "detalle", None)
+        )
+        datos["picks_senal_n"] = int(
+            getattr(resultado, "senal_n", 0) or 0
+        )
+        datos["picks_senal_estaciones"] = (
+            getattr(resultado, "senal_estaciones", "") or ""
+        )
+        datos["picks_senal_estado"] = (
+            getattr(resultado, "estado", "") or "pendiente"
+        )
+        datos["picks_senal_debiles_n"] = len(
+            detalle.get("debiles") or {}
+        )
+        datos["senal_pendiente"] = bool(
+            datos.get("picks_total")
+            and datos["picks_senal_estado"] == "pendiente"
+        )
+        analizado = getattr(resultado, "analizado_en", None)
+        if analizado is not None:
+            datos["picks_senal_actualizado"] = analizado.isoformat()
+    combinadas.update(detalle.get("distancias") or {})
+    datos["picks_distancias"] = combinadas
+    detalle["distancias"] = combinadas
     datos["picks_senal_detalle"] = detalle
-    datos["picks_senal_debiles_n"] = len(
-        detalle.get("debiles") or {}
-    )
-    datos["senal_pendiente"] = bool(
-        datos.get("picks_total")
-        and datos["picks_senal_estado"] == "pendiente"
-    )
-    analizado = getattr(resultado, "analizado_en", None)
-    if analizado is not None:
-        datos["picks_senal_actualizado"] = analizado.isoformat()
     return datos
 
 
@@ -395,12 +404,19 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
     picks_por_evento: dict[str, dict] = {}
     picks_por_fila: dict[tuple[str, str], dict] = {}
     senal_por_evento: dict[str, object] = {}
+    distancias_por_evento: dict[str, dict[str, float]] = {}
     for fuente in fuentes:
         filas = picks_coverage.leer_crudo(workspace, fuente)
         try:
             resultados = picks_signal.mapa_resultados(fuente, filas)
         except Exception:  # noqa: BLE001 - la señal es opcional
             resultados = {}
+        try:
+            distancias_por_evento.update(
+                picks_signal.distancias_canonicas(workspace, fuente)
+            )
+        except Exception:  # noqa: BLE001 - la distancia es opcional
+            pass
         for fila in filas:
             evento_id = str(fila.get("evento") or "").strip()
             if evento_id:
@@ -424,6 +440,7 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
         sin_calidad,
         soluciones_referencia,
         senal_por_evento,
+        distancias_por_evento,
     )
 
 
@@ -500,7 +517,8 @@ def _eventos_vista(
         _sin_calidad,
         soluciones_referencia,
         senal_por_evento,
-    ) = antecedentes or ({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        distancias_por_evento,
+    ) = antecedentes or ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     puede_solicitar = tiene_permiso(current_user, "revisiones.crear")
     vista = []
     for evento in eventos:
@@ -554,6 +572,7 @@ def _eventos_vista(
                         **_aplicar_senal(
                             _datos_picks(calidad_local, pick_local),
                             senal_por_evento.get(local_id),
+                            distancias_por_evento.get(local_id),
                         ),
                         "senal_evento_id": local_id,
                         "senal_fuente": local_fuente,
@@ -582,6 +601,7 @@ def _eventos_vista(
             datos = _aplicar_senal(
                 _datos_picks(calidad, pick),
                 senal_por_evento.get(evento_id),
+                distancias_por_evento.get(evento_id),
             )
             senal_evento_id = evento_id
             senal_fuente = str(evento.get("fuente") or "")

@@ -1560,15 +1560,22 @@ modifica la selección ni el flujo de **Agregar a la bandeja**.
 La celda **N con señal** incluye un botón `.js-senal-detalle` con
 `data-senal-estaciones`, el mismo texto de `picks_senal_estaciones`
 (`ETIQUETA (bandas); ...`), y `data-senal-distancias`, un JSON con
-`{etiqueta: km}` derivado de `picks_detalle`. Además recibe
-`data-senal-detalle`, un JSON con `claras`, `dudosas`, `debiles`,
-`distancias`, `origenes` y `referencia`. `senal_picks.js` inicializa un
-popover de Bootstrap con la clase `rcs-senal-popover` que muestra una tabla
-ordenada por distancia: **Distancia · Estación · Origen · Bandas · Estado**.
-Cada estación queda en una fila y el origen distingue **Sin picar**,
-**Picada no usada** y la **Referencia usada**. Si no hay detalle nuevo,
-mantiene el respaldo de `senal_estaciones`; si falta la distancia, no se
-inventa.
+`{etiqueta: km}`. Además recibe `data-senal-detalle`, un JSON con `claras`,
+`dudosas`, `debiles`, `distancias`, `origenes`, `referencia` y un resumen
+compacto de `metricas` por estación (`cc_max`, `lag_s`, `sta_lta_max`,
+`motivo` y `banda`). `senal_picks.js` inicializa un popover de Bootstrap con
+la clase `rcs-senal-popover` que muestra una tabla ordenada por distancia:
+**Distancia · Estación · Origen · Bandas · Evidencia · Estado**. Cada estación
+queda en una fila y el origen distingue **Sin picar**, **Picada no usada** y
+la **Referencia usada**. Si no hay detalle nuevo, mantiene el respaldo de
+`senal_estaciones`.
+
+Las distancias se completan con `picks_signal.distancias_canonicas`, que
+calcula la separación geodésica de todas las estaciones canónicas del evento
+(`estaciones_sin_arribos` + `arribos`). Así un resultado antiguo con
+`detalle = null` también muestra la distancia de estaciones detectadas que no
+están en el `detalle` de cobertura. La distancia del resultado tiene prioridad
+sobre la canónica; si no existe en ninguna fuente, no se inventa.
 
 El análisis de señal usa el radio del trabajo (`station_radius_km`, 400 km en
 la configuración habitual) y construye candidatas desde los archivos

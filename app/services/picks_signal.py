@@ -586,6 +586,52 @@ def detalle_ampliado(
     return salida
 
 
+def distancias_canonicas(
+    workspace: Path,
+    fuente: str,
+) -> dict[str, dict[str, float]]:
+    """Distancias por evento y estación a partir de los archivos canónicos.
+
+    Sirve como respaldo para resultados antiguos que no guardaron
+    ``distancias`` en su detalle de señal.
+    """
+    workspace = Path(workspace)
+    eventos = {
+        _texto(evento.get("event_id")): evento
+        for evento in canonical.leer_canonico(workspace, fuente)
+        if _texto(evento.get("event_id"))
+    }
+    salida: dict[str, dict[str, float]] = defaultdict(dict)
+
+    def agregar(fila: dict) -> None:
+        if not isinstance(fila, dict):
+            return
+        event_id = _texto(fila.get("event_id"))
+        evento = eventos.get(event_id)
+        if evento is None:
+            return
+        red = _texto(fila.get("network"))
+        estacion = _texto(fila.get("station"))
+        if not red or not estacion:
+            return
+        distancia = _distancia_evento(evento, fila)
+        if distancia is None:
+            return
+        etiqueta = _etiqueta(red, estacion)
+        actual = salida[event_id].get(etiqueta)
+        if actual is None or distancia < actual:
+            salida[event_id][etiqueta] = round(float(distancia), 1)
+
+    for fila in canonical.leer_estaciones_sin_arribos(workspace, fuente):
+        agregar(fila)
+    for fila in canonical.leer_arribos(workspace, fuente):
+        agregar(fila)
+    return {
+        event_id: dict(distancias)
+        for event_id, distancias in salida.items()
+    }
+
+
 def _etiqueta(network: str, station: str) -> str:
     return f"{network}.{station}" if network else station
 
@@ -1211,6 +1257,57 @@ def analizar(
     }
 
 
+def _resumen_metricas(metricas) -> dict:
+    """Mejor correlación y STA/LTA por estación, para el popover."""
+    if not isinstance(metricas, dict):
+        return {}
+    acumulado: dict[str, dict] = {}
+    for stream, bandas in metricas.items():
+        if not isinstance(bandas, dict):
+            continue
+        partes = _texto(stream).split(".")
+        if len(partes) < 2:
+            continue
+        etiqueta = _etiqueta(partes[0], partes[1])
+        registro = acumulado.setdefault(
+            etiqueta,
+            {
+                "cc_max": None,
+                "lag_s": None,
+                "sta_lta_max": None,
+                "motivo": "",
+                "banda": "",
+            },
+        )
+        for banda, info in bandas.items():
+            if not isinstance(info, dict):
+                continue
+            cc = _numero(info.get("cc_max"))
+            sta = _numero(info.get("sta_lta_max"))
+            if cc is not None and (
+                registro["cc_max"] is None or cc > registro["cc_max"]
+            ):
+                registro["cc_max"] = cc
+                registro["lag_s"] = _numero(info.get("lag_s"))
+                registro["motivo"] = _texto(info.get("motivo"))
+                registro["banda"] = _texto(banda)
+            if sta is not None and (
+                registro["sta_lta_max"] is None
+                or sta > registro["sta_lta_max"]
+            ):
+                registro["sta_lta_max"] = sta
+    for registro in acumulado.values():
+        if registro["cc_max"] is not None:
+            registro["cc_max"] = round(float(registro["cc_max"]), 3)
+        if registro["lag_s"] is not None:
+            registro["lag_s"] = round(float(registro["lag_s"]), 2)
+        if registro["sta_lta_max"] is not None:
+            registro["sta_lta_max"] = round(
+                float(registro["sta_lta_max"]), 1
+            )
+    return acumulado
+
+
 def detalle_ui(detalle) -> dict:
     """Resumen del detalle de señal para la interfaz, sin métricas crudas."""
     if isinstance(detalle, str):
@@ -1227,6 +1324,7 @@ def detalle_ui(detalle) -> dict:
         "debiles": detalle.get("debiles") or {},
         "distancias": detalle.get("distancias") or {},
         "origenes": detalle.get("origenes") or {},
+        "metricas": _resumen_metricas(detalle.get("metricas")),
     }
 
 
@@ -1241,6 +1339,7 @@ __all__ = [
     "completar_reporte",
     "detalle_ampliado",
     "detalle_ui",
+    "distancias_canonicas",
     "guardar_resultado",
     "guardar_resumen",
     "huella_fila",

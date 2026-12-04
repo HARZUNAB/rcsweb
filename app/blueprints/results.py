@@ -643,6 +643,12 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
     if not picks:
         return
     mapa_senal = picks_signal.mapa_resultados(fuente, picks)
+    try:
+        distancias_canonicas = picks_signal.distancias_canonicas(
+            workspace, fuente
+        )
+    except Exception:  # noqa: BLE001 - la distancia es opcional
+        distancias_canonicas = {}
     por_evento = {
         str(fila.get("evento") or ""): fila for fila in filas
     }
@@ -682,17 +688,20 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
         resultado_senal = mapa_senal.get(
             (event_id, picks_signal.huella_fila(pick))
         )
+        distancias = dict(distancias_canonicas.get(event_id) or {})
+        distancias.update(campos.get("picks_distancias") or {})
+        detalle_ui: dict = {}
         if resultado_senal is not None:
             detalle_ui = picks_signal.detalle_ui(
                 resultado_senal.detalle
             )
+            distancias.update(detalle_ui.get("distancias") or {})
             campos.update(
                 {
                     "picks_senal_n": int(resultado_senal.senal_n or 0),
                     "picks_senal_estaciones": (
                         resultado_senal.senal_estaciones or ""
                     ),
-                    "picks_senal_detalle": detalle_ui,
                     "picks_senal_debiles_n": len(
                         detalle_ui.get("debiles") or {}
                     ),
@@ -701,6 +710,9 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
                     ),
                 }
             )
+        campos["picks_distancias"] = distancias
+        detalle_ui["distancias"] = distancias
+        campos["picks_senal_detalle"] = detalle_ui
         fila = por_evento.get(event_id)
         if fila is None:
             n_usadas = campos["picks_n_usadas"]

@@ -961,18 +961,21 @@ La celda **Sin aportar** cambia según el resultado:
 
 - **señal pendiente:** todavía no se analizaron las formas de onda;
 - **N con señal:** hay N estaciones con señal clara en al menos dos bandas.
-  Al hacer clic en **N con señal** se abre un globo con las estaciones, las
-  bandas confirmadas y la distancia en km cuando está disponible;
+  Al hacer clic en **N con señal** se abre un globo con una tabla ordenada por
+  distancia: estación, origen, bandas, evidencia (`CC`, `STA/LTA` y `lag`) y
+  estado. La distancia se completa desde las estaciones canónicas del evento,
+  aunque el resultado sea antiguo y no tenga el detalle guardado;
 - **sin señal clara:** se analizó y ninguna estación superó la regla;
 - **sin datos:** no se pudieron leer las formas de onda;
 - **sin candidatas:** no quedaron estaciones para analizar.
 
-La regla usa las bandas 1–5, 1–10, 2–15, 3–10 y 2–25 Hz, exige al menos dos
-bandas con STA/LTA ≥3 y una racha ≥0.7 s en el canal vertical. El lote analiza
-hasta 30 estaciones por evento, contando la estación y no cada uno de sus
-canales verticales. La correlación se muestra como información, no como
-condición. Una estación muy cercana o varias estaciones candidatas suben la
-prioridad.
+La regla usa las bandas 0.5–5, 1–5, 1–10, 2–15, 3–10 y 2–25 Hz, exige al menos
+dos bandas con STA/LTA ≥3 y una racha ≥0.7 s en el canal vertical. El lote
+revisa las estaciones dentro del radio de extracción del trabajo (400 km en la
+configuración habitual) y usa un máximo configurable de candidatas (120 por
+defecto), contando la estación y no cada uno de sus canales verticales. La
+correlación se muestra como evidencia, no como condición. Una estación muy
+cercana o varias estaciones candidatas suben la prioridad.
 
 Los eventos que solo tienen cobertura de picks no se evaluaron contra
 Eventquery ni con la clasificación de solución. Por eso, en **Cruce Eventquery**
