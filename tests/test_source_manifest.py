@@ -634,3 +634,12 @@ def test_sin_eventos_con_otra_fuente_encola(
     assert "no tiene eventos" in (central.message or "")
     assert {archivo.kind for archivo in job.files} == {"ref_x", "local_a"}
     assert sin_celery == [job.id]
+
+
+def test_permite_senal_segun_capacidad(tmp_path, monkeypatch):
+    _manifiesto(tmp_path, monkeypatch)
+
+    assert manifest.permite_senal("local_a") is True
+    assert manifest.permite_senal("local_b") is False
+    assert manifest.permite_senal("ref_x") is False
+    assert manifest.permite_senal("no_existe") is False

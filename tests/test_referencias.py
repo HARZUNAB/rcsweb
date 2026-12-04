@@ -115,6 +115,8 @@ def test_resuelve_solucion_local_y_wadati(tmp_path):
     assert candidato["wadati"]["n_pares"] == 4
     assert abs(candidato["wadati"]["vp_vs"] - 1.75) < 1e-6
     assert candidato["wadati"]["calidad"] == "consistente"
+    assert candidato["permite_senal"] is True
+    assert candidato["senal"]["estado"] == "pendiente"
 
 
 def test_agrupa_soluciones_locales_por_referencia(tmp_path):

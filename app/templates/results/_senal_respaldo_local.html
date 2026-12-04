@@ -1,0 +1,98 @@
+{% if tabla == 'catalogos' and opcion == 'eventquery' %}
+<div class="card border-0 shadow-sm mb-3" id="senal-respaldo-local"
+     data-senal-url="{{ senal_url }}"
+     data-senal-estado-url="{{ senal_estado_url }}">
+  <div class="card-body">
+    <h2 class="h6 text-uppercase text-secondary mb-1">
+      Revisión de estaciones
+    </h2>
+    <div class="small text-secondary mb-2">
+      Eventquery no tiene formas de onda propias. La señal se analiza sobre
+      la solución local que cruzó con este evento publicado.
+    </div>
+    {% if respaldo_local %}
+      {% set con_evento = respaldo_local|selectattr('evento_local')|list %}
+      {% if con_evento %}
+      <div class="alert alert-light border small py-2 mb-3" role="status">
+        <strong>Se analizarán las formas de onda de la fuente local:</strong>
+        no se puede analizar la señal directamente desde Eventquery.
+      </div>
+      <div class="list-group list-group-flush">
+        {% for item in con_evento %}
+        <div class="list-group-item px-0 py-2">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+              <div class="fw-semibold">
+                {{ item.fuente_etiqueta or item.fuente }}
+                · {{ item.evento_local }}
+              </div>
+              <div class="small text-secondary">
+                {{ (item.event_time or item.fecha_local or '')[:19]|replace('T', ' ') }}
+                {% if item.dist_km is not none %}
+                · {{ '%.1f'|format(item.dist_km|float) }} km
+                {% endif %}
+              </div>
+              <div class="small">
+                {% set senal = item.senal or {} %}
+                {% if senal.estado == 'pendiente' %}
+                Señal pendiente.
+                {% elif senal.estado in ('sin_datos', 'sin_candidatas') %}
+                {{ 'Sin datos' if senal.estado == 'sin_datos' else 'Sin candidatas' }}.
+                {% else %}
+                {{ senal.n or 0 }} con señal P+S
+                {% if senal.solo_p_n %}
+                · {{ senal.solo_p_n }} solo P
+                {% endif %}
+                {% if senal.debiles_n %}
+                · {{ senal.debiles_n }} débil{{ '' if senal.debiles_n == 1 else 'es' }}
+                {% endif %}
+                {% endif %}
+              </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              {% if item.permite_senal and (item.senal or {}).puede_analizar %}
+              <button type="button" class="btn btn-sm btn-outline-primary"
+                      data-analizar-senal
+                      data-senal-fuente="{{ item.fuente }}"
+                      data-senal-evento="{{ item.evento_local }}"
+                      {% if (item.senal or {}).estado in ('analizado', 'sin_datos') %}data-forzar="1"{% endif %}>
+                {% if (item.senal or {}).estado in ('analizado', 'sin_datos') %}
+                Reanalizar señal
+                {% else %}
+                Analizar señal
+                {% endif %}
+              </button>
+              {% elif item.permite_senal %}
+              <span class="small text-secondary">
+                Sin cobertura de picks para analizar señal.
+              </span>
+              {% else %}
+              <span class="small text-secondary">
+                Esta fuente local no tiene análisis de señal.
+              </span>
+              {% endif %}
+              {% if item.fila_local is not none %}
+              <a class="btn btn-sm btn-outline-secondary"
+                 href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion=item.fuente, fila=item.fila_local, volver=request.full_path.rstrip('?')) }}">
+                Ver evento local
+              </a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="alert alert-light border small mb-0" role="status">
+        Sin contraparte local resuelta. No hay formas de onda para analizar.
+      </div>
+      {% endif %}
+    {% else %}
+    <div class="alert alert-light border small mb-0" role="status">
+      Sin contraparte local con fases para este publicado. No hay formas de
+      onda para analizar.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

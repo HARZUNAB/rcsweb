@@ -1301,6 +1301,16 @@ def analizar_senal_picks(job_id: str):
         return jsonify(
             {"estado": "error", "mensaje": "La fuente no pertenece al trabajo."}
         ), 400
+    if not fuentes_manifest.permite_senal(fuente):
+        return jsonify(
+            {
+                "estado": "error",
+                "mensaje": (
+                    "La fuente no tiene formas de onda propias para "
+                    "analizar la señal."
+                ),
+            }
+        ), 400
     if not availability.configurada():
         return jsonify(
             {
@@ -3962,6 +3972,40 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
     trabajo_url = url_for("jobs.detalle", job_id=job.id)
     volver_es_trabajo = urlsplit(volver).path == urlsplit(trabajo_url).path
 
+    senal_fuente = (
+        (revision_estaciones or {}).get("fuente") or source_id or ""
+    )
+    senal_evento_id = (
+        ((revision_estaciones or {}).get("evento") or {}).get("event_id")
+        or evento_canonico.get("event_id")
+        or ""
+    )
+    senal_permite = bool(
+        senal_fuente and fuentes_manifest.permite_senal(senal_fuente)
+    )
+    fila_senal = None
+    if senal_permite and senal_evento_id:
+        try:
+            fila_senal = picks_coverage.fila_evento(
+                ruta_workspace(job.id), senal_fuente, senal_evento_id
+            )
+        except Exception:  # noqa: BLE001 - la señal es opcional
+            fila_senal = None
+    senal_cobertura = bool(
+        fila_senal and int(fila_senal.get("total_n") or 0) > 0
+    )
+    senal_disponible = bool(senal_permite and senal_cobertura)
+    if senal_disponible:
+        senal_motivo = ""
+    elif not senal_permite:
+        senal_motivo = (
+            "Esta fuente no tiene formas de onda propias para analizar la señal."
+        )
+    else:
+        senal_motivo = (
+            "El evento no tiene cobertura de picks para analizar la señal."
+        )
+
     return render_template(
         "results/event.html",
         job=job,
@@ -3995,6 +4039,16 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         url_revision=url_revision,
         urls_web_publicado=urls_web_publicado,
         puede_crear_revision=tiene_permiso(current_user, "revisiones.crear"),
+        senal_fuente=senal_fuente,
+        senal_evento_id=senal_evento_id,
+        senal_disponible=senal_disponible,
+        senal_motivo=senal_motivo,
+        senal_url=url_for("results.analizar_senal_picks", job_id=job.id),
+        senal_estado_url=url_for(
+            "results.estado_senal_picks",
+            job_id=job.id,
+            task_id="__TASK__",
+        ),
         **contexto,
     )
 
@@ -4366,6 +4420,9 @@ def _anotar_senal(workspace, revision: dict) -> None:
         "estado": estado,
         "n": senal_n,
         "estaciones": estaciones,
+        "solo_p_n": len(detalle.get("solo_p") or {}),
+        "debiles_n": len(detalle.get("debiles") or {}),
+        "s_verificada": bool(detalle.get("s_verificada")),
         "actualizado": actualizado,
         "claras": claras,
         "dudosas": dudosas,

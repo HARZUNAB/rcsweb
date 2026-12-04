@@ -13,7 +13,7 @@ from pathlib import Path
 
 from ..domain.catalogs import canonical
 from ..domain.catalogs import manifest as fuentes_manifest
-from . import station_review, wadati
+from . import picks_coverage, picks_signal, station_review, wadati
 from .analysts import normalizar_nombre
 
 
@@ -213,6 +213,46 @@ def soluciones_por_referencia(
     return dict(mapa)
 
 
+def _senal_local(workspace: Path, fuente: str, evento_local: str) -> dict:
+    """Estado de señal de una solución local, para el respaldo de Eventquery."""
+    base = {
+        "estado": "pendiente",
+        "n": 0,
+        "solo_p_n": 0,
+        "debiles_n": 0,
+        "s_verificada": False,
+        "actualizado": "",
+        "puede_analizar": False,
+    }
+    if not evento_local or not fuentes_manifest.permite_senal(fuente):
+        return base
+    fila = picks_coverage.fila_evento(workspace, fuente, evento_local)
+    if fila is None or int(fila.get("total_n") or 0) <= 0:
+        return base
+    resultado = picks_signal.resultado_evento(
+        workspace, fuente, evento_local
+    )
+    if resultado is None:
+        base["puede_analizar"] = True
+        return base
+    detalle = getattr(resultado, "detalle", None) or {}
+    if not isinstance(detalle, dict):
+        detalle = {}
+    return {
+        "estado": getattr(resultado, "estado", "") or "pendiente",
+        "n": int(getattr(resultado, "senal_n", 0) or 0),
+        "solo_p_n": len(detalle.get("solo_p") or {}),
+        "debiles_n": len(detalle.get("debiles") or {}),
+        "s_verificada": bool(detalle.get("s_verificada")),
+        "actualizado": (
+            resultado.analizado_en.isoformat()
+            if getattr(resultado, "analizado_en", None) is not None
+            else ""
+        ),
+        "puede_analizar": True,
+    }
+
+
 def soluciones_locales(
     workspace: Path,
     n_fila_eventquery: int,
@@ -305,6 +345,12 @@ def soluciones_locales(
                                 analista,
                             ),
                             "wadati": datos_wadati,
+                            "permite_senal": fuentes_manifest.permite_senal(
+                                fuente
+                            ),
+                            "senal": _senal_local(
+                                workspace, fuente, evento_local
+                            ),
                         }
                     )
         except OSError:

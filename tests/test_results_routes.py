@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from datetime import UTC, datetime, timedelta
@@ -17,6 +18,7 @@ from app.models import (
     nuevo_uuid,
     utcnow,
 )
+from app.services import picks_coverage
 from app.services.workspace import crear_workspace, ruta_workspace
 
 
@@ -362,6 +364,24 @@ def test_catalogo_eventquery_muestra_wadati_del_respaldo(client, login):
     canonical.escribir_registros(
         canonical.ruta_arribos(workspace, "seiscomp"), arribos
     )
+    destino_picks = picks_coverage.ruta(workspace, "seiscomp")
+    destino_picks.parent.mkdir(parents=True, exist_ok=True)
+    with destino_picks.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.DictWriter(
+            archivo,
+            fieldnames=picks_coverage.CAMPOS,
+            restval="",
+        )
+        escritor.writeheader()
+        escritor.writerow(
+            {
+                "fuente": "seiscomp",
+                "evento": "seiscomp:000584",
+                "total_n": 1,
+                "senal_estado": "pendiente",
+                "detalle": "[]",
+            }
+        )
     (datos_dir / "atribucion_seiscomp.csv").write_text(
         "n_fila_eventquery,fecha_eventquery,lat_eventquery,lon_eventquery,"
         "fecha_local,lat_local,lon_local,analista,dt_seg,dist_km,fuente\n"
@@ -388,6 +408,10 @@ def test_catalogo_eventquery_muestra_wadati_del_respaldo(client, login):
     assert "data-wadati-residuos" in detalle
     assert "seiscomp:000584" in detalle
     assert "Ver solución local" in detalle
+    assert "Eventquery no tiene formas de onda propias" in detalle
+    assert "data-analizar-senal" in detalle
+    assert 'data-senal-evento="seiscomp:000584"' in detalle
+    assert "senal_acciones.js" in detalle
 
 
 def test_detalle_muestra_mapa_interactivo(client, login):

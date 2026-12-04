@@ -514,11 +514,14 @@
 {% endif %}
 
 {% if tabla == 'catalogos' and opcion == 'eventquery' %}
+{% include "results/_senal_respaldo_local.html" %}
 {% include "results/_wadati_respaldo.html" %}
 {% endif %}
 
 {% if revision_estaciones and not (tabla == 'catalogos' and opcion == 'eventquery') %}
-<div class="card border-0 shadow-sm mb-3" id="estaciones">
+<div class="card border-0 shadow-sm mb-3" id="estaciones"
+     data-senal-url="{{ senal_url }}"
+     data-senal-estado-url="{{ senal_estado_url }}">
   <div class="card-body">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
@@ -551,24 +554,43 @@
     </div>
 
     {% set senal_estaciones = revision_estaciones.senal %}
-    {% if senal_estaciones %}
     <div class="alert alert-light border small py-2 mb-3" role="status">
       <strong>Señal de estaciones sin aportar:</strong>
-      {% if senal_estaciones.estado == 'pendiente' %}
-        pendiente de análisis.
-      {% elif senal_estaciones.n %}
-        {{ senal_estaciones.n }} con señal.
-      {% elif senal_estaciones.estado == 'sin_datos' %}
-        sin datos.
-      {% elif senal_estaciones.estado == 'sin_candidatas' %}
-        sin candidatas.
+      {% if senal_estaciones %}
+        {% if senal_estaciones.estado == 'pendiente' %}
+          pendiente de análisis.
+        {% else %}
+          {% if senal_estaciones.n %}
+            {{ senal_estaciones.n }} con señal P+S
+          {% endif %}
+          {% if senal_estaciones.solo_p_n %}
+            {% if senal_estaciones.n %} · {% endif %}
+            {{ senal_estaciones.solo_p_n }} solo P
+          {% endif %}
+          {% if senal_estaciones.debiles_n %}
+            {% if senal_estaciones.n or senal_estaciones.solo_p_n %} · {% endif %}
+            {{ senal_estaciones.debiles_n }} débil{{ '' if senal_estaciones.debiles_n == 1 else 'es' }}
+          {% endif %}
+          {% if senal_estaciones.estado == 'sin_datos' %}
+            sin datos.
+          {% elif senal_estaciones.estado == 'sin_candidatas' %}
+            sin candidatas.
+          {% elif not senal_estaciones.n and not senal_estaciones.solo_p_n and not senal_estaciones.debiles_n %}
+            sin señal clara.
+          {% endif %}
+        {% endif %}
       {% else %}
-        sin señal clara.
+        pendiente de análisis.
       {% endif %}
-      {% if senal_estaciones.estaciones %}
+      {% if senal_estaciones and senal_estaciones.s_verificada %}
+      <span class="badge text-bg-light text-dark ms-1">
+        Verificación P+S activa
+      </span>
+      {% endif %}
+      {% if senal_estaciones and senal_estaciones.estaciones %}
       <div class="text-secondary">{{ senal_estaciones.estaciones }}</div>
       {% endif %}
-      {% if senal_estaciones.fases_no_usadas %}
+      {% if senal_estaciones and senal_estaciones.fases_no_usadas %}
       <div class="border-top mt-2 pt-2">
         <strong>Fases no usadas en estaciones que sí aportaron:</strong>
         {{ senal_estaciones.fases_no_usadas|map(attribute='texto')|join('; ') }}
@@ -577,19 +599,35 @@
         </div>
       </div>
       {% endif %}
-      {% if senal_estaciones.actualizado %}
+      {% if senal_estaciones and senal_estaciones.actualizado %}
       <div class="text-secondary">
         Actualizado {{ senal_estaciones.actualizado[:16]|replace('T', ' ') }}
       </div>
       {% endif %}
-      <div class="mt-2">
+      <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">
+        {% if senal_disponible %}
+        <button type="button" class="btn btn-sm btn-outline-primary"
+                data-analizar-senal
+                data-senal-fuente="{{ senal_fuente }}"
+                data-senal-evento="{{ senal_evento_id }}"
+                {% if senal_estaciones and senal_estaciones.estado in ('analizado', 'sin_datos') %}data-forzar="1"{% endif %}>
+          {% if senal_estaciones and senal_estaciones.estado in ('analizado', 'sin_datos') %}
+          Reanalizar señal
+          {% else %}
+          Analizar señal
+          {% endif %}
+        </button>
+        {% else %}
+        <span class="text-secondary">
+          {{ senal_motivo }}
+        </span>
+        {% endif %}
         {% set evento_senal = revision_estaciones.evento or {} %}
         <a href="{{ url_for('results.indicios_eventos', job_id=job.id, fuente=revision_estaciones.fuente, alcance='picks', q=(evento_senal.get('source_event_id') or evento_senal.get('event_id') or '')) }}">
           Abrir en Sin aportar
         </a>
       </div>
     </div>
-    {% endif %}
 
     {% if revision_estaciones.estado == 'no_evaluable' %}
     <div class="alert alert-light border mb-0" role="status">

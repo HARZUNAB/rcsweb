@@ -2428,6 +2428,23 @@ El detalle de Eventquery incluye `results/_wadati_respaldo.html`, con selector
 si hay varias soluciones, resumen, enlace al evento local y un modal propio.
 `static/js/estaciones.js` dibuja el Wadati de la solución seleccionada.
 
+El detalle de Eventquery incluye además
+`results/_senal_respaldo_local.html`, que muestra la advertencia de que
+Eventquery no tiene formas de onda y lista las soluciones locales con
+`permite_senal` y `senal`. `referencias.soluciones_locales()` calcula esos
+campos con `picks_signal.resultado_evento()` y
+`fuentes_manifest.permite_senal()`; la capacidad se declara como
+`disponibilidad_ondas` en el manifiesto. La ruta
+`results.analizar_senal_picks` rechaza fuentes sin esa capacidad.
+
+El detalle local agrega los botones en la tarjeta **Revisión de estaciones**
+(`results/event.html`) y pasa `senal_url`, `senal_estado_url`, `senal_fuente`,
+`senal_evento_id` y `senal_disponible` al contexto.
+`static/js/senal_acciones.js` escucha `[data-analizar-senal]`, envía
+`fuente`, `eventos` y `forzar`, consulta `estado_senal_picks` y usa
+`window.RCSSenalProgreso` para mostrar fase, paso y tiempo. Al completar,
+recarga la página y conserva la posición.
+
 Si no hay atribución o la fuente no está en el trabajo, el panel muestra
 **Sin contraparte local con fases**. No se inventa un Wadati para Eventquery.
 

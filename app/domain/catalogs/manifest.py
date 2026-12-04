@@ -295,6 +295,11 @@ def capacidades(identificador: str) -> frozenset[str]:
     return fuente.capacidades if fuente is not None else frozenset()
 
 
+def permite_senal(identificador: str) -> bool:
+    """La fuente tiene formas de onda propias para análisis de señal."""
+    return "disponibilidad_ondas" in capacidades(identificador)
+
+
 def es_referencia(identificador: str) -> bool:
     fuente = por_id(identificador)
     return bool(fuente and fuente.es_referencia)

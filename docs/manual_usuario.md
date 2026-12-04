@@ -311,7 +311,14 @@ consulta revisa el archivo SDS y, si no encuentra datos, el tiempo real.
 
 Cuando el evento ya tiene análisis de señal, arriba de las solapas aparece
 **Señal de estaciones sin aportar** con el número de estaciones claras y sus
-bandas. La tabla **Sin arribos** agrega la columna **Señal**: **Clara** con las
+bandas. Debajo del título **Revisión de estaciones** está el botón **Analizar
+señal** o **Reanalizar señal** y el estado actual: pendiente, N con señal P+S,
+N solo P, N débiles, sin datos o sin candidatas. El análisis usa las formas de
+onda de la fuente local y muestra la tarjeta flotante de progreso con la
+referencia, la banda y el tiempo transcurrido. Al terminar, la página se
+recarga conservando la posición.
+
+La tabla **Sin arribos** agrega la columna **Señal**: **Clara** con las
 bandas que pasaron, **Sin señal clara**, **Sin datos**, **Pendiente** o
 **Fuera del lote** para las estaciones que no entraron en las candidatas
 analizadas. Si una estación tiene varios verticales con datos y solo uno
@@ -320,6 +327,17 @@ como señal clara. La tabla **Con arribos** muestra el mismo estado en las
 estaciones que tienen picks no usados; la estación que sirvió de referencia se
 marca **Referencia**. La disponibilidad de la forma de onda y la señal clara son
 datos distintos: una estación puede tener registro y no superar la regla.
+
+El botón solo aparece si la fuente declara capacidad de formas de onda. Si una
+fuente local no la tiene, se indica **Esta fuente no tiene formas de onda
+propias para analizar la señal**.
+
+En el detalle de un evento **Eventquery** no hay formas de onda propias. La
+tarjeta **Revisión de estaciones** muestra la advertencia y las soluciones
+locales que cruzaron con el publicado. Cada solución local compatible tiene su
+botón **Analizar señal** o **Reanalizar señal**, con el estado de señal de esa
+solución y un enlace **Ver evento local**. Si no hay contraparte local, se
+indica que no hay formas de onda para analizar.
 
 Si alguna estación aportó con una fase y dejó otra sin usar, el mismo recuadro
 agrega **Fases no usadas en estaciones que sí aportaron**, por ejemplo

@@ -98,6 +98,32 @@ def test_post_analizar_senal_encola(app, client, login, monkeypatch):
     assert llamadas and llamadas[0][0][1] == "seiscomp"
 
 
+def test_post_analizar_senal_rechaza_fuente_sin_ondas(app, client, login):
+    job = _job()
+    db.session.add(
+        JobSource(
+            job_id=job.id,
+            kind="seisan",
+            alias="Seisan",
+            format="local_select",
+            role="local_secundaria",
+            priority=1,
+            capabilities=["eventos", "arribos"],
+        )
+    )
+    db.session.commit()
+    app.config["RCS_DISPONIBILIDAD_URL"] = "http://sidecar:8010"
+    login()
+
+    respuesta = client.post(
+        f"/jobs/{job.id}/indicios/senal",
+        data={"fuente": "seisan", "eventos": "seisan:000001"},
+    )
+
+    assert respuesta.status_code == 400
+    assert "formas de onda" in respuesta.get_json()["mensaje"]
+
+
 def test_post_analizar_senal_seleccionados(app, client, login, monkeypatch):
     job = _job()
     _reporte(job)
