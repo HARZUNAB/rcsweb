@@ -166,6 +166,9 @@ def huella_regla() -> str:
         "bandas": BANDAS,
         "min_bandas": MIN_BANDAS,
         **PARAMETROS,
+        "vp_vs": _vp_vs(),
+        "sp_tolerancia_s": _sp_tolerancia(),
+        "sp_verificar": _sp_verificar(),
     }
     crudo = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(crudo.encode("utf-8")).hexdigest()[:16]
