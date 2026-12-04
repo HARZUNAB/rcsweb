@@ -225,6 +225,36 @@
     return evento.fuente_etiqueta || evento.fuente || "";
   }
 
+  function identificadorEvento(evento) {
+    const fuente = String(evento.fuente || "");
+    const interno = String(evento.evento || "");
+    const idFuente = String(evento.id_evento_fuente || "");
+    if (idFuente) {
+      return (
+        '<span class="text-nowrap" title="Fuente: ' +
+        esc(fuente) +
+        '">' +
+        esc(idFuente) +
+        "</span>" +
+        (interno
+          ? '<div class="small text-secondary text-nowrap">' +
+            esc(interno) +
+            "</div>"
+          : "")
+      );
+    }
+    if (interno) {
+      return (
+        '<span class="text-nowrap" title="Fuente: ' +
+        esc(fuente) +
+        ' · sin ID propio">' +
+        esc(interno) +
+        "</span>"
+      );
+    }
+    return '<span class="text-secondary">—</span>';
+  }
+
   function eventosGrupo() {
     if (!estado.grupo) {
       return [];
@@ -1006,7 +1036,7 @@
   function renderEventos() {
     titulo.textContent = "Listado de eventos";
     const columnas =
-      (datos.mostrar_cruce ? 18 : datos.mostrar_analista ? 17 : 16) +
+      (datos.mostrar_cruce ? 19 : datos.mostrar_analista ? 18 : 17) +
       (datos.puede_ver_revisiones ? 1 : 0);
     const todos = eventosGrupo();
     const visibles = eventosVisibles();
@@ -1156,6 +1186,8 @@
           tipo +
           "</td><td>" +
           esc(etiquetaFuente(evento)) +
+          '</td><td class="text-nowrap">' +
+          identificadorEvento(evento) +
           '</td><td class="text-end">' +
           esc(evento.mag || "—") +
           '</td><td class="text-end">' +
@@ -1267,6 +1299,8 @@
       "Fecha",
       "Tipo",
       "Fuente",
+      "ID de fuente",
+      "ID interno",
       "Analista",
       "Magnitud",
       "Profundidad (km)",
@@ -1290,6 +1324,8 @@
           evento.fecha || "",
           tipo,
           etiquetaFuente(evento),
+          evento.id_evento_fuente || "",
+          evento.evento || "",
           evento.analista || "",
           evento.mag || "",
           profundidad,

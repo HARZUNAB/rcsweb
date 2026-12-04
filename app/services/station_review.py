@@ -193,10 +193,23 @@ def _distancia_km(lat1, lon1, lat2, lon2) -> float | None:
 
 
 def resolver_evento(
-    workspace: Path, source_id: str, tabla: str, fila: dict
+    workspace: Path,
+    source_id: str,
+    tabla: str,
+    fila: dict,
+    *,
+    eventos: list[dict] | None = None,
 ) -> dict | None:
     """Evento canónico de la fila, por índice crudo o por tiempo y posición."""
-    eventos = canonical.leer_canonico(workspace, source_id)
+    if eventos is None:
+        eventos = canonical.leer_canonico(workspace, source_id)
+    return resolver_evento_en(eventos, tabla, fila)
+
+
+def resolver_evento_en(
+    eventos: list[dict], tabla: str, fila: dict
+) -> dict | None:
+    """Resuelve la fila contra una lista canónica ya cargada."""
     if not eventos:
         return None
 

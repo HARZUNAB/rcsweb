@@ -1492,6 +1492,8 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert evento["picks_total"] == 62
     assert evento["picks_senal_n"] == 2
     assert evento["picks_senal_estado"] == "analizado"
+    assert evento["evento"] == "seisan:000000"
+    assert evento["id_evento_fuente"] == "0"
     assert "C1.V18A" in evento["picks_senal_estaciones"]
     assert evento["picks_distancias"]["C1.V18A"] == 54.2
     assert "Analizar señal" in html
@@ -1525,6 +1527,8 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert "2 P+S" in grupo
     assert "C1.V18A (1-10,2-15)" in grupo
     assert "data-senal-detalle=" in grupo
+    assert "<th>Evento</th>" in grupo
+    assert "seisan:000000" in grupo
     assert "Consistente" in grupo
     assert "Podría estar publicado" in grupo
     assert "Responsable" in grupo

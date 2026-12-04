@@ -660,6 +660,11 @@ def _eventos_vista(
                 "url": url,
                 "revision_url": revision_url,
                 "fila_catalogo": fila,
+                "evento": evento.get("evento") or evento_id,
+                "id_evento_fuente": (
+                    evento.get("id_evento_fuente")
+                    or str((canonico or {}).get("source_event_id") or "")
+                ),
                 "evento_id": evento_id,
                 "senal_evento_id": senal_evento_id,
                 "senal_fuente": senal_fuente,
@@ -1539,6 +1544,29 @@ def _url_bandeja(job: Job, volver: str, etiqueta: str) -> str:
 
 def _contexto_bandeja(job: Job) -> dict:
     items = _bandeja_items(job)
+    # Completa el ID de fuente en ítems antiguos que solo guardaron el interno.
+    eventos_por_fuente: dict[str, dict[str, dict]] = {}
+    for item in items:
+        fila = item.get("fila")
+        if not isinstance(fila, dict):
+            continue
+        if fila.get("id_evento_fuente") or not fila.get("evento"):
+            continue
+        fuente = str(fila.get("fuente") or "")
+        if not fuente:
+            continue
+        indice = eventos_por_fuente.get(fuente)
+        if indice is None:
+            indice = {
+                str(evento.get("event_id") or ""): evento
+                for evento in canonical.leer_canonico(
+                    ruta_workspace(job.id), fuente
+                )
+            }
+            eventos_por_fuente[fuente] = indice
+        canonico = indice.get(str(fila.get("evento")))
+        if canonico:
+            fila["id_evento_fuente"] = canonico.get("source_event_id") or ""
     usuarios = {
         usuario.id: usuario
         for usuario in db.session.execute(db.select(User)).scalars()

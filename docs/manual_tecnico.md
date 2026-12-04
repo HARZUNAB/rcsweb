@@ -1316,6 +1316,27 @@ origen. El popup de la estación muestra esos datos; si el arribo no trae
 `est_lista` pero sí `database`, se muestra el inventario de SeisComp de esa
 base. Los puntos sin arribos muestran «inventario de estaciones de la fuente».
 
+#### Identificadores de evento
+
+Las tablas de Resultados, el listado de Paneles, Revisión y el detalle muestran
+dos identificadores por evento:
+
+- **ID de fuente**: `source_event_id` del evento canónico. En SeisComp es
+  `id_evento` (`csn_...`), en Central el `event_id` de la base y en Seisan el
+  índice de fila que usa su catálogo.
+- **ID interno**: `event_id` de la app (`seiscomp:000055`, `eventquery:000000`).
+
+`resolver_evento_en()` (`app/services/station_review.py`) resuelve la fila
+contra la lista canónica ya cargada, primero por índice crudo y luego por tiempo
+y coordenadas. `results._anotar_identificadores()` anota las filas de las tablas
+y `panels._eventos_*` hace lo mismo al construir los datasets de Paneles. Las
+exportaciones CSV agregan `ID_fuente` e `ID_interno`.
+
+Eventquery no trae un ID nativo en su CSV: se muestra el ID interno. Si una
+fuente no se puede resolver contra el catálogo canónico, el ID de fuente queda
+vacío y la interfaz conserva el ID interno disponible. La caché de Paneles sube
+a la versión `v7` para regenerar los JSON con los nuevos campos.
+
 #### Revisión de eventos
 
 `app/services/indicios.py` calcula, después del procesamiento, las dos señales

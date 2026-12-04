@@ -216,6 +216,11 @@ de la fuente local.
   Ninguna incluye arribos.
 - **Descargar seleccionados** incluye solo las filas marcadas, aunque estén
   ocultas por el filtro.
+- **Columna Evento**: muestra el ID de fuente como identificador principal
+  (`csn_sc62026xrfxr`, `event_id` de Central o el índice de Seisan) y debajo el
+  ID interno de la app (`seiscomp:000055`). Si la fuente no trae un ID propio,
+  como Eventquery, se usa el ID interno. Las descargas agregan las columnas
+  **ID de fuente** e **ID interno**.
 - La barra horizontal superior permite desplazar la tabla sin bajar hasta el
   final.
 
@@ -224,6 +229,9 @@ de la fuente local.
 Al pulsar **Ver** en una fila se abre la ficha del evento.
 
 ![Mapa y perfil del evento](img/detalle.png)
+
+- La cabecera muestra el **Evento** interno y el **ID de fuente**. El ID de
+  fuente queda como `—` cuando la fuente no lo entrega.
 
 - La columna izquierda muestra los parámetros de la solución local.
 - La columna derecha muestra **Coincidencias en otras fuentes**: para cada
@@ -1409,6 +1417,10 @@ antecedentes de revisión cuando existen:
 - prioridad del evento,
 - **Con cruce** o **Sin cruce** con Eventquery,
 - calidad de Wadati.
+
+La columna **Evento** muestra el ID de fuente y, debajo, el ID interno. En
+Eventquery, que no trae ID nativo, se muestra el ID interno. El CSV de Paneles
+incluye **ID de fuente** e **ID interno**.
 
 Los eventos que no tienen indicios muestran solo sus datos.
 

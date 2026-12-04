@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge_revision %}
 {% from "_macros.html" import estado_revision %}
+{% from "_macros.html" import identificador_evento %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% from "components/miniaturas.html" import miniaturas_fila %}
 {% block title %}{{ tabla_config.titulo }} · Trabajo {{ job.id[:8] }}{% endblock %}
@@ -194,6 +195,7 @@
                 {% endif %}
                 Ubicación
               </th>
+              <th class="text-nowrap">Evento</th>
               {% for clave, titulo in columnas %}
               <th class="text-nowrap">
                 <a class="text-decoration-none text-reset"
@@ -212,6 +214,7 @@
               {% endif %}
             </tr>
             <tr class="fila-filtros">
+              <th></th>
               <th></th>
               {% for clave, titulo in columnas %}
               <th>
@@ -281,6 +284,13 @@
                 {% endif %}
                   </div>
                 </div>
+              </td>
+              <td class="text-nowrap">
+                {{ identificador_evento(
+                     fila.get('_evento'),
+                     fila.get('_id_evento_fuente'),
+                     fila.get('_fuente')
+                ) }}
               </td>
               {% for clave, _titulo in columnas %}
               <td>

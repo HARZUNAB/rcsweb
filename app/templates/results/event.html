@@ -23,6 +23,16 @@
         {{ fila.get('fecha_hora', '') }}
       {% endif %}
     </h1>
+    <div class="small text-secondary mt-1">
+      <span class="me-3">
+        Evento:
+        <code>{{ evento_canonico.get('event_id') or '—' }}</code>
+      </span>
+      <span>
+        ID de fuente:
+        <code>{{ evento_canonico.get('source_event_id') or '—' }}</code>
+      </span>
+    </div>
     <div class="d-flex flex-wrap align-items-center gap-2 text-secondary small">
       {% if publicacion %}
         <span class="badge text-bg-info">{{ publicacion }}</span>

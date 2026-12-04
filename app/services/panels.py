@@ -21,10 +21,12 @@ from pathlib import Path
 
 from flask import current_app
 
+from ..domain.catalogs import canonical
 from ..domain.catalogs import manifest as fuentes_manifest
 from . import colores, plots, ubicacion
 from .analysts import evento_visible, usuario_restringido
 from .results import cargar_indice
+from .station_review import resolver_evento_en
 
 # Cajas de referencia. Insular se ajustó a las islas oceánicas chilenas
 # (Pascua, Sala y Gómez, Desventuradas y Juan Fernández), sin la costa
@@ -98,6 +100,8 @@ def _evento(
     return {
         "id": "",
         "fecha": _texto(fila.get(fecha)),
+        "evento": "",
+        "id_evento_fuente": "",
         "lat": latitud,
         "lon": longitud,
         "latitud": latitud,
@@ -141,6 +145,7 @@ def _eventos_catalogo(workspace: Path, catalogo: str) -> tuple[str, list[dict]]:
     if not info or not info.get("archivo"):
         return etiqueta_fuente(catalogo), []
     ruta = workspace / info["archivo"]
+    eventos_canonicos = canonical.leer_canonico(workspace, catalogo)
     eventos = []
     for indice_fila, fila in enumerate(_leer_csv(ruta)):
         evento = _evento(
@@ -166,6 +171,13 @@ def _eventos_catalogo(workspace: Path, catalogo: str) -> tuple[str, list[dict]]:
         )
         if evento is not None:
             evento["id"] = f"{catalogo}-{indice_fila}"
+            canonico = resolver_evento_en(
+                eventos_canonicos, "catalogos", fila
+            )
+            evento["evento"] = _texto((canonico or {}).get("event_id"))
+            evento["id_evento_fuente"] = _texto(
+                (canonico or {}).get("source_event_id")
+            )
             eventos.append(evento)
     etiqueta = etiqueta_fuente(catalogo)
     return f"Catálogo {etiqueta}", eventos
@@ -176,6 +188,7 @@ def _eventos_no_publicados(workspace: Path) -> list[dict]:
     for definicion in fuentes_manifest.locales():
         fuente = definicion.id
         ruta = workspace / "resultados" / f"no_publicados_{fuente}.csv"
+        eventos_canonicos = canonical.leer_canonico(workspace, fuente)
         for indice_fila, fila in enumerate(_leer_csv(ruta)):
             evento = _evento(
                 fila,
@@ -196,6 +209,13 @@ def _eventos_no_publicados(workspace: Path) -> list[dict]:
             )
             if evento is not None:
                 evento["id"] = f"np-{fuente}-{indice_fila}"
+                canonico = resolver_evento_en(
+                    eventos_canonicos, "no_publicados", fila
+                )
+                evento["evento"] = _texto((canonico or {}).get("event_id"))
+                evento["id_evento_fuente"] = _texto(
+                    (canonico or {}).get("source_event_id")
+                )
                 eventos.append(evento)
     return eventos
 
@@ -205,6 +225,7 @@ def _eventos_no_actualizados(workspace: Path) -> list[dict]:
     for definicion in fuentes_manifest.locales():
         fuente = definicion.id
         ruta = workspace / "resultados" / f"no_actualizados_{fuente}.csv"
+        eventos_canonicos = canonical.leer_canonico(workspace, fuente)
         for indice_fila, fila in enumerate(_leer_csv(ruta)):
             evento = _evento(
                 fila,
@@ -227,6 +248,13 @@ def _eventos_no_actualizados(workspace: Path) -> list[dict]:
             )
             if evento is not None:
                 evento["id"] = f"na-{fuente}-{indice_fila}"
+                canonico = resolver_evento_en(
+                    eventos_canonicos, "no_actualizados", fila
+                )
+                evento["evento"] = _texto((canonico or {}).get("event_id"))
+                evento["id_evento_fuente"] = _texto(
+                    (canonico or {}).get("source_event_id")
+                )
                 eventos.append(evento)
     return eventos
 
@@ -259,10 +287,14 @@ def _eventos_repetidos(workspace: Path) -> list[dict]:
     + profundidad; se conserva el conjunto de informes donde apareció.
     """
     vistos: dict[tuple, dict] = {}
+    canonicos: dict[str, list[dict]] = {}
     carpeta = workspace / "resultados"
     for ruta in sorted(carpeta.glob("repetidos_*.csv")):
         clave_informe = ruta.stem.replace("repetidos_", "")
         fuente = _fuente_para_informe(clave_informe)
+        eventos_canonicos = canonicos.setdefault(
+            fuente, canonical.leer_canonico(workspace, fuente)
+        )
         excluido = "exclu" in clave_informe
         for indice_fila, fila in enumerate(_leer_csv(ruta)):
             evento = _evento(
@@ -287,6 +319,13 @@ def _eventos_repetidos(workspace: Path) -> list[dict]:
             )
             if evento is None:
                 continue
+            canonico = resolver_evento_en(
+                eventos_canonicos, "repetidos", fila
+            )
+            evento["evento"] = _texto((canonico or {}).get("event_id"))
+            evento["id_evento_fuente"] = _texto(
+                (canonico or {}).get("source_event_id")
+            )
             if fuente == fuentes_manifest.referencia().id and not evento["analista"]:
                 partes = []
                 for definicion in fuentes_manifest.locales():
@@ -314,6 +353,13 @@ def _eventos_repetidos(workspace: Path) -> list[dict]:
                 for informe in evento["informes"]:
                     if informe not in previo["informes"]:
                         previo["informes"].append(informe)
+                if not previo.get("evento") and evento.get("evento"):
+                    previo["evento"] = evento["evento"]
+                if (
+                    not previo.get("id_evento_fuente")
+                    and evento.get("id_evento_fuente")
+                ):
+                    previo["id_evento_fuente"] = evento["id_evento_fuente"]
                 previo["excluido"] = previo["excluido"] and evento["excluido"]
     return list(vistos.values())
 
@@ -546,7 +592,7 @@ def _archivos_fuente(workspace: Path, dataset: str) -> list[Path]:
 
 
 def _fingerprint(workspace: Path, dataset: str) -> str:
-    partes = ["v6", dataset]
+    partes = ["v7", dataset]
     for ruta in _archivos_fuente(workspace, dataset):
         try:
             estado = ruta.stat()
@@ -622,6 +668,8 @@ def cargar(workspace: Path, dataset: str) -> dict:
                 "lon": evento["lon"],
                 "prof": evento["prof"],
                 "fecha": evento["fecha"],
+                "evento": evento.get("evento", ""),
+                "id_evento_fuente": evento.get("id_evento_fuente", ""),
                 "mag": evento.get("mag", ""),
                 "tipo": evento.get("tipo", ""),
                 "analista": evento.get("analista", ""),

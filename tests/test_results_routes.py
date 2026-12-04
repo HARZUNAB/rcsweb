@@ -143,7 +143,145 @@ def test_detalle_no_publicado_envia_a_ver_revision(client, login):
     )
 
 
-def test_tabla_filtra_y_muestra_total(client, login):
+def test_tabla_y_detalle_muestran_id_de_fuente(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"),
+        [
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000000",
+                "source_event_id": "SEIS-000000",
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 10.0,
+                "magnitude": 2.5,
+                "magnitude_type": "ML",
+                "analyst": "ana",
+                "raw_index": 0,
+                "raw": {},
+            },
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000001",
+                "source_event_id": "SEIS-000001",
+                "event_time": "2026-10-02 00:00:00",
+                "latitude": -25.0,
+                "longitude": -70.0,
+                "depth_km": 20.0,
+                "magnitude": 3.5,
+                "magnitude_type": "ML",
+                "analyst": "beto",
+                "raw_index": 1,
+                "raw": {},
+            },
+        ],
+    )
+
+    tabla = client.get(
+        f"/jobs/{job.id}/resultados/no-publicados?fuente=seisan"
+    ).get_data(as_text=True)
+    assert "SEIS-000000" in tabla
+    assert "seisan:000000" in tabla
+    assert "SEIS-000001" in tabla
+    assert "seisan:000001" in tabla
+
+    detalle = client.get(
+        f"/jobs/{job.id}/resultados/no_publicados/seisan/0"
+    ).get_data(as_text=True)
+    assert "Evento:" in detalle
+    assert "ID de fuente:" in detalle
+    assert "seisan:000000" in detalle
+    assert "SEIS-000000" in detalle
+
+
+def test_exportacion_incluye_id_de_fuente_e_interno(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"),
+        [
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000000",
+                "source_event_id": "SEIS-000000",
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 10.0,
+                "magnitude": 2.5,
+                "magnitude_type": "ML",
+                "analyst": "ana",
+                "raw_index": 0,
+                "raw": {},
+            }
+        ],
+    )
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/no_publicados/exportar"
+        "?fuente=seisan&todo=1"
+    )
+    assert respuesta.status_code == 200
+    texto = respuesta.data.decode("utf-8-sig")
+    cabecera = texto.splitlines()[0]
+    assert cabecera.startswith("ID_fuente,ID_interno,")
+    assert "SEIS-000000" in texto
+    assert "seisan:000000" in texto
+
+
+def test_eventquery_sin_id_de_fuente_usa_el_interno(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    datos_dir = workspace / "datos"
+    datos_dir.mkdir(parents=True, exist_ok=True)
+    (datos_dir / "new_2_eventquery.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Referencia,Percep.\n"
+        "0,2026-10-03 15:53:56,-29.519,-72.594,30.0,2.8,ML,Coquimbo,S\n",
+        encoding="utf-8",
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000000",
+                "source_event_id": "",
+                "event_time": "2026-10-03 15:53:56",
+                "latitude": -29.519,
+                "longitude": -72.594,
+                "depth_km": 30.0,
+                "magnitude": 2.8,
+                "magnitude_type": "ML",
+                "raw_index": 0,
+                "raw": {},
+            }
+        ],
+    )
+    ruta_indice = workspace / "resultados" / "indice.json"
+    indice = json.loads(ruta_indice.read_text(encoding="utf-8"))
+    indice["catalogos"]["eventquery"] = {
+        "archivo": "datos/new_2_eventquery.csv",
+        "filas": 1,
+    }
+    ruta_indice.write_text(json.dumps(indice), encoding="utf-8")
+
+    tabla = client.get(
+        f"/jobs/{job.id}/catalogos?catalogo=eventquery"
+    ).get_data(as_text=True)
+    assert "eventquery:000000" in tabla
+
+    detalle = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/eventquery/0"
+    ).get_data(as_text=True)
+    assert "eventquery:000000" in detalle
+    assert "ID de fuente:" in detalle
+    assert "<code>—</code>" in detalle
+
+
+
     job = _job_con_tabla(login)
 
     respuesta = client.get(

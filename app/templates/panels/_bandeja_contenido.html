@@ -1,4 +1,5 @@
 
+{% from "_macros.html" import identificador_evento %}
 {% if not items %}
 <div class="card border-0 shadow-sm">
   <div class="card-body">
@@ -71,7 +72,13 @@
                 {% endif %}
               </td>
               <td>{{ fila.get('fuente') or '—' }}</td>
-              <td class="text-nowrap">{{ fila.get('evento') or '—' }}</td>
+              <td class="text-nowrap">
+                {{ identificador_evento(
+                     fila.get('evento') or '',
+                     fila.get('id_evento_fuente') or '',
+                     fila.get('fuente') or ''
+                ) }}
+              </td>
               <td class="text-nowrap">{{ fila.get('fecha_hora') or '—' }}</td>
               <td>{{ fila.get('analista') or '—' }}</td>
               <td style="min-width: 16rem;">

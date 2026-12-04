@@ -119,6 +119,7 @@ from ..services.station_review import (
     filas_visibles,
     fuente_de_fila,
     resolver_evento,
+    resolver_evento_en,
     revisar_fila,
     seleccionar_disponibilidad,
 )
@@ -279,6 +280,55 @@ def _archivo_tabla(tabla: str, opcion: str, job: Job) -> str | None:
         info = (indice.get("catalogos") or {}).get(opcion)
         return info.get("archivo") if info else None
     return TABLAS[tabla]["archivo"].format(clave=opcion)
+
+
+def _fuente_evento(tabla: str, opcion: str) -> str:
+    """Fuente canónica de la fila, incluidas las fuentes de referencia."""
+    fuente = fuente_de_fila(tabla, opcion)
+    if fuente:
+        return fuente
+    ids = {definicion.id for definicion in fuentes_manifest.fuentes()}
+    return opcion if opcion in ids else ""
+
+
+def _eventos_canonicos(workspace: Path, fuente: str) -> list[dict]:
+    return canonical.leer_canonico(workspace, fuente) if fuente else []
+
+
+def _anotar_identificadores(
+    workspace: Path,
+    tabla: str,
+    opcion: str,
+    filas: list[dict],
+) -> str:
+    """Agrega el ID interno y el ID de fuente a las filas de una tabla."""
+    fuente = _fuente_evento(tabla, opcion)
+    eventos = _eventos_canonicos(workspace, fuente)
+    for fila in filas:
+        evento = resolver_evento_en(eventos, tabla, fila) if eventos else None
+        fila["_evento"] = str((evento or {}).get("event_id") or "")
+        fila["_id_evento_fuente"] = str(
+            (evento or {}).get("source_event_id") or ""
+        )
+        fila["_fuente"] = fuente
+    return fuente
+
+
+def _anotar_exportacion(workspace: Path, tabla: str, opcion: str):
+    """Devuelve el callback que agrega los IDs a una exportación CSV."""
+    fuente = _fuente_evento(tabla, opcion)
+    eventos = _eventos_canonicos(workspace, fuente)
+
+    def _callback(columnas, filas):
+        for fila in filas:
+            evento = resolver_evento_en(eventos, tabla, fila) if eventos else None
+            fila["ID_fuente"] = str(
+                (evento or {}).get("source_event_id") or ""
+            )
+            fila["ID_interno"] = str((evento or {}).get("event_id") or "")
+        return ["ID_fuente", "ID_interno", *columnas], filas
+
+    return _callback
 
 
 def _orden_numerico(valor) -> float:
@@ -1911,6 +1961,12 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
     )
     filtros = tabla_datos["filtros"]
     tabla_datos["rangos"] = _rangos_de_filtros(filtros)
+    _anotar_identificadores(
+        ruta_workspace(job.id),
+        tabla,
+        opcion,
+        tabla_datos["filas"],
+    )
     columnas = [(columna, titulo_columna(columna)) for columna in tabla_datos["columnas"]]
     if catalogo_restringido:
         columnas = [
@@ -3426,6 +3482,9 @@ def exportar(job_id: str, tabla: str):
             if usuario_restringido(current_user) and tabla != "catalogos"
             else None
         ),
+        anotar=_anotar_exportacion(
+            ruta_workspace(job.id), tabla, opcion
+        ),
     )
     if not datos:
         abort(404)
@@ -3480,6 +3539,9 @@ def exportar_seleccionados(job_id: str, tabla: str):
             (lambda fila: evento_visible(fila, current_user))
             if usuario_restringido(current_user) and tabla != "catalogos"
             else None
+        ),
+        anotar=_anotar_exportacion(
+            ruta_workspace(job.id), tabla, opcion
         ),
     )
     if not datos or not total:
@@ -3799,12 +3861,13 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         evento.get("sospechoso") for evento in eventos_clasificados
     )
     source_id = fuente_de_fila(tabla, opcion)
+    fuente_evento = _fuente_evento(tabla, opcion)
     evento_canonico = (revision_estaciones or {}).get("evento") or {}
-    if source_id and not evento_canonico.get("event_id"):
+    if fuente_evento and not evento_canonico.get("event_id"):
         evento_canonico = (
             resolver_evento(
                 ruta_workspace(job.id),
-                source_id,
+                fuente_evento,
                 tabla,
                 contexto["fila"],
             )
@@ -4020,6 +4083,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         volver_es_trabajo=volver_es_trabajo,
         desde_indicios=desde_indicios,
         archivo=archivo,
+        evento_canonico=evento_canonico,
         url_mapa=url_mapa,
         puntos_mapa=puntos,
         perfil_datos=perfil_datos,

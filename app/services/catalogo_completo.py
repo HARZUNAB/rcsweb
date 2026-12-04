@@ -228,7 +228,7 @@ COLUMNAS_ESTACIONES_EVENTO = (
 ETIQUETAS_EVENTO = {
     "source_id": "Fuente",
     "event_id": "Evento",
-    "source_event_id": "ID en la fuente",
+    "source_event_id": "ID de fuente",
     "origin_id": "Origen",
     "database": "Base de datos",
     "event_time": "Fecha y hora",
@@ -319,7 +319,7 @@ ETIQUETAS_EVENTO = {
 ETIQUETAS_ARRIBO = {
     "source_id": "Fuente",
     "event_id": "Evento",
-    "source_event_id": "ID en la fuente",
+    "source_event_id": "ID de fuente",
     "origin_id": "Origen",
     "pick_id": "Pick",
     "network": "Red",
@@ -385,6 +385,7 @@ GRUPOS_EVENTO_RESUMEN = (
         "Evento",
         (
             "event_id",
+            "source_event_id",
             "event_time",
             "latitude",
             "longitude",

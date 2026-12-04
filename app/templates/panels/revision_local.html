@@ -8,6 +8,11 @@
       Paneles · Revisión de solución local
     </div>
     <h1 class="h4 mb-1">{{ ref.get('event_id') or '—' }}</h1>
+    {% if ref.get('source_event_id') %}
+    <div class="small text-secondary">
+      ID de fuente: <code>{{ ref.get('source_event_id') }}</code>
+    </div>
+    {% endif %}
     <div class="text-secondary small">
       {{ etiqueta_fuente }} · {{ ref.get('event_time') }}
       · {{ "%.2f"|format(ref.get('latitude')) if ref.get('latitude') is not none else '—' }},
@@ -31,6 +36,8 @@
         <dl class="row mb-0 small">
           <dt class="col-5 text-secondary fw-normal">Evento</dt>
           <dd class="col-7">{{ ref.get('event_id') or '—' }}</dd>
+          <dt class="col-5 text-secondary fw-normal">ID de fuente</dt>
+          <dd class="col-7">{{ ref.get('source_event_id') or '—' }}</dd>
           <dt class="col-5 text-secondary fw-normal">Fecha y hora</dt>
           <dd class="col-7">{{ ref.get('event_time') or '—' }}</dd>
           <dt class="col-5 text-secondary fw-normal">Coordenadas</dt>

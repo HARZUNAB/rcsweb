@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% from "_macros.html" import estado_revision %}
+{% from "_macros.html" import identificador_evento %}
 {% block main_class %} container-detalle{% endblock %}
 {% block title %}{{ detalle.titulo }} · Paneles{% endblock %}
 
@@ -262,6 +263,7 @@
             <th>Fecha</th>
             <th>Tipo</th>
             <th>Fuente</th>
+            <th>Evento</th>
             <th class="text-end">Mag.</th>
             <th class="text-end">Prof. (km)</th>
             {% if datos.mostrar_cruce %}
@@ -298,6 +300,13 @@
               {% endif %}
             </td>
             <td>{{ etiquetas_fuente.get(evento.fuente, evento.fuente or '—') }}</td>
+            <td class="text-nowrap">
+              {{ identificador_evento(
+                   evento.evento,
+                   evento.id_evento_fuente,
+                   evento.fuente
+              ) }}
+            </td>
             <td class="text-end">{{ evento.mag or '—' }}</td>
             <td class="text-end">
               {{ '%.1f'|format(evento.prof) if evento.prof is not none else '—' }}
@@ -462,7 +471,8 @@
   boton.addEventListener("click", function () {
     const eventos = JSON.parse(datosEl.textContent || "[]");
     const lineas = [
-      ["Fecha", "Tipo", "Fuente", "Analista", "Magnitud",
+      ["Fecha", "Tipo", "Fuente", "ID de fuente", "ID interno",
+       "Analista", "Magnitud",
        "Profundidad (km)", "Revisión", "Sospechoso", "Perfil", "Territorio"]
         .map(campo).join(","),
     ];
@@ -471,6 +481,8 @@
         evento.fecha || "",
         etiquetasTipo[evento.tipo_observacion] || evento.tipo_observacion || "",
         etiquetasFuente[evento.fuente] || evento.fuente || "",
+        evento.id_evento_fuente || "",
+        evento.evento || "",
         evento.analista || "",
         evento.mag || "",
         evento.prof === null || evento.prof === undefined ? "" : evento.prof,

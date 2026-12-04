@@ -114,3 +114,21 @@
   {%- endif -%}
 {%- endmacro %}
 
+{% macro identificador_evento(evento_id, id_evento_fuente, fuente='') -%}
+  {%- if id_evento_fuente -%}
+    <span class="text-nowrap"
+          {%- if fuente %} title="Fuente: {{ fuente }}"{% endif -%}>
+      {{ id_evento_fuente }}
+    </span>
+    {%- if evento_id %}
+    <div class="small text-secondary text-nowrap">{{ evento_id }}</div>
+    {%- endif -%}
+  {%- elif evento_id -%}
+    <span class="text-nowrap"
+          {%- if fuente %} title="Fuente: {{ fuente }} · sin ID propio"{% endif -%}>
+      {{ evento_id }}
+    </span>
+  {%- else -%}
+    <span class="text-secondary">—</span>
+  {%- endif -%}
+{%- endmacro %}

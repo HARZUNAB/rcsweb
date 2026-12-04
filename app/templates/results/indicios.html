@@ -2,6 +2,7 @@
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% from "components/miniaturas.html" import miniaturas_fila %}
 {% from "_macros.html" import estado_revision %}
+{% from "_macros.html" import identificador_evento %}
 {% block title %}Revisión de eventos · Trabajo {{ job.id[:8] }}{% endblock %}
 
 {% block content %}
@@ -371,7 +372,7 @@
                      value="{{ item.evento }}"
                      aria-label="Seleccionar {{ item.id_evento_fuente or item.evento }}">
             </td>
-            <td>{{ item.id_evento_fuente or item.evento }}</td>
+            <td>{{ identificador_evento(item.evento, item.id_evento_fuente) }}</td>
             <td class="text-nowrap">{{ item.fecha_hora }}</td>
             <td>
               <span class="badge {% if item.prioridad == 'Alta' %}text-bg-danger{% elif item.prioridad == 'Media' %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}">
@@ -580,9 +581,9 @@
             <td class="text-nowrap" data-sort-value="{{ fila.fecha_hora }}">{{ fila.fecha_hora }}</td>
             <td data-sort-value="{{ fila.id_evento_fuente or fila.evento }}">
               {% if fila.url_detalle %}
-              <a href="{{ fila.url_detalle }}">{{ fila.id_evento_fuente or fila.evento }}</a>
+              <a href="{{ fila.url_detalle }}">{{ identificador_evento(fila.evento, fila.id_evento_fuente) }}</a>
               {% else %}
-              {{ fila.id_evento_fuente or fila.evento }}
+              {{ identificador_evento(fila.evento, fila.id_evento_fuente) }}
               {% endif %}
               {% if fila.region %}
               <div class="small text-secondary">{{ fila.region }}</div>

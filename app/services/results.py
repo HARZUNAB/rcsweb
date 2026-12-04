@@ -1058,6 +1058,7 @@ def exportar_csv(
     sort: str = "",
     direccion: str = "asc",
     predicado=None,
+    anotar=None,
 ) -> tuple[bytes, int]:
     """CSV filtrado completo (todas las páginas), con BOM para Excel."""
     columnas, filas, existe, _numericas, _total = _leer_filtrar_ordenar(
@@ -1071,6 +1072,8 @@ def exportar_csv(
     )
     if not existe:
         return b"", 0
+    if anotar is not None:
+        columnas, filas = anotar(columnas, filas)
     return exportar_filas(columnas, filas), len(filas)
 
 
@@ -1080,6 +1083,7 @@ def exportar_seleccionados(
     filas_ids: list[int],
     *,
     predicado=None,
+    anotar=None,
 ) -> tuple[bytes, int]:
     """CSV de las filas marcadas, sin aplicar filtros.
 
@@ -1099,4 +1103,6 @@ def exportar_seleccionados(
         return b"", 0
     buscados = set(filas_ids)
     elegidas = [fila for fila in filas if fila.get("_fila") in buscados]
+    if anotar is not None:
+        columnas, elegidas = anotar(columnas, elegidas)
     return exportar_filas(columnas, elegidas), len(elegidas)

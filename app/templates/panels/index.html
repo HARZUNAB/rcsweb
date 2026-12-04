@@ -527,6 +527,7 @@
             <th>Fecha</th>
             <th>Tipo</th>
             <th>Fuente</th>
+            <th>Evento</th>
             <th class="text-end">Mag.</th>
             <th class="text-end">Prof. (km)</th>
             {% if datos.mostrar_cruce %}
@@ -552,7 +553,7 @@
         </thead>
         <tbody id="panel-eventos">
           <tr>
-            <td colspan="{{ (18 if datos.mostrar_cruce else (17 if datos.mostrar_analista else 16)) + (1 if puede_ver_revisiones else 0) }}"
+            <td colspan="{{ (19 if datos.mostrar_cruce else (18 if datos.mostrar_analista else 17)) + (1 if puede_ver_revisiones else 0) }}"
                 class="text-center text-secondary py-3">
               Seleccione un perfil o territorio.
             </td>
