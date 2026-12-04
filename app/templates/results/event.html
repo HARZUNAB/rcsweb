@@ -676,6 +676,7 @@
               <td class="text-nowrap">{{ fila.bandas|join(', ') or '—' }}</td>
               <td class="text-nowrap">
                 {% if fila.p_canal %}<code>{{ fila.p_canal }}</code>{% endif %}
+                {% if fila.p_ventana %}<span class="ms-1 text-secondary">{{ 'emerg.' if fila.p_ventana == 'emergente' else 'impuls.' }}</span>{% endif %}
                 {% if fila.p_cc_max is not none %}<span class="ms-1">CC {{ '%.2f'|format(fila.p_cc_max) }}</span>{% endif %}
                 {% if fila.p_sta_lta_max is not none %}<span class="ms-1">STA/LTA {{ '%.1f'|format(fila.p_sta_lta_max) }}</span>{% endif %}
                 {% if fila.p_lag_s is not none %}<span class="ms-1">lag {{ '%.2f'|format(fila.p_lag_s) }} s</span>{% endif %}
@@ -683,6 +684,7 @@
               </td>
               <td class="text-nowrap">
                 {% if fila.s_canal %}<code>{{ fila.s_canal }}</code>{% endif %}
+                {% if fila.s_ventana %}<span class="ms-1 text-secondary">{{ 'emerg.' if fila.s_ventana == 'emergente' else 'impuls.' }}</span>{% endif %}
                 {% if fila.s_sta_lta_max is not none %}<span class="ms-1">STA/LTA {{ '%.1f'|format(fila.s_sta_lta_max) }}</span>{% endif %}
                 {% if fila.s_p_observado_s is not none and fila.s_p_esperado_s is not none %}
                 <span class="ms-1">S-P {{ '%.1f'|format(fila.s_p_observado_s) }}/{{ '%.1f'|format(fila.s_p_esperado_s) }} s</span>

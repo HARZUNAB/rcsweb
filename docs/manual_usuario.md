@@ -1008,25 +1008,33 @@ La celda **Sin aportar** cambia según el resultado:
 - **sin datos:** no se pudieron leer las formas de onda;
 - **sin candidatas:** no quedaron estaciones para analizar.
 
-La regla usa las bandas 0.5–5, 1–5, 1–10, 2–15, 3–10 y 2–25 Hz, exige al menos
-dos bandas con STA/LTA ≥3. Para estaciones sin pick se exige además una racha
-≥0.7 s en un canal vertical. Para estaciones picadas pero no usadas, la ventana
-se centra en sus propios picks P y S, se acepta un onset impulsivo con racha
-≥0.2 s y la P puede venir de una horizontal como respaldo. Para contar como
-**señal clara** se exige una S coherente: la S se busca en canales horizontales
+La regla usa las bandas 0.5–5, 1–5, 1–10, 2–15, 3–10 y 2–25 Hz y evalúa cada
+estación con dos ventanas para cubrir señales impulsivas y emergentes:
+
+- **Impulsiva:** `STA 0.5 s`, `LTA 10 s`, `STA/LTA ≥3` y racha `≥0.7 s`.
+- **Emergente:** `STA 1.0 s`, `LTA 20 s`, `STA/LTA ≥2` y racha `≥0.2 s`.
+
+Se conserva la mejor evidencia de las dos ventanas. La P se confirma en al menos
+dos bandas y con su pico dentro de la tolerancia del tiempo esperado. Para
+estaciones picadas pero no usadas, la ventana se centra en sus propios picks P y
+S, se acepta un onset impulsivo con racha `≥0.2 s` y la P puede venir de una
+horizontal como respaldo. Para contar como **señal clara** se exige una S
+coherente en al menos dos bandas: la S se busca en canales horizontales
 (`HHE`/`HHN`, `HNE`/`HNN`) y, como respaldo, en el vertical. En picks propios
-basta con `S STA/LTA ≥2`; en estaciones sin pick se mantiene el umbral 3. El
-S-P observado debe estar dentro de la tolerancia configurada (6 s por defecto)
-del S-P esperado para la distancia, usando Vp/Vs 1.73 si el evento no tiene un
-Wadati válido. Si la verificación S-P está desactivada o el servicio no devuelve
-datos de S, se mantiene el criterio P anterior. Para estaciones sin picar se usa
-el ajuste de picks usados. El lote revisa las estaciones dentro del radio de
-extracción del trabajo (400 km en la configuración habitual) y usa un máximo
-configurable de candidatas (120 por defecto). Cada estación aporta hasta tres
-streams: verticales para P, horizontales para S y, en picks propios, una
-horizontal adicional como respaldo de P. La correlación se muestra como
-evidencia. Una estación muy cercana o varias estaciones candidatas suben la
-prioridad.
+basta con `S STA/LTA ≥2`; en estaciones sin pick se usa el umbral de la ventana
+que la detectó. El S-P observado debe estar dentro de la tolerancia configurada
+(6 s por defecto) del S-P esperado para la distancia, usando Vp/Vs 1.73 si el
+evento no tiene un Wadati válido. Si la S no alcanza dos bandas, la estación
+queda como **Solo P**; no se fuerza un P+S. Si la verificación S-P está
+desactivada o el servicio no devuelve datos de S, se mantiene el criterio P
+anterior. Para estaciones sin picar se usa el ajuste de picks usados. El lote
+revisa las estaciones dentro del radio de extracción del trabajo (400 km en la
+configuración habitual) y usa un máximo configurable de candidatas (120 por
+defecto). Cada estación aporta hasta tres streams: verticales para P,
+horizontales para S y, en picks propios, una horizontal adicional como respaldo
+de P. La tabla **Ver estaciones con señal** indica si la evidencia vino de la
+ventana **impuls.** o **emerg.**. La correlación se muestra como evidencia. Una
+estación muy cercana o varias estaciones candidatas suben la prioridad.
 
 Los eventos que solo tienen cobertura de picks no se evaluaron contra
 Eventquery ni con la clasificación de solución. Por eso, en **Cruce Eventquery**

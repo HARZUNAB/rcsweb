@@ -493,6 +493,17 @@ descripcion = "Exige coherencia P+S para contar una estación como señal clara.
 seccion = "D.1"
 
 [[parametros]]
+nombre = "RCS_SENAL_EMERGENTE"
+tipo = "entorno"
+modulo = "app/config.py"
+simbolo = "RCS_SENAL_EMERGENTE"
+defecto = "1"
+ambito = "regla"
+grupo = "Cobertura de picks"
+descripcion = "Agrega una segunda escala STA/LTA para fases emergentes o lejanas."
+seccion = "D.1"
+
+[[parametros]]
 nombre = "RCS_TIMEZONE"
 tipo = "entorno"
 modulo = "app/config.py"

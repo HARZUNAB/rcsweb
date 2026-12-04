@@ -45,6 +45,13 @@ RACHA_MIN = 0.7
 # un umbral más bajo y la coherencia S-P sigue siendo obligatoria.
 RACHA_MIN_PROPIO = 0.2
 S_STA_LTA_MIN_PROPIO = 2.0
+# Segunda escala para fases emergentes o lejanas. La evidencia se fusiona con
+# la escala impulsiva y se confirma con tiempo, S-P y múltiples bandas.
+STA_LTA_MIN_EMERGENTE = 2.0
+RACHA_MIN_EMERGENTE = 0.2
+S_STA_LTA_MIN_EMERGENTE = 2.0
+TOLERANCIA_P_CORTA_S = 4.0
+TOLERANCIA_P_EMERGENTE_S = 8.0
 MAX_EVENTOS = 50
 MAX_CANDIDATAS = 30
 VP_VS_DEFECTO = 1.73
@@ -71,6 +78,16 @@ PARAMETROS = {
     "sta_lta_persistencia_s": RACHA_MIN,
     "cc_min": 0.5,
     "sta_lta_min": STA_LTA_MIN,
+}
+
+PARAMETROS_EMERGENTE = {
+    **PARAMETROS,
+    "sta_s": 1.0,
+    "lta_s": 20.0,
+    "sta_lta_before_s": 3.0,
+    "sta_lta_after_s": 8.0,
+    "sta_lta_persistencia_s": RACHA_MIN_EMERGENTE,
+    "sta_lta_min": STA_LTA_MIN_EMERGENTE,
 }
 
 
@@ -126,6 +143,165 @@ def _sp_verificar() -> bool:
             current_app.config.get("RCS_SENAL_SP_VERIFICAR", True)
         )
     return True
+
+
+def _emergente_activa() -> bool:
+    if has_app_context():
+        return bool(
+            current_app.config.get("RCS_SENAL_EMERGENTE", True)
+        )
+    return True
+
+
+def _diferencia_s(a, b) -> float | None:
+    ia = _instante(a)
+    ib = _instante(b)
+    if ia is None or ib is None:
+        return None
+    return abs((ia - ib).total_seconds())
+
+
+def _tiempo_p_ok(item: dict, tolerancia: float) -> bool:
+    diferencia = _diferencia_s(
+        item.get("sta_lta_time"), item.get("expected_time")
+    )
+    return True if diferencia is None else diferencia <= tolerancia
+
+
+def _sp_ok(item: dict, tolerancia: float) -> bool:
+    observado = _numero(item.get("s_p_observado_s"))
+    esperado = _numero(item.get("s_p_esperado_s"))
+    if observado is None or esperado is None:
+        return False
+    return abs(observado - esperado) <= tolerancia
+
+
+def _pasa_p(item: dict, ventana: str, propio: bool) -> bool:
+    sta = _numero(item.get("sta_lta_max"))
+    racha = _numero(item.get("sta_lta_racha_s")) or 0.0
+    if propio:
+        umbral, racha_min, tolerancia = (
+            STA_LTA_MIN,
+            RACHA_MIN_PROPIO,
+            TOLERANCIA_P_CORTA_S,
+        )
+    elif ventana == "emergente":
+        umbral, racha_min, tolerancia = (
+            STA_LTA_MIN_EMERGENTE,
+            RACHA_MIN_EMERGENTE,
+            TOLERANCIA_P_EMERGENTE_S,
+        )
+    else:
+        umbral, racha_min, tolerancia = (
+            STA_LTA_MIN,
+            RACHA_MIN,
+            TOLERANCIA_P_CORTA_S,
+        )
+    return (
+        (
+            sta is not None
+            and sta >= umbral
+        )
+        or (
+            sta is None
+            and item.get("clasificacion") in ESTADOS_SENAL
+        )
+    ) and racha >= racha_min and _tiempo_p_ok(item, tolerancia)
+
+
+def _pasa_s(item: dict, ventana: str, propio: bool) -> bool:
+    sta = _numero(item.get("s_sta_lta_max"))
+    racha = _numero(item.get("s_sta_lta_racha_s")) or 0.0
+    if propio:
+        umbral, racha_min = S_STA_LTA_MIN_PROPIO, 0.0
+    elif ventana == "emergente":
+        umbral, racha_min = (
+            S_STA_LTA_MIN_EMERGENTE,
+            RACHA_MIN_EMERGENTE,
+        )
+    else:
+        umbral, racha_min = STA_LTA_MIN, RACHA_MIN
+    return (
+        sta is not None
+        and sta >= umbral
+        and racha >= racha_min
+        and _sp_ok(item, _sp_tolerancia())
+    )
+
+
+def _fusionar_respuestas(
+    pares: list[tuple[str, dict]],
+    propio_por_stream: dict[str, bool],
+) -> dict:
+    """Fusiona las ventanas impulsiva y emergente por stream y fase.
+
+    Conserva la P de la ventana que la confirma mejor y la S de la ventana
+    que la confirma mejor. Si ninguna confirma, conserva el mayor pico como
+    evidencia para la tabla.
+    """
+    por_stream: dict[str, dict] = {}
+    for ventana, respuesta in pares:
+        for item in respuesta.get("resultados", []):
+            stream = _texto(item.get("stream"))
+            if not stream:
+                continue
+            propio = bool(propio_por_stream.get(stream))
+            actual = por_stream.get(stream)
+            if actual is None:
+                actual = dict(item)
+                actual["_ventana_p"] = ventana
+                actual["_ventana_s"] = ventana
+                por_stream[stream] = actual
+                continue
+            actual_p_ok = _pasa_p(
+                actual, _texto(actual.get("_ventana_p")) or "corta", propio
+            )
+            nuevo_p_ok = _pasa_p(item, ventana, propio)
+            if (
+                nuevo_p_ok
+                and not actual_p_ok
+                or (
+                    nuevo_p_ok == actual_p_ok
+                    and (_numero(item.get("sta_lta_max")) or 0.0)
+                    > (_numero(actual.get("sta_lta_max")) or 0.0)
+                )
+            ):
+                for clave in (
+                    "sta_lta_max",
+                    "sta_lta_racha_s",
+                    "sta_lta_time",
+                    "clasificacion",
+                    "cc_max",
+                    "lag_s",
+                    "motivo",
+                ):
+                    actual[clave] = item.get(clave)
+                actual["_ventana_p"] = ventana
+            actual_s_ok = _pasa_s(
+                actual, _texto(actual.get("_ventana_s")) or "corta", propio
+            )
+            nuevo_s_ok = _pasa_s(item, ventana, propio)
+            if (
+                nuevo_s_ok
+                and not actual_s_ok
+                or (
+                    nuevo_s_ok == actual_s_ok
+                    and (_numero(item.get("s_sta_lta_max")) or 0.0)
+                    > (_numero(actual.get("s_sta_lta_max")) or 0.0)
+                )
+            ):
+                for clave in (
+                    "s_sta_lta_max",
+                    "s_sta_lta_racha_s",
+                    "s_sta_lta_time",
+                    "s_p_observado_s",
+                    "s_p_esperado_s",
+                ):
+                    actual[clave] = item.get(clave)
+                actual["_ventana_s"] = ventana
+            if item.get("status") == "CON_DATOS":
+                actual["status"] = "CON_DATOS"
+    return {"resultados": list(por_stream.values())}
 
 
 def _zona_local() -> ZoneInfo:
@@ -200,6 +376,13 @@ def huella_regla() -> str:
         "bandas": BANDAS,
         "min_bandas": MIN_BANDAS,
         **PARAMETROS,
+        "emergente": _emergente_activa(),
+        "parametros_emergente": PARAMETROS_EMERGENTE,
+        "sta_lta_min_emergente": STA_LTA_MIN_EMERGENTE,
+        "racha_min_emergente": RACHA_MIN_EMERGENTE,
+        "s_sta_lta_min_emergente": S_STA_LTA_MIN_EMERGENTE,
+        "tolerancia_p_corta_s": TOLERANCIA_P_CORTA_S,
+        "tolerancia_p_emergente_s": TOLERANCIA_P_EMERGENTE_S,
         "vp_vs": _vp_vs(),
         "sp_tolerancia_s": _sp_tolerancia(),
         "sp_verificar": _sp_verificar(),
@@ -976,6 +1159,7 @@ def _payload(
     referencia: dict,
     candidatos: list[dict],
     banda: tuple[float, float],
+    parametros: dict | None = None,
 ) -> dict:
     return {
         "reference": {
@@ -998,7 +1182,7 @@ def _payload(
             for candidato in candidatos
         ],
         "band": [banda[0], banda[1]],
-        **PARAMETROS,
+        **(parametros or PARAMETROS),
     }
 
 
@@ -1066,6 +1250,8 @@ def _combinar(
                 )
             es_vertical = componente == "vertical"
             propio = propio_por_stream.get(clave_metrica, False)
+            ventana_p = _texto(item.get("_ventana_p")) or "corta"
+            ventana_s = _texto(item.get("_ventana_s")) or "corta"
             banda_etiqueta = _etiqueta_banda(banda)
             if item.get("status") == "CON_DATOS" and es_vertical:
                 canales_con_datos[etiqueta].add(clave_metrica)
@@ -1076,12 +1262,16 @@ def _combinar(
                 "clasificacion": item.get("clasificacion"),
                 "componente": componente,
                 "pick_propio": propio,
+                "ventana_p": ventana_p,
+                "ventana_s": ventana_s,
                 "cc_max": item.get("cc_max"),
                 "lag_s": item.get("lag_s"),
                 "sta_lta_max": item.get("sta_lta_max"),
                 "sta_lta_racha_s": item.get("sta_lta_racha_s"),
+                "sta_lta_time": item.get("sta_lta_time"),
                 "s_sta_lta_max": item.get("s_sta_lta_max"),
                 "s_sta_lta_racha_s": item.get("s_sta_lta_racha_s"),
+                "s_sta_lta_time": item.get("s_sta_lta_time"),
                 "s_p_observado_s": item.get("s_p_observado_s"),
                 "s_p_esperado_s": item.get("s_p_esperado_s"),
                 "motivo": item.get("motivo"),
@@ -1092,38 +1282,27 @@ def _combinar(
                 s_disponible = True
             s_sta = _numero(item.get("s_sta_lta_max"))
             s_racha = _numero(item.get("s_sta_lta_racha_s")) or 0.0
-            s_umbral = S_STA_LTA_MIN_PROPIO if propio else STA_LTA_MIN
-            s_persistencia_ok = propio or s_racha >= RACHA_MIN
+            if propio:
+                s_umbral, s_racha_min = S_STA_LTA_MIN_PROPIO, 0.0
+            elif ventana_s == "emergente":
+                s_umbral, s_racha_min = (
+                    S_STA_LTA_MIN_EMERGENTE,
+                    RACHA_MIN_EMERGENTE,
+                )
+            else:
+                s_umbral, s_racha_min = STA_LTA_MIN, RACHA_MIN
             if (
                 s_sta is not None
                 and s_sta >= s_umbral
-                and s_persistencia_ok
+                and s_racha >= s_racha_min
             ):
                 s_bandas[etiqueta].add(banda_etiqueta)
-                s_p_obs = _numero(item.get("s_p_observado_s"))
-                s_p_esp = _numero(item.get("s_p_esperado_s"))
-                if (
-                    s_p_obs is not None
-                    and s_p_esp is not None
-                    and abs(s_p_obs - s_p_esp) <= tolerancia_sp
-                ):
+                if _sp_ok(item, tolerancia_sp):
                     s_confirma[etiqueta].add(banda_etiqueta)
             # La P se acepta en verticales y, para estaciones con pick propio,
             # también en horizontales como respaldo. Las horizontales no
             # cuentan como un vertical adicional en la regla de "Dudosa".
-            sta = _numero(item.get("sta_lta_max"))
-            racha = _numero(item.get("sta_lta_racha_s")) or 0.0
-            if propio:
-                p_ok = (
-                    sta is not None
-                    and sta >= STA_LTA_MIN
-                    and racha >= RACHA_MIN_PROPIO
-                )
-            else:
-                p_ok = (
-                    item.get("clasificacion") in ESTADOS_SENAL
-                    and racha >= RACHA_MIN
-                )
+            p_ok = _pasa_p(item, ventana_p, propio)
             if p_ok:
                 bandas[etiqueta].add(banda_etiqueta)
                 if es_vertical:
@@ -1312,8 +1491,15 @@ def analizar_evento(
     # estaciones cercanas picadas pero no usadas quedan como candidatas y se
     # pueden revisar. Si no hay usadas, se cae a las no usadas.
     usadas = [pick for pick in referencias if pick.get("usada")]
-    referencias_usadas = (usadas or referencias)[:3]
-    total_pasos = len(referencias_usadas) * len(BANDAS)
+    # Una sola referencia basta: la detección P/S se basa en el STA/LTA de
+    # cada candidata y más referencias multiplicarían el tiempo de análisis.
+    referencias_usadas = (usadas or referencias)[:1]
+    ventanas = [("impulsiva", PARAMETROS)]
+    if _emergente_activa():
+        ventanas.append(("emergente", PARAMETROS_EMERGENTE))
+    total_pasos = (
+        len(referencias_usadas) * len(BANDAS) * len(ventanas)
+    )
     referencias_fallidas = 0
     for indice_ref, referencia in enumerate(referencias_usadas):
         excluidos = {
@@ -1326,33 +1512,57 @@ def analizar_evento(
         ]
         if not disponibles:
             continue
+        propio_por_stream = {
+            candidato["stream"]: bool(candidato.get("pick_propio"))
+            for candidato in disponibles
+        }
         respuestas = []
         fallos = 0
         etiqueta_ref = _texto(referencia.get("station")) or _texto(
             referencia.get("stream")
         )
         for indice_banda, banda in enumerate(BANDAS):
-            paso = indice_ref * len(BANDAS) + indice_banda
+            pares: list[tuple[str, dict]] = []
             etiqueta_banda = _etiqueta_banda(banda)
-            fase = (
-                f"Referencia {indice_ref + 1}/{len(referencias_usadas)}: "
-                f"{etiqueta_ref} · banda {indice_banda + 1}/{len(BANDAS)}: "
-                f"{etiqueta_banda} Hz"
-            )
-            avisar(fase, paso, total_pasos)
-            payload = _payload(referencia, disponibles, banda)
-            try:
-                respuesta = correlacionar(payload)
-            except availability.AvailabilityError:
-                fallos += 1
-                avisar(f"{fase} · sin datos", paso + 1, total_pasos)
-                continue
-            respuestas.append((banda, respuesta))
-            avisar(f"{fase} · lista", paso + 1, total_pasos)
+            for indice_ventana, (nombre, parametros) in enumerate(
+                ventanas
+            ):
+                paso = (
+                    indice_ref * len(BANDAS) * len(ventanas)
+                    + indice_banda * len(ventanas)
+                    + indice_ventana
+                )
+                fase = (
+                    f"Referencia {indice_ref + 1}/"
+                    f"{len(referencias_usadas)}: {etiqueta_ref} · "
+                    f"banda {indice_banda + 1}/{len(BANDAS)}: "
+                    f"{etiqueta_banda} Hz · {nombre}"
+                )
+                avisar(fase, paso, total_pasos)
+                payload = _payload(
+                    referencia, disponibles, banda, parametros
+                )
+                try:
+                    respuesta = correlacionar(payload)
+                except availability.AvailabilityError:
+                    fallos += 1
+                    avisar(
+                        f"{fase} · sin datos", paso + 1, total_pasos
+                    )
+                    continue
+                pares.append((nombre, respuesta))
+                avisar(f"{fase} · lista", paso + 1, total_pasos)
+            if pares:
+                respuestas.append(
+                    (
+                        banda,
+                        _fusionar_respuestas(pares, propio_por_stream),
+                    )
+                )
         if respuestas:
             avisar("Combinando los resultados…", total_pasos, total_pasos)
             return _combinar(respuestas, disponibles, referencia)
-        if fallos == len(BANDAS):
+        if fallos == len(BANDAS) * len(ventanas):
             referencias_fallidas += 1
     if referencias_usadas and referencias_fallidas == len(referencias_usadas):
         raise availability.AvailabilityError(
@@ -1566,11 +1776,13 @@ def _resumen_metricas(metricas) -> dict:
                 "p_canal": "",
                 "p_banda": "",
                 "p_componente": "",
+                "p_ventana": "",
                 "p_cc_max": None,
                 "p_lag_s": None,
                 "p_sta_lta_max": None,
                 "s_canal": "",
                 "s_componente": "",
+                "s_ventana": "",
             },
         )
         for banda, info in bandas.items():
@@ -1608,6 +1820,7 @@ def _resumen_metricas(metricas) -> dict:
                 registro["p_canal"] = canal
                 registro["p_banda"] = _texto(banda)
                 registro["p_componente"] = componente
+                registro["p_ventana"] = _texto(info.get("ventana_p"))
                 registro["p_cc_max"] = cc
                 registro["p_lag_s"] = lag
             # La S puede venir de horizontales (preferidas) o del vertical.
@@ -1625,6 +1838,7 @@ def _resumen_metricas(metricas) -> dict:
                 registro["s_banda"] = _texto(banda)
                 registro["s_canal"] = canal
                 registro["s_componente"] = componente
+                registro["s_ventana"] = _texto(info.get("ventana_s"))
     for registro in acumulado.values():
         registro["sta_lta_max"] = registro["p_sta_lta_max"]
         for clave in ("cc_max", "p_cc_max"):
@@ -1723,11 +1937,13 @@ def filas_senal(detalle) -> list[dict]:
                 "motivo": motivo,
                 "p_canal": _texto(met.get("p_canal")),
                 "p_banda": _texto(met.get("p_banda")),
+                "p_ventana": _texto(met.get("p_ventana")),
                 "p_cc_max": met.get("p_cc_max"),
                 "p_sta_lta_max": met.get("p_sta_lta_max"),
                 "p_lag_s": met.get("p_lag_s"),
                 "s_canal": _texto(met.get("s_canal")),
                 "s_banda": _texto(met.get("s_banda")),
+                "s_ventana": _texto(met.get("s_ventana")),
                 "s_sta_lta_max": met.get("s_sta_lta_max"),
                 "s_p_observado_s": met.get("s_p_observado_s"),
                 "s_p_esperado_s": met.get("s_p_esperado_s"),

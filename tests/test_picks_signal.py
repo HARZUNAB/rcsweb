@@ -414,6 +414,125 @@ def test_payload_usa_utc_en_referencia_y_candidatas(app):
     assert candidata["expected_s_time"] == "2026-12-03T18:53:54+00:00"
 
 
+def test_payload_permite_parametros_emergentes(app):
+    payload = picks_signal._payload(
+        {
+            "stream": "C1.BO02..HHZ",
+            "pick_time": "2026-12-03 15:53:39.365741",
+            "distance_km": 101.7,
+        },
+        [
+            {
+                "stream": "C1.BO01..HHZ",
+                "station": "AVAIL C1.BO01..HHZ",
+                "distance_km": 95.6,
+                "expected_time": "2026-12-03 15:53:41.000000",
+                "expected_s_time": "2026-12-03 15:53:54.000000",
+            }
+        ],
+        (0.5, 5.0),
+        picks_signal.PARAMETROS_EMERGENTE,
+    )
+    assert payload["sta_s"] == 1.0
+    assert payload["lta_s"] == 20.0
+    assert payload["sta_lta_min"] == 2.0
+    assert payload["sta_lta_persistencia_s"] == 0.2
+
+
+def test_fusionar_respuestas_prefiere_la_ventana_que_confirma():
+    corta = {
+        "resultados": [
+            {
+                "stream": "C1.CAND..HNZ",
+                "station": "AVAIL C1.CAND..HNZ",
+                "status": "CON_DATOS",
+                "clasificacion": "sin_senal",
+                "sta_lta_max": 2.9,
+                "sta_lta_racha_s": 0.1,
+                "s_sta_lta_max": 1.0,
+                "s_sta_lta_racha_s": 0.0,
+            }
+        ]
+    }
+    emergente = {
+        "resultados": [
+            {
+                "stream": "C1.CAND..HNZ",
+                "station": "AVAIL C1.CAND..HNZ",
+                "status": "CON_DATOS",
+                "clasificacion": "senal_detectada",
+                "sta_lta_max": 4.0,
+                "sta_lta_racha_s": 0.5,
+                "s_sta_lta_max": 3.0,
+                "s_sta_lta_racha_s": 0.4,
+                "s_p_observado_s": 20.0,
+                "s_p_esperado_s": 20.0,
+            }
+        ]
+    }
+    fusionada = picks_signal._fusionar_respuestas(
+        [("corta", corta), ("emergente", emergente)],
+        {"C1.CAND..HNZ": False},
+    )
+    item = fusionada["resultados"][0]
+    assert item["_ventana_p"] == "emergente"
+    assert item["_ventana_s"] == "emergente"
+    assert item["sta_lta_max"] == 4.0
+    assert item["s_sta_lta_max"] == 3.0
+
+
+def test_analizar_evento_usa_ventana_emergente():
+    detalle = [
+        {
+            "tipo": "sin_picar",
+            "network": "C1",
+            "station": "CAND",
+            "location": "",
+            "channel": "HNZ",
+            "distance_km": 220.0,
+            "streams": ["C1.CAND..HNZ"],
+        }
+    ]
+
+    def falso(payload):
+        stream = payload["candidates"][0]["stream"]
+        item = {
+            "stream": stream,
+            "station": payload["candidates"][0]["station"],
+            "status": "CON_DATOS",
+        }
+        if payload.get("sta_s") == 1.0:
+            item.update(
+                {
+                    "clasificacion": "senal_detectada",
+                    "sta_lta_max": 4.0,
+                    "sta_lta_racha_s": 0.5,
+                    "s_sta_lta_max": 3.0,
+                    "s_sta_lta_racha_s": 0.4,
+                    "s_p_observado_s": 20.0,
+                    "s_p_esperado_s": 20.0,
+                }
+            )
+        else:
+            item.update(
+                {
+                    "clasificacion": "sin_senal",
+                    "sta_lta_max": 2.8,
+                    "sta_lta_racha_s": 0.1,
+                    "s_sta_lta_max": 1.0,
+                    "s_sta_lta_racha_s": 0.0,
+                }
+            )
+        return {"resultados": [item]}
+
+    resultado = picks_signal.analizar_evento(
+        _evento(), detalle, _tres_picks(), correlacionar_fn=falso
+    )
+
+    assert resultado["senal_n"] == 1
+    assert "C1.CAND" in resultado["detalle"]["claras"]
+
+
 def test_filas_senal_separa_p_s_solo_p_y_debil():
     filas = picks_signal.filas_senal(
         {
@@ -1203,11 +1322,12 @@ def test_analizar_evento_informa_referencia_banda_y_paso():
     )
 
     assert any(
-        "Referencia 1/3" in fase and "banda 1/6" in fase
+        "Referencia 1/1" in fase and "banda 1/6" in fase
         for fase, _paso, _total in fases
     )
+    assert any("emergente" in fase for fase, _paso, _total in fases)
     assert any(
-        paso == total_pasos and total_pasos == 18
+        paso == total_pasos and total_pasos == 12
         for _fase, paso, total_pasos in fases
         if total_pasos is not None
     )

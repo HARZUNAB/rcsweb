@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 73 variables de entorno, 101 constantes y 17 parámetros de scripts.
+Resumen: 74 variables de entorno, 101 constantes y 17 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -97,11 +97,12 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `RCS_PICKS_CERCA_KM` | `app/config.py:151` | `100` | regla | Distancia para prioridad alta de una estación cercana. |
 | `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:154` | `60` | regla | Máximo de estaciones candidatas por evento. |
 | `RCS_PICKS_RADIO_KM` | `app/config.py:148` | `400` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
+| `RCS_SENAL_EMERGENTE` | `app/config.py:169` | `1` | regla | Agrega una segunda escala STA/LTA para fases emergentes o lejanas. |
 | `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:157` | `120` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
 | `RCS_SENAL_SP_TOLERANCIA_S` | `app/config.py:163` | `6` | regla | Tolerancia en segundos entre S-P observado y esperado. |
 | `RCS_SENAL_SP_VERIFICAR` | `app/config.py:166` | `1` | regla | Exige coherencia P+S para contar una estación como señal clara. |
 | `RCS_SENAL_VP_VS` | `app/config.py:160` | `1.73` | regla | Relación Vp/Vs usada para estimar el tiempo S esperado. |
-| `RCS_TIMEZONE` | `app/config.py:169` | `America/Santiago` | regla | Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC. |
+| `RCS_TIMEZONE` | `app/config.py:172` | `America/Santiago` | regla | Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC. |
 
 **Disponibilidad de ondas**
 

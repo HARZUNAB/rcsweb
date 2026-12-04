@@ -1633,21 +1633,30 @@ La verificación S-P se calcula así: `_candidatos` estima el S-P con
 ajuste de picks y `Vp/Vs = RCS_SENAL_VP_VS` (1.73 por defecto). El candidato
 lleva `expected_s_time` al sidecar. `core.correlacion.analizar` extiende la
 ventana de la traza hasta el S esperado y calcula `s_sta_lta_max`,
-`s_sta_lta_racha_s`, `s_p_observado_s` y `s_p_esperado_s`. `_combinar` acepta
-la P desde verticales y, para estaciones con pick propio, desde horizontales
-como respaldo; la S se busca en horizontales o, como respaldo, en el vertical.
-En picks propios se acepta un onset impulsivo: P desde `STA/LTA >= 3` con
-`racha >= RACHA_MIN_PROPIO` (0.2 s) y S desde `s_sta_lta_max >=
-S_STA_LTA_MIN_PROPIO` (2.0), sin exigir la racha de 0.7 s. Para estaciones sin
-pick se mantienen los umbrales estrictos. En ambos casos se exigen al menos dos
-bandas con S y `|S-P observado - esperado| <= RCS_SENAL_SP_TOLERANCIA_S` para
-confirmar la estación. Las que solo tienen P se mueven a `detalle["solo_p"]` y
-no cuentan en `senal_n`. Si el sidecar no envía métricas de S,
-`detalle["s_verificada"]` queda en `false` y se mantiene el criterio P anterior.
-`RCS_SENAL_SP_VERIFICAR=0` desactiva la exigencia sin reconstruir el sidecar.
-El límite del sidecar (`core.correlacion.MAX_CANDIDATOS`) es 500 para cubrir
-las estaciones de 400 km con hasta tres componentes; si se cambia, hay que
-reconstruir la imagen `disponibilidad`.
+`s_sta_lta_racha_s`, `s_p_observado_s` y `s_p_esperado_s`.
+
+Cada banda se consulta con dos escalas: `PARAMETROS` (impulsiva: `STA 0.5`,
+`LTA 10`, `STA/LTA 3`, racha `0.7`) y `PARAMETROS_EMERGENTE` (emergente:
+`STA 1.0`, `LTA 20`, búsqueda 3 s antes / 8 s después, `STA/LTA 2`, racha
+`0.2`). `_fusionar_respuestas` conserva la P de la ventana que mejor la
+confirma y la S de la ventana que mejor la confirma; si ninguna confirma,
+conserva el mayor pico como evidencia. `_pasa_p` exige umbral, racha y pico
+P dentro de la tolerancia (`4 s` corta, `8 s` emergente). `_pasa_s` exige
+umbral, racha y coherencia S-P. La P se acepta desde verticales y, para
+estaciones con pick propio, desde horizontales como respaldo; la S se busca en
+horizontales o, como respaldo, en el vertical. En picks propios se acepta un
+onset impulsivo: P desde `STA/LTA >= 3` con `racha >= RACHA_MIN_PROPIO` (0.2 s)
+y S desde `s_sta_lta_max >= S_STA_LTA_MIN_PROPIO` (2.0), sin exigir la racha de
+0.7 s. En ambos casos se exigen al menos dos bandas con S y
+`|S-P observado - esperado| <= RCS_SENAL_SP_TOLERANCIA_S` para confirmar la
+estación. Las que solo tienen P se mueven a `detalle["solo_p"]` y no cuentan en
+`senal_n`. Si el sidecar no envía métricas de S, `detalle["s_verificada"]`
+queda en `false` y se mantiene el criterio P anterior.
+`RCS_SENAL_SP_VERIFICAR=0` desactiva la exigencia S-P sin reconstruir el
+sidecar. `RCS_SENAL_EMERGENTE=0` desactiva la segunda escala y deja solo la
+ventana impulsiva. El límite del sidecar (`core.correlacion.MAX_CANDIDATOS`) es
+500 para cubrir las estaciones de 400 km con hasta tres componentes; si se
+cambia, hay que reconstruir la imagen `disponibilidad`.
 
 Al terminar un lote o una corrida, el componente compartido
 `app/static/js/senal_progreso.js` muestra la tarjeta flotante de progreso, con
