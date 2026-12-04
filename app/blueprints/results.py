@@ -682,6 +682,7 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
             "picks_senal_estaciones": pick.get("senal_estaciones") or "",
             "picks_senal_detalle": {},
             "picks_senal_debiles_n": 0,
+            "picks_senal_solo_p_n": 0,
             "picks_senal_estado": pick.get("senal_estado") or "pendiente",
             "picks_n_usadas": int(pick.get("n_usadas") or 0),
         }
@@ -704,6 +705,9 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
                     ),
                     "picks_senal_debiles_n": len(
                         detalle_ui.get("debiles") or {}
+                    ),
+                    "picks_senal_solo_p_n": len(
+                        detalle_ui.get("solo_p") or {}
                     ),
                     "picks_senal_estado": (
                         resultado_senal.estado or "pendiente"
@@ -786,6 +790,7 @@ FILTROS_SENAL = {
     "": "Todas",
     "pendiente": "Pendientes",
     "con_senal": "Con señal",
+    "solo_p": "Solo P",
     "sin_senal": "Sin señal clara",
     "sin_datos": "Sin datos",
 }
@@ -822,10 +827,17 @@ def _coincide_senal(fila: dict, filtro: str) -> bool:
         return estado == "analizado" and int(
             fila.get("picks_senal_n") or 0
         ) > 0
-    if filtro == "sin_senal":
+    if filtro == "solo_p":
         return estado == "analizado" and int(
-            fila.get("picks_senal_n") or 0
-        ) == 0
+            fila.get("picks_senal_solo_p_n") or 0
+        ) > 0
+    if filtro == "sin_senal":
+        return (
+            estado == "analizado"
+            and int(fila.get("picks_senal_n") or 0) == 0
+            and int(fila.get("picks_senal_solo_p_n") or 0) == 0
+            and int(fila.get("picks_senal_debiles_n") or 0) == 0
+        )
     if filtro == "sin_datos":
         return estado in ("sin_datos", "sin_candidatas")
     return True
@@ -1173,11 +1185,20 @@ def indicios_eventos(job_id: str):
         if fila.get("picks_senal_estado") == "analizado"
         and int(fila.get("picks_senal_n") or 0) > 0
     )
+    info_fuente["senal_solo_p"] = sum(
+        1
+        for fila in filas_alcance
+        if fila.get("picks_senal_estado") == "analizado"
+        and int(fila.get("picks_senal_n") or 0) == 0
+        and int(fila.get("picks_senal_solo_p_n") or 0) > 0
+    )
     info_fuente["senal_sin_senal"] = sum(
         1
         for fila in filas_alcance
         if fila.get("picks_senal_estado") == "analizado"
         and int(fila.get("picks_senal_n") or 0) == 0
+        and int(fila.get("picks_senal_solo_p_n") or 0) == 0
+        and int(fila.get("picks_senal_debiles_n") or 0) == 0
     )
     info_fuente["senal_sin_datos"] = sum(
         1

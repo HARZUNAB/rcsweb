@@ -183,3 +183,53 @@ def test_leer_scart_usa_stdout_para_el_recordstream(monkeypatch):
         "combined://slink/host:18000",
         "--stdout",
     ]
+
+
+def test_analizar_calcula_s_y_sp_observado(monkeypatch):
+    from datetime import UTC, datetime
+
+    fs = 100.0
+    base = datetime(2026, 1, 1, tzinfo=UTC).timestamp()
+    n = int(60 * fs)
+    rng = np.random.default_rng(5)
+    datos = rng.normal(0, 0.01, n)
+    for centro in (10.0, 20.0, 40.0):
+        inicio = int((centro - 0.2) * fs)
+        fin = int((centro + 1.0) * fs)
+        datos[inicio:fin] += 1.0
+
+    def falso_leer(stream, desde, hasta, fs_pedido, banda):
+        return {
+            "datos": datos,
+            "inicio": base,
+            "fs": fs_pedido,
+            "stream": stream,
+        }
+
+    monkeypatch.setattr(correlacion, "_leer_ventana", falso_leer)
+    payload = {
+        "reference": {
+            "stream": "CX.REF..HHZ",
+            "pick_time": "2026-01-01T00:00:10+00:00",
+            "distance_km": 10.0,
+        },
+        "candidates": [
+            {
+                "stream": "CX.CAND..HHZ",
+                "station": "AVAIL CX.CAND..HHZ",
+                "distance_km": 100.0,
+                "expected_time": "2026-01-01T00:00:20+00:00",
+                "expected_s_time": "2026-01-01T00:00:40+00:00",
+            }
+        ],
+        "band": [1.0, 10.0],
+        "fs": fs,
+    }
+
+    resultado = correlacion.analizar(payload)
+    item = resultado["resultados"][0]
+
+    assert item["s_sta_lta_max"] is not None
+    assert item["s_sta_lta_max"] > 3.0
+    assert item["s_p_esperado_s"] == 20.0
+    assert abs(item["s_p_observado_s"] - 20.0) < 2.0

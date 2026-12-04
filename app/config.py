@@ -157,6 +157,15 @@ class Config:
     RCS_SENAL_MAX_CANDIDATAS = int(
         os.environ.get("RCS_SENAL_MAX_CANDIDATAS") or 120
     )
+    RCS_SENAL_VP_VS = float(
+        os.environ.get("RCS_SENAL_VP_VS") or 1.73
+    )
+    RCS_SENAL_SP_TOLERANCIA_S = float(
+        os.environ.get("RCS_SENAL_SP_TOLERANCIA_S") or 6.0
+    )
+    RCS_SENAL_SP_VERIFICAR = (
+        os.environ.get("RCS_SENAL_SP_VERIFICAR", "1") or "1"
+    ).lower() not in ("0", "false", "no")
 
 
 class TestConfig(Config):

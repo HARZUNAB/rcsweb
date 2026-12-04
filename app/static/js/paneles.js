@@ -757,11 +757,20 @@
       }
     } else if (estado === "analizado") {
       const debilesN = Number(solucion.picks_senal_debiles_n || 0);
-      if (Number(solucion.picks_senal_n) > 0 || debilesN > 0) {
+      const soloPN = Number(solucion.picks_senal_solo_p_n || 0);
+      if (
+        Number(solucion.picks_senal_n) > 0 ||
+        debilesN > 0 ||
+        soloPN > 0
+      ) {
         const senalN = Number(solucion.picks_senal_n || 0);
         let etiquetaSenal = "";
         if (senalN > 0) {
           etiquetaSenal = senalN + " con señal";
+        }
+        if (soloPN > 0) {
+          etiquetaSenal +=
+            (etiquetaSenal ? " + " : "") + soloPN + " solo P";
         }
         if (debilesN > 0) {
           etiquetaSenal +=
@@ -770,14 +779,16 @@
             (debilesN === 1 ? " débil" : " débiles");
         }
         html +=
-          '<button type="button" class="btn btn-link btn-sm p-0 align-baseline text-success js-senal-detalle"' +
+          '<button type="button" class="btn btn-link btn-sm p-0 align-baseline ' +
+          (senalN > 0 ? "text-success" : "text-warning") +
+          ' js-senal-detalle"' +
           ' data-senal-estaciones="' +
           esc(solucion.picks_senal_estaciones || "") +
           '" data-senal-distancias="' +
           esc(JSON.stringify(solucion.picks_distancias || {})) +
           '" data-senal-detalle="' +
           esc(JSON.stringify(solucion.picks_senal_detalle || {})) +
-          '" title="Ver estaciones, bandas y distancia de la señal">' +
+          '" title="Ver estaciones, bandas, distancia y evidencia de la señal">' +
           esc(etiquetaSenal) +
           ' <span aria-hidden="true">ⓘ</span></button>';
       } else {

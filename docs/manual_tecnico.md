@@ -1590,6 +1590,19 @@ La regla incluye una banda baja `0.5–5 Hz` y conserva `senal_debil` en
 alcanza el umbral de señal clara. Esas estaciones se muestran como **Débil**,
 no suman a `senal_n` y no se confunden con una detección clara.
 
+La verificación S-P se calcula así: `_candidatos` estima el S-P con
+`(Vp/Vs - 1) * pendiente_P * distancia_hipocentral`, usando `pendiente_P` del
+ajuste de picks y `Vp/Vs = RCS_SENAL_VP_VS` (1.73 por defecto). El candidato
+lleva `expected_s_time` al sidecar. `core.correlacion.analizar` extiende la
+ventana de la traza hasta el S esperado y calcula `s_sta_lta_max`,
+`s_sta_lta_racha_s`, `s_p_observado_s` y `s_p_esperado_s`. `_combinar` exige al
+menos dos bandas con S sobre el umbral y `|S-P observado - esperado| <=
+RCS_SENAL_SP_TOLERANCIA_S` para confirmar la estación. Las que solo tienen P se
+mueven a `detalle["solo_p"]` y no cuentan en `senal_n`. Si el sidecar no envía
+métricas de S, `detalle["s_verificada"]` queda en `false` y se mantiene el
+criterio P anterior. `RCS_SENAL_SP_VERIFICAR=0` desactiva la exigencia sin
+reconstruir el sidecar.
+
 Al terminar un lote o una corrida, el componente compartido
 `app/static/js/senal_progreso.js` muestra la tarjeta flotante de progreso, con
 `position-fixed`, spinner, barra, porcentaje, tiempo transcurrido y el paso en

@@ -88,6 +88,23 @@ def _respuesta(
     }
 
 
+def _respuesta_con_s(
+    station: str,
+    *,
+    s_sta: float | None = 8.0,
+    s_racha: float = 1.0,
+    sp_observado: float | None = 20.0,
+    sp_esperado: float | None = 20.0,
+) -> dict:
+    respuesta = _respuesta(station)
+    item = respuesta["resultados"][0]
+    item["s_sta_lta_max"] = s_sta
+    item["s_sta_lta_racha_s"] = s_racha
+    item["s_p_observado_s"] = sp_observado
+    item["s_p_esperado_s"] = sp_esperado
+    return respuesta
+
+
 def _tres_picks() -> list[dict]:
     return [
         _arribo("R1", -30.1, segundos=5),
@@ -721,6 +738,8 @@ def test_payload_incluye_tiempo_esperado_por_distancia_hipocentral(tmp_path):
     candidata = capturado["candidates"][0]
     assert candidata["station"] == "AVAIL C1.CAND..HNZ"
     assert candidata["expected_time"]
+    assert candidata["expected_s_time"]
+    assert candidata["expected_s_time"] > candidata["expected_time"]
     assert json.loads(json.dumps(capturado)) == capturado
 
 
@@ -876,3 +895,86 @@ def test_detalle_ui_resume_metricas_por_estacion():
     assert resumen["lag_s"] == 1.23
     assert resumen["sta_lta_max"] == 12.0
     assert resumen["banda"] == "1-10"
+
+
+def test_verificacion_sp_confirma_si_p_y_s_coinciden():
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=lambda payload: _respuesta_con_s("CAND"),
+    )
+
+    assert resultado["senal_n"] == 1
+    assert "C1.CAND" in resultado["detalle"]["claras"]
+    assert resultado["detalle"]["solo_p"] == {}
+    assert resultado["detalle"]["s_verificada"] is True
+
+
+def test_verificacion_sp_mueve_a_solo_p_si_no_hay_s():
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=lambda payload: _respuesta_con_s(
+            "CAND", s_sta=1.0, sp_observado=None, sp_esperado=None
+        ),
+    )
+
+    assert resultado["senal_n"] == 0
+    assert "C1.CAND" not in resultado["detalle"]["claras"]
+    assert "C1.CAND" in resultado["detalle"]["solo_p"]
+    assert resultado["detalle"]["solo_p"]["C1.CAND"]["motivo"] == (
+        "Sin detección de S"
+    )
+
+
+def test_verificacion_sp_mueve_a_solo_p_si_el_sp_no_coincide():
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=lambda payload: _respuesta_con_s(
+            "CAND", sp_observado=40.0, sp_esperado=20.0
+        ),
+    )
+
+    assert resultado["senal_n"] == 0
+    assert "C1.CAND" in resultado["detalle"]["solo_p"]
+    assert resultado["detalle"]["solo_p"]["C1.CAND"]["motivo"] == (
+        "Sin S consistente"
+    )
+
+
+def test_detalle_ui_incluye_solo_p_y_verificacion_sp():
+    detalle = {
+        "claras": {"C1.PS": ["1-10"]},
+        "solo_p": {
+            "C1.SOLO": {
+                "bandas": ["1-10"],
+                "s_bandas": [],
+                "motivo": "Sin detección de S",
+            }
+        },
+        "s_verificada": True,
+        "metricas": {
+            "C1.PS..HNZ": {
+                "1-10": {
+                    "cc_max": 0.7,
+                    "lag_s": 0.2,
+                    "sta_lta_max": 9.0,
+                    "s_sta_lta_max": 7.0,
+                    "s_p_observado_s": 20.0,
+                    "s_p_esperado_s": 20.0,
+                    "motivo": "P y S.",
+                }
+            }
+        },
+    }
+
+    resumen = picks_signal.detalle_ui(detalle)
+
+    assert resumen["s_verificada"] is True
+    assert "C1.SOLO" in resumen["solo_p"]
+    assert resumen["metricas"]["C1.PS"]["s_sta_lta_max"] == 7.0
+    assert resumen["metricas"]["C1.PS"]["s_p_diferencia_s"] == 0.0

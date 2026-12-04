@@ -310,6 +310,7 @@ def _datos_picks(calidad: dict, pick: dict) -> dict:
         "picks_senal_estaciones": pick.get("senal_estaciones") or "",
         "picks_senal_detalle": {},
         "picks_senal_debiles_n": 0,
+        "picks_senal_solo_p_n": 0,
         "picks_senal_estado": senal_estado,
         "picks_senal_actualizado": pick.get("senal_actualizado") or "",
         "senal_pendiente": bool(
@@ -342,6 +343,9 @@ def _aplicar_senal(
         )
         datos["picks_senal_debiles_n"] = len(
             detalle.get("debiles") or {}
+        )
+        datos["picks_senal_solo_p_n"] = len(
+            detalle.get("solo_p") or {}
         )
         datos["senal_pendiente"] = bool(
             datos.get("picks_total")
@@ -703,6 +707,9 @@ def _eventos_vista(
                 ),
                 "picks_senal_debiles_n": datos.get(
                     "picks_senal_debiles_n", 0
+                ),
+                "picks_senal_solo_p_n": datos.get(
+                    "picks_senal_solo_p_n", 0
                 ),
                 "picks_senal_estado": datos.get(
                     "picks_senal_estado", ""

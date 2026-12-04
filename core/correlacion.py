@@ -543,6 +543,11 @@ def analizar(payload: dict) -> dict:
             "lag_s": None,
             "sta_lta_max": None,
             "sta_lta_time": None,
+            "s_sta_lta_max": None,
+            "s_sta_lta_time": None,
+            "s_sta_lta_racha_s": None,
+            "s_p_observado_s": None,
+            "s_p_esperado_s": None,
             "muestras": 0,
             "motivo": "",
         }
@@ -555,6 +560,13 @@ def analizar(payload: dict) -> dict:
             resumen[CLASIFICACION_SIN_DATOS] += 1
             resumen["total"] += 1
             continue
+        esperado_s = None
+        texto_s = _texto(candidato.get("expected_s_time"))
+        if texto_s:
+            try:
+                esperado_s = _instante(texto_s, "expected_s_time")
+            except ErrorCorrelacion:
+                esperado_s = None
         desde = min(
             esperado
             - params["template_before_s"]
@@ -569,6 +581,18 @@ def analizar(payload: dict) -> dict:
             + params["candidate_after_s"],
             esperado + params["sta_lta_after_s"] + 2.0,
         )
+        if esperado_s is not None:
+            desde = min(
+                desde,
+                esperado_s
+                - params["lta_s"]
+                - params["sta_lta_before_s"]
+                - 1.0,
+            )
+            hasta = max(
+                hasta,
+                esperado_s + params["sta_lta_after_s"] + 2.0,
+            )
         traza = _leer_ventana(stream, desde, hasta, fs, banda)
         if traza is None:
             item["motivo"] = "No se encontraron formas de onda."
@@ -621,6 +645,30 @@ def analizar(payload: dict) -> dict:
             esperado - params["sta_lta_before_s"],
             esperado + params["sta_lta_after_s"],
         )
+        s_sta_max = None
+        s_sta_time = None
+        s_racha = None
+        s_p_observado = None
+        s_p_esperado = None
+        if esperado_s is not None:
+            s_sta_max, s_sta_time = max_sta_lta(
+                ratio,
+                traza["inicio"],
+                fs,
+                esperado_s - params["sta_lta_before_s"],
+                esperado_s + params["sta_lta_after_s"],
+            )
+            s_racha = racha_sobre_umbral(
+                ratio,
+                traza["inicio"],
+                fs,
+                params["sta_lta_min"],
+                esperado_s - params["sta_lta_before_s"],
+                esperado_s + params["sta_lta_after_s"],
+            )
+            if sta_time is not None and s_sta_time is not None:
+                s_p_observado = s_sta_time - sta_time
+            s_p_esperado = esperado_s - esperado
         clasificacion, motivo = clasificar(
             cc_max=cc_max,
             lag_s=lag_s,
@@ -641,6 +689,13 @@ def analizar(payload: dict) -> dict:
                     _formatear_instante(sta_time) if sta_time else None
                 ),
                 "sta_lta_racha_s": racha,
+                "s_sta_lta_max": s_sta_max,
+                "s_sta_lta_time": (
+                    _formatear_instante(s_sta_time) if s_sta_time else None
+                ),
+                "s_sta_lta_racha_s": s_racha,
+                "s_p_observado_s": s_p_observado,
+                "s_p_esperado_s": s_p_esperado,
                 "clasificacion": clasificacion,
                 "etiqueta": ETIQUETAS[clasificacion],
                 "motivo": motivo,

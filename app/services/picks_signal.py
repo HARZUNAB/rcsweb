@@ -41,6 +41,9 @@ STA_LTA_MIN = 3.0
 RACHA_MIN = 0.7
 MAX_EVENTOS = 50
 MAX_CANDIDATAS = 30
+VP_VS_DEFECTO = 1.73
+SP_TOLERANCIA_DEFECTO = 6.0
+SP_MIN_BANDAS = 2
 ESTADOS_SENAL = {"podria_picarse", "senal_detectada"}
 ESTADOS_TERMINALES = {"analizado", "sin_datos", "sin_candidatas"}
 
@@ -78,6 +81,45 @@ def _max_candidatas(valor: int | None = None) -> int:
         except (TypeError, ValueError):
             pass
     return MAX_CANDIDATAS
+
+
+def _vp_vs() -> float:
+    """Relación Vp/Vs para estimar S-P; cae a un valor regional válido."""
+    valor = VP_VS_DEFECTO
+    if has_app_context():
+        try:
+            valor = float(
+                current_app.config.get(
+                    "RCS_SENAL_VP_VS", VP_VS_DEFECTO
+                )
+            )
+        except (TypeError, ValueError):
+            valor = VP_VS_DEFECTO
+    if not 1.4 <= valor <= 2.2:
+        return VP_VS_DEFECTO
+    return valor
+
+
+def _sp_tolerancia() -> float:
+    valor = SP_TOLERANCIA_DEFECTO
+    if has_app_context():
+        try:
+            valor = float(
+                current_app.config.get(
+                    "RCS_SENAL_SP_TOLERANCIA_S", SP_TOLERANCIA_DEFECTO
+                )
+            )
+        except (TypeError, ValueError):
+            valor = SP_TOLERANCIA_DEFECTO
+    return max(0.5, valor)
+
+
+def _sp_verificar() -> bool:
+    if has_app_context():
+        return bool(
+            current_app.config.get("RCS_SENAL_SP_VERIFICAR", True)
+        )
+    return True
 
 
 def _texto(valor) -> str:
@@ -718,6 +760,8 @@ def _candidatos(
     if instante is None:
         return []
     max_candidatas = _max_candidatas(max_candidatas)
+    vp_vs = _vp_vs()
+    pendiente_p = pendiente if 0.03 <= pendiente <= 0.5 else 1.0 / 6.0
     por_estacion: dict[tuple[str, str], dict] = {}
     for item in detalle:
         streams = _streams_verticales(item)
@@ -728,6 +772,8 @@ def _candidatos(
         esperado = instante + timedelta(
             seconds=intercepto + pendiente * hipo
         )
+        s_p = max(0.0, (vp_vs - 1.0) * pendiente_p * hipo)
+        esperado_s = esperado + timedelta(seconds=s_p)
         network_base = _texto(item.get("network"))
         station_base = _texto(item.get("station"))
         location_base = _texto(item.get("location"))
@@ -766,6 +812,7 @@ def _candidatos(
                     ),
                     "distance_km": round(distancia, 1),
                     "expected_time": esperado.isoformat(),
+                    "expected_s_time": esperado_s.isoformat(),
                     "etiqueta": _etiqueta(network, station),
                     "origen": grupo["origen"],
                     "_prioridad_canal": _prioridad_canal(stream),
@@ -807,6 +854,7 @@ def _payload(
                 "station": candidato["station"],
                 "distance_km": candidato["distance_km"],
                 "expected_time": candidato["expected_time"],
+                "expected_s_time": candidato.get("expected_s_time", ""),
             }
             for candidato in candidatos
         ],
@@ -835,6 +883,10 @@ def _combinar(
     )
     canales_con_datos: dict[str, set[str]] = defaultdict(set)
     debiles: dict[str, set[str]] = defaultdict(set)
+    s_bandas: dict[str, set[str]] = defaultdict(set)
+    s_confirma: dict[str, set[str]] = defaultdict(set)
+    s_disponible = False
+    tolerancia_sp = _sp_tolerancia()
     metricas: dict[str, dict] = {}
     con_datos = False
     for banda, respuesta in respuestas:
@@ -854,10 +906,11 @@ def _combinar(
             if etiqueta is None:
                 continue
             clave_metrica = _texto(item.get("stream")) or station
+            banda_etiqueta = _etiqueta_banda(banda)
             if item.get("status") == "CON_DATOS":
                 canales_con_datos[etiqueta].add(clave_metrica)
             metricas.setdefault(clave_metrica, {})[
-                _etiqueta_banda(banda)
+                banda_etiqueta
             ] = {
                 "status": item.get("status"),
                 "clasificacion": item.get("clasificacion"),
@@ -865,19 +918,36 @@ def _combinar(
                 "lag_s": item.get("lag_s"),
                 "sta_lta_max": item.get("sta_lta_max"),
                 "sta_lta_racha_s": item.get("sta_lta_racha_s"),
+                "s_sta_lta_max": item.get("s_sta_lta_max"),
+                "s_sta_lta_racha_s": item.get("s_sta_lta_racha_s"),
+                "s_p_observado_s": item.get("s_p_observado_s"),
+                "s_p_esperado_s": item.get("s_p_esperado_s"),
                 "motivo": item.get("motivo"),
             }
             if item.get("status") != "CON_DATOS":
                 continue
+            if item.get("s_sta_lta_max") is not None:
+                s_disponible = True
+            s_sta = _numero(item.get("s_sta_lta_max"))
+            s_racha = _numero(item.get("s_sta_lta_racha_s")) or 0.0
+            if s_sta is not None and s_sta >= STA_LTA_MIN and s_racha >= RACHA_MIN:
+                s_bandas[etiqueta].add(banda_etiqueta)
+                s_p_obs = _numero(item.get("s_p_observado_s"))
+                s_p_esp = _numero(item.get("s_p_esperado_s"))
+                if (
+                    s_p_obs is not None
+                    and s_p_esp is not None
+                    and abs(s_p_obs - s_p_esp) <= tolerancia_sp
+                ):
+                    s_confirma[etiqueta].add(banda_etiqueta)
             if item.get("clasificacion") == "senal_debil":
-                debiles[etiqueta].add(_etiqueta_banda(banda))
+                debiles[etiqueta].add(banda_etiqueta)
                 continue
             if item.get("clasificacion") not in ESTADOS_SENAL:
                 continue
             racha = _numero(item.get("sta_lta_racha_s")) or 0.0
             if racha < RACHA_MIN:
                 continue
-            banda_etiqueta = _etiqueta_banda(banda)
             bandas[etiqueta].add(banda_etiqueta)
             canales[etiqueta][clave_metrica].add(banda_etiqueta)
     claras = {
@@ -908,12 +978,29 @@ def _combinar(
             "canales_sin_senal": sin_senal,
         }
         claras.pop(etiqueta)
+    solo_p: dict[str, dict] = {}
+    s_verificada = bool(_sp_verificar() and s_disponible)
+    if s_verificada:
+        for etiqueta, valores in list(claras.items()):
+            if len(s_confirma.get(etiqueta, set())) >= SP_MIN_BANDAS:
+                continue
+            solo_p[etiqueta] = {
+                "bandas": valores,
+                "s_bandas": sorted(s_bandas.get(etiqueta, set())),
+                "motivo": (
+                    "Sin S consistente"
+                    if s_bandas.get(etiqueta)
+                    else "Sin detección de S"
+                ),
+            }
+            claras.pop(etiqueta)
     debiles_final = {
         etiqueta: sorted(valores)
         for etiqueta, valores in debiles.items()
         if len(valores) >= MIN_BANDAS
         and etiqueta not in claras
         and etiqueta not in dudosas
+        and etiqueta not in solo_p
     }
     distancias = {
         candidato["etiqueta"]: candidato.get("distance_km")
@@ -962,6 +1049,11 @@ def _combinar(
                 etiqueta: valores
                 for etiqueta, valores in sorted(debiles_final.items())
             },
+            "solo_p": {
+                etiqueta: valores
+                for etiqueta, valores in sorted(solo_p.items())
+            },
+            "s_verificada": s_verificada,
             "distancias": {
                 etiqueta: valor
                 for etiqueta, valor in distancias.items()
@@ -1154,6 +1246,7 @@ def analizar(
             "sin_senal": 0,
             "sin_datos": 0,
             "debiles": 0,
+            "solo_p": 0,
             "errores": 0,
         }
     eventos = {
@@ -1178,6 +1271,7 @@ def analizar(
     sin_senal = 0
     sin_datos = 0
     debiles = 0
+    solo_p = 0
     errores = 0
     cambios: dict[str, dict] = {}
     total_seleccionados = len(seleccionadas)
@@ -1239,6 +1333,8 @@ def analizar(
             sin_datos += 1
         elif resultado["senal_n"]:
             con_senal += 1
+        elif (resultado.get("detalle") or {}).get("solo_p"):
+            solo_p += 1
         elif (resultado.get("detalle") or {}).get("debiles"):
             debiles += 1
         else:
@@ -1252,6 +1348,7 @@ def analizar(
         "sin_senal": sin_senal,
         "sin_datos": sin_datos,
         "debiles": debiles,
+        "solo_p": solo_p,
         "errores": errores,
         "actualizado": datetime.now(UTC).isoformat(),
     }
@@ -1275,6 +1372,11 @@ def _resumen_metricas(metricas) -> dict:
                 "cc_max": None,
                 "lag_s": None,
                 "sta_lta_max": None,
+                "s_sta_lta_max": None,
+                "s_p_observado_s": None,
+                "s_p_esperado_s": None,
+                "s_p_diferencia_s": None,
+                "s_banda": "",
                 "motivo": "",
                 "banda": "",
             },
@@ -1284,6 +1386,7 @@ def _resumen_metricas(metricas) -> dict:
                 continue
             cc = _numero(info.get("cc_max"))
             sta = _numero(info.get("sta_lta_max"))
+            s_sta = _numero(info.get("s_sta_lta_max"))
             if cc is not None and (
                 registro["cc_max"] is None or cc > registro["cc_max"]
             ):
@@ -1296,6 +1399,18 @@ def _resumen_metricas(metricas) -> dict:
                 or sta > registro["sta_lta_max"]
             ):
                 registro["sta_lta_max"] = sta
+            if s_sta is not None and (
+                registro["s_sta_lta_max"] is None
+                or s_sta > registro["s_sta_lta_max"]
+            ):
+                registro["s_sta_lta_max"] = s_sta
+                registro["s_p_observado_s"] = _numero(
+                    info.get("s_p_observado_s")
+                )
+                registro["s_p_esperado_s"] = _numero(
+                    info.get("s_p_esperado_s")
+                )
+                registro["s_banda"] = _texto(banda)
     for registro in acumulado.values():
         if registro["cc_max"] is not None:
             registro["cc_max"] = round(float(registro["cc_max"]), 3)
@@ -1304,6 +1419,27 @@ def _resumen_metricas(metricas) -> dict:
         if registro["sta_lta_max"] is not None:
             registro["sta_lta_max"] = round(
                 float(registro["sta_lta_max"]), 1
+            )
+        if registro["s_sta_lta_max"] is not None:
+            registro["s_sta_lta_max"] = round(
+                float(registro["s_sta_lta_max"]), 1
+            )
+        if registro["s_p_observado_s"] is not None:
+            registro["s_p_observado_s"] = round(
+                float(registro["s_p_observado_s"]), 1
+            )
+        if registro["s_p_esperado_s"] is not None:
+            registro["s_p_esperado_s"] = round(
+                float(registro["s_p_esperado_s"]), 1
+            )
+        if (
+            registro["s_p_observado_s"] is not None
+            and registro["s_p_esperado_s"] is not None
+        ):
+            registro["s_p_diferencia_s"] = round(
+                registro["s_p_observado_s"]
+                - registro["s_p_esperado_s"],
+                1,
             )
     return acumulado
 
@@ -1322,6 +1458,8 @@ def detalle_ui(detalle) -> dict:
         "claras": detalle.get("claras") or {},
         "dudosas": detalle.get("dudosas") or {},
         "debiles": detalle.get("debiles") or {},
+        "solo_p": detalle.get("solo_p") or {},
+        "s_verificada": bool(detalle.get("s_verificada")),
         "distancias": detalle.get("distancias") or {},
         "origenes": detalle.get("origenes") or {},
         "metricas": _resumen_metricas(detalle.get("metricas")),

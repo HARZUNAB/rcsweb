@@ -66,7 +66,7 @@
           ? valor
           : (valor && valor.bandas) || [];
         var motivo =
-          (valor && valor.senal) || motivoDefecto || "";
+          (valor && (valor.senal || valor.motivo)) || motivoDefecto || "";
         filas.push({
           etiqueta: etiqueta,
           bandas: bandas,
@@ -75,8 +75,9 @@
         });
       });
     }
-    agregar(detalle.claras, "Con señal");
+    agregar(detalle.claras, detalle.s_verificada ? "P+S" : "Con señal");
     agregar(detalle.debiles, "Débil");
+    agregar(detalle.solo_p, "Solo P");
     agregar(detalle.dudosas, "Dudosa");
     if (!filas.length) {
       return "";
@@ -125,11 +126,30 @@
       if (Number.isFinite(lag)) {
         evidencia.push("lag " + lag.toFixed(2) + " s");
       }
+      var sSta = Number(metrica.s_sta_lta_max);
+      if (Number.isFinite(sSta)) {
+        evidencia.push("S STA/LTA " + sSta.toFixed(1));
+      }
+      var spObs = Number(metrica.s_p_observado_s);
+      var spEsp = Number(metrica.s_p_esperado_s);
+      if (Number.isFinite(spObs) && Number.isFinite(spEsp)) {
+        evidencia.push(
+          "S-P " + spObs.toFixed(1) + "/" + spEsp.toFixed(1) + " s"
+        );
+      }
       var textoEvidencia = evidencia.join(" · ") || "—";
       var detalleEvidencia = metrica.motivo || "";
       if (metrica.banda) {
         detalleEvidencia +=
           (detalleEvidencia ? " · banda " : "banda ") + metrica.banda;
+      }
+      var diferencia = Number(metrica.s_p_diferencia_s);
+      if (Number.isFinite(diferencia)) {
+        detalleEvidencia +=
+          (detalleEvidencia ? " · " : "") +
+          "ΔS-P " +
+          diferencia.toFixed(1) +
+          " s";
       }
       html +=
         "<tr>" +
@@ -162,6 +182,13 @@
         "</tr>";
     });
     html += "</tbody></table>";
+    html =
+      (detalle.s_verificada
+        ? "<div class='small text-secondary mb-1'>" +
+          "Verificación P+S activa</div>"
+        : "<div class='small text-warning mb-1'>" +
+          "Verificación S-P no disponible en este resultado</div>") +
+      html;
     if (detalle.referencia) {
       var referencia = etiquetaStream(detalle.referencia);
       var distReferencia = Number(distancias[referencia]);
@@ -184,7 +211,12 @@
       distanciasSenal(elemento),
       detalle.distancias || {}
     );
-    if (detalle.claras || detalle.debiles || detalle.dudosas) {
+    if (
+      detalle.claras ||
+      detalle.debiles ||
+      detalle.dudosas ||
+      detalle.solo_p
+    ) {
       var tabla = tablaSenal(detalle, distancias);
       if (tabla) {
         return tabla;
@@ -516,15 +548,22 @@
   function resumen(resultado) {
     var eventos = resultado.eventos || 0;
     var conSenal = resultado.con_senal || 0;
+    var soloP = resultado.solo_p || 0;
+    var debiles = resultado.debiles || 0;
     var sinSenal = resultado.sin_senal || 0;
     var sinDatos = resultado.sin_datos || 0;
     var errores = resultado.errores || 0;
     var partes = [
       "Listo: " + eventos + " eventos",
       conSenal + " con señal",
-      sinSenal + " sin señal clara",
-      sinDatos + " sin datos",
     ];
+    if (soloP) {
+      partes.push(soloP + " solo P");
+    }
+    if (debiles) {
+      partes.push(debiles + " débiles");
+    }
+    partes.push(sinSenal + " sin señal clara", sinDatos + " sin datos");
     if (errores) {
       partes.push(errores + " con error");
     }

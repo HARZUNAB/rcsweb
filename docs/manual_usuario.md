@@ -960,22 +960,29 @@ usa **Pausar** y luego **Reanudar** para retomarla.
 La celda **Sin aportar** cambia según el resultado:
 
 - **señal pendiente:** todavía no se analizaron las formas de onda;
-- **N con señal:** hay N estaciones con señal clara en al menos dos bandas.
-  Al hacer clic en **N con señal** se abre un globo con una tabla ordenada por
-  distancia: estación, origen, bandas, evidencia (`CC`, `STA/LTA` y `lag`) y
-  estado. La distancia se completa desde las estaciones canónicas del evento,
-  aunque el resultado sea antiguo y no tenga el detalle guardado;
+- **N con señal:** hay N estaciones con señal clara confirmada por P y S
+  coherentes en al menos dos bandas. Al hacer clic en **N con señal** se abre
+  un globo con una tabla ordenada por distancia: estación, origen, bandas,
+  evidencia (`CC`, `STA/LTA`, `lag` y `S-P`) y estado. La distancia se completa
+  desde las estaciones canónicas del evento, aunque el resultado sea antiguo y
+  no tenga el detalle guardado;
+- **N solo P:** se detectó P, pero no una S consistente con la distancia. No
+  cuenta como señal clara; queda como indicio para revisión;
 - **sin señal clara:** se analizó y ninguna estación superó la regla;
 - **sin datos:** no se pudieron leer las formas de onda;
 - **sin candidatas:** no quedaron estaciones para analizar.
 
 La regla usa las bandas 0.5–5, 1–5, 1–10, 2–15, 3–10 y 2–25 Hz, exige al menos
-dos bandas con STA/LTA ≥3 y una racha ≥0.7 s en el canal vertical. El lote
-revisa las estaciones dentro del radio de extracción del trabajo (400 km en la
-configuración habitual) y usa un máximo configurable de candidatas (120 por
-defecto), contando la estación y no cada uno de sus canales verticales. La
-correlación se muestra como evidencia, no como condición. Una estación muy
-cercana o varias estaciones candidatas suben la prioridad.
+dos bandas con STA/LTA ≥3 y una racha ≥0.7 s en el canal vertical. Para contar
+como **señal clara** se exige además una S coherente: el S-P observado debe
+estar dentro de la tolerancia configurada (6 s por defecto) del S-P esperado
+para la distancia, usando Vp/Vs 1.73 si el evento no tiene un Wadati válido.
+Si la verificación S-P está desactivada o el servicio no devuelve datos de S,
+se mantiene el criterio anterior. El lote revisa las estaciones dentro del
+radio de extracción del trabajo (400 km en la configuración habitual) y usa un
+máximo configurable de candidatas (120 por defecto), contando la estación y no
+cada uno de sus canales verticales. La correlación se muestra como evidencia.
+Una estación muy cercana o varias estaciones candidatas suben la prioridad.
 
 Los eventos que solo tienen cobertura de picks no se evaluaron contra
 Eventquery ni con la clasificación de solución. Por eso, en **Cruce Eventquery**

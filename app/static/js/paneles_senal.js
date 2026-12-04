@@ -285,11 +285,15 @@
   function resumenResultados(resultados) {
     var eventos = 0;
     var conSenal = 0;
+    var soloP = 0;
+    var debiles = 0;
     var errores = 0;
     resultados.forEach(function (datos) {
       var resultado = (datos && datos.resultado) || {};
       eventos += Number(resultado.eventos || 0);
       conSenal += Number(resultado.con_senal || 0);
+      soloP += Number(resultado.solo_p || 0);
+      debiles += Number(resultado.debiles || 0);
       errores += Number(resultado.errores || 0);
     });
     var partes = [
@@ -297,6 +301,12 @@
         (eventos === 1 ? "" : "s"),
       conSenal + " con señal",
     ];
+    if (soloP) {
+      partes.push(soloP + " solo P");
+    }
+    if (debiles) {
+      partes.push(debiles + " débiles");
+    }
     if (errores) {
       partes.push(errores + " con error");
     }

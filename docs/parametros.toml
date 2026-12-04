@@ -460,6 +460,39 @@ descripcion = "Máximo de estaciones candidatas por evento en el análisis de se
 seccion = "D.1"
 
 [[parametros]]
+nombre = "RCS_SENAL_VP_VS"
+tipo = "entorno"
+modulo = "app/config.py"
+simbolo = "RCS_SENAL_VP_VS"
+defecto = "1.73"
+ambito = "regla"
+grupo = "Cobertura de picks"
+descripcion = "Relación Vp/Vs usada para estimar el tiempo S esperado."
+seccion = "D.1"
+
+[[parametros]]
+nombre = "RCS_SENAL_SP_TOLERANCIA_S"
+tipo = "entorno"
+modulo = "app/config.py"
+simbolo = "RCS_SENAL_SP_TOLERANCIA_S"
+defecto = "6"
+ambito = "regla"
+grupo = "Cobertura de picks"
+descripcion = "Tolerancia en segundos entre S-P observado y esperado."
+seccion = "D.1"
+
+[[parametros]]
+nombre = "RCS_SENAL_SP_VERIFICAR"
+tipo = "entorno"
+modulo = "app/config.py"
+simbolo = "RCS_SENAL_SP_VERIFICAR"
+defecto = "1"
+ambito = "regla"
+grupo = "Cobertura de picks"
+descripcion = "Exige coherencia P+S para contar una estación como señal clara."
+seccion = "D.1"
+
+[[parametros]]
 nombre = "RCS_DISPONIBILIDAD_PORT"
 tipo = "entorno"
 modulo = "app/services/availability_service.py"
