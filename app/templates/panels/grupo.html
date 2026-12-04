@@ -40,7 +40,7 @@
             data-senal-detalle='{{ (sol.picks_senal_detalle or {})|tojson }}'
             title="Ver estaciones, bandas, distancia y evidencia de la señal">
       {% if sol.picks_senal_n %}
-      {{ sol.picks_senal_n }} con señal
+      {{ sol.picks_senal_n }} P+S
       {% endif %}
       {% if sol.picks_senal_solo_p_n %}
       {% if sol.picks_senal_n %}+{% endif %}

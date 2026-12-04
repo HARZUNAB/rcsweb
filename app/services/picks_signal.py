@@ -17,6 +17,7 @@ import math
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 from flask import current_app, has_app_context
@@ -120,6 +121,34 @@ def _sp_verificar() -> bool:
             current_app.config.get("RCS_SENAL_SP_VERIFICAR", True)
         )
     return True
+
+
+def _zona_local() -> ZoneInfo:
+    nombre = "America/Santiago"
+    if has_app_context():
+        nombre = str(
+            current_app.config.get("RCS_TIMEZONE", nombre) or nombre
+        )
+    try:
+        return ZoneInfo(nombre)
+    except Exception:  # noqa: BLE001 - zona horaria inválida
+        return ZoneInfo("America/Santiago")
+
+
+def _a_utc_texto(valor) -> str:
+    """Convierte una hora local de catálogo al ISO UTC que usa el sidecar."""
+    limpio = " ".join(
+        str(valor or "").strip().replace("Z", "+00:00").split()
+    )
+    if not limpio:
+        return ""
+    try:
+        instante = datetime.fromisoformat(limpio)
+    except ValueError:
+        return _texto(valor)
+    if instante.tzinfo is None:
+        instante = instante.replace(tzinfo=_zona_local())
+    return instante.astimezone(UTC).isoformat()
 
 
 def _texto(valor) -> str:
@@ -465,14 +494,18 @@ def _es_vertical(stream: str) -> bool:
     return bool(stream) and stream.split(".")[-1].endswith("Z")
 
 
+def _es_horizontal(stream: str) -> bool:
+    canal = stream.split(".")[-1].upper() if stream else ""
+    return canal.endswith(("E", "N"))
+
+
 MAX_STREAMS_ESTACION = 3
+MAX_HORIZONTALES_ESTACION = 2
 
 
-def _prioridad_canal(stream: str) -> int:
-    """Prefiere canales verticales de mayor frecuencia para 1–15 Hz."""
+def _prioridad_banda(stream: str) -> int:
+    """Prefiere canales de mayor frecuencia (HH/HN, BH, LH)."""
     canal = _texto(stream).split(".")[-1].upper()
-    if not canal.endswith("Z"):
-        return 99
     prefijo = canal[:2]
     if prefijo in ("HH", "HN", "EH", "SH"):
         return 0
@@ -481,6 +514,13 @@ def _prioridad_canal(stream: str) -> int:
     if prefijo in ("LH", "VH"):
         return 3
     return 2
+
+
+def _prioridad_canal(stream: str) -> int:
+    """Ordena verticales primero, por banda de frecuencia."""
+    if not _es_vertical(stream):
+        return 99
+    return _prioridad_banda(stream)
 
 
 def _streams_verticales(item: dict) -> list[str]:
@@ -516,6 +556,38 @@ def _stream_vertical(item: dict) -> str:
     return streams[0] if streams else ""
 
 
+def _streams_horizontales(item: dict) -> list[str]:
+    """Horizontales de la estación, para detectar S."""
+    valor = item.get("streams") or item.get("stream_ids") or []
+    if isinstance(valor, str):
+        candidatos = [parte.strip() for parte in valor.split(";")]
+    else:
+        candidatos = list(valor)
+    horizontales = [
+        stream
+        for stream in candidatos
+        if _texto(stream) and _es_horizontal(_texto(stream))
+    ]
+    if not horizontales:
+        # El arribo o el inventario puede traer solo el vertical; probar las
+        # horizontales del mismo canal (HHZ -> HHE/HHN, BHZ -> BHE/BHN).
+        for vertical in _streams_verticales(item):
+            partes = vertical.split(".")
+            if len(partes) != 4:
+                continue
+            base = partes[3][:-1]
+            for sufijo in ("E", "N"):
+                stream = ".".join(partes[:3] + [base + sufijo])
+                if stream not in horizontales:
+                    horizontales.append(stream)
+    vistos = []
+    for stream in horizontales:
+        if stream not in vistos:
+            vistos.append(stream)
+    vistos.sort(key=lambda stream: (_prioridad_banda(stream), stream))
+    return vistos[:MAX_HORIZONTALES_ESTACION]
+
+
 def _distancia_evento(evento: dict, fila: dict) -> float | None:
     """Distancia de una estación al evento, con respaldo desde coordenadas.
 
@@ -536,7 +608,16 @@ def _item_detalle(
     fila: dict,
     distancia: float,
     fases: list[str] | None = None,
+    *,
+    pick_time: str = "",
+    pick_s_time: str = "",
 ) -> dict:
+    verticales = _streams_verticales(fila)
+    horizontales = [
+        stream
+        for stream in _streams_horizontales(fila)
+        if stream not in verticales
+    ]
     return {
         "tipo": tipo,
         "network": _texto(fila.get("network")),
@@ -548,7 +629,9 @@ def _item_detalle(
         "fases": sorted(
             {_texto(fase) for fase in (fases or []) if _texto(fase)}
         ),
-        "streams": _streams_verticales(fila),
+        "streams": verticales + horizontales,
+        "pick_time": _texto(pick_time),
+        "pick_s_time": _texto(pick_s_time),
         "evidence": _texto(fila.get("evidence")),
         "waveform_status": _texto(fila.get("waveform_status")),
         "availability_source": _texto(fila.get("availability_source")),
@@ -580,6 +663,18 @@ def detalle_ampliado(
         if red and estacion:
             vistos.add((red, estacion))
         salida.append(item)
+    picks_s: dict[tuple[str, str], str] = {}
+    for arribo in arribos or []:
+        if not isinstance(arribo, dict):
+            continue
+        if not _texto(arribo.get("phase")).upper().startswith("S"):
+            continue
+        clave = (
+            _texto(arribo.get("network")),
+            _texto(arribo.get("station")),
+        )
+        if clave[0] and clave[1] and clave not in picks_s:
+            picks_s[clave] = _texto(arribo.get("pick_time"))
     for arribo in arribos or []:
         if not isinstance(arribo, dict):
             continue
@@ -603,6 +698,8 @@ def detalle_ampliado(
                 arribo,
                 distancia,
                 [arribo.get("phase")],
+                pick_time=_texto(arribo.get("pick_time")),
+                pick_s_time=picks_s.get(clave, ""),
             )
         )
         vistos.add(clave)
@@ -767,16 +864,34 @@ def _candidatos(
     pendiente_p = pendiente if 0.03 <= pendiente <= 0.5 else 1.0 / 6.0
     por_estacion: dict[tuple[str, str], dict] = {}
     for item in detalle:
-        streams = _streams_verticales(item)
+        verticales = _streams_verticales(item)
         distancia = _numero(item.get("distance_km"))
-        if not streams or distancia is None:
+        if not verticales or distancia is None:
             continue
+        horizontales = [
+            stream
+            for stream in _streams_horizontales(item)
+            if stream not in verticales
+        ][:MAX_HORIZONTALES_ESTACION]
+        if horizontales:
+            # Reserva al menos un stream para la S horizontal sin perder
+            # los verticales que ya se usaban para la P.
+            if len(verticales) >= MAX_STREAMS_ESTACION:
+                verticales = verticales[: MAX_STREAMS_ESTACION - 1]
+            horizontales = horizontales[
+                : MAX_STREAMS_ESTACION - len(verticales)
+            ]
+        streams = verticales + horizontales
         hipo = math.hypot(distancia, profundidad)
-        esperado = instante + timedelta(
-            seconds=intercepto + pendiente * hipo
-        )
+        esperado = _instante(item.get("pick_time"))
+        if esperado is None:
+            esperado = instante + timedelta(
+                seconds=intercepto + pendiente * hipo
+            )
         s_p = max(0.0, (vp_vs - 1.0) * pendiente_p * hipo)
-        esperado_s = esperado + timedelta(seconds=s_p)
+        esperado_s = _instante(item.get("pick_s_time"))
+        if esperado_s is None:
+            esperado_s = esperado + timedelta(seconds=s_p)
         network_base = _texto(item.get("network"))
         station_base = _texto(item.get("station"))
         location_base = _texto(item.get("location"))
@@ -791,6 +906,9 @@ def _candidatos(
                 canal = stream.split(".")[-1]
             if not network or not station:
                 continue
+            componente = (
+                "horizontal" if _es_horizontal(stream) else "vertical"
+            )
             clave = (network, station)
             grupo = por_estacion.setdefault(
                 clave,
@@ -818,6 +936,7 @@ def _candidatos(
                     "expected_s_time": esperado_s.isoformat(),
                     "etiqueta": _etiqueta(network, station),
                     "origen": grupo["origen"],
+                    "componente": componente,
                     "_prioridad_canal": _prioridad_canal(stream),
                 }
             )
@@ -848,7 +967,7 @@ def _payload(
     return {
         "reference": {
             "stream": referencia["stream"],
-            "pick_time": referencia["pick_time"],
+            "pick_time": _a_utc_texto(referencia["pick_time"]),
             "distance_km": round(referencia["distance_km"], 1),
         },
         "candidates": [
@@ -856,8 +975,12 @@ def _payload(
                 "stream": candidato["stream"],
                 "station": candidato["station"],
                 "distance_km": candidato["distance_km"],
-                "expected_time": candidato["expected_time"],
-                "expected_s_time": candidato.get("expected_s_time", ""),
+                "expected_time": _a_utc_texto(
+                    candidato["expected_time"]
+                ),
+                "expected_s_time": _a_utc_texto(
+                    candidato.get("expected_s_time", "")
+                ),
             }
             for candidato in candidatos
         ],
@@ -878,6 +1001,13 @@ def _combinar(
     por_estacion = {
         candidato["station"]: candidato["etiqueta"]
         for candidato in candidatos
+    }
+    componente_por_stream = {
+        _texto(candidato.get("stream")): (
+            _texto(candidato.get("componente")) or "vertical"
+        )
+        for candidato in candidatos
+        if _texto(candidato.get("stream"))
     }
     etiquetas = set(por_estacion.values())
     bandas: dict[str, set[str]] = defaultdict(set)
@@ -909,14 +1039,23 @@ def _combinar(
             if etiqueta is None:
                 continue
             clave_metrica = _texto(item.get("stream")) or station
+            componente = componente_por_stream.get(clave_metrica)
+            if componente not in ("vertical", "horizontal"):
+                componente = (
+                    "horizontal"
+                    if _es_horizontal(clave_metrica)
+                    else "vertical"
+                )
+            es_vertical = componente == "vertical"
             banda_etiqueta = _etiqueta_banda(banda)
-            if item.get("status") == "CON_DATOS":
+            if item.get("status") == "CON_DATOS" and es_vertical:
                 canales_con_datos[etiqueta].add(clave_metrica)
             metricas.setdefault(clave_metrica, {})[
                 banda_etiqueta
             ] = {
                 "status": item.get("status"),
                 "clasificacion": item.get("clasificacion"),
+                "componente": componente,
                 "cc_max": item.get("cc_max"),
                 "lag_s": item.get("lag_s"),
                 "sta_lta_max": item.get("sta_lta_max"),
@@ -943,6 +1082,11 @@ def _combinar(
                     and abs(s_p_obs - s_p_esp) <= tolerancia_sp
                 ):
                     s_confirma[etiqueta].add(banda_etiqueta)
+            # La P se confirma solo con componentes verticales. Las
+            # horizontales aportan la S y no deben contar como un canal
+            # vertical adicional ni volver "dudosa" a la estación.
+            if not es_vertical:
+                continue
             if item.get("clasificacion") == "senal_debil":
                 debiles[etiqueta].add(banda_etiqueta)
                 continue
@@ -1358,7 +1502,7 @@ def analizar(
 
 
 def _resumen_metricas(metricas) -> dict:
-    """Mejor correlación y STA/LTA por estación, para el popover."""
+    """Mejor P vertical y mejor S por estación, para el popover y la tabla."""
     if not isinstance(metricas, dict):
         return {}
     acumulado: dict[str, dict] = {}
@@ -1369,6 +1513,7 @@ def _resumen_metricas(metricas) -> dict:
         if len(partes) < 2:
             continue
         etiqueta = _etiqueta(partes[0], partes[1])
+        canal = partes[3] if len(partes) >= 4 else _texto(stream)
         registro = acumulado.setdefault(
             etiqueta,
             {
@@ -1382,26 +1527,47 @@ def _resumen_metricas(metricas) -> dict:
                 "s_banda": "",
                 "motivo": "",
                 "banda": "",
+                "p_canal": "",
+                "p_banda": "",
+                "p_componente": "",
+                "p_cc_max": None,
+                "p_lag_s": None,
+                "p_sta_lta_max": None,
+                "s_canal": "",
+                "s_componente": "",
             },
         )
         for banda, info in bandas.items():
             if not isinstance(info, dict):
                 continue
+            componente = _texto(info.get("componente"))
+            if componente not in ("vertical", "horizontal"):
+                componente = (
+                    "horizontal" if _es_horizontal(stream) else "vertical"
+                )
             cc = _numero(info.get("cc_max"))
+            lag = _numero(info.get("lag_s"))
             sta = _numero(info.get("sta_lta_max"))
             s_sta = _numero(info.get("s_sta_lta_max"))
             if cc is not None and (
                 registro["cc_max"] is None or cc > registro["cc_max"]
             ):
                 registro["cc_max"] = cc
-                registro["lag_s"] = _numero(info.get("lag_s"))
+                registro["lag_s"] = lag
                 registro["motivo"] = _texto(info.get("motivo"))
                 registro["banda"] = _texto(banda)
-            if sta is not None and (
-                registro["sta_lta_max"] is None
-                or sta > registro["sta_lta_max"]
+            # La P solo se acredita en verticales.
+            if componente == "vertical" and sta is not None and (
+                registro["p_sta_lta_max"] is None
+                or sta > registro["p_sta_lta_max"]
             ):
-                registro["sta_lta_max"] = sta
+                registro["p_sta_lta_max"] = sta
+                registro["p_canal"] = canal
+                registro["p_banda"] = _texto(banda)
+                registro["p_componente"] = componente
+                registro["p_cc_max"] = cc
+                registro["p_lag_s"] = lag
+            # La S puede venir de horizontales (preferidas) o del vertical.
             if s_sta is not None and (
                 registro["s_sta_lta_max"] is None
                 or s_sta > registro["s_sta_lta_max"]
@@ -1414,27 +1580,22 @@ def _resumen_metricas(metricas) -> dict:
                     info.get("s_p_esperado_s")
                 )
                 registro["s_banda"] = _texto(banda)
+                registro["s_canal"] = canal
+                registro["s_componente"] = componente
     for registro in acumulado.values():
-        if registro["cc_max"] is not None:
-            registro["cc_max"] = round(float(registro["cc_max"]), 3)
-        if registro["lag_s"] is not None:
-            registro["lag_s"] = round(float(registro["lag_s"]), 2)
-        if registro["sta_lta_max"] is not None:
-            registro["sta_lta_max"] = round(
-                float(registro["sta_lta_max"]), 1
-            )
-        if registro["s_sta_lta_max"] is not None:
-            registro["s_sta_lta_max"] = round(
-                float(registro["s_sta_lta_max"]), 1
-            )
-        if registro["s_p_observado_s"] is not None:
-            registro["s_p_observado_s"] = round(
-                float(registro["s_p_observado_s"]), 1
-            )
-        if registro["s_p_esperado_s"] is not None:
-            registro["s_p_esperado_s"] = round(
-                float(registro["s_p_esperado_s"]), 1
-            )
+        registro["sta_lta_max"] = registro["p_sta_lta_max"]
+        for clave in ("cc_max", "p_cc_max"):
+            if registro[clave] is not None:
+                registro[clave] = round(float(registro[clave]), 3)
+        for clave in ("lag_s", "p_lag_s"):
+            if registro[clave] is not None:
+                registro[clave] = round(float(registro[clave]), 2)
+        for clave in ("sta_lta_max", "p_sta_lta_max", "s_sta_lta_max"):
+            if registro[clave] is not None:
+                registro[clave] = round(float(registro[clave]), 1)
+        for clave in ("s_p_observado_s", "s_p_esperado_s"):
+            if registro[clave] is not None:
+                registro[clave] = round(float(registro[clave]), 1)
         if (
             registro["s_p_observado_s"] is not None
             and registro["s_p_esperado_s"] is not None
@@ -1469,6 +1630,76 @@ def detalle_ui(detalle) -> dict:
     }
 
 
+def filas_senal(detalle) -> list[dict]:
+    """Estaciones con señal, listas para la tabla desplegable del detalle."""
+    resumen = detalle_ui(detalle)
+    if not resumen:
+        return []
+    claras = resumen.get("claras") or {}
+    dudosas = resumen.get("dudosas") or {}
+    debiles = resumen.get("debiles") or {}
+    solo_p = resumen.get("solo_p") or {}
+    distancias = resumen.get("distancias") or {}
+    origenes = resumen.get("origenes") or {}
+    metricas = resumen.get("metricas") or {}
+    textos_origen = {
+        "no_usada": "Picada no usada",
+        "sin_picar": "Sin picar",
+        "referencia": "Referencia",
+    }
+    filas = []
+    for etiqueta in set(claras) | set(solo_p) | set(debiles) | set(dudosas):
+        met = metricas.get(etiqueta) or {}
+        if etiqueta in claras:
+            estado, clase = "P+S", "success"
+            bandas = claras[etiqueta]
+            motivo = "P y S confirmadas"
+        elif etiqueta in solo_p:
+            info = solo_p[etiqueta] or {}
+            estado, clase = "Solo P", "warning"
+            bandas = info.get("bandas") or []
+            motivo = info.get("motivo") or "Sin S consistente"
+        elif etiqueta in debiles:
+            estado, clase = "Débil", "secondary"
+            bandas = debiles[etiqueta]
+            motivo = "Señal débil"
+        else:
+            info = dudosas[etiqueta] or {}
+            estado, clase = "Dudosa", "warning"
+            bandas = info.get("bandas") or []
+            motivo = info.get("senal") or "Señal dudosa"
+        origen = _texto(origenes.get(etiqueta))
+        filas.append(
+            {
+                "etiqueta": etiqueta,
+                "distancia_km": distancias.get(etiqueta),
+                "origen": textos_origen.get(origen, "—"),
+                "bandas": bandas or [],
+                "estado": estado,
+                "clase": clase,
+                "motivo": motivo,
+                "p_canal": _texto(met.get("p_canal")),
+                "p_banda": _texto(met.get("p_banda")),
+                "p_cc_max": met.get("p_cc_max"),
+                "p_sta_lta_max": met.get("p_sta_lta_max"),
+                "p_lag_s": met.get("p_lag_s"),
+                "s_canal": _texto(met.get("s_canal")),
+                "s_banda": _texto(met.get("s_banda")),
+                "s_sta_lta_max": met.get("s_sta_lta_max"),
+                "s_p_observado_s": met.get("s_p_observado_s"),
+                "s_p_esperado_s": met.get("s_p_esperado_s"),
+            }
+        )
+    filas.sort(
+        key=lambda fila: (
+            fila["distancia_km"] is None,
+            fila["distancia_km"] or 0.0,
+            fila["etiqueta"],
+        )
+    )
+    return filas
+
+
 __all__ = [
     "BANDAS",
     "MAX_CANDIDATAS",
@@ -1481,6 +1712,7 @@ __all__ = [
     "detalle_ampliado",
     "detalle_ui",
     "distancias_canonicas",
+    "filas_senal",
     "guardar_resultado",
     "guardar_resumen",
     "huella_fila",

@@ -310,7 +310,7 @@ de onda se inicia automáticamente al abrir la solapa **Sin arribos**. La
 consulta revisa el archivo SDS y, si no encuentra datos, el tiempo real.
 
 Cuando el evento ya tiene análisis de señal, arriba de las solapas aparece
-**Señal de estaciones sin aportar** con el número de estaciones claras y sus
+**Señal de estaciones sin aportar** con el número de estaciones P+S y sus
 bandas. Debajo del título **Revisión de estaciones** está el botón **Analizar
 señal** o **Reanalizar señal** y el estado actual: pendiente, N con señal P+S,
 N solo P, N débiles, sin datos o sin candidatas. El análisis usa las formas de
@@ -318,15 +318,24 @@ onda de la fuente local y muestra la tarjeta flotante de progreso con la
 referencia, la banda y el tiempo transcurrido. Al terminar, la página se
 recarga conservando la posición.
 
-La tabla **Sin arribos** agrega la columna **Señal**: **Clara** con las
-bandas que pasaron, **Sin señal clara**, **Sin datos**, **Pendiente** o
-**Fuera del lote** para las estaciones que no entraron en las candidatas
-analizadas. Si una estación tiene varios verticales con datos y solo uno
-detecta señal, se muestra **Dudosa: solo HNZ; BHZ sin señal** y no se cuenta
-como señal clara. La tabla **Con arribos** muestra el mismo estado en las
-estaciones que tienen picks no usados; la estación que sirvió de referencia se
-marca **Referencia**. La disponibilidad de la forma de onda y la señal clara son
-datos distintos: una estación puede tener registro y no superar la regla.
+El bloque desplegable **Ver estaciones con señal** resume cada estación
+clasificada con distancia, estación, origen, bandas, evidencia de P y S
+(`CC`, `STA/LTA`, `lag`, `S-P`) y estado. Los estados son **P+S** (señal
+clara), **Solo P** (indicio, no señal clara), **Débil** (bajo el umbral) y
+**Dudosa** (solo un vertical detecta). La P se confirma con componentes
+verticales y la S con horizontales; una detección solo P no se muestra como
+señal clara.
+
+La tabla **Sin arribos** agrega la columna **Señal**: **P+S** con las
+bandas que pasaron, **Solo P**, **Señal débil**, **Sin señal clara**,
+**Sin datos**, **Pendiente** o **Fuera del lote** para las estaciones que no
+entraron en las candidatas analizadas. Si una estación tiene varios verticales
+con datos y solo uno detecta señal, se muestra **Dudosa: solo HNZ; BHZ sin
+señal** y no se cuenta como señal clara. La tabla **Con arribos** muestra el
+mismo estado en las estaciones que tienen picks no usados; la estación que
+sirvió de referencia se marca **Referencia**. La disponibilidad de la forma de
+onda y la señal clara son datos distintos: una estación puede tener registro y
+no superar la regla.
 
 El botón solo aparece si la fuente declara capacidad de formas de onda. Si una
 fuente local no la tiene, se indica **Esta fuente no tiene formas de onda
@@ -978,12 +987,13 @@ usa **Pausar** y luego **Reanudar** para retomarla.
 La celda **Sin aportar** cambia según el resultado:
 
 - **señal pendiente:** todavía no se analizaron las formas de onda;
-- **N con señal:** hay N estaciones con señal clara confirmada por P y S
-  coherentes en al menos dos bandas. Al hacer clic en **N con señal** se abre
-  un globo con una tabla ordenada por distancia: estación, origen, bandas,
-  evidencia (`CC`, `STA/LTA`, `lag` y `S-P`) y estado. La distancia se completa
-  desde las estaciones canónicas del evento, aunque el resultado sea antiguo y
-  no tenga el detalle guardado;
+- **N P+S:** hay N estaciones con señal clara confirmada por P vertical y S
+  horizontal coherentes en al menos dos bandas. Al hacer clic en **N P+S** se
+  abre un globo con una tabla ordenada por distancia: estación, origen, bandas,
+  evidencia (`CC`, `STA/LTA`, `lag` y `S-P`) y estado. En el detalle del evento,
+  el bloque **Ver estaciones con señal** muestra la misma información. La
+  distancia se completa desde las estaciones canónicas del evento, aunque el
+  resultado sea antiguo y no tenga el detalle guardado;
 - **N solo P:** se detectó P, pero no una S consistente con la distancia. No
   cuenta como señal clara; queda como indicio para revisión;
 - **sin señal clara:** se analizó y ninguna estación superó la regla;
@@ -991,16 +1001,20 @@ La celda **Sin aportar** cambia según el resultado:
 - **sin candidatas:** no quedaron estaciones para analizar.
 
 La regla usa las bandas 0.5–5, 1–5, 1–10, 2–15, 3–10 y 2–25 Hz, exige al menos
-dos bandas con STA/LTA ≥3 y una racha ≥0.7 s en el canal vertical. Para contar
-como **señal clara** se exige además una S coherente: el S-P observado debe
-estar dentro de la tolerancia configurada (6 s por defecto) del S-P esperado
-para la distancia, usando Vp/Vs 1.73 si el evento no tiene un Wadati válido.
-Si la verificación S-P está desactivada o el servicio no devuelve datos de S,
-se mantiene el criterio anterior. El lote revisa las estaciones dentro del
+dos bandas con STA/LTA ≥3 y una racha ≥0.7 s en un canal vertical. Para contar
+como **señal clara** se exige además una S coherente: la S se busca en canales
+horizontales (`HHE`/`HHN`, `HNE`/`HNN`) y, como respaldo, en el vertical. El
+S-P observado debe estar dentro de la tolerancia configurada (6 s por defecto)
+del S-P esperado para la distancia, usando Vp/Vs 1.73 si el evento no tiene un
+Wadati válido. Si la verificación S-P está desactivada o el servicio no devuelve
+datos de S, se mantiene el criterio P anterior. Para estaciones picadas pero no
+usadas, la ventana se centra en sus propios picks P y S; para estaciones sin
+picar se usa el ajuste de picks usados. El lote revisa las estaciones dentro del
 radio de extracción del trabajo (400 km en la configuración habitual) y usa un
-máximo configurable de candidatas (120 por defecto), contando la estación y no
-cada uno de sus canales verticales. La correlación se muestra como evidencia.
-Una estación muy cercana o varias estaciones candidatas suben la prioridad.
+máximo configurable de candidatas (120 por defecto). Cada estación aporta hasta
+tres streams: verticales para P y horizontales para S. La correlación se
+muestra como evidencia. Una estación muy cercana o varias estaciones candidatas
+suben la prioridad.
 
 Los eventos que solo tienen cobertura de picks no se evaluaron contra
 Eventquery ni con la clasificación de solución. Por eso, en **Cruce Eventquery**

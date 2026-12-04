@@ -493,6 +493,17 @@ descripcion = "Exige coherencia P+S para contar una estación como señal clara.
 seccion = "D.1"
 
 [[parametros]]
+nombre = "RCS_TIMEZONE"
+tipo = "entorno"
+modulo = "app/config.py"
+simbolo = "RCS_TIMEZONE"
+defecto = "America/Santiago"
+ambito = "regla"
+grupo = "Cobertura de picks"
+descripcion = "Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC."
+seccion = "D.1"
+
+[[parametros]]
 nombre = "RCS_DISPONIBILIDAD_PORT"
 tipo = "entorno"
 modulo = "app/services/availability_service.py"
@@ -1773,10 +1784,10 @@ nombre = "MAX_CANDIDATOS"
 tipo = "constante"
 modulo = "core/correlacion.py"
 simbolo = "MAX_CANDIDATOS"
-defecto = "200"
+defecto = "500"
 ambito = "operación"
 grupo = "Correlación y señal"
-descripcion = "Máximo de candidatas por consulta al sidecar."
+descripcion = "Máximo de candidatas por consulta al sidecar; cubre 400 km con tres componentes."
 seccion = "D.2"
 
 [[parametros]]

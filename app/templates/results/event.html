@@ -629,6 +629,67 @@
       </div>
     </div>
 
+    {% if senal_estaciones and senal_estaciones.filas %}
+    <details class="mb-3">
+      <summary class="small">
+        <strong>Ver estaciones con señal</strong>
+        <span class="text-secondary">
+          ({{ senal_estaciones.filas|length }} estaciones clasificadas)
+        </span>
+      </summary>
+      <div class="small text-secondary mt-2 mb-2">
+        <strong>P+S</strong> exige coherencia P vertical y S horizontal.
+        <strong>Solo P</strong> es un indicio, no una señal clara.
+        <strong>Débil</strong> queda bajo el umbral.
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="text-end">Dist. (km)</th>
+              <th>Estación</th>
+              <th>Origen</th>
+              <th>Bandas (Hz)</th>
+              <th>Evidencia P</th>
+              <th>Evidencia S</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for fila in senal_estaciones.filas %}
+            <tr>
+              <td class="text-end text-nowrap">
+                {% if fila.distancia_km is not none %}{{ '%.1f'|format(fila.distancia_km) }}{% else %}—{% endif %}
+              </td>
+              <td class="text-nowrap">{{ fila.etiqueta }}</td>
+              <td class="text-nowrap">{{ fila.origen }}</td>
+              <td class="text-nowrap">{{ fila.bandas|join(', ') or '—' }}</td>
+              <td class="text-nowrap">
+                {% if fila.p_canal %}<code>{{ fila.p_canal }}</code>{% endif %}
+                {% if fila.p_cc_max is not none %}<span class="ms-1">CC {{ '%.2f'|format(fila.p_cc_max) }}</span>{% endif %}
+                {% if fila.p_sta_lta_max is not none %}<span class="ms-1">STA/LTA {{ '%.1f'|format(fila.p_sta_lta_max) }}</span>{% endif %}
+                {% if fila.p_lag_s is not none %}<span class="ms-1">lag {{ '%.2f'|format(fila.p_lag_s) }} s</span>{% endif %}
+                {% if not fila.p_canal and fila.p_sta_lta_max is none %}—{% endif %}
+              </td>
+              <td class="text-nowrap">
+                {% if fila.s_canal %}<code>{{ fila.s_canal }}</code>{% endif %}
+                {% if fila.s_sta_lta_max is not none %}<span class="ms-1">STA/LTA {{ '%.1f'|format(fila.s_sta_lta_max) }}</span>{% endif %}
+                {% if fila.s_p_observado_s is not none and fila.s_p_esperado_s is not none %}
+                <span class="ms-1">S-P {{ '%.1f'|format(fila.s_p_observado_s) }}/{{ '%.1f'|format(fila.s_p_esperado_s) }} s</span>
+                {% endif %}
+                {% if not fila.s_canal %}—{% endif %}
+              </td>
+              <td class="text-nowrap" title="{{ fila.motivo }}">
+                <span class="badge text-bg-{{ fila.clase }}">{{ fila.estado }}</span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+
     {% if revision_estaciones.estado == 'no_evaluable' %}
     <div class="alert alert-light border mb-0" role="status">
       <strong>No evaluable:</strong> {{ revision_estaciones.motivo }}

@@ -154,10 +154,16 @@ def test_candidatos_prioriza_verticales_de_mayor_frecuencia():
     assert [item["stream"] for item in candidatos] == [
         "C.GO02..BHZ",
         "C.GO02..LHZ",
+        "C.GO02..BHE",
+    ]
+    assert [item["componente"] for item in candidatos] == [
+        "vertical",
+        "vertical",
+        "horizontal",
     ]
 
 
-def test_candidatos_limita_por_estacion_e_incluye_sus_verticales():
+def test_candidatos_limita_por_estacion_y_reserva_horizontal():
     evento = _evento()
     detalle = [
         {
@@ -167,7 +173,13 @@ def test_candidatos_limita_por_estacion_e_incluye_sus_verticales():
             "location": "",
             "channel": "HNZ",
             "distance_km": 50.0,
-            "streams": ["C1.CERCA..LHZ", "C1.CERCA..BHZ", "C1.CERCA..HNZ"],
+            "streams": [
+                "C1.CERCA..LHZ",
+                "C1.CERCA..BHZ",
+                "C1.CERCA..HNZ",
+                "C1.CERCA..HNE",
+                "C1.CERCA..HNN",
+            ],
         },
         {
             "tipo": "sin_picar",
@@ -188,7 +200,37 @@ def test_candidatos_limita_por_estacion_e_incluye_sus_verticales():
     assert [item["stream"] for item in candidatos] == [
         "C1.CERCA..HNZ",
         "C1.CERCA..BHZ",
-        "C1.CERCA..LHZ",
+        "C1.CERCA..HNE",
+    ]
+
+
+def test_candidatos_incluye_horizontal_en_estacion_de_un_vertical():
+    evento = _evento()
+    detalle = [
+        {
+            "tipo": "no_usada",
+            "network": "C1",
+            "station": "BO02",
+            "location": "",
+            "channel": "HHZ",
+            "distance_km": 101.7,
+            "streams": ["C1.BO02..HHZ"],
+        }
+    ]
+    picks = picks_signal._picks_evento(evento, _tres_picks())
+    intercepto, pendiente = picks_signal._ajuste(evento, picks)
+    candidatos = picks_signal._candidatos(
+        evento, detalle, intercepto, pendiente, 10
+    )
+    assert [item["stream"] for item in candidatos] == [
+        "C1.BO02..HHZ",
+        "C1.BO02..HHE",
+        "C1.BO02..HHN",
+    ]
+    assert [item["componente"] for item in candidatos] == [
+        "vertical",
+        "horizontal",
+        "horizontal",
     ]
 
 
@@ -232,6 +274,251 @@ def test_analizar_evento_usa_el_vertical_con_datos():
     assert resultado["senal_estado"] == "analizado"
     assert resultado["senal_n"] == 1
     assert "C.GO02" in resultado["senal_estaciones"]
+
+
+def test_analizar_evento_confirma_p_mas_s_con_horizontal():
+    evento = _evento()
+    detalle = [
+        {
+            "tipo": "no_usada",
+            "network": "C1",
+            "station": "BO02",
+            "location": "",
+            "channel": "HHZ",
+            "distance_km": 101.7,
+            "streams": ["C1.BO02..HHZ"],
+        }
+    ]
+
+    def falso(payload):
+        resultados = []
+        for candidato in payload["candidates"]:
+            stream = candidato["stream"]
+            vertical = stream.endswith("Z")
+            resultados.append(
+                {
+                    "stream": stream,
+                    "station": candidato["station"],
+                    "status": "CON_DATOS",
+                    "clasificacion": (
+                        "senal_detectada" if vertical else "senal_debil"
+                    ),
+                    "sta_lta_max": 14.0 if vertical else 1.0,
+                    "sta_lta_racha_s": 1.0 if vertical else 0.0,
+                    "s_sta_lta_max": 0.7 if vertical else 8.0,
+                    "s_sta_lta_racha_s": 0.0 if vertical else 1.0,
+                    "s_p_observado_s": 15.5,
+                    "s_p_esperado_s": 13.7,
+                }
+            )
+        return {"resultados": resultados}
+
+    resultado = picks_signal.analizar_evento(
+        evento, detalle, _tres_picks(), correlacionar_fn=falso
+    )
+
+    detalle_senal = resultado["detalle"]
+    assert resultado["senal_n"] == 1
+    assert "C1.BO02" in detalle_senal["claras"]
+    assert "C1.BO02" not in detalle_senal["solo_p"]
+    assert detalle_senal["claras"]["C1.BO02"]
+    componentes = {
+        info.get("componente")
+        for bandas in detalle_senal["metricas"].values()
+        for info in bandas.values()
+    }
+    assert "horizontal" in componentes
+    assert "vertical" in componentes
+
+
+def test_analizar_evento_sin_s_horizontal_queda_solo_p():
+    evento = _evento()
+    detalle = [
+        {
+            "tipo": "no_usada",
+            "network": "C1",
+            "station": "BO02",
+            "location": "",
+            "channel": "HHZ",
+            "distance_km": 101.7,
+            "streams": ["C1.BO02..HHZ"],
+        }
+    ]
+
+    def falso(payload):
+        resultados = []
+        for candidato in payload["candidates"]:
+            stream = candidato["stream"]
+            vertical = stream.endswith("Z")
+            resultados.append(
+                {
+                    "stream": stream,
+                    "station": candidato["station"],
+                    "status": "CON_DATOS",
+                    "clasificacion": (
+                        "senal_detectada" if vertical else "sin_senal"
+                    ),
+                    "sta_lta_max": 14.0 if vertical else 1.0,
+                    "sta_lta_racha_s": 1.0 if vertical else 0.0,
+                    "s_sta_lta_max": 0.7,
+                    "s_sta_lta_racha_s": 0.0,
+                    "s_p_observado_s": None,
+                    "s_p_esperado_s": None,
+                }
+            )
+        return {"resultados": resultados}
+
+    resultado = picks_signal.analizar_evento(
+        evento, detalle, _tres_picks(), correlacionar_fn=falso
+    )
+
+    assert resultado["senal_n"] == 0
+    assert "C1.BO02" in resultado["detalle"]["solo_p"]
+    assert "C1.BO02" not in resultado["detalle"]["claras"]
+
+
+def test_timezone_convierte_horas_locales_de_catalogo(app):
+    assert (
+        picks_signal._a_utc_texto("2026-12-03 15:53:29")
+        == "2026-12-03T18:53:29+00:00"
+    )
+    assert (
+        picks_signal._a_utc_texto("2026-12-03 15:53:39.365741")
+        == "2026-12-03T18:53:39.365741+00:00"
+    )
+
+
+def test_payload_usa_utc_en_referencia_y_candidatas(app):
+    payload = picks_signal._payload(
+        {
+            "stream": "C1.BO02..HHZ",
+            "pick_time": "2026-12-03 15:53:39.365741",
+            "distance_km": 101.7,
+        },
+        [
+            {
+                "stream": "C1.BO01..HHZ",
+                "station": "AVAIL C1.BO01..HHZ",
+                "distance_km": 95.6,
+                "expected_time": "2026-12-03 15:53:41.000000",
+                "expected_s_time": "2026-12-03 15:53:54.000000",
+            }
+        ],
+        (0.5, 5.0),
+    )
+    assert payload["reference"]["pick_time"] == (
+        "2026-12-03T18:53:39.365741+00:00"
+    )
+    candidata = payload["candidates"][0]
+    assert candidata["expected_time"] == "2026-12-03T18:53:41+00:00"
+    assert candidata["expected_s_time"] == "2026-12-03T18:53:54+00:00"
+
+
+def test_filas_senal_separa_p_s_solo_p_y_debil():
+    filas = picks_signal.filas_senal(
+        {
+            "claras": {"C1.BUENA": ["1-5", "1-10"]},
+            "solo_p": {
+                "C1.SOLOP": {
+                    "bandas": ["1-5", "1-10"],
+                    "s_bandas": [],
+                    "motivo": "Sin detección de S",
+                }
+            },
+            "debiles": {"C1.DEBIL": ["1-5"]},
+            "dudosas": {},
+            "distancias": {
+                "C1.BUENA": 10.0,
+                "C1.SOLOP": 20.0,
+                "C1.DEBIL": 30.0,
+            },
+            "origenes": {
+                "C1.BUENA": "no_usada",
+                "C1.SOLOP": "sin_picar",
+                "C1.DEBIL": "sin_picar",
+            },
+            "metricas": {
+                "C1.BUENA..HNZ": {
+                    "1-5": {
+                        "componente": "vertical",
+                        "cc_max": 0.9,
+                        "sta_lta_max": 12.0,
+                        "lag_s": 0.1,
+                    }
+                },
+                "C1.BUENA..HNE": {
+                    "1-5": {
+                        "componente": "horizontal",
+                        "s_sta_lta_max": 9.0,
+                        "s_p_observado_s": 13.9,
+                        "s_p_esperado_s": 13.5,
+                    }
+                },
+            },
+        }
+    )
+    estados = {fila["etiqueta"]: fila["estado"] for fila in filas}
+    assert estados == {
+        "C1.BUENA": "P+S",
+        "C1.SOLOP": "Solo P",
+        "C1.DEBIL": "Débil",
+    }
+    buena = next(fila for fila in filas if fila["etiqueta"] == "C1.BUENA")
+    assert buena["p_canal"] == "HNZ"
+    assert buena["s_canal"] == "HNE"
+    assert buena["origen"] == "Picada no usada"
+
+
+def test_candidatos_usa_los_picks_propios_de_una_estacion_no_usada():
+    evento = _evento()
+    arribo_p = _arribo("BO02", -30.4, segundos=12, usada=False)
+    arribo_p["pick_time"] = "2026-01-01 00:00:10.250000"
+    arribo_s = _arribo("BO02", -30.4, segundos=22, usada=False, fase="S")
+    arribo_s["pick_time"] = "2026-01-01 00:00:19.750000"
+    detalle = picks_signal.detalle_ampliado(
+        evento,
+        [],
+        [*_tres_picks(), arribo_p, arribo_s],
+        [],
+        400.0,
+    )
+    assert detalle[0]["pick_time"] == "2026-01-01 00:00:10.250000"
+    assert detalle[0]["pick_s_time"] == "2026-01-01 00:00:19.750000"
+    picks = picks_signal._picks_evento(evento, _tres_picks())
+    intercepto, pendiente = picks_signal._ajuste(evento, picks)
+    candidatos = picks_signal._candidatos(
+        evento, detalle, intercepto, pendiente, 10
+    )
+    propios = [item for item in candidatos if item["etiqueta"] == "C1.BO02"]
+    assert propios
+    for candidato in propios:
+        assert candidato["expected_time"] == "2026-01-01T00:00:10.250000"
+        assert candidato["expected_s_time"] == "2026-01-01T00:00:19.750000"
+
+
+def test_detalle_ampliado_conserva_horizontales_de_la_estacion():
+    evento = _evento()
+    fila = {
+        "tipo": "sin_picar",
+        "network": "C1",
+        "station": "B02O",
+        "location": "18",
+        "channel": "HNZ",
+        "distance_km": 58.9,
+        "streams": [
+            "C1.B02O.18.HNZ",
+            "C1.B02O.18.HNN",
+            "C1.B02O.18.HNE",
+        ],
+    }
+    detalle = picks_signal.detalle_ampliado(
+        evento, [fila], [], [], 400.0
+    )
+    assert detalle[0]["streams"] == [
+        "C1.B02O.18.HNZ",
+        "C1.B02O.18.HNN",
+        "C1.B02O.18.HNE",
+    ]
 
 
 def test_analizar_evento_marca_dudosa_si_solo_un_vertical_detecta():

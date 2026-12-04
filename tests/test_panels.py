@@ -669,7 +669,7 @@ def test_eventquery_muestra_senales_de_sus_soluciones_locales(
     assert "Solución local cruzada" in grupo
     assert "seiscomp:000001" in grupo
     assert "seisan:000001" in grupo
-    assert "2 con señal" in grupo
+    assert "2 P+S" in grupo
     assert "señal pendiente" in grupo
     assert 'data-senal-evento="seisan:000001"' in grupo
     assert 'data-senal-fuente="seisan"' in grupo
@@ -1522,7 +1522,7 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     grupo = client.get(
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
     ).get_data(as_text=True)
-    assert "2 con señal" in grupo
+    assert "2 P+S" in grupo
     assert "C1.V18A (1-10,2-15)" in grupo
     assert "data-senal-detalle=" in grupo
     assert "Consistente" in grupo
@@ -1534,7 +1534,7 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001",
         query_string={"cruce": "1", "analista": "ana"},
     ).get_data(as_text=True)
-    assert "2 con señal" in grupo_filtrado
+    assert "2 P+S" in grupo_filtrado
     assert 'id="grupo-filtro-analista"' in grupo_filtrado
     enlace_detalle = re.search(
         r'href="([^"]*/resultados/[^"]*)"', grupo_filtrado
@@ -1551,7 +1551,7 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001",
         query_string={"analista": "ana"},
     ).get_data(as_text=True)
-    assert "2 con señal" in grupo_ana
+    assert "2 P+S" in grupo_ana
     assert "No hay eventos de ana" not in grupo_ana
 
     grupo_beto = client.get(

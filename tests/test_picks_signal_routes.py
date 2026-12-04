@@ -586,7 +586,7 @@ def test_revision_muestra_conteo_de_senal(app, client, login):
         f"/jobs/{job.id}/indicios",
         query_string={"fuente": "seiscomp", "alcance": "picks"},
     ).get_data(as_text=True)
-    assert "2 con señal" in html
+    assert "2 P+S" in html
     assert "js-senal-detalle" in html
     assert 'data-senal-estaciones="C1.A; C1.B"' in html
     assert "data-senal-distancias=" in html

@@ -1561,14 +1561,17 @@ La celda **N con señal** incluye un botón `.js-senal-detalle` con
 `data-senal-estaciones`, el mismo texto de `picks_senal_estaciones`
 (`ETIQUETA (bandas); ...`), y `data-senal-distancias`, un JSON con
 `{etiqueta: km}`. Además recibe `data-senal-detalle`, un JSON con `claras`,
-`dudosas`, `debiles`, `distancias`, `origenes`, `referencia` y un resumen
-compacto de `metricas` por estación (`cc_max`, `lag_s`, `sta_lta_max`,
-`motivo` y `banda`). `senal_picks.js` inicializa un popover de Bootstrap con
-la clase `rcs-senal-popover` que muestra una tabla ordenada por distancia:
+`dudosas`, `debiles`, `solo_p`, `distancias`, `origenes`, `referencia` y un
+resumen compacto de `metricas` por estación (`cc_max`, `lag_s`, `sta_lta_max`,
+`s_sta_lta_max`, `s_p_observado_s`, `s_p_esperado_s`, `componente`, `motivo` y
+`banda`). `senal_picks.js` inicializa un popover de Bootstrap con la clase
+`rcs-senal-popover` que muestra una tabla ordenada por distancia:
 **Distancia · Estación · Origen · Bandas · Evidencia · Estado**. Cada estación
 queda en una fila y el origen distingue **Sin picar**, **Picada no usada** y
 la **Referencia usada**. Si no hay detalle nuevo, mantiene el respaldo de
-`senal_estaciones`.
+`senal_estaciones`. El detalle del evento reutiliza
+`picks_signal.filas_senal`, que entrega la misma clasificación en el bloque
+desplegable **Ver estaciones con señal**.
 
 Las distancias se completan con `picks_signal.distancias_canonicas`, que
 calcula la separación geodésica de todas las estaciones canónicas del evento
@@ -1585,6 +1588,17 @@ La referencia se elige primero entre los picks verticales usados
 (`is_used_in_solution=True`); si no hay, cae a los no usados. Así una estación
 cercana picada pero no usada queda como candidata.
 
+Cada estación aporta hasta tres streams (`MAX_STREAMS_ESTACION=3`):
+verticales para la P y hasta dos horizontales para la S. `_candidatos`
+marca cada stream con `componente` (`vertical` u `horizontal`), reserva al
+menos una horizontal cuando existe y no deja que las horizontales cuenten como
+un vertical adicional en la regla de **Dudosa**. Para una estación picada pero
+no usada, `detalle_ampliado` conserva su `pick_time` y `pick_s_time`; la
+ventana de esa candidata se centra en sus propios picks. Para una estación sin
+picar se usa el ajuste `t = a + b·distancia` de los picks usados. Las horas del
+catálogo son locales y se convierten a UTC con `RCS_TIMEZONE` (por defecto
+`America/Santiago`) al construir el payload del sidecar.
+
 La regla incluye una banda baja `0.5–5 Hz` y conserva `senal_debil` en
 `detalle["debiles"]` cuando la correlación es aceptable pero STA/LTA no
 alcanza el umbral de señal clara. Esas estaciones se muestran como **Débil**,
@@ -1595,13 +1609,17 @@ La verificación S-P se calcula así: `_candidatos` estima el S-P con
 ajuste de picks y `Vp/Vs = RCS_SENAL_VP_VS` (1.73 por defecto). El candidato
 lleva `expected_s_time` al sidecar. `core.correlacion.analizar` extiende la
 ventana de la traza hasta el S esperado y calcula `s_sta_lta_max`,
-`s_sta_lta_racha_s`, `s_p_observado_s` y `s_p_esperado_s`. `_combinar` exige al
-menos dos bandas con S sobre el umbral y `|S-P observado - esperado| <=
-RCS_SENAL_SP_TOLERANCIA_S` para confirmar la estación. Las que solo tienen P se
-mueven a `detalle["solo_p"]` y no cuentan en `senal_n`. Si el sidecar no envía
-métricas de S, `detalle["s_verificada"]` queda en `false` y se mantiene el
-criterio P anterior. `RCS_SENAL_SP_VERIFICAR=0` desactiva la exigencia sin
-reconstruir el sidecar.
+`s_sta_lta_racha_s`, `s_p_observado_s` y `s_p_esperado_s`. `_combinar` acepta
+la P solo desde verticales y la S desde horizontales o, como respaldo, desde el
+vertical; exige al menos dos bandas con S sobre el umbral y
+`|S-P observado - esperado| <= RCS_SENAL_SP_TOLERANCIA_S` para confirmar la
+estación. Las que solo tienen P se mueven a `detalle["solo_p"]` y no cuentan en
+`senal_n`. Si el sidecar no envía métricas de S, `detalle["s_verificada"]`
+queda en `false` y se mantiene el criterio P anterior.
+`RCS_SENAL_SP_VERIFICAR=0` desactiva la exigencia sin reconstruir el sidecar.
+El límite del sidecar (`core.correlacion.MAX_CANDIDATOS`) es 500 para cubrir
+las estaciones de 400 km con hasta tres componentes; si se cambia, hay que
+reconstruir la imagen `disponibilidad`.
 
 Al terminar un lote o una corrida, el componente compartido
 `app/static/js/senal_progreso.js` muestra la tarjeta flotante de progreso, con

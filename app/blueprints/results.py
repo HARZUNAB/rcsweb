@@ -4367,6 +4367,12 @@ def _anotar_senal(workspace, revision: dict) -> None:
     dudosas = detalle.get("dudosas")
     if not isinstance(dudosas, dict):
         dudosas = {}
+    solo_p = detalle.get("solo_p")
+    if not isinstance(solo_p, dict):
+        solo_p = {}
+    debiles = detalle.get("debiles")
+    if not isinstance(debiles, dict):
+        debiles = {}
     labels = detalle.get("candidatas_labels")
     candidatas = (
         {str(label) for label in labels}
@@ -4399,6 +4405,10 @@ def _anotar_senal(workspace, revision: dict) -> None:
             )
         if referencia and etiqueta == referencia:
             return "Referencia", "text-bg-info text-dark"
+        if etiqueta in solo_p:
+            return "Solo P: sin S consistente", "text-bg-warning text-dark"
+        if etiqueta in debiles:
+            return "Señal débil", "text-bg-secondary"
         if etiqueta in dudosas:
             return (
                 str(dudosas[etiqueta].get("senal") or "Señal dudosa"),
@@ -4426,8 +4436,13 @@ def _anotar_senal(workspace, revision: dict) -> None:
         "actualizado": actualizado,
         "claras": claras,
         "dudosas": dudosas,
+        "solo_p": solo_p,
+        "debiles": debiles,
+        "distancias": detalle.get("distancias") or {},
+        "origenes": detalle.get("origenes") or {},
         "referencia": referencia,
         "metricas": detalle.get("metricas") or {},
+        "filas": picks_signal.filas_senal(detalle),
         "fases_no_usadas": _fases_no_usadas_revision(
             picks_coverage.fila_evento(workspace, fuente, event_id)
         ),
