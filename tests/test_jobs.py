@@ -774,7 +774,7 @@ def test_detalle_muestra_posible_relacion_ampliada(client, login, monkeypatch):
     (carpeta / "resumen.json").write_text(
         json.dumps(
             {
-                "esquema": 8,
+                "esquema": 9,
                 "fuentes": {"seiscomp": {"eventos": 1}},
                 "total": {
                     "eventos_referencia": 1,

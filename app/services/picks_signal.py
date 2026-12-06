@@ -1330,6 +1330,7 @@ def _combinar(
                 "sta_lta_max": item.get("sta_lta_max"),
                 "sta_lta_racha_s": item.get("sta_lta_racha_s"),
                 "sta_lta_time": item.get("sta_lta_time"),
+                "expected_time": item.get("expected_time"),
                 "s_sta_lta_max": item.get("s_sta_lta_max"),
                 "s_sta_lta_racha_s": item.get("s_sta_lta_racha_s"),
                 "s_sta_lta_time": item.get("s_sta_lta_time"),

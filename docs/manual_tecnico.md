@@ -1923,6 +1923,22 @@ El pipeline ejecuta el paso `generar_indicios` después de las comparaciones y
 antes de `detectar_repetidos`. El reporte no modifica el catálogo canónico ni la
 base de la fuente.
 
+`generar_indicios` **no ejecuta el sidecar de señal**. Después de generar la
+cobertura de picks, lee los resultados ya guardados en `picks_signal_results` y
+llama a `_senal_evento()` para enriquecer cada evento con `senal_estado`,
+`senal_n`, `senal_solo_p_n`, `senal_solo_s_n`, `senal_pendiente`,
+`senal_fuerza` y `senal_estaciones`. Si no hay análisis, la fila queda como
+`senal_pendiente` y no cambia la prioridad.
+
+Los tipos nuevos son `senal_sin_pick`, `pick_no_usado_con_senal`, `solo_s`,
+`p_desfasada` y `cobertura_senal`. `senal_sin_pick` y
+`pick_no_usado_con_senal` pueden subir la fuerza; `solo_s` y `p_desfasada`
+quedan como calidad salvo que coincidan con una solución sospechosa.
+`p_desfasada` usa `UMBRAL_P_DESFASADA` y compara `sta_lta_time` con
+`expected_time` de la métrica cruda. El esquema de indicios sube a la versión
+`9`; un análisis de señal posterior actualiza solo la fila del evento cuando se
+vuelve a generar la revisión, sin recalcular todo el lote.
+
 El estado de **cruce Eventquery** se usa como contexto, tomado de
 `datos/atribucion_<fuente>.csv`; no es un resultado del análisis.
 `revision_prioritaria` es verdadero cuando la solución tiene cruce Eventquery y

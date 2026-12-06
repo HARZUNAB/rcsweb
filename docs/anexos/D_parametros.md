@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 74 variables de entorno, 101 constantes y 17 parámetros de scripts.
+Resumen: 74 variables de entorno, 102 constantes y 17 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -217,11 +217,11 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Constante | Módulo | Valor | Ámbito | Efecto |
 |---|---|---|---|---|
-| `CRUCE_AMPLIO_GRADOS` | `app/services/indicios.py:1347` | `2.0` | regla | Tolerancia geográfica del cruce amplio, en grados. |
-| `CRUCE_AMPLIO_SEG` | `app/services/indicios.py:1346` | `6.0` | regla | Tolerancia temporal del cruce amplio, en segundos. |
-| `CRUCE_ESTRICTO_GRADOS` | `app/services/indicios.py:1345` | `1.0` | regla | Tolerancia geográfica del cruce estricto, en grados. |
-| `CRUCE_ESTRICTO_SEG` | `app/services/indicios.py:1344` | `3.0` | regla | Tolerancia temporal del cruce estricto, en segundos. |
-| `ESQUEMA_INDICIOS` | `app/services/indicios.py:47` | `8` | regla | Versión del esquema de indicios. |
+| `CRUCE_AMPLIO_GRADOS` | `app/services/indicios.py:1660` | `2.0` | regla | Tolerancia geográfica del cruce amplio, en grados. |
+| `CRUCE_AMPLIO_SEG` | `app/services/indicios.py:1659` | `6.0` | regla | Tolerancia temporal del cruce amplio, en segundos. |
+| `CRUCE_ESTRICTO_GRADOS` | `app/services/indicios.py:1658` | `1.0` | regla | Tolerancia geográfica del cruce estricto, en grados. |
+| `CRUCE_ESTRICTO_SEG` | `app/services/indicios.py:1657` | `3.0` | regla | Tolerancia temporal del cruce estricto, en segundos. |
+| `ESQUEMA_INDICIOS` | `app/services/indicios.py:48` | `9` | regla | Versión del esquema de indicios. |
 | `FACTOR_RESIDUAL_EXTREMO` | `app/services/indicios.py:39` | `10.0` | regla | Factor para clasificar residual extremo. |
 | `MAX_PARES_DETALLE` | `app/services/indicios.py:46` | `40` | regla | Máximo de pares guardados en el detalle. |
 | `MIN_ESTACIONES_FASE` | `app/services/indicios.py:37` | `3` | regla | Estaciones mínimas para evaluar un patrón de fase. |
@@ -231,6 +231,7 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `UMBRAL_CONTEXTO_SIN_INVENTARIO` | `app/services/indicios.py:44` | `8` | regla | Umbral de estaciones cuando no hay inventario. |
 | `UMBRAL_PESO` | `app/services/indicios.py:31` | `0.5` | regla | Peso que se considera influyente. |
 | `UMBRAL_PESO_INFLUYENTE` | `app/services/indicios.py:32` | `0.125` | regla | Peso mínimo para marcar una fase influyente. |
+| `UMBRAL_P_DESFASADA` | `app/services/indicios.py:47` | `5.0` | regla | Desfase de P, en segundos, para marcar p_desfasada en indicios. |
 | `UMBRAL_RESIDUAL` | `app/services/indicios.py:30` | `5.0` | regla | Residual alto, en segundos. |
 | `UMBRAL_RESIDUAL_EXTREMO` | `app/services/indicios.py:38` | `60.0` | regla | Residual extremo, en segundos. |
 | `UMBRAL_RESIDUAL_FUERA_DE_ORDEN` | `app/services/indicios.py:33` | `5.0` | regla | Residual fuera de orden, en segundos. |
@@ -239,14 +240,14 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `UMBRAL_SISTEMATICO_MEDIANA` | `app/services/indicios.py:42` | `2.0` | regla | Residual mediano para un sesgo sistemático. |
 | `UMBRAL_SISTEMATICO_PROPORCION` | `app/services/indicios.py:41` | `0.7` | regla | Proporción mínima para un sesgo sistemático. |
 | `UMBRAL_TIEMPO_FUERA_DE_ORDEN_S` | `app/services/indicios.py:34` | `2.0` | regla | Diferencia temporal fuera de orden, en segundos. |
-| `VENTANA_AMPLIADA_KM` | `app/services/indicios.py:1340` | `300.0` | regla | Ventana geográfica para sugerir una posible relación local, en km. |
-| `VENTANA_AMPLIADA_SEG` | `app/services/indicios.py:1339` | `600.0` | regla | Ventana temporal para sugerir una posible relación local, en segundos. |
-| `VENTANA_CANDIDATO_KM` | `app/services/indicios.py:1338` | `50.0` | regla | Ventana geográfica para buscar candidato, en km. |
-| `VENTANA_CANDIDATO_SEG` | `app/services/indicios.py:1337` | `120.0` | regla | Ventana temporal para buscar candidato, en segundos. |
-| `VENTANA_COMPATIBLE_MAG` | `app/services/indicios.py:1343` | `0.5` | regla | Diferencia de magnitud compatible. |
-| `VENTANA_COMPATIBLE_PROF_KM` | `app/services/indicios.py:1342` | `20.0` | regla | Diferencia de profundidad compatible, en km. |
-| `VENTANA_COMPATIBLE_SEG` | `app/services/indicios.py:1341` | `6.0` | regla | Diferencia temporal para considerar compatible, en segundos. |
-| `VERSION_CRUCE` | `app/services/indicios.py:1336` | `5` | regla | Versión del cruce con Eventquery. |
+| `VENTANA_AMPLIADA_KM` | `app/services/indicios.py:1653` | `300.0` | regla | Ventana geográfica para sugerir una posible relación local, en km. |
+| `VENTANA_AMPLIADA_SEG` | `app/services/indicios.py:1652` | `600.0` | regla | Ventana temporal para sugerir una posible relación local, en segundos. |
+| `VENTANA_CANDIDATO_KM` | `app/services/indicios.py:1651` | `50.0` | regla | Ventana geográfica para buscar candidato, en km. |
+| `VENTANA_CANDIDATO_SEG` | `app/services/indicios.py:1650` | `120.0` | regla | Ventana temporal para buscar candidato, en segundos. |
+| `VENTANA_COMPATIBLE_MAG` | `app/services/indicios.py:1656` | `0.5` | regla | Diferencia de magnitud compatible. |
+| `VENTANA_COMPATIBLE_PROF_KM` | `app/services/indicios.py:1655` | `20.0` | regla | Diferencia de profundidad compatible, en km. |
+| `VENTANA_COMPATIBLE_SEG` | `app/services/indicios.py:1654` | `6.0` | regla | Diferencia temporal para considerar compatible, en segundos. |
+| `VERSION_CRUCE` | `app/services/indicios.py:1649` | `5` | regla | Versión del cruce con Eventquery. |
 
 **Interfaz**
 
@@ -331,7 +332,7 @@ Los valores que definen una regla de negocio se listan también en D.2. Esta tab
 | Indicios y prioridad | `CRUCE_AMPLIO_SEG` | `6.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `CRUCE_ESTRICTO_GRADOS` | `1.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `CRUCE_ESTRICTO_SEG` | `3.0` | `app/services/indicios.py` |
-| Indicios y prioridad | `ESQUEMA_INDICIOS` | `8` | `app/services/indicios.py` |
+| Indicios y prioridad | `ESQUEMA_INDICIOS` | `9` | `app/services/indicios.py` |
 | Indicios y prioridad | `FACTOR_RESIDUAL_EXTREMO` | `10.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `MAX_PARES_DETALLE` | `40` | `app/services/indicios.py` |
 | Indicios y prioridad | `MIN_ESTACIONES_FASE` | `3` | `app/services/indicios.py` |
@@ -341,6 +342,7 @@ Los valores que definen una regla de negocio se listan también en D.2. Esta tab
 | Indicios y prioridad | `UMBRAL_CONTEXTO_SIN_INVENTARIO` | `8` | `app/services/indicios.py` |
 | Indicios y prioridad | `UMBRAL_PESO` | `0.5` | `app/services/indicios.py` |
 | Indicios y prioridad | `UMBRAL_PESO_INFLUYENTE` | `0.125` | `app/services/indicios.py` |
+| Indicios y prioridad | `UMBRAL_P_DESFASADA` | `5.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `UMBRAL_RESIDUAL` | `5.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `UMBRAL_RESIDUAL_EXTREMO` | `60.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `UMBRAL_RESIDUAL_FUERA_DE_ORDEN` | `5.0` | `app/services/indicios.py` |

@@ -1040,6 +1040,22 @@ de P. La tabla **Ver estaciones con señal** indica si la evidencia vino de la
 ventana **impuls.** o **emerg.**. La correlación se muestra como evidencia. Una
 estación muy cercana o varias estaciones candidatas suben la prioridad.
 
+### Señal en los indicios
+
+El análisis de señal **no se ejecuta al generar los indicios**. Es una etapa
+bajo demanda. Si el evento ya tiene señal analizada, la revisión y el CSV de
+indicios muestran:
+
+- `senal_estado`, `senal_n`, `senal_solo_p_n`, `senal_solo_s_n`;
+- `senal_pendiente` si todavía no se analizó;
+- `senal_fuerza` y los tipos `senal_sin_pick`, `pick_no_usado_con_senal`,
+  `solo_s`, `p_desfasada` y `cobertura_senal`.
+
+`senal_sin_pick` y `pick_no_usado_con_senal` pueden subir la prioridad.
+`solo_s` y `p_desfasada` quedan como indicios de calidad salvo que coincidan
+con una solución sospechosa. Si la señal está pendiente, no se penaliza el
+evento ni se bloquea la generación de indicios.
+
 Los eventos que solo tienen cobertura de picks no se evaluaron contra
 Eventquery ni con la clasificación de solución. Por eso, en **Cruce Eventquery**
 y **Solución** muestran **No aplica**, y bajo la prioridad aparece **Solo

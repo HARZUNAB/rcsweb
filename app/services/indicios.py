@@ -44,7 +44,8 @@ UMBRAL_CONTEXTO_ESTACIONES = 5
 UMBRAL_CONTEXTO_SIN_INVENTARIO = 8
 UMBRAL_CONTEXTO_AZGAP = 180.0
 MAX_PARES_DETALLE = 40
-ESQUEMA_INDICIOS = 8
+UMBRAL_P_DESFASADA = 5.0
+ESQUEMA_INDICIOS = 9
 
 LOG = logging.getLogger(__name__)
 
@@ -117,6 +118,13 @@ CAMPOS_EVENTO = (
     "n_fuera_de_orden",
     "n_fuera_de_orden_debiles",
     "n_picks_antes_origen",
+    "senal_estado",
+    "senal_n",
+    "senal_solo_p_n",
+    "senal_solo_s_n",
+    "senal_pendiente",
+    "senal_fuerza",
+    "senal_estaciones",
     "tipos_indicio",
     "resumen",
     "residual_temporal",
@@ -193,6 +201,22 @@ def _instante(texto) -> datetime | None:
         except ValueError:
             continue
     return None
+
+
+def _instante_iso(texto) -> datetime | None:
+    """Interpreta ISO con ``T`` y zona horaria; devuelve UTC naive."""
+    limpio = " ".join(
+        str(texto or "").strip().replace("Z", "+00:00").split()
+    )
+    if not limpio:
+        return None
+    try:
+        instante = datetime.fromisoformat(limpio)
+    except ValueError:
+        return None
+    if instante.tzinfo is not None:
+        instante = instante.astimezone(UTC).replace(tzinfo=None)
+    return instante
 
 
 def _clave_tiempo(texto) -> str:
@@ -589,6 +613,256 @@ def _evidencia_principal(evidencia: list[dict]) -> dict | None:
         return abs(valor) if valor is not None else -1.0
 
     return max(evidencia, key=clave)
+
+
+def _fila_detalle_senal(
+    fuente: str,
+    evento: dict,
+    etiqueta: str,
+    tipo: str,
+    detalle: str,
+    distancia,
+) -> dict:
+    partes = _texto(etiqueta).split(".", 1)
+    red = partes[0] if len(partes) > 1 else ""
+    estacion = partes[1] if len(partes) > 1 else _texto(etiqueta)
+    return {
+        "fuente": fuente,
+        "evento": _texto(evento.get("evento")),
+        "estacion": estacion,
+        "red": red,
+        "fase": "",
+        "hora_pick": "",
+        "t_seg": "",
+        "residual": "",
+        "peso": "",
+        "peso_original": "",
+        "distancia_km": formatting.numero(distancia, 1),
+        "tipo_indicio": tipo,
+        "detalle": detalle,
+    }
+
+
+def _senal_evento(
+    resultado: dict,
+    senal_resultado,
+    cobertura: dict | None = None,
+) -> None:
+    """Enriquece un indicio con la señal ya analizada, sin ejecutar el sidecar."""
+    from . import picks_signal
+
+    cobertura = cobertura or {}
+    detalle = (
+        picks_signal.detalle_ui(getattr(senal_resultado, "detalle", None))
+        if senal_resultado is not None
+        else {}
+    )
+    estado = (
+        _texto(getattr(senal_resultado, "estado", ""))
+        or _texto(cobertura.get("senal_estado"))
+        or "pendiente"
+    )
+    resultado["senal_estado"] = estado
+    resultado["senal_n"] = int(
+        getattr(senal_resultado, "senal_n", 0)
+        or cobertura.get("senal_n")
+        or 0
+    )
+    resultado["senal_solo_p_n"] = len(detalle.get("solo_p") or {})
+    resultado["senal_solo_s_n"] = len(detalle.get("solo_s") or {})
+    resultado["senal_pendiente"] = estado not in (
+        "analizado",
+        "sin_datos",
+        "sin_candidatas",
+    )
+    resultado["senal_estaciones"] = (
+        getattr(senal_resultado, "senal_estaciones", "")
+        or cobertura.get("senal_estaciones")
+        or ""
+    )
+    if not detalle:
+        return
+
+    claras = detalle.get("claras") or {}
+    solo_s = detalle.get("solo_s") or {}
+    origenes = detalle.get("origenes") or {}
+    distancias = detalle.get("distancias") or {}
+    crudo = getattr(senal_resultado, "detalle", None)
+    if isinstance(crudo, str):
+        try:
+            crudo = json.loads(crudo)
+        except (TypeError, ValueError):
+            crudo = {}
+    metricas = (
+        (crudo or {}).get("metricas") if isinstance(crudo, dict) else {}
+    ) or {}
+    sin_pick = [
+        etiqueta
+        for etiqueta in list(claras) + list(solo_s)
+        if _texto(origenes.get(etiqueta)) == "sin_picar"
+    ]
+    no_usada = [
+        etiqueta
+        for etiqueta in claras
+        if _texto(origenes.get(etiqueta)) == "no_usada"
+    ]
+    p_desfasadas: set[str] = set()
+    for stream, bandas in metricas.items():
+        etiqueta = ".".join(_texto(stream).split(".")[:2])
+        for info in (bandas or {}).values():
+            if not isinstance(info, dict):
+                continue
+            sta = _numero(info.get("sta_lta_max"))
+            racha = _numero(info.get("sta_lta_racha_s")) or 0.0
+            if sta is None or sta < 2.0 or racha < 0.2:
+                continue
+            p_time = _instante_iso(info.get("sta_lta_time"))
+            esperado = _instante_iso(info.get("expected_time"))
+            if p_time is None or esperado is None:
+                continue
+            if abs((p_time - esperado).total_seconds()) > UMBRAL_P_DESFASADA:
+                p_desfasadas.add(etiqueta)
+
+    tipos: list[str] = []
+    fuerza_senal = ""
+    if sin_pick:
+        tipos.append("senal_sin_pick")
+        fuerza_senal = "fuerte" if len(sin_pick) >= 2 else "débil"
+    if no_usada:
+        tipos.append("pick_no_usado_con_senal")
+        fuerza_senal = "fuerte"
+    if solo_s:
+        tipos.append("solo_s")
+        if len(solo_s) >= 2:
+            fuerza_senal = "fuerte"
+        elif not fuerza_senal:
+            fuerza_senal = "débil"
+    if p_desfasadas:
+        tipos.append("p_desfasada")
+        if len(p_desfasadas) >= 2:
+            fuerza_senal = "fuerte"
+        elif not fuerza_senal:
+            fuerza_senal = "débil"
+    if len(sin_pick) >= 2:
+        tipos.append("cobertura_senal")
+
+    existentes = [
+        tipo.strip()
+        for tipo in _texto(resultado.get("tipos_indicio")).split(",")
+        if tipo.strip()
+    ]
+    for tipo in tipos:
+        if tipo not in existentes:
+            existentes.append(tipo)
+    resultado["tipos_indicio"] = ", ".join(existentes)
+    resultado["senal_fuerza"] = fuerza_senal
+
+    anomalia_fase = bool(resultado.get("anomalia"))
+    fuerza_fase = _texto(resultado.get("fuerza"))
+    if "fuerte" in (fuerza_fase, fuerza_senal):
+        resultado["fuerza"] = "fuerte"
+    elif fuerza_fase or fuerza_senal:
+        resultado["fuerza"] = "débil"
+    else:
+        resultado["fuerza"] = ""
+    resultado["anomalia"] = bool(anomalia_fase or fuerza_senal)
+    if fuerza_senal and not anomalia_fase:
+        resultado["patron"] = "senal"
+
+    con_cruce = resultado.get("cruce_eventquery")
+    if isinstance(con_cruce, str):
+        con_cruce = (
+            True
+            if con_cruce == "con_cruce"
+            else False
+            if con_cruce == "sin_cruce"
+            else None
+        )
+    prioridad = prioridad_evento(
+        con_cruce,
+        _texto(resultado.get("fuerza")),
+        resultado.get("sospechoso"),
+    )
+    resultado["prioridad"] = prioridad
+    resultado["prioridad_orden"] = ORDEN_PRIORIDAD[prioridad]
+    resultado["revision_prioritaria"] = prioridad in ("Alta", "Media")
+
+    if fuerza_senal:
+        partes = []
+        if sin_pick:
+            partes.append(f"{len(sin_pick)} sin pick")
+        if no_usada:
+            partes.append(f"{len(no_usada)} pick no usado")
+        if solo_s:
+            partes.append(f"{len(solo_s)} solo S")
+        if p_desfasadas:
+            partes.append(f"{len(p_desfasadas)} P desfasada")
+        extra = "señal: " + ", ".join(partes)
+        resumen = _texto(resultado.get("resumen"))
+        if resumen and "señal:" not in resumen:
+            resultado["resumen"] = f"{resumen} | {extra}"
+        elif not resumen:
+            resultado["resumen"] = extra
+
+    evidencia = resultado.setdefault("evidencia", [])
+    nuevas = []
+    for etiqueta in sin_pick:
+        bandas = claras.get(etiqueta) or solo_s.get(etiqueta) or {}
+        if isinstance(bandas, dict):
+            bandas = bandas.get("bandas") or []
+        nuevas.append(
+            _fila_detalle_senal(
+                resultado["fuente"],
+                resultado,
+                etiqueta,
+                "senal_sin_pick",
+                "P+S/Solo S sin pick; bandas: "
+                + (", ".join(bandas) if bandas else "—"),
+                distancias.get(etiqueta),
+            )
+        )
+    for etiqueta in no_usada:
+        nuevas.append(
+            _fila_detalle_senal(
+                resultado["fuente"],
+                resultado,
+                etiqueta,
+                "pick_no_usado_con_senal",
+                "P+S con pick no usado; bandas: "
+                + ", ".join(claras.get(etiqueta) or []),
+                distancias.get(etiqueta),
+            )
+        )
+    for etiqueta in solo_s:
+        if _texto(origenes.get(etiqueta)) == "sin_picar":
+            continue
+        bandas = (solo_s.get(etiqueta) or {}).get("bandas") or []
+        nuevas.append(
+            _fila_detalle_senal(
+                resultado["fuente"],
+                resultado,
+                etiqueta,
+                "solo_s",
+                "S clara sin P consistente; bandas: "
+                + (", ".join(bandas) if bandas else "—"),
+                distancias.get(etiqueta),
+            )
+        )
+    for etiqueta in sorted(p_desfasadas):
+        nuevas.append(
+            _fila_detalle_senal(
+                resultado["fuente"],
+                resultado,
+                etiqueta,
+                "p_desfasada",
+                f"P a más de {UMBRAL_P_DESFASADA:g} s del tiempo esperado",
+                distancias.get(etiqueta),
+            )
+        )
+    if nuevas:
+        evidencia.extend(nuevas)
+        if resultado.get("evidencia_principal") is None:
+            resultado["evidencia_principal"] = nuevas[0]
 
 
 def evaluar_evento(
@@ -1087,6 +1361,7 @@ def _registro_csv(evento: dict) -> dict:
     fila["inventario_disponible"] = _si_no(evento.get("inventario_disponible"))
     fila["residual_temporal"] = _si_no(evento.get("residual_temporal"))
     fila["sospechoso"] = _si_no(evento.get("sospechoso"))
+    fila["senal_pendiente"] = _si_no(evento.get("senal_pendiente"))
     return fila
 
 
@@ -1123,6 +1398,10 @@ def generar_indicios(
         "picks_eventos": 0,
         "picks_sin_picar": 0,
         "picks_no_usadas": 0,
+        "senal_eventos": 0,
+        "senal_pendientes": 0,
+        "senal_sin_pick": 0,
+        "senal_solo_s": 0,
     }
 
     for source_id in fuentes:
@@ -1151,26 +1430,6 @@ def generar_indicios(
             )
             evaluados.append(resultado)
 
-        anomalos = [evento for evento in evaluados if evento["anomalia"]]
-        detalle: list[dict] = []
-        for evento in anomalos:
-            detalle.extend(evento.pop("evidencia", []))
-        for evento in evaluados:
-            evento.pop("evidencia", None)
-            evento.pop("evidencia_principal", None)
-
-        _escribir_csv(
-            ruta_eventos(workspace, source_id),
-            CAMPOS_EVENTO,
-            [_registro_csv(evento) for evento in anomalos],
-        )
-        _escribir_csv(
-            ruta_calidad(workspace, source_id),
-            CAMPOS_EVENTO,
-            [_registro_csv(evento) for evento in evaluados],
-        )
-        _escribir_csv(ruta_detalle(workspace, source_id), CAMPOS_DETALLE, detalle)
-
         try:
             from . import picks_signal
 
@@ -1197,8 +1456,43 @@ def generar_indicios(
             from . import picks_signal
 
             picks_signal.completar_reporte(workspace, source_id)
+            filas_picks = picks_coverage.leer(workspace, source_id)
+            mapa_senal = picks_signal.mapa_resultados(source_id, filas_picks)
+            senal_por_evento = {
+                event_id: resultado_senal
+                for (event_id, _huella), resultado_senal in mapa_senal.items()
+            }
+            cobertura_por_evento = {
+                _texto(fila.get("evento")): fila for fila in filas_picks
+            }
+            for evento in evaluados:
+                _senal_evento(
+                    evento,
+                    senal_por_evento.get(evento["evento"]),
+                    cobertura_por_evento.get(evento["evento"]),
+                )
         except Exception:  # noqa: BLE001 - la señal es opcional
             LOG.exception("No se pudo completar la señal de cobertura de picks")
+
+        anomalos = [evento for evento in evaluados if evento["anomalia"]]
+        detalle: list[dict] = []
+        for evento in anomalos:
+            detalle.extend(evento.pop("evidencia", []))
+        for evento in evaluados:
+            evento.pop("evidencia", None)
+            evento.pop("evidencia_principal", None)
+
+        _escribir_csv(
+            ruta_eventos(workspace, source_id),
+            CAMPOS_EVENTO,
+            [_registro_csv(evento) for evento in anomalos],
+        )
+        _escribir_csv(
+            ruta_calidad(workspace, source_id),
+            CAMPOS_EVENTO,
+            [_registro_csv(evento) for evento in evaluados],
+        )
+        _escribir_csv(ruta_detalle(workspace, source_id), CAMPOS_DETALLE, detalle)
 
         info = {
             "eventos": len(evaluados),
@@ -1235,6 +1529,25 @@ def generar_indicios(
             "picks_sin_picar": picks["sin_picar"],
             "picks_no_usadas": picks["no_usadas"],
             "picks_fases_no_usadas": picks["fases_no_usadas"],
+            "senal_eventos": sum(
+                1
+                for evento in evaluados
+                if evento.get("senal_estado") == "analizado"
+            ),
+            "senal_pendientes": sum(
+                1 for evento in evaluados if evento.get("senal_pendiente")
+            ),
+            "senal_sin_pick": sum(
+                1
+                for evento in evaluados
+                if "senal_sin_pick"
+                in _texto(evento.get("tipos_indicio"))
+            ),
+            "senal_solo_s": sum(
+                1
+                for evento in evaluados
+                if "solo_s" in _texto(evento.get("tipos_indicio"))
+            ),
         }
         resumen["fuentes"][source_id] = info
         for clave in total:

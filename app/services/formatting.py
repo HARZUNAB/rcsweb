@@ -57,6 +57,7 @@ ETIQUETAS_PATRON = {
         "Fase inconsistente con la distancia (baja influencia)"
     ),
     "pick_antes_origen": "Pick antes del origen",
+    "senal": "Señal en estaciones sin pick",
     "sin_patron": "Sin patrón",
     "sin_datos": "Sin datos",
     "sin_fase": "Sin inconsistencia de fases",
@@ -85,6 +86,9 @@ DESCRIPCIONES_PATRON = {
         "la solución (peso 3)."
     ),
     "pick_antes_origen": "El pick es anterior al origen.",
+    "senal": (
+        "Hay estaciones con señal clara que no aportaron picks a la solución."
+    ),
     "sin_patron": "No hay una señal dominante en las fases.",
     "sin_datos": "No hay datos de fases suficientes para clasificar el patrón.",
     "sin_fase": (
@@ -102,6 +106,11 @@ ETIQUETAS_TIPO_INDICIO = {
     "pick_antes_origen": "Pick antes del origen",
     "patron_sistematico": "Patrón sistemático",
     "solución_sospechosa": "Solución sospechosa",
+    "senal_sin_pick": "Estación sin pick con señal",
+    "pick_no_usado_con_senal": "Pick no usado con señal clara",
+    "solo_s": "Solo S",
+    "p_desfasada": "P desfasada del tiempo esperado",
+    "cobertura_senal": "Cobertura de señal",
 }
 
 

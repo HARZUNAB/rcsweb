@@ -9,7 +9,7 @@ from pathlib import Path
 from app.domain.catalogs import canonical
 from app.extensions import db
 from app.models import User
-from app.services import indicios
+from app.services import indicios, picks_coverage, picks_signal
 
 
 def _evento(**cambios) -> dict:
@@ -530,7 +530,127 @@ def test_genera_reportes_y_resumen(tmp_path):
     assert indicios.leer_resumen(workspace) == resumen
 
 
-def test_genera_calidad_para_todos_los_eventos(tmp_path):
+def test_generar_indicios_considera_senal_existente(app, tmp_path):
+    workspace = tmp_path / "ws"
+    evento = _evento()
+    arribos = _caso_mg04() + [
+        _arribo(
+            "NOUSADA",
+            -52.5,
+            -71.0,
+            "2026-10-28 15:27:45.000000",
+            0.0,
+            usada=False,
+        )
+    ]
+    sin_arribos = [
+        {
+            "source_id": "seiscomp",
+            "event_id": "seiscomp:000001",
+            "network": "C1",
+            "station": estacion,
+            "location": "",
+            "channel": "HHZ",
+            "streams": f"C1.{estacion}..HHZ",
+            "station_latitude": lat,
+            "station_longitude": -71.0,
+            "evidence": "INDICIO",
+            "waveform_status": "NO_CONSULTADO",
+        }
+        for estacion, lat in (("SINPICAR1", -52.4), ("SINPICAR2", -52.3))
+    ]
+    _escribir(workspace, "seiscomp", [evento], arribos, sin_arribos)
+    atribucion = workspace / "datos" / "atribucion_seiscomp.csv"
+    atribucion.parent.mkdir(parents=True)
+    with atribucion.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.DictWriter(
+            archivo, fieldnames=["fecha_local", "lat_local", "lon_local"]
+        )
+        escritor.writeheader()
+        escritor.writerow(
+            {
+                "fecha_local": "2026-10-28 15:23:36",
+                "lat_local": "-52.857",
+                "lon_local": "-71.570",
+            }
+        )
+
+    indicios.generar_indicios(workspace, ["seiscomp"])
+    fila = picks_coverage.leer(workspace, "seiscomp")[0]
+    detalle = {
+        "claras": {
+            "C1.SINPICAR1": ["1-5", "1-10"],
+            "C1.SINPICAR2": ["1-5", "1-10"],
+            "C1.NOUSADA": ["1-5", "1-10"],
+        },
+        "solo_p": {},
+        "solo_s": {
+            "C1.SINPICAR1": {
+                "bandas": ["1-5", "1-10"],
+                "motivo": "S sin P consistente",
+            }
+        },
+        "debiles": {},
+        "dudosas": {},
+        "distancias": {
+            "C1.SINPICAR1": 10.0,
+            "C1.SINPICAR2": 20.0,
+            "C1.NOUSADA": 30.0,
+        },
+        "origenes": {
+            "C1.SINPICAR1": "sin_picar",
+            "C1.SINPICAR2": "sin_picar",
+            "C1.NOUSADA": "no_usada",
+        },
+        "metricas": {
+            "C1.NOUSADA..HHZ": {
+                "1-5": {
+                    "sta_lta_max": 8.0,
+                    "sta_lta_racha_s": 1.0,
+                    "sta_lta_time": "2026-10-28T18:23:50+00:00",
+                    "expected_time": "2026-10-28T18:23:36+00:00",
+                }
+            }
+        },
+        "s_verificada": True,
+    }
+    picks_signal.guardar_resultado(
+        "seiscomp",
+        fila,
+        {
+            "senal_n": 3,
+            "senal_estaciones": (
+                "C1.SINPICAR1 (1-5,1-10); C1.SINPICAR2 (1-5,1-10); "
+                "C1.NOUSADA (1-5,1-10)"
+            ),
+            "senal_estado": "analizado",
+            "detalle": detalle,
+        },
+    )
+
+    resumen = indicios.generar_indicios(workspace, ["seiscomp"])
+    filas = indicios.leer_indicios(workspace, "seiscomp")
+    assert len(filas) == 1
+    fila = filas[0]
+    assert fila["senal_estado"] == "analizado"
+    assert fila["senal_n"] == "3"
+    assert fila["senal_solo_s_n"] == "1"
+    assert fila["senal_pendiente"] == "No"
+    assert fila["senal_fuerza"] == "fuerte"
+    assert "senal_sin_pick" in fila["tipos_indicio"]
+    assert "pick_no_usado_con_senal" in fila["tipos_indicio"]
+    assert "solo_s" in fila["tipos_indicio"]
+    assert "p_desfasada" in fila["tipos_indicio"]
+    assert "cobertura_senal" in fila["tipos_indicio"]
+    assert resumen["total"]["senal_eventos"] == 1
+    assert resumen["total"]["senal_sin_pick"] == 1
+
+    detalle = indicios.leer_detalle(workspace, "seiscomp", "seiscomp:000001")
+    assert any(item["tipo_indicio"] == "senal_sin_pick" for item in detalle)
+    assert any(item["tipo_indicio"] == "p_desfasada" for item in detalle)
+
+
+
     workspace = tmp_path / "ws"
     anomalo = _evento()
     normal = _evento(
