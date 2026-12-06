@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from app.domain.catalogs import canonical
@@ -717,6 +718,100 @@ def test_pick_propio_acepta_racha_corta_y_s_horizontal():
     assert resultado["senal_n"] == 1
     assert "C1.BO02" in resultado["detalle"]["claras"]
     assert "C1.BO02" not in resultado["detalle"]["solo_p"]
+
+
+def test_pasa_tiempo_p_permite_p_tardia_antes_del_s():
+    item = {
+        "expected_time": "2026-01-01T00:00:00+00:00",
+        "sta_lta_time": "2026-01-01T00:00:08.400000+00:00",
+        "s_p_esperado_s": 12.7,
+    }
+    assert picks_signal._pasa_tiempo_p(item, "impulsiva", False)
+    item["sta_lta_time"] = "2026-01-01T00:00:12.800000+00:00"
+    assert not picks_signal._pasa_tiempo_p(item, "impulsiva", False)
+    item["sta_lta_time"] = "2026-01-01T00:00:18.000000+00:00"
+    assert not picks_signal._pasa_tiempo_p(item, "impulsiva", False)
+
+
+def test_analizar_evento_detecta_p_tardia_y_s():
+    def falso(payload):
+        resultados = []
+        for candidato in payload["candidates"]:
+            inicio = datetime.fromisoformat(
+                candidato["expected_time"].replace("Z", "+00:00")
+            )
+            fin = datetime.fromisoformat(
+                candidato["expected_s_time"].replace("Z", "+00:00")
+            )
+            s_p = (fin - inicio).total_seconds()
+            resultados.append(
+                {
+                    "stream": candidato["stream"],
+                    "station": candidato["station"],
+                    "expected_time": candidato["expected_time"],
+                    "expected_s_time": candidato["expected_s_time"],
+                    "status": "CON_DATOS",
+                    "clasificacion": "senal_detectada",
+                    "sta_lta_max": 12.0,
+                    "sta_lta_racha_s": 1.0,
+                    "sta_lta_time": (
+                        inicio + timedelta(seconds=8.4)
+                    ).isoformat(),
+                    "s_sta_lta_max": 8.0,
+                    "s_sta_lta_racha_s": 1.0,
+                    "s_sta_lta_time": fin.isoformat(),
+                    "s_p_observado_s": s_p,
+                    "s_p_esperado_s": s_p,
+                }
+            )
+        return {"resultados": resultados}
+
+    resultado = picks_signal.analizar_evento(
+        _evento(), _detalle_candidata(), _tres_picks(), correlacionar_fn=falso
+    )
+    assert resultado["senal_n"] == 1
+    assert "C1.CAND" in resultado["detalle"]["claras"]
+
+
+def test_analizar_evento_detecta_solo_s():
+    def falso(payload):
+        resultados = []
+        for candidato in payload["candidates"]:
+            inicio = datetime.fromisoformat(
+                candidato["expected_time"].replace("Z", "+00:00")
+            )
+            fin = datetime.fromisoformat(
+                candidato["expected_s_time"].replace("Z", "+00:00")
+            )
+            s_p = (fin - inicio).total_seconds()
+            resultados.append(
+                {
+                    "stream": candidato["stream"],
+                    "station": candidato["station"],
+                    "expected_time": candidato["expected_time"],
+                    "expected_s_time": candidato["expected_s_time"],
+                    "status": "CON_DATOS",
+                    "clasificacion": "sin_senal",
+                    "sta_lta_max": 0.1,
+                    "sta_lta_racha_s": 0.0,
+                    "sta_lta_time": inicio.isoformat(),
+                    "s_sta_lta_max": 8.0,
+                    "s_sta_lta_racha_s": 1.5,
+                    "s_sta_lta_time": fin.isoformat(),
+                    "s_p_observado_s": None,
+                    "s_p_esperado_s": s_p,
+                }
+            )
+        return {"resultados": resultados}
+
+    resultado = picks_signal.analizar_evento(
+        _evento(), _detalle_candidata(), _tres_picks(), correlacionar_fn=falso
+    )
+    assert resultado["senal_n"] == 0
+    assert "C1.CAND" in resultado["detalle"]["solo_s"]
+    filas = picks_signal.filas_senal(resultado["detalle"])
+    fila = next(f for f in filas if f["etiqueta"] == "C1.CAND")
+    assert fila["estado"] == "Solo S"
 
 
 def test_analizar_evento_marca_dudosa_si_solo_un_vertical_detecta():

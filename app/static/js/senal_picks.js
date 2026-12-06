@@ -78,6 +78,7 @@
     agregar(detalle.claras, detalle.s_verificada ? "P+S" : "Con señal");
     agregar(detalle.debiles, "Débil");
     agregar(detalle.solo_p, "Solo P");
+    agregar(detalle.solo_s, "Solo S");
     agregar(detalle.dudosas, "Dudosa");
     if (!filas.length) {
       return "";
@@ -215,7 +216,8 @@
       detalle.claras ||
       detalle.debiles ||
       detalle.dudosas ||
-      detalle.solo_p
+      detalle.solo_p ||
+      detalle.solo_s
     ) {
       var tabla = tablaSenal(detalle, distancias);
       if (tabla) {

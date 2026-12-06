@@ -33,7 +33,7 @@
           data-senal-fuente="{{ fuente_senal }}">Analizar</button>
   {% endif %}
   {% elif sol.picks_senal_estado == 'analizado' %}
-    {% if sol.picks_senal_n or sol.picks_senal_debiles_n or sol.picks_senal_solo_p_n %}
+    {% if sol.picks_senal_n or sol.picks_senal_debiles_n or sol.picks_senal_solo_p_n or sol.picks_senal_solo_s_n %}
     <button type="button"
             class="btn btn-link btn-sm p-0 align-baseline {{ 'text-success' if sol.picks_senal_n else 'text-warning' }} js-senal-detalle"
             data-senal-estaciones="{{ sol.picks_senal_estaciones or '' }}"
@@ -47,8 +47,12 @@
       {% if sol.picks_senal_n %}+{% endif %}
       {{ sol.picks_senal_solo_p_n }} solo P
       {% endif %}
-      {% if sol.picks_senal_debiles_n %}
+      {% if sol.picks_senal_solo_s_n %}
       {% if sol.picks_senal_n or sol.picks_senal_solo_p_n %}+{% endif %}
+      {{ sol.picks_senal_solo_s_n }} solo S
+      {% endif %}
+      {% if sol.picks_senal_debiles_n %}
+      {% if sol.picks_senal_n or sol.picks_senal_solo_p_n or sol.picks_senal_solo_s_n %}+{% endif %}
       {{ sol.picks_senal_debiles_n }} débil{{ '' if sol.picks_senal_debiles_n == 1 else 'es' }}
       {% endif %}
       <span aria-hidden="true">ⓘ</span>

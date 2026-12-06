@@ -39,9 +39,12 @@
                 {% elif senal.estado in ('sin_datos', 'sin_candidatas') %}
                 {{ 'Sin datos' if senal.estado == 'sin_datos' else 'Sin candidatas' }}.
                 {% else %}
-                {{ senal.n or 0 }} con señal P+S
+                {{ senal.n or 0 }} P+S
                 {% if senal.solo_p_n %}
                 · {{ senal.solo_p_n }} solo P
+                {% endif %}
+                {% if senal.solo_s_n %}
+                · {{ senal.solo_s_n }} solo S
                 {% endif %}
                 {% if senal.debiles_n %}
                 · {{ senal.debiles_n }} débil{{ '' if senal.debiles_n == 1 else 'es' }}

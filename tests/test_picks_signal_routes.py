@@ -647,7 +647,7 @@ def test_revision_muestra_ultimo_resumen_de_senal(app, client, login):
         query_string={"fuente": "seiscomp", "alcance": "picks"},
     ).get_data(as_text=True)
     assert "Último análisis" in html
-    assert "38 con señal" in html
+    assert "38 P+S" in html
     assert "12 sin datos" in html
 
 

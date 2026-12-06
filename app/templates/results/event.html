@@ -577,15 +577,19 @@
             {% if senal_estaciones.n %} · {% endif %}
             {{ senal_estaciones.solo_p_n }} solo P
           {% endif %}
-          {% if senal_estaciones.debiles_n %}
+          {% if senal_estaciones.solo_s_n %}
             {% if senal_estaciones.n or senal_estaciones.solo_p_n %} · {% endif %}
+            {{ senal_estaciones.solo_s_n }} solo S
+          {% endif %}
+          {% if senal_estaciones.debiles_n %}
+            {% if senal_estaciones.n or senal_estaciones.solo_p_n or senal_estaciones.solo_s_n %} · {% endif %}
             {{ senal_estaciones.debiles_n }} débil{{ '' if senal_estaciones.debiles_n == 1 else 'es' }}
           {% endif %}
           {% if senal_estaciones.estado == 'sin_datos' %}
             sin datos.
           {% elif senal_estaciones.estado == 'sin_candidatas' %}
             sin candidatas.
-          {% elif not senal_estaciones.n and not senal_estaciones.solo_p_n and not senal_estaciones.debiles_n %}
+          {% elif not senal_estaciones.n and not senal_estaciones.solo_p_n and not senal_estaciones.solo_s_n and not senal_estaciones.debiles_n %}
             sin señal clara.
           {% endif %}
         {% endif %}
@@ -648,9 +652,9 @@
         </span>
       </summary>
       <div class="small text-secondary mt-2 mb-2">
-        <strong>P+S</strong> exige coherencia P vertical y S horizontal.
-        <strong>Solo P</strong> es un indicio, no una señal clara.
-        <strong>Débil</strong> queda bajo el umbral.
+        <strong>P+S</strong> exige coherencia P y S en al menos dos bandas.
+        <strong>Solo P</strong> y <strong>Solo S</strong> son indicios, no
+        señal clara. <strong>Débil</strong> queda bajo el umbral.
       </div>
       <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">

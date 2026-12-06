@@ -1638,20 +1638,27 @@ ventana de la traza hasta el S esperado y calcula `s_sta_lta_max`,
 Cada banda se consulta con dos escalas: `PARAMETROS` (impulsiva: `STA 0.5`,
 `LTA 10`, `STA/LTA 3`, racha `0.7`) y `PARAMETROS_EMERGENTE` (emergente:
 `STA 1.0`, `LTA 20`, búsqueda 3 s antes / 8 s después, `STA/LTA 2`, racha
-`0.2`). `_fusionar_respuestas` conserva la P de la ventana que mejor la
-confirma y la S de la ventana que mejor la confirma; si ninguna confirma,
-conserva el mayor pico como evidencia. `_pasa_p` exige umbral, racha y pico
-P dentro de la tolerancia (`4 s` corta, `8 s` emergente). `_pasa_s` exige
-umbral, racha y coherencia S-P. La P se acepta desde verticales y, para
-estaciones con pick propio, desde horizontales como respaldo; la S se busca en
-horizontales o, como respaldo, en el vertical. En picks propios se acepta un
-onset impulsivo: P desde `STA/LTA >= 3` con `racha >= RACHA_MIN_PROPIO` (0.2 s)
-y S desde `s_sta_lta_max >= S_STA_LTA_MIN_PROPIO` (2.0), sin exigir la racha de
-0.7 s. En ambos casos se exigen al menos dos bandas con S y
+`0.2`). Para la pasada impulsiva, las candidatas se agrupan por
+`_p_after_candidato`: la búsqueda de P llega hasta `S_esperado - 1 s`, con un
+máximo de `P_AFTER_MAX_S` (12 s). Así se cubren llegadas P que el ajuste 1D
+predice varios segundos antes. `_fusionar_respuestas` conserva la P de la
+ventana que mejor la confirma y la S de la ventana que mejor la confirma; si
+ninguna confirma, conserva el mayor pico como evidencia. `_pasa_p` exige
+umbral, racha y pico P dentro de `[P_esperado - 3 s, min(P_esperado + 12 s,
+S_esperado - 1 s)]` (o ±4 s en picks propios). `_pasa_s` exige umbral, racha y
+coherencia S-P. La P se acepta desde verticales y, para estaciones con pick
+propio, desde horizontales como respaldo; la S se busca en horizontales o, como
+respaldo, en el vertical. En picks propios se acepta un onset impulsivo: P
+desde `STA/LTA >= 3` con `racha >= RACHA_MIN_PROPIO` (0.2 s) y S desde
+`s_sta_lta_max >= S_STA_LTA_MIN_PROPIO` (2.0), sin exigir la racha de 0.7 s. En
+ambos casos se exigen al menos dos bandas con S y
 `|S-P observado - esperado| <= RCS_SENAL_SP_TOLERANCIA_S` para confirmar la
-estación. Las que solo tienen P se mueven a `detalle["solo_p"]` y no cuentan en
-`senal_n`. Si el sidecar no envía métricas de S, `detalle["s_verificada"]`
-queda en `false` y se mantiene el criterio P anterior.
+estación. Si no hay P pero la S es clara, `_s_tiempo_ok` confirma la S por su
+tiempo respecto del S esperado (`±TOLERANCIA_S_SOLA_S`, 8 s) y la estación se
+mueve a `detalle["solo_s"]`. Las que solo tienen P se mueven a
+`detalle["solo_p"]`. Ninguna se cuenta en `senal_n`; `senal_n` sigue siendo
+P+S. Si el sidecar no envía métricas de S, `detalle["s_verificada"]` queda en
+`false` y se mantiene el criterio P anterior.
 `RCS_SENAL_SP_VERIFICAR=0` desactiva la exigencia S-P sin reconstruir el
 sidecar. `RCS_SENAL_EMERGENTE=0` desactiva la segunda escala y deja solo la
 ventana impulsiva. El límite del sidecar (`core.correlacion.MAX_CANDIDATOS`) es

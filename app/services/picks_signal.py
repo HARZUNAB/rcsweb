@@ -52,6 +52,10 @@ RACHA_MIN_EMERGENTE = 0.2
 S_STA_LTA_MIN_EMERGENTE = 2.0
 TOLERANCIA_P_CORTA_S = 4.0
 TOLERANCIA_P_EMERGENTE_S = 8.0
+TOLERANCIA_S_SOLA_S = 8.0
+P_BEFORE_S = 3.0
+P_AFTER_MIN_S = 4.0
+P_AFTER_MAX_S = 12.0
 MAX_EVENTOS = 50
 MAX_CANDIDATAS = 30
 VP_VS_DEFECTO = 1.73
@@ -153,19 +157,67 @@ def _emergente_activa() -> bool:
     return True
 
 
-def _diferencia_s(a, b) -> float | None:
-    ia = _instante(a)
-    ib = _instante(b)
-    if ia is None or ib is None:
-        return None
-    return abs((ia - ib).total_seconds())
-
-
-def _tiempo_p_ok(item: dict, tolerancia: float) -> bool:
-    diferencia = _diferencia_s(
-        item.get("sta_lta_time"), item.get("expected_time")
+def _p_after(item: dict) -> float:
+    """Ventana P máxima sin invadir el S esperado."""
+    esperado = _numero(item.get("s_p_esperado_s"))
+    if esperado is None:
+        return P_AFTER_MIN_S
+    return max(
+        P_AFTER_MIN_S,
+        min(P_AFTER_MAX_S, math.floor(esperado - 1.0)),
     )
-    return True if diferencia is None else diferencia <= tolerancia
+
+
+def _p_after_candidato(candidato: dict) -> int:
+    try:
+        inicio = datetime.fromisoformat(
+            str(candidato.get("expected_time")).replace("Z", "+00:00")
+        )
+        fin = datetime.fromisoformat(
+            str(candidato.get("expected_s_time")).replace("Z", "+00:00")
+        )
+    except (TypeError, ValueError):
+        return int(P_AFTER_MIN_S)
+    s_p = (fin - inicio).total_seconds()
+    return int(
+        max(
+            P_AFTER_MIN_S,
+            min(P_AFTER_MAX_S, math.floor(s_p - 1.0)),
+        )
+    )
+
+
+def _agrupar_p_after(
+    candidatos: list[dict],
+) -> list[tuple[int, list[dict]]]:
+    grupos: dict[int, list[dict]] = defaultdict(list)
+    for candidato in candidatos:
+        grupos[_p_after_candidato(candidato)].append(candidato)
+    return sorted(grupos.items())
+
+
+def _pasa_tiempo_p(item: dict, ventana: str, propio: bool) -> bool:
+    exp_p = _instante(item.get("expected_time"))
+    p_time = _instante(item.get("sta_lta_time"))
+    if exp_p is None or p_time is None:
+        return True
+    if propio:
+        antes = despues = TOLERANCIA_P_CORTA_S
+    elif ventana == "emergente":
+        antes = P_BEFORE_S
+        despues = TOLERANCIA_P_EMERGENTE_S
+    else:
+        antes = P_BEFORE_S
+        despues = _p_after(item)
+    diferencia = (p_time - exp_p).total_seconds()
+    if diferencia < -antes or diferencia > despues:
+        return False
+    s_p = _numero(item.get("s_p_esperado_s"))
+    if not propio and s_p is not None:
+        exp_s = exp_p + timedelta(seconds=s_p)
+        if p_time >= exp_s - timedelta(seconds=1.0):
+            return False
+    return True
 
 
 def _sp_ok(item: dict, tolerancia: float) -> bool:
@@ -176,27 +228,29 @@ def _sp_ok(item: dict, tolerancia: float) -> bool:
     return abs(observado - esperado) <= tolerancia
 
 
+def _s_tiempo_ok(item: dict, tolerancia: float) -> bool:
+    """Confirma S por tiempo cuando no hay P para calcular S-P."""
+    exp_p = _instante(item.get("expected_time"))
+    s_time = _instante(item.get("s_sta_lta_time"))
+    esperado = _numero(item.get("s_p_esperado_s"))
+    if exp_p is None or s_time is None or esperado is None:
+        return False
+    exp_s = exp_p + timedelta(seconds=esperado)
+    return abs((s_time - exp_s).total_seconds()) <= tolerancia
+
+
 def _pasa_p(item: dict, ventana: str, propio: bool) -> bool:
     sta = _numero(item.get("sta_lta_max"))
     racha = _numero(item.get("sta_lta_racha_s")) or 0.0
     if propio:
-        umbral, racha_min, tolerancia = (
-            STA_LTA_MIN,
-            RACHA_MIN_PROPIO,
-            TOLERANCIA_P_CORTA_S,
-        )
+        umbral, racha_min = STA_LTA_MIN, RACHA_MIN_PROPIO
     elif ventana == "emergente":
-        umbral, racha_min, tolerancia = (
+        umbral, racha_min = (
             STA_LTA_MIN_EMERGENTE,
             RACHA_MIN_EMERGENTE,
-            TOLERANCIA_P_EMERGENTE_S,
         )
     else:
-        umbral, racha_min, tolerancia = (
-            STA_LTA_MIN,
-            RACHA_MIN,
-            TOLERANCIA_P_CORTA_S,
-        )
+        umbral, racha_min = STA_LTA_MIN, RACHA_MIN
     return (
         (
             sta is not None
@@ -206,7 +260,7 @@ def _pasa_p(item: dict, ventana: str, propio: bool) -> bool:
             sta is None
             and item.get("clasificacion") in ESTADOS_SENAL
         )
-    ) and racha >= racha_min and _tiempo_p_ok(item, tolerancia)
+    ) and racha >= racha_min and _pasa_tiempo_p(item, ventana, propio)
 
 
 def _pasa_s(item: dict, ventana: str, propio: bool) -> bool:
@@ -225,7 +279,10 @@ def _pasa_s(item: dict, ventana: str, propio: bool) -> bool:
         sta is not None
         and sta >= umbral
         and racha >= racha_min
-        and _sp_ok(item, _sp_tolerancia())
+        and (
+            _sp_ok(item, _sp_tolerancia())
+            or _s_tiempo_ok(item, TOLERANCIA_S_SOLA_S)
+        )
     )
 
 
@@ -383,6 +440,10 @@ def huella_regla() -> str:
         "s_sta_lta_min_emergente": S_STA_LTA_MIN_EMERGENTE,
         "tolerancia_p_corta_s": TOLERANCIA_P_CORTA_S,
         "tolerancia_p_emergente_s": TOLERANCIA_P_EMERGENTE_S,
+        "tolerancia_s_sola_s": TOLERANCIA_S_SOLA_S,
+        "p_before_s": P_BEFORE_S,
+        "p_after_min_s": P_AFTER_MIN_S,
+        "p_after_max_s": P_AFTER_MAX_S,
         "vp_vs": _vp_vs(),
         "sp_tolerancia_s": _sp_tolerancia(),
         "sp_verificar": _sp_verificar(),
@@ -1297,7 +1358,10 @@ def _combinar(
                 and s_racha >= s_racha_min
             ):
                 s_bandas[etiqueta].add(banda_etiqueta)
-                if _sp_ok(item, tolerancia_sp):
+                if (
+                    _sp_ok(item, tolerancia_sp)
+                    or _s_tiempo_ok(item, TOLERANCIA_S_SOLA_S)
+                ):
                     s_confirma[etiqueta].add(banda_etiqueta)
             # La P se acepta en verticales y, para estaciones con pick propio,
             # también en horizontales como respaldo. Las horizontales no
@@ -1356,6 +1420,21 @@ def _combinar(
                 ),
             }
             claras.pop(etiqueta)
+    solo_s: dict[str, dict] = {}
+    if s_verificada:
+        for etiqueta, valores in s_confirma.items():
+            if len(valores) < SP_MIN_BANDAS:
+                continue
+            if (
+                etiqueta in claras
+                or etiqueta in dudosas
+                or etiqueta in solo_p
+            ):
+                continue
+            solo_s[etiqueta] = {
+                "bandas": sorted(valores),
+                "motivo": "S sin P consistente",
+            }
     debiles_final = {
         etiqueta: sorted(valores)
         for etiqueta, valores in debiles.items()
@@ -1363,6 +1442,7 @@ def _combinar(
         and etiqueta not in claras
         and etiqueta not in dudosas
         and etiqueta not in solo_p
+        and etiqueta not in solo_s
     }
     distancias = {
         candidato["etiqueta"]: candidato.get("distance_km")
@@ -1414,6 +1494,10 @@ def _combinar(
             "solo_p": {
                 etiqueta: valores
                 for etiqueta, valores in sorted(solo_p.items())
+            },
+            "solo_s": {
+                etiqueta: valores
+                for etiqueta, valores in sorted(solo_s.items())
             },
             "s_verificada": s_verificada,
             "distancias": {
@@ -1539,19 +1623,44 @@ def analizar_evento(
                     f"{etiqueta_banda} Hz · {nombre}"
                 )
                 avisar(fase, paso, total_pasos)
-                payload = _payload(
-                    referencia, disponibles, banda, parametros
-                )
-                try:
-                    respuesta = correlacionar(payload)
-                except availability.AvailabilityError:
+                respuestas_ventana = 0
+                if nombre == "impulsiva":
+                    for after, grupo in _agrupar_p_after(disponibles):
+                        parametros_grupo = {
+                            **parametros,
+                            "sta_lta_before_s": P_BEFORE_S,
+                            "sta_lta_after_s": float(after),
+                        }
+                        payload = _payload(
+                            referencia,
+                            grupo,
+                            banda,
+                            parametros_grupo,
+                        )
+                        try:
+                            respuesta = correlacionar(payload)
+                        except availability.AvailabilityError:
+                            continue
+                        pares.append((nombre, respuesta))
+                        respuestas_ventana += 1
+                else:
+                    payload = _payload(
+                        referencia, disponibles, banda, parametros
+                    )
+                    try:
+                        respuesta = correlacionar(payload)
+                    except availability.AvailabilityError:
+                        respuesta = None
+                    if respuesta is not None:
+                        pares.append((nombre, respuesta))
+                        respuestas_ventana += 1
+                if respuestas_ventana:
+                    avisar(f"{fase} · lista", paso + 1, total_pasos)
+                else:
                     fallos += 1
                     avisar(
                         f"{fase} · sin datos", paso + 1, total_pasos
                     )
-                    continue
-                pares.append((nombre, respuesta))
-                avisar(f"{fase} · lista", paso + 1, total_pasos)
             if pares:
                 respuestas.append(
                     (
@@ -1640,6 +1749,7 @@ def analizar(
             "sin_datos": 0,
             "debiles": 0,
             "solo_p": 0,
+            "solo_s": 0,
             "errores": 0,
         }
     eventos = {
@@ -1665,6 +1775,7 @@ def analizar(
     sin_datos = 0
     debiles = 0
     solo_p = 0
+    solo_s = 0
     errores = 0
     cambios: dict[str, dict] = {}
     total_seleccionados = len(seleccionadas)
@@ -1728,6 +1839,8 @@ def analizar(
             con_senal += 1
         elif (resultado.get("detalle") or {}).get("solo_p"):
             solo_p += 1
+        elif (resultado.get("detalle") or {}).get("solo_s"):
+            solo_s += 1
         elif (resultado.get("detalle") or {}).get("debiles"):
             debiles += 1
         else:
@@ -1742,6 +1855,7 @@ def analizar(
         "sin_datos": sin_datos,
         "debiles": debiles,
         "solo_p": solo_p,
+        "solo_s": solo_s,
         "errores": errores,
         "actualizado": datetime.now(UTC).isoformat(),
     }
@@ -1880,6 +1994,7 @@ def detalle_ui(detalle) -> dict:
         "dudosas": detalle.get("dudosas") or {},
         "debiles": detalle.get("debiles") or {},
         "solo_p": detalle.get("solo_p") or {},
+        "solo_s": detalle.get("solo_s") or {},
         "s_verificada": bool(detalle.get("s_verificada")),
         "distancias": detalle.get("distancias") or {},
         "origenes": detalle.get("origenes") or {},
@@ -1896,6 +2011,7 @@ def filas_senal(detalle) -> list[dict]:
     dudosas = resumen.get("dudosas") or {}
     debiles = resumen.get("debiles") or {}
     solo_p = resumen.get("solo_p") or {}
+    solo_s = resumen.get("solo_s") or {}
     distancias = resumen.get("distancias") or {}
     origenes = resumen.get("origenes") or {}
     metricas = resumen.get("metricas") or {}
@@ -1905,7 +2021,7 @@ def filas_senal(detalle) -> list[dict]:
         "referencia": "Referencia",
     }
     filas = []
-    for etiqueta in set(claras) | set(solo_p) | set(debiles) | set(dudosas):
+    for etiqueta in set(claras) | set(solo_p) | set(solo_s) | set(debiles) | set(dudosas):
         met = metricas.get(etiqueta) or {}
         if etiqueta in claras:
             estado, clase = "P+S", "success"
@@ -1916,6 +2032,11 @@ def filas_senal(detalle) -> list[dict]:
             estado, clase = "Solo P", "warning"
             bandas = info.get("bandas") or []
             motivo = info.get("motivo") or "Sin S consistente"
+        elif etiqueta in solo_s:
+            info = solo_s[etiqueta] or {}
+            estado, clase = "Solo S", "info"
+            bandas = info.get("bandas") or []
+            motivo = info.get("motivo") or "S sin P consistente"
         elif etiqueta in debiles:
             estado, clase = "Débil", "secondary"
             bandas = debiles[etiqueta]

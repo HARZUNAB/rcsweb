@@ -733,6 +733,7 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
             "picks_senal_detalle": {},
             "picks_senal_debiles_n": 0,
             "picks_senal_solo_p_n": 0,
+            "picks_senal_solo_s_n": 0,
             "picks_senal_estado": pick.get("senal_estado") or "pendiente",
             "picks_n_usadas": int(pick.get("n_usadas") or 0),
         }
@@ -758,6 +759,9 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
                     ),
                     "picks_senal_solo_p_n": len(
                         detalle_ui.get("solo_p") or {}
+                    ),
+                    "picks_senal_solo_s_n": len(
+                        detalle_ui.get("solo_s") or {}
                     ),
                     "picks_senal_estado": (
                         resultado_senal.estado or "pendiente"
@@ -841,6 +845,7 @@ FILTROS_SENAL = {
     "pendiente": "Pendientes",
     "con_senal": "Con señal",
     "solo_p": "Solo P",
+    "solo_s": "Solo S",
     "sin_senal": "Sin señal clara",
     "sin_datos": "Sin datos",
 }
@@ -881,11 +886,16 @@ def _coincide_senal(fila: dict, filtro: str) -> bool:
         return estado == "analizado" and int(
             fila.get("picks_senal_solo_p_n") or 0
         ) > 0
+    if filtro == "solo_s":
+        return estado == "analizado" and int(
+            fila.get("picks_senal_solo_s_n") or 0
+        ) > 0
     if filtro == "sin_senal":
         return (
             estado == "analizado"
             and int(fila.get("picks_senal_n") or 0) == 0
             and int(fila.get("picks_senal_solo_p_n") or 0) == 0
+            and int(fila.get("picks_senal_solo_s_n") or 0) == 0
             and int(fila.get("picks_senal_debiles_n") or 0) == 0
         )
     if filtro == "sin_datos":
@@ -1242,12 +1252,20 @@ def indicios_eventos(job_id: str):
         and int(fila.get("picks_senal_n") or 0) == 0
         and int(fila.get("picks_senal_solo_p_n") or 0) > 0
     )
+    info_fuente["senal_solo_s"] = sum(
+        1
+        for fila in filas_alcance
+        if fila.get("picks_senal_estado") == "analizado"
+        and int(fila.get("picks_senal_n") or 0) == 0
+        and int(fila.get("picks_senal_solo_s_n") or 0) > 0
+    )
     info_fuente["senal_sin_senal"] = sum(
         1
         for fila in filas_alcance
         if fila.get("picks_senal_estado") == "analizado"
         and int(fila.get("picks_senal_n") or 0) == 0
         and int(fila.get("picks_senal_solo_p_n") or 0) == 0
+        and int(fila.get("picks_senal_solo_s_n") or 0) == 0
         and int(fila.get("picks_senal_debiles_n") or 0) == 0
     )
     info_fuente["senal_sin_datos"] = sum(
@@ -4434,6 +4452,9 @@ def _anotar_senal(workspace, revision: dict) -> None:
     solo_p = detalle.get("solo_p")
     if not isinstance(solo_p, dict):
         solo_p = {}
+    solo_s = detalle.get("solo_s")
+    if not isinstance(solo_s, dict):
+        solo_s = {}
     debiles = detalle.get("debiles")
     if not isinstance(debiles, dict):
         debiles = {}
@@ -4471,6 +4492,8 @@ def _anotar_senal(workspace, revision: dict) -> None:
             return "Referencia", "text-bg-info text-dark"
         if etiqueta in solo_p:
             return "Solo P: sin S consistente", "text-bg-warning text-dark"
+        if etiqueta in solo_s:
+            return "Solo S: sin P consistente", "text-bg-info text-dark"
         if etiqueta in debiles:
             return "Señal débil", "text-bg-secondary"
         if etiqueta in dudosas:
@@ -4495,12 +4518,14 @@ def _anotar_senal(workspace, revision: dict) -> None:
         "n": senal_n,
         "estaciones": estaciones,
         "solo_p_n": len(detalle.get("solo_p") or {}),
+        "solo_s_n": len(detalle.get("solo_s") or {}),
         "debiles_n": len(detalle.get("debiles") or {}),
         "s_verificada": bool(detalle.get("s_verificada")),
         "actualizado": actualizado,
         "claras": claras,
         "dudosas": dudosas,
         "solo_p": solo_p,
+        "solo_s": solo_s,
         "debiles": debiles,
         "distancias": detalle.get("distancias") or {},
         "origenes": detalle.get("origenes") or {},

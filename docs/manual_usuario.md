@@ -329,10 +329,11 @@ recarga conservando la posición.
 El bloque desplegable **Ver estaciones con señal** resume cada estación
 clasificada con distancia, estación, origen, bandas, evidencia de P y S
 (`CC`, `STA/LTA`, `lag`, `S-P`) y estado. Los estados son **P+S** (señal
-clara), **Solo P** (indicio, no señal clara), **Débil** (bajo el umbral) y
-**Dudosa** (solo un vertical detecta). La P se confirma con componentes
-verticales y la S con horizontales; una detección solo P no se muestra como
-señal clara.
+clara), **Solo P** (indicio, no señal clara), **Solo S** (S clara sin P
+consistente), **Débil** (bajo el umbral) y **Dudosa** (solo un vertical
+detecta). La P se confirma en verticales o, como respaldo, en horizontales; la
+S se busca en horizontales o en el vertical. Una detección solo P o solo S no
+se muestra como P+S.
 
 La tabla **Sin arribos** agrega la columna **Señal**: **P+S** con las
 bandas que pasaron, **Solo P**, **Señal débil**, **Sin señal clara**,
@@ -1015,7 +1016,9 @@ estación con dos ventanas para cubrir señales impulsivas y emergentes:
 - **Emergente:** `STA 1.0 s`, `LTA 20 s`, `STA/LTA ≥2` y racha `≥0.2 s`.
 
 Se conserva la mejor evidencia de las dos ventanas. La P se confirma en al menos
-dos bandas y con su pico dentro de la tolerancia del tiempo esperado. Para
+dos bandas y con su pico dentro de la tolerancia del tiempo esperado. La
+búsqueda de P se extiende hasta 1 s antes del S esperado, para cubrir eventos
+donde el modelo 1D predice la P varios segundos antes de la llegada real. Para
 estaciones picadas pero no usadas, la ventana se centra en sus propios picks P y
 S, se acepta un onset impulsivo con racha `≥0.2 s` y la P puede venir de una
 horizontal como respaldo. Para contar como **señal clara** se exige una S
@@ -1024,8 +1027,9 @@ coherente en al menos dos bandas: la S se busca en canales horizontales
 basta con `S STA/LTA ≥2`; en estaciones sin pick se usa el umbral de la ventana
 que la detectó. El S-P observado debe estar dentro de la tolerancia configurada
 (6 s por defecto) del S-P esperado para la distancia, usando Vp/Vs 1.73 si el
-evento no tiene un Wadati válido. Si la S no alcanza dos bandas, la estación
-queda como **Solo P**; no se fuerza un P+S. Si la verificación S-P está
+evento no tiene un Wadati válido. Si la S es clara en dos bandas pero no hay P,
+la estación queda como **Solo S**; si hay P pero la S no alcanza dos bandas,
+queda como **Solo P**. No se fuerza un P+S. Si la verificación S-P está
 desactivada o el servicio no devuelve datos de S, se mantiene el criterio P
 anterior. Para estaciones sin picar se usa el ajuste de picks usados. El lote
 revisa las estaciones dentro del radio de extracción del trabajo (400 km en la
