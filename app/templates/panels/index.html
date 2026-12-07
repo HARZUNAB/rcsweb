@@ -211,7 +211,15 @@
        data-ident-inicial="{{ ident_inicial|default('') }}">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
-        <h2 class="h6 text-uppercase text-secondary mb-3">Grupos</h2>
+        <h2 class="h6 text-uppercase text-secondary mb-3">
+          Grupos
+          {% if datos.muestra_percibidos %}
+          <span class="badge text-bg-light text-dark ms-2"
+                id="panel-percibidos-total">
+            Percibidos: {{ datos.percibidos_visible }}
+          </span>
+          {% endif %}
+        </h2>
 
         <div class="panel-grupos-scroll">
         {% if datos.perfiles %}
@@ -222,6 +230,9 @@
               <tr>
                 <th>Perfil</th>
                 <th class="text-end text-nowrap">Ev.</th>
+                {% if datos.muestra_percibidos %}
+                <th class="text-end text-nowrap" title="Eventos percibidos">Perc.</th>
+                {% endif %}
                 {% if datos.mostrar_cruce %}
                 <th class="text-end text-nowrap" title="Eventos que coinciden con Eventquery">Cruce</th>
                 {% endif %}
@@ -245,6 +256,11 @@
                   tabindex="0">
                 <td class="fw-semibold">{{ perfil.id }}</td>
                 <td class="text-end" data-campo="eventos">{{ perfil.visibles.eventos }}</td>
+                {% if datos.muestra_percibidos %}
+                <td class="text-end" data-campo="percibidos">
+                  {% if perfil.visibles.tiene_percibidos %}{{ perfil.visibles.percibidos }}{% else %}—{% endif %}
+                </td>
+                {% endif %}
                 {% if datos.mostrar_cruce %}
                 <td class="text-end" data-campo="con_cruce">{{ perfil.visibles.con_cruce }}</td>
                 {% endif %}
@@ -291,6 +307,9 @@
               <tr>
                 <th>Territorio</th>
                 <th class="text-end text-nowrap">Ev.</th>
+                {% if datos.muestra_percibidos %}
+                <th class="text-end text-nowrap" title="Eventos percibidos">Perc.</th>
+                {% endif %}
                 {% if datos.mostrar_cruce %}
                 <th class="text-end text-nowrap" title="Eventos que coinciden con Eventquery">Cruce</th>
                 {% endif %}
@@ -310,6 +329,11 @@
                   data-id="{{ territorio.nombre }}" tabindex="0">
                 <td class="fw-semibold">{{ territorio.nombre }}</td>
                 <td class="text-end" data-campo="eventos">{{ territorio.visibles.eventos }}</td>
+                {% if datos.muestra_percibidos %}
+                <td class="text-end" data-campo="percibidos">
+                  {% if territorio.visibles.tiene_percibidos %}{{ territorio.visibles.percibidos }}{% else %}—{% endif %}
+                </td>
+                {% endif %}
                 {% if datos.mostrar_cruce %}
                 <td class="text-end" data-campo="con_cruce">{{ territorio.visibles.con_cruce }}</td>
                 {% endif %}

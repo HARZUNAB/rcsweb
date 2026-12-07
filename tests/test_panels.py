@@ -119,6 +119,43 @@ def test_panel_catalogo_agrupa_por_perfil_y_territorio(app, monkeypatch):
     assert datos["sin_perfil"] == 1
     assert datos["perfiles"][0]["id"] == "P001"
     assert datos["territorios"][0]["nombre"] == "Otros"
+    assert datos["muestra_percibidos"] is False
+
+
+def test_panel_eventquery_cuenta_percibidos(app, monkeypatch):
+    _asignacion_falsa(monkeypatch)
+    job = _job()
+    workspace = ruta_workspace(job.id)
+    (workspace / "datos").mkdir(parents=True, exist_ok=True)
+    (workspace / "datos" / "new_2_eventquery.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Referencia,Percep.\n"
+        "0,2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,Santiago,S\n"
+        "1,2026-10-02 00:00:00,-30.1,-71.1,20.0,3.5,ML,Valparaiso,N\n",
+        encoding="utf-8",
+    )
+    (workspace / "resultados").mkdir(parents=True, exist_ok=True)
+    (workspace / "resultados" / "indice.json").write_text(
+        json.dumps(
+            {
+                "catalogos": {
+                    "eventquery": {
+                        "archivo": "datos/new_2_eventquery.csv",
+                        "filas": 2,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    datos = panels.cargar(workspace, "catalogo_eventquery")
+
+    assert datos["total"] == 2
+    assert datos["muestra_percibidos"] is True
+    assert datos["percibidos"] == 1
+    perfil = datos["perfiles"][0]
+    assert perfil["percibidos"] == 1
+    assert perfil["tiene_percibidos"] is True
 
 
 def test_panel_observaciones_deduplica_repetidos(app, monkeypatch):

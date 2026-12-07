@@ -432,6 +432,10 @@ def _asignar(eventos: list[dict]) -> list:
     return eventos, perfiles
 
 
+def _es_percibido(valor) -> bool:
+    return str(valor or "").strip().upper() == "S"
+
+
 def _resumen_perfil(perfil_id: str, eventos: list[dict]) -> dict:
     alongs = [
         evento["along_km"]
@@ -461,6 +465,12 @@ def _resumen_perfil(perfil_id: str, eventos: list[dict]) -> dict:
             if e.get("cruce_eventquery") == "con_cruce"
         ),
         "altas": sum(1 for e in eventos if e.get("revision") == "Alta"),
+        "percibidos": sum(
+            1 for e in eventos if _es_percibido(e.get("percibido"))
+        ),
+        "tiene_percibidos": any(
+            _texto(e.get("percibido")) for e in eventos
+        ),
         "along_min": min(alongs) if alongs else None,
         "along_max": max(alongs) if alongs else None,
     }
@@ -489,6 +499,12 @@ def _resumen_territorio(nombre: str, eventos: list[dict]) -> dict:
             for e in eventos
             if e.get("cruce_eventquery") == "con_cruce"
         ),
+        "percibidos": sum(
+            1 for e in eventos if _es_percibido(e.get("percibido"))
+        ),
+        "tiene_percibidos": any(
+            _texto(e.get("percibido")) for e in eventos
+        ),
     }
 
 
@@ -516,6 +532,14 @@ def _resumir(eventos: list[dict]) -> dict:
         "con_perfil": sum(len(grupo) for grupo in grupos.values()),
         "sin_perfil": len(sin_perfil),
         "sospechosos": sum(1 for e in eventos if e.get("sospechoso")),
+        "percibidos": sum(
+            1 for e in eventos if _es_percibido(e.get("percibido"))
+        ),
+        "muestra_percibidos": any(
+            colores.distingue_percibidos(_texto(e.get("fuente")))
+            for e in eventos
+        )
+        or any(_texto(e.get("percibido")) for e in eventos),
         "perfiles": [
             _resumen_perfil(pid, grupos[pid]) for pid in sorted(grupos)
         ],
@@ -544,6 +568,8 @@ def resumir_visibles(datos: dict, eventos: list[dict]) -> dict:
         "con_perfil": visibles["con_perfil"],
         "sin_perfil": visibles["sin_perfil"],
         "sospechosos": visibles["sospechosos"],
+        "percibidos": visibles["percibidos"],
+        "muestra_percibidos": visibles["muestra_percibidos"],
         "perfiles": [
             {
                 **perfil,
@@ -592,7 +618,7 @@ def _archivos_fuente(workspace: Path, dataset: str) -> list[Path]:
 
 
 def _fingerprint(workspace: Path, dataset: str) -> str:
-    partes = ["v7", dataset]
+    partes = ["v8", dataset]
     for ruta in _archivos_fuente(workspace, dataset):
         try:
             estado = ruta.stat()
@@ -783,17 +809,24 @@ def resumen_grupo_png(
         f"evento{'s' if total != 1 else ''}"
     )
     if dataset == "observaciones":
+        conteos = (
+            f"No publicados: {resumen.get('no_publicados', 0)} | "
+            f"No actualizados: {resumen.get('no_actualizados', 0)} | "
+            f"Repetidos: {resumen.get('repetidos', 0)} | "
+            f"Sospechosos: {resumen.get('sospechosos', 0)}"
+        )
+        if resumen.get("tiene_percibidos"):
+            conteos += f" | Percibidos: {resumen.get('percibidos', 0)}"
         subtitulo = [
             f"{dataset_titulo} · Fuente: {fuente_titulo} · Tipo: {tipo_titulo}",
-            (
-                f"No publicados: {resumen.get('no_publicados', 0)} | "
-                f"No actualizados: {resumen.get('no_actualizados', 0)} | "
-                f"Repetidos: {resumen.get('repetidos', 0)} | "
-                f"Sospechosos: {resumen.get('sospechosos', 0)}"
-            ),
+            conteos,
         ]
     else:
         subtitulo = [f"{dataset_titulo} · Fuente: {fuente_titulo}"]
+        if resumen.get("tiene_percibidos"):
+            subtitulo.append(
+                f"Percibidos: {resumen.get('percibidos', 0)}"
+            )
     return {
         "titulo": titulo,
         "subtitulo": subtitulo,

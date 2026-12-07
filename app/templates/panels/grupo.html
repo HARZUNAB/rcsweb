@@ -96,6 +96,11 @@
         {{ datos.sospechosos }} sospechoso{{ '' if datos.sospechosos == 1 else 's' }}
       </span>
       {% endif %}
+      {% if datos.muestra_percibidos %}
+      <span class="badge text-bg-light text-dark">
+        Percibidos: {{ datos.percibidos }}
+      </span>
+      {% endif %}
     </div>
   </div>
   <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -267,6 +272,9 @@
             <th>Fecha</th>
             <th>Tipo</th>
             <th>Fuente</th>
+            {% if datos.muestra_percibidos %}
+            <th>Percibido</th>
+            {% endif %}
             <th>Evento</th>
             <th class="text-end">Mag.</th>
             <th class="text-end">Prof. (km)</th>
@@ -304,6 +312,11 @@
               {% endif %}
             </td>
             <td>{{ etiquetas_fuente.get(evento.fuente, evento.fuente or '—') }}</td>
+            {% if datos.muestra_percibidos %}
+            <td class="text-nowrap">
+              {% if evento.percibido == 'S' %}Sí{% elif evento.percibido %}No{% else %}—{% endif %}
+            </td>
+            {% endif %}
             <td class="text-nowrap">
               {{ identificador_evento(
                    evento.evento,
@@ -474,14 +487,17 @@
   }
   boton.addEventListener("click", function () {
     const eventos = JSON.parse(datosEl.textContent || "[]");
-    const lineas = [
-      ["Fecha", "Tipo", "Fuente", "ID de fuente", "ID interno",
-       "Analista", "Magnitud",
-       "Profundidad (km)", "Revisión", "Sospechoso", "Perfil", "Territorio"]
-        .map(campo).join(","),
-    ];
+    const muestraPercibidos =
+      {{ 'true' if datos.muestra_percibidos else 'false' }};
+    const columnas = ["Fecha", "Tipo", "Fuente", "ID de fuente", "ID interno",
+      "Analista", "Magnitud",
+      "Profundidad (km)", "Revisión", "Sospechoso", "Perfil", "Territorio"];
+    if (muestraPercibidos) {
+      columnas.splice(3, 0, "Percibido");
+    }
+    const lineas = [columnas.map(campo).join(",")];
     eventos.forEach(function (evento) {
-      lineas.push([
+      const valores = [
         evento.fecha || "",
         etiquetasTipo[evento.tipo_observacion] || evento.tipo_observacion || "",
         etiquetasFuente[evento.fuente] || evento.fuente || "",
@@ -494,7 +510,19 @@
         evento.sospechoso ? "Sí" : "No",
         evento.perfil || "No disponible",
         evento.territorio || "",
-      ].map(campo).join(","));
+      ];
+      if (muestraPercibidos) {
+        valores.splice(
+          3,
+          0,
+          evento.percibido === "S"
+            ? "Sí"
+            : evento.percibido
+              ? "No"
+              : ""
+        );
+      }
+      lineas.push(valores.map(campo).join(","));
     });
     const blob = new Blob(["\ufeff" + lineas.join("\r\n")], {
       type: "text/csv;charset=utf-8",

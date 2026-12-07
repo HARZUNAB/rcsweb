@@ -1394,6 +1394,12 @@ perfil, por territorio.
 - **Grupos**: seleccione un perfil o territorio. Las flechas **↑/↓** recorren
   la lista. Cuando hay muchos perfiles, la lista tiene su propio scroll para
   que la planta y el perfil sigan visibles; la cabecera de la tabla queda fija.
+- **Percibidos**: si la fuente informa percepción, la tabla de **Grupos** agrega
+  la columna **Perc.** por perfil/territorio y el total en el encabezado. El
+  listado del grupo agrega **Percibido** por evento. Si la fuente no trae el
+  dato, no se muestran la columna ni el total. Los eventos percibidos se dibujan
+  al final de la planta y del perfil para que queden por encima de los no
+  percibidos.
 - **Ver** abre el detalle del grupo con el mismo mapa interactivo de Resultados
   y Catálogos: planta, perfil, selector online/offline, listado de eventos y
   botones para abrir o descargar el PNG. La comprobación de conexión y el cambio

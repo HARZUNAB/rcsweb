@@ -2023,6 +2023,10 @@ def index(job_id: str):
     datos_vista["con_perfil_visible"] = resumen_visible["con_perfil"]
     datos_vista["sin_perfil_visible"] = resumen_visible["sin_perfil"]
     datos_vista["sospechosos_visible"] = resumen_visible["sospechosos"]
+    datos_vista["percibidos_visible"] = resumen_visible["percibidos"]
+    datos_vista["muestra_percibidos"] = resumen_visible[
+        "muestra_percibidos"
+    ]
     datos_vista["perfiles"] = resumen_visible["perfiles"]
     datos_vista["territorios"] = resumen_visible["territorios"]
     datos_vista["solo_cruce"] = solo_cruce
@@ -2251,6 +2255,8 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         ),
         "eventos": eventos_filtrados,
         "resumen": resumen,
+        "percibidos": resumen.get("percibidos", 0),
+        "muestra_percibidos": bool(resumen.get("tiene_percibidos")),
         "mostrar_cruce": mostrar_cruce,
         "mostrar_analista": bool(analistas or hay_sin_analista),
         "mostrar_sospechosos": True,

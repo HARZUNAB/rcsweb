@@ -3076,6 +3076,12 @@ la etiqueta y el punto de la más cercana a los sismos ploteados; las demás
 etiquetas y puntos negros se ocultan para no llenar el mapa. El resto de los mapas de la aplicación conserva su
 leyenda, sus anillos de sospechoso y su orden habitual.
 
+Los mapas interactivos de Paneles aplican el mismo criterio en el navegador:
+`paneles.js` ordena con `eventosParaPlot()` y `mapa_detalle.js` con
+`ordenarPuntosPlot()`. Ambos dejan los eventos con `percibido == "S"` al final
+de la traza, de modo que los percibidos quedan por encima de los no percibidos
+sin cambiar el color, el borde ni el resaltado de la selección.
+
 Se generan dos PNG por perfil: `perfil_<id>.png` (solo perfil) y
 `perfil_<id>_planta.png` (perfil + planta), ambos solo con los eventos de ese
 perfil. En el PNG de solo perfil la leyenda se dibuja debajo del panel y se
@@ -3268,6 +3274,19 @@ Los enlaces **Ver** y **Solicitar revisión** conservan `analista`, `cruce` y
 `sospechosos` en su `volver`. En el índice, `paneles.js` reescribe esos enlaces
 al renderizar las filas para incluir el estado actual de los filtros; en la
 página de grupo el servidor arma el `volver` con los mismos parámetros.
+
+En las fuentes que informan percepción, Paneles agrega el conteo de eventos
+percibidos. `panels._resumen_perfil()` y `panels._resumen_territorio()` calculan
+`percibidos` (eventos con `percibido == "S"`) y `tiene_percibidos` (la fuente
+trae el dato, aunque el valor sea `N`). `_resumir()` agrega el total y
+`muestra_percibidos`, que solo es verdadero si alguna fuente del conjunto
+distingue percibidos o si al menos un evento trae el campo. El índice muestra
+**Percibidos: N** junto a **Grupos**, la columna **Perc.** en las tablas de
+perfiles y territorios, y el detalle del grupo agrega **Percibido** por evento y
+en el CSV. Si `muestra_percibidos` es falso, esas columnas y el total no se
+renderizan, para no sugerir que la fuente informa percepción cuando no lo hace.
+La caché de Paneles sube a `v8` para invalidar resúmenes anteriores sin estos
+campos.
 
 Los filtros **Solo sospechosos**, **Solo con cruce** y **Analista** también se
 aplican a la tabla de grupos y a sus tarjetas de resumen. `panels.resumir_visibles()`

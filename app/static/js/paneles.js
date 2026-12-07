@@ -54,6 +54,9 @@
   const tarjetaTotal = document.getElementById("panel-total");
   const tarjetaConPerfil = document.getElementById("panel-con-perfil");
   const tarjetaSinPerfil = document.getElementById("panel-sin-perfil");
+  const tarjetaPercibidos = document.getElementById(
+    "panel-percibidos-total"
+  );
   const tarjetaSospechosos = document.getElementById(
     "panel-sospechosos-total"
   );
@@ -291,6 +294,18 @@
     return eventosGrupo().filter(cumpleFiltros);
   }
 
+  function esPercibido(evento) {
+    return (
+      String((evento && evento.percibido) || "").trim().toUpperCase() === "S"
+    );
+  }
+
+  function eventosParaPlot(eventos) {
+    return eventos.slice().sort(function (a, b) {
+      return (esPercibido(a) ? 1 : 0) - (esPercibido(b) ? 1 : 0);
+    });
+  }
+
   function resumenGrupo(eventos) {
     const resumen = {
       eventos: 0,
@@ -300,6 +315,8 @@
       repetidos: 0,
       sospechosos: 0,
       altas: 0,
+      percibidos: 0,
+      tiene_percibidos: false,
     };
     eventos.forEach(function (evento) {
       resumen.eventos += 1;
@@ -318,6 +335,13 @@
       }
       if (evento.revision === "Alta") {
         resumen.altas += 1;
+      }
+      const percibido = String(evento.percibido || "").trim();
+      if (percibido) {
+        resumen.tiene_percibidos = true;
+      }
+      if (percibido.toUpperCase() === "S") {
+        resumen.percibidos += 1;
       }
     });
     return resumen;
@@ -372,6 +396,12 @@
       const resumen = resumenGrupo(eventos || []);
       fila.querySelectorAll("[data-campo]").forEach(function (celda) {
         const campo = celda.dataset.campo;
+        if (campo === "percibidos") {
+          celda.textContent = resumen.tiene_percibidos
+            ? resumen.percibidos
+            : "—";
+          return;
+        }
         celda.textContent =
           resumen[campo] === undefined ? "0" : resumen[campo];
       });
@@ -383,6 +413,13 @@
     });
     if (tarjetaTotal) {
       tarjetaTotal.textContent = filtrados.length;
+    }
+    if (tarjetaPercibidos) {
+      tarjetaPercibidos.textContent =
+        "Percibidos: " +
+        filtrados.filter(function (evento) {
+          return String(evento.percibido || "").trim().toUpperCase() === "S";
+        }).length;
     }
     if (tarjetaConPerfil) {
       tarjetaConPerfil.textContent = filtrados.filter(function (evento) {
@@ -1691,6 +1728,7 @@
         : "Planta del territorio " + (estado.grupo ? estado.grupo.id : "");
     }
     const eventos = eventosVisibles();
+    const eventosPlot = eventosParaPlot(eventos);
     actualizarConteos(eventos);
     if (!eventos.length) {
       try {
@@ -1725,37 +1763,37 @@
         });
       }
     }
+    const superpuestosMapa = trazaSuperpuestos(eventosPlot, false);
+    if (superpuestosMapa) {
+      trazas.push(superpuestosMapa);
+    }
     const indiceEventos = trazas.length;
     trazas.push({
       type: "scattergeo",
       mode: "markers",
-      lon: eventos.map(function (evento) {
+      lon: eventosPlot.map(function (evento) {
         return evento.lon;
       }),
-      lat: eventos.map(function (evento) {
+      lat: eventosPlot.map(function (evento) {
         return evento.lat;
       }),
-      text: eventos.map(function (evento) {
+      text: eventosPlot.map(function (evento) {
         return evento.fecha + " · " + etiquetaFuente(evento);
       }),
-      customdata: eventos,
+      customdata: eventosPlot,
       marker: {
-        size: eventos.map(function (evento) {
+        size: eventosPlot.map(function (evento) {
           return estado.evento && estado.evento.id === evento.id ? 18 : 13;
         }),
-        color: eventos.map(colorEvento),
+        color: eventosPlot.map(colorEvento),
         line: {
-          color: eventos.map(colorBorde),
-          width: eventos.map(anchoEvento),
+          color: eventosPlot.map(colorBorde),
+          width: eventosPlot.map(anchoEvento),
         },
       },
       hoverinfo: "none",
       name: "Eventos",
     });
-    const superpuestosMapa = trazaSuperpuestos(eventos, false);
-    if (superpuestosMapa) {
-      trazas.push(superpuestosMapa);
-    }
 
     const layout = {
       margin: { l: 0, r: 0, t: 0, b: 0 },
@@ -1944,6 +1982,7 @@
       actualizarEstadoHistorico("", false);
     }
     const eventos = eventosPerfilFiltrados();
+    const eventosPlot = eventosParaPlot(eventos);
     const trazas = [];
     if (
       mostrarHistorico &&
@@ -1990,37 +2029,37 @@
         name: "Slab",
       });
     }
+    const superpuestosPerfil = trazaSuperpuestos(eventosPlot, true);
+    if (superpuestosPerfil) {
+      trazas.push(superpuestosPerfil);
+    }
     const indiceEventos = trazas.length;
     trazas.push({
       type: "scatter",
       mode: "markers",
-      x: eventos.map(function (evento) {
+      x: eventosPlot.map(function (evento) {
         return evento.along_km;
       }),
-      y: eventos.map(function (evento) {
+      y: eventosPlot.map(function (evento) {
         return -evento.prof;
       }),
-      text: eventos.map(function (evento) {
+      text: eventosPlot.map(function (evento) {
         return evento.fecha + " · " + etiquetaFuente(evento);
       }),
-      customdata: eventos,
+      customdata: eventosPlot,
       marker: {
-        size: eventos.map(function (evento) {
+        size: eventosPlot.map(function (evento) {
           return estado.evento && estado.evento.id === evento.id ? 16 : 11;
         }),
-        color: eventos.map(colorEvento),
+        color: eventosPlot.map(colorEvento),
         line: {
-          color: eventos.map(colorBorde),
-          width: eventos.map(anchoEvento),
+          color: eventosPlot.map(colorBorde),
+          width: eventosPlot.map(anchoEvento),
         },
       },
       hoverinfo: "none",
       name: "Eventos",
     });
-    const superpuestosPerfil = trazaSuperpuestos(eventos, true);
-    if (superpuestosPerfil) {
-      trazas.push(superpuestosPerfil);
-    }
 
     const shapes = [
       {
@@ -2106,7 +2145,7 @@
     if (!window.Plotly || estado.trazaMapa === null) {
       return;
     }
-    const eventos = eventosVisibles();
+    const eventos = eventosParaPlot(eventosVisibles());
     window.Plotly.restyle(
       mapaEl,
       {
@@ -2126,14 +2165,16 @@
     if (!window.Plotly || estado.trazaPerfil === null || !perfilEl) {
       return;
     }
-    const eventos = eventosVisibles().filter(function (evento) {
-      return (
-        evento.along_km !== null &&
-        evento.along_km !== undefined &&
-        evento.prof !== null &&
-        evento.prof !== undefined
-      );
-    });
+    const eventos = eventosParaPlot(
+      eventosVisibles().filter(function (evento) {
+        return (
+          evento.along_km !== null &&
+          evento.along_km !== undefined &&
+          evento.prof !== null &&
+          evento.prof !== undefined
+        );
+      })
+    );
     window.Plotly.restyle(
       perfilEl,
       {

@@ -31,6 +31,7 @@
   if (!puntos.length) {
     return;
   }
+  puntos = ordenarPuntosPlot(puntos);
 
   let seleccionado = null;
   let temporizadorPrevio = null;
@@ -517,6 +518,19 @@
     return -1;
   }
 
+  function esPercibido(punto) {
+    return (
+      String((punto && punto.percibido) || "").trim().toUpperCase() === "S"
+    );
+  }
+
+  // Deja los percibidos al final para que se dibujen sobre los demás.
+  function ordenarPuntosPlot(lista) {
+    return lista.slice().sort(function (a, b) {
+      return (esPercibido(a) ? 1 : 0) - (esPercibido(b) ? 1 : 0);
+    });
+  }
+
   // Paleta del proyecto base: amarillo local/no percibido, rojo si la fuente
   // percibido, blanco/negro para publicado, violeta para sospechoso.
   function colorPunto(punto) {
@@ -850,10 +864,11 @@
   }
 
   function dibujarPerfilCompleto(datos) {
-    const eventos = (datos.eventos || []).filter(function (evento) {
+    let eventos = (datos.eventos || []).filter(function (evento) {
       return evento.along_km !== null && evento.along_km !== undefined &&
         evento.prof !== null && evento.prof !== undefined;
     });
+    eventos = ordenarPuntosPlot(eventos);
     if (!window.Plotly || !perfil) {
       return;
     }
