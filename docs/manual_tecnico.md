@@ -3180,6 +3180,116 @@ de root.
 5. Los resultados se normalizan en `workspace/<job_id>/resultados/`.
 6. La interfaz lee esos archivos para las tablas, miniaturas, mapas y paneles.
 
+### Comparación con agencias
+
+La comparación con agencias es una etapa **bajo demanda** posterior al pipeline.
+No se ejecuta al procesar el trabajo: consulta APIs externas y puede tardar o
+fallar por red.
+
+| Pieza | Ruta | Función |
+|---|---|---|
+| Servicio | `app/services/agencies.py` | Descarga, normalización, asociación y artefactos. |
+| Tarea | `tasks/agencies.py` | Ejecuta la comparación en el worker y reporta progreso. |
+| Rutas | `app/blueprints/agencies.py` | Página, ejecución, estado, mapas y descargas. |
+| Plantilla | `app/templates/results/agencias.html` | Formulario, conteos, cobertura y tablas. |
+| JavaScript | `app/static/js/agencias.js` | Envío del formulario y sondeo del estado. |
+
+La tarea se registra en `tasks.celery_app.celery` como
+`tasks.comparar_agencias`. El estado se guarda en
+`resultados/agencias/estado.json` para poder retomarlo tras una recarga; el
+resultado completo queda en `resultados/agencias/comparacion_agencias.json` y
+el resumen liviano en `resumen.json`.
+
+El servicio no depende de Flask. Recibe el workspace, la referencia, las
+agencias, el período y un callback de progreso. Las agencias se consultan en
+paralelo, una tarea por agencia y cuadrante:
+
+- EMSC: `seismicportal.eu/fdsnws/event/1/query` con `format=json`.
+- USGS: `earthquake.usgs.gov/fdsnws/event/1/query` con `format=geojson`.
+- GFZ: `geofon.gfz.de/fdsnws/event/1/query` con `format=text`.
+
+Los cuadrantes son los mismos de la aplicación de referencia: continental,
+Pacífico Sur Oriental y Territorio Antártico Chileno. USGS y GFZ aceptan el día
+completo; el servicio filtra después a la ventana solicitada con una tolerancia
+de `VENTANA_SEG` en cada extremo para no perder cruces de borde.
+
+Criterio de asociación:
+
+```text
+mismo evento = |Δt| ≤ VENTANA_SEG (6 s) y distancia ≤ TOL_KM (75 km)
+```
+
+La distancia se calcula con la fórmula de Haversine, no con una caja de grados.
+Se elige la referencia con menor `Δt` y, en empate, la de menor distancia. Los
+eventos de agencia sin contraparte se agrupan en cadena: si A y B coinciden y B
+y C coinciden, las tres quedan en el mismo grupo, sin repetir una agencia dentro
+del grupo.
+
+Los artefactos se escriben en `workspace/<job>/resultados/agencias/`:
+
+```text
+consulta_EMSC.csv
+consulta_NEIC.csv
+consulta_GFZ.csv
+comparacion_agencias.json
+comparacion_agencias.csv
+comparacion_agencias_larga.csv
+agencias_sin_contraparte.csv
+agencias_sin_contraparte_listado.csv
+cobertura_agencias.csv
+resumen.json
+estado.json
+```
+
+Las rutas web son:
+
+```text
+GET  /jobs/<job_id>/agencias
+POST /jobs/<job_id>/agencias/comparar
+GET  /jobs/<job_id>/agencias/estado/<task_id>
+GET  /jobs/<job_id>/agencias/mapa.png?vista=comparacion|sin_contraparte
+GET  /jobs/<job_id>/agencias/mapa/<fila>.png?vista=...
+GET  /jobs/<job_id>/agencias/descargar/<tipo>.csv
+```
+
+Permisos: ver con `resultados.ver`, ejecutar con `trabajos.crear` y descargar
+con `resultados.exportar`. El trabajo debe estar terminado para ejecutar la
+comparación. No hay migración de base de datos: todo el resultado vive en el
+workspace y se elimina con el trabajo.
+
+Los mapas usan `plots.generar_mapa_grupo`. La vista nacional se dibuja en planta
+para no proyectar eventos de perfiles distintos sobre un solo perfil; el mapa
+por fila usa planta y perfil cuando el core puede asignarlo. `core/plotear.py`
+ya reconoce `COLOR_AGENCIA`, el rol `agencia` y las soluciones superpuestas.
+
+El mapa general está colapsado por defecto y se genera con
+`localidades=False`, `diferencias=False` y `titulos=False`. Así no se superponen
+los nombres de localidades, no se dibujan las líneas referencia–agencia y no
+aparece el título interno «Eventos sin perfil». La imagen conserva los puntos y
+la leyenda.
+
+El mapa por fila acepta `alcance=regional|detalle`:
+
+- `regional` (por defecto): centra el encuadre en el evento de referencia con
+  `contexto=(lat, lon)` y `plots.MARGEN_CONTEXTO_AGENCIAS = (2.0, 1.5)`. Muestra
+  costa, fronteras y varios cientos de kilómetros de contexto.
+- `detalle`: no agrega contexto; conserva el encuadre ajustado a las soluciones
+  para distinguir separaciones pequeñas.
+
+Ambos modos usan `localidades=False`, `diferencias=True` y `titulos=True`. El
+modal de la web permite alternar entre Regional y Detalle sin abrir pestañas
+nuevas. La clave de caché incluye `alcance` y el prefijo `agencias:v3`, para no
+reutilizar imágenes generadas con el encuadre anterior.
+
+`plot_cli.py` implementa los tres apagados sin modificar el core:
+`localidades=False` anula `plotear._localidades_planta`,
+`diferencias=False` anula `plotear._dibujar_diferencia` y `titulos=False` anula
+`plotear._titulo_subtitulo_fig` y limpia los títulos de los ejes.
+
+La comparación no se reutiliza por TTL. Si el usuario vuelve a ejecutarla, se
+vuelven a consultar las agencias y se reemplazan los artefactos. Para conservar
+una comparación anterior hay que descargarla antes de volver a ejecutar.
+
 ### Re-análisis
 
 El detalle de un trabajo terminado, fallido o cancelado ofrece **Re-analizar**.

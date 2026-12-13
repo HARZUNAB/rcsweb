@@ -65,6 +65,9 @@ _contexto: tuple[float, float] | None = None
 _contexto_margen: tuple[float, float] = (2.0, 1.5)
 _zoom = 1.0
 _extent_forzado: tuple[float, float, float, float] | None = None
+_localidades = True
+_diferencias = True
+_titulos = True
 
 
 def _centro_eventos(eventos) -> tuple[float, float] | None:
@@ -306,6 +309,16 @@ def main() -> int:
     etiqueta_fuente = datos.get("etiqueta_fuente") or fuente
     if fuente:
         plotear._ETIQUETA_FUENTE[fuente] = etiqueta_fuente
+    global _localidades, _diferencias, _titulos
+    _localidades = bool(datos.get("localidades", True))
+    _diferencias = bool(datos.get("diferencias", True))
+    _titulos = bool(datos.get("titulos", True))
+    if not _localidades:
+        plotear._localidades_planta = lambda *args, **kwargs: None
+    if not _diferencias:
+        plotear._dibujar_diferencia = lambda *args, **kwargs: None
+    if not _titulos:
+        plotear._titulo_subtitulo_fig = lambda *args, **kwargs: None
     if not datos.get("sospechosos", True):
         # Los mapas de catálogo solo distinguen percibidos y no percibidos.
         try:
@@ -330,6 +343,12 @@ def main() -> int:
     else:
         plotear.abrir_eventos(datos["eventos"], fuente)
     figura = plt.gcf()
+    if not _titulos:
+        for eje in figura.axes:
+            eje.set_title("")
+        suptitulo = getattr(figura, "_suptitle", None)
+        if suptitulo is not None:
+            suptitulo.set_text("")
     items = datos.get("leyenda_items")
     leyenda = None
     if items is not None:

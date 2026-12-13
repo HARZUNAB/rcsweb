@@ -25,7 +25,7 @@ from ..extensions import db
 from ..forms import JobForm
 from ..models import Job, JobArtifact, JobFile, JobSource, nuevo_uuid
 from ..security import permiso_requerido, puede_ver_trabajo, tiene_permiso
-from ..services import indicios
+from ..services import agencies, indicios
 from ..services.audit import registrar
 from ..services.jobs import JobNoEliminable, eliminar_trabajo, puede_eliminar
 from ..services.panels import datasets_disponibles
@@ -123,6 +123,8 @@ def _contexto_detalle(job: Job) -> dict:
         "fuentes": fuentes,
         "referencia_vacia": referencia_vacia,
         "paneles": datasets_disponibles(workspace),
+        "agencias_resumen": agencies.leer_resumen(workspace),
+        "agencias_estado": agencies.leer_estado(workspace),
     }
 
 

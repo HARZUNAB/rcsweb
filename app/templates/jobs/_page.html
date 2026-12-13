@@ -193,6 +193,47 @@
   </div>
   {% endif %}
 
+  {% if puede('resultados.ver') %}
+  <div class="card border-0 shadow-sm mt-3">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="text-secondary small text-uppercase mb-2">Comparación con agencias</div>
+        {% if agencias_resumen %}
+        <div class="d-flex flex-wrap gap-4">
+          <div>
+            <span class="fs-4 fw-semibold">{{ agencias_resumen.eventos_referencia or 0 }}</span>
+            <span class="text-secondary small">eventos de referencia</span>
+          </div>
+          <div>
+            <span class="fs-4 fw-semibold">{{ agencias_resumen.con_contraparte or 0 }}</span>
+            <span class="text-secondary small">con contraparte</span>
+          </div>
+          <div>
+            <span class="fs-4 fw-semibold">{{ agencias_resumen.sin_contraparte_eventos or 0 }}</span>
+            <span class="text-secondary small">eventos solo de agencias</span>
+          </div>
+        </div>
+        {% if agencias_resumen.generado %}
+        <div class="small text-secondary mt-1">
+          Última comparación: {{ agencias_resumen.generado }} UTC ·
+          {{ agencias_resumen.referencia_etiqueta or agencias_resumen.referencia }}
+        </div>
+        {% endif %}
+        {% elif agencias_estado and agencias_estado.estado == 'running' %}
+        <div class="small text-secondary">Comparación en curso…</div>
+        {% else %}
+        <div class="small text-secondary">
+          EMSC, USGS y GFZ contra el catálogo de referencia. Todavía sin comparar.
+        </div>
+        {% endif %}
+      </div>
+      <a class="btn btn-outline-primary" href="{{ url_for('agencies.index', job_id=job.id) }}">
+        Abrir comparación
+      </a>
+    </div>
+  </div>
+  {% endif %}
+
   {% if indicios and puede('resultados.ver') %}
   {{ ayuda_panel("¿Qué significan estos conteos?", [
     "cruce_eventquery", "eventos_referencia", "soluciones_con_cruce",

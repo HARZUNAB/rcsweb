@@ -3,7 +3,7 @@
 # No editar a mano: los cambios se hacen aquí y se regenera el anexo D.
 
 version = 1
-actualizado = "2026-11-24"
+actualizado = "2026-12-12"
 
 [constantes]
 criterio = "Incluye variables de entorno, flags de scripts y constantes numéricas o booleanas que cambian el comportamiento. Excluye estados, etiquetas, rutas y constantes puramente visuales."
@@ -14,6 +14,7 @@ modulos = [
   "app/services/attribution.py",
   "app/services/availability.py",
   "app/services/availability_service.py",
+  "app/services/agencies.py",
   "app/services/borders.py",
   "app/services/catalog_export.py",
   "app/services/indicios.py",
@@ -2152,3 +2153,91 @@ ambito = "despliegue"
 grupo = "Catálogo completo"
 descripcion = "Habilita la exportación temporal del catálogo completo desde el detalle del trabajo."
 seccion = "D.1"
+
+[[parametros]]
+nombre = "ESQUEMA_AGENCIAS"
+tipo = "constante"
+modulo = "app/services/agencies.py"
+simbolo = "ESQUEMA_AGENCIAS"
+defecto = "1"
+ambito = "regla"
+grupo = "Agencias externas"
+descripcion = "Versión del esquema de la comparación con agencias."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "MAX_FILAS"
+tipo = "constante"
+modulo = "app/services/agencies.py"
+simbolo = "MAX_FILAS"
+defecto = "2000"
+ambito = "operación"
+grupo = "Agencias externas"
+descripcion = "Máximo de filas que se muestran por listado en la comparación; la descarga trae todo."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "TIMEOUT_SEG"
+tipo = "constante"
+modulo = "app/services/agencies.py"
+simbolo = "TIMEOUT_SEG"
+defecto = "30"
+ambito = "operación"
+grupo = "Agencias externas"
+descripcion = "Tiempo máximo de espera de cada consulta a una API de agencia, en segundos."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "TOL_KM"
+tipo = "constante"
+modulo = "app/services/agencies.py"
+simbolo = "TOL_KM"
+defecto = "75.0"
+ambito = "regla"
+grupo = "Agencias externas"
+descripcion = "Distancia horizontal máxima para asociar una solución de agencia, en kilómetros."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "TOL_MAG"
+tipo = "constante"
+modulo = "app/services/agencies.py"
+simbolo = "TOL_MAG"
+defecto = "0.2"
+ambito = "regla"
+grupo = "Agencias externas"
+descripcion = "Diferencia de magnitud que se marca como fuera de rango."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "UMBRAL_TIEMPO_FLAG"
+tipo = "constante"
+modulo = "app/services/agencies.py"
+simbolo = "UMBRAL_TIEMPO_FLAG"
+defecto = "3.0"
+ambito = "regla"
+grupo = "Agencias externas"
+descripcion = "Diferencia de tiempo que se marca como fuera de rango, en segundos."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "VENTANA_SEG"
+tipo = "constante"
+modulo = "app/services/agencies.py"
+simbolo = "VENTANA_SEG"
+defecto = "6.0"
+ambito = "regla"
+grupo = "Agencias externas"
+descripcion = "Ventana temporal máxima para asociar una solución de agencia, en segundos."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "VERSION_ASOCIACION"
+tipo = "constante"
+modulo = "app/services/agencies.py"
+simbolo = "VERSION_ASOCIACION"
+defecto = "1"
+ambito = "regla"
+grupo = "Agencias externas"
+descripcion = "Versión del criterio de asociación; al cambiarlo se invalida la comparación guardada."
+seccion = "D.2"

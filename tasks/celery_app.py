@@ -17,6 +17,7 @@ celery = Celery(
         "tasks.picks_signal",
         "tasks.amplification",
         "tasks.reports",
+        "tasks.agencies",
     ),
 )
 

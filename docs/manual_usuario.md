@@ -224,6 +224,84 @@ de la fuente local.
 - La barra horizontal superior permite desplazar la tabla sin bajar hasta el
   final.
 
+## Comparación con agencias
+
+La tarjeta **Comparación con agencias** del trabajo abre una comparación entre
+el catálogo de referencia y los catálogos públicos de **EMSC**, **USGS** y
+**GFZ**. No se ejecuta automáticamente: se lanza desde **Comparar agencias**
+porque consulta APIs externas.
+
+La comparación asocia dos soluciones como el mismo evento cuando coinciden en:
+
+- tiempo: `|Δt| ≤ 6 s`;
+- distancia horizontal: `≤ 75 km`.
+
+No se exige el mismo día, para no perder eventos que cruzan la medianoche. Por
+cada par se muestran `Δt`, distancia, `Δprof` y `Δmag`. Se marcan como **fuera
+de rango** los pares con `Δt > 3 s` o `Δmag > 0.2`.
+
+### Parámetros
+
+El formulario permite elegir:
+
+- **Catálogo de referencia**: Eventquery por defecto, o una fuente local del
+  trabajo que tenga catálogo canónico.
+- **Agencias**: EMSC, USGS y/o GFZ.
+- **Magnitud mínima**: filtra el catálogo de referencia y se usa como mínimo en
+  la consulta a las agencias. Por defecto, `4.0`.
+- **Desde** y **Hasta** en UTC. Por defecto se usa el período del trabajo.
+
+La descarga de agencias consulta tres cuadrantes que cubren el territorio
+continental, el Pacífico Sur Oriental y el Territorio Antártico Chileno. GFZ
+suele llegar con hasta un día de rezago; EMSC y USGS están casi en tiempo real.
+Las soluciones muy recientes pueden ser preliminares.
+
+### Resultados
+
+Al terminar se muestran cuatro conteos: eventos de referencia, con contraparte,
+eventos solo de agencias y pares asociados. Debajo aparecen la referencia, el
+período, la magnitud mínima y la fecha de generación.
+
+La tabla **Cobertura por agencia** indica, para cada agencia, cuántos eventos
+devolvió, el primero y el último evento reportado y el rezago respecto del fin
+solicitado. Son los eventos efectivamente reportados, no la cobertura total del
+catálogo.
+
+Hay dos pestañas:
+
+- **Comparación**: una fila por evento de referencia. La columna **Agencias**
+  lista las fuentes que reportaron el mismo evento; las soluciones que caen en
+  la misma ubicación se unen con **`≡`**. Al expandir la fila se ve el detalle de
+  cada agencia. El enlace **Ver** abre la planta y el perfil con la solución de
+  referencia y las agencias en una ventana modal dentro de la misma página, sin
+  abrir pestañas nuevas. La vista **Regional** muestra el evento con contexto
+  geográfico y la vista **Detalle** se ajusta a las soluciones para separarlas.
+  Ninguna de las dos dibuja nombres de localidades.
+- **Agencias sin contraparte**: eventos reportados por agencias que no aparecen
+  en el catálogo de referencia, agrupados cuando dos agencias reportan el mismo
+  sismo.
+
+El mapa general de cada pestaña está dentro de **Ver mapa general**, cerrado por
+defecto. Se dibuja sin nombres de localidades y sin las líneas entre la
+referencia y las agencias, para que los puntos y la leyenda se lean con claridad.
+
+Si un listado supera las 2000 filas, la pantalla muestra las primeras y avisa
+que la descarga trae el resultado completo.
+
+### Descargas
+
+El botón **Descargar** ofrece:
+
+- comparación por par (`comparacion_agencias.csv`);
+- comparación larga, una fila por solución
+  (`comparacion_agencias_larga.csv`);
+- agencias sin contraparte, una fila por evento de agencia;
+- agencias sin contraparte agrupadas;
+- cobertura por agencia.
+
+Los archivos se generan en `resultados/agencias/` del workspace del trabajo y se
+conservan hasta que se vuelve a comparar o se elimina el trabajo.
+
 ## Detalle del evento
 
 Al pulsar **Ver** en una fila se abre la ficha del evento.

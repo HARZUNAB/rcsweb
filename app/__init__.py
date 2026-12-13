@@ -50,6 +50,7 @@ def create_app(config_object: type | None = None) -> Flask:
     # Importar los modelos antes de crear tablas (registra los mapeos).
     from . import models  # noqa: F401
     from .blueprints.admin import admin_bp
+    from .blueprints.agencies import agencies_bp
     from .blueprints.auth import auth_bp
     from .blueprints.ayuda import ayuda_bp
     from .blueprints.dashboard import dashboard_bp
@@ -69,6 +70,7 @@ def create_app(config_object: type | None = None) -> Flask:
     app.register_blueprint(results_bp)
     app.register_blueprint(revisiones_bp)
     app.register_blueprint(solicitudes_bp)
+    app.register_blueprint(agencies_bp)
     app.register_blueprint(admin_bp)
 
     from .cli import register_cli

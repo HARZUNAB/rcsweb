@@ -902,6 +902,7 @@ def _datos_fuente(fuente: str) -> tuple[str, str]:
 
 
 MARGEN_CONTEXTO_COMPARACION = (1.0, 0.75)
+MARGEN_CONTEXTO_AGENCIAS = (2.0, 1.5)
 
 
 def _contexto_comparacion(referencia: dict, candidato: dict):
@@ -974,6 +975,9 @@ def _renderizar_core(
     contexto_margen: tuple[float, float] | None = None,
     zoom: float = 1.0,
     extent: tuple[float, float, float, float] | None = None,
+    localidades: bool = True,
+    diferencias: bool = True,
+    titulos: bool = True,
 ) -> bytes:
     """Ejecuta el renderizador del core y compone el encabezado."""
     if destino.is_file():
@@ -1021,6 +1025,9 @@ def _renderizar_core(
                         "contexto_margen": contexto_margen,
                         "zoom": zoom,
                         "extent": extent,
+                        "localidades": localidades,
+                        "diferencias": diferencias,
+                        "titulos": titulos,
                     },
                     ensure_ascii=False,
                 ),
@@ -1089,11 +1096,16 @@ def generar_mapa_grupo(
     contexto_margen: tuple[float, float] | None = None,
     zoom: float = 1.0,
     extent: tuple[float, float, float, float] | None = None,
+    localidades: bool = True,
+    diferencias: bool = True,
+    titulos: bool = True,
 ) -> bytes:
     """Mapa de un grupo de Paneles, sin listado de eventos en el PNG.
 
     ``modo='auto'`` deja que el core elija planta + perfil; ``modo='planta'``
-    fuerza solo la vista en planta (territorios sin perfil).
+    fuerza solo la vista en planta (territorios sin perfil). ``localidades``,
+    ``diferencias`` y ``titulos`` permiten apagar el ruido visual del core sin
+    modificarlo.
     """
     base = workspace / "plots" / "paneles"
     base.mkdir(parents=True, exist_ok=True)
@@ -1115,6 +1127,7 @@ def generar_mapa_grupo(
                 if extent
                 else ""
             )
+            + f"|loc:{int(localidades)}|dif:{int(diferencias)}|tit:{int(titulos)}"
         ).encode("utf-8")
     ).hexdigest()[:20]
     destino = base / f"{huella}.png"
@@ -1133,4 +1146,7 @@ def generar_mapa_grupo(
         contexto_margen=contexto_margen,
         zoom=zoom,
         extent=extent,
+        localidades=localidades,
+        diferencias=diferencias,
+        titulos=titulos,
     )

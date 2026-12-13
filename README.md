@@ -821,6 +821,13 @@ se instalan con `scripts/instalar_core_data.sh`.
   flechas **↑/↓** recorren perfiles y territorios y actualizan automáticamente
   la planta y el perfil, sin necesidad de hacer clic en cada fila. Al abrir
   **Ver** y volver, se conserva seleccionado el mismo perfil o territorio.
+- **Comparación con agencias**: cada trabajo terminado puede comparar su
+  catálogo de referencia con EMSC, USGS y GFZ. La consulta es bajo demanda y se
+  ejecuta en el worker. Asocia soluciones con `|Δt| ≤ 6 s` y `≤ 75 km`, calcula
+  `Δt`, distancia, `Δprof` y `Δmag`, marca los desvíos (`time > 3 s`,
+  `mag > 0.2`) y separa las agencias sin contraparte. La pantalla muestra
+  cobertura por agencia, mapas, tablas, detalles por par y descargas CSV. Los
+  artefactos quedan en `resultados/agencias/` del workspace.
 - **Catálogos**: el detalle del trabajo tiene un menú con los catálogos de
   entrada disponibles según el manifiesto de fuentes. Administrador y supervisor
   mantienen el listado completo, columnas de analista, Ver, miniaturas y

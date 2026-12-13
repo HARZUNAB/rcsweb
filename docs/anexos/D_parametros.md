@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 74 variables de entorno, 102 constantes y 17 parámetros de scripts.
+Resumen: 74 variables de entorno, 110 constantes y 17 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -151,6 +151,19 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `TOL_EVENTO_S` | `app/domain/catalogs/adapters/residuals.py:31` | `2.0` | operación | Tolerancia temporal para emparejar evento, en segundos. |
 | `TOL_PICK_S` | `app/domain/catalogs/adapters/residuals.py:33` | `0.5` | operación | Tolerancia temporal para emparejar pick, en segundos. |
 | `_TTL_DISPONIBILIDAD` | `app/domain/catalogs/adapters/central.py:222` | `300` | operación | Vigencia de la caché de disponibilidad de Central, en segundos. |
+
+**Agencias externas**
+
+| Constante | Módulo | Valor | Ámbito | Efecto |
+|---|---|---|---|---|
+| `ESQUEMA_AGENCIAS` | `app/services/agencies.py:82` | `1` | regla | Versión del esquema de la comparación con agencias. |
+| `MAX_FILAS` | `app/services/agencies.py:83` | `2000` | operación | Máximo de filas que se muestran por listado en la comparación; la descarga trae todo. |
+| `TIMEOUT_SEG` | `app/services/agencies.py:84` | `30` | operación | Tiempo máximo de espera de cada consulta a una API de agencia, en segundos. |
+| `TOL_KM` | `app/services/agencies.py:78` | `75.0` | regla | Distancia horizontal máxima para asociar una solución de agencia, en kilómetros. |
+| `TOL_MAG` | `app/services/agencies.py:79` | `0.2` | regla | Diferencia de magnitud que se marca como fuera de rango. |
+| `UMBRAL_TIEMPO_FLAG` | `app/services/agencies.py:80` | `3.0` | regla | Diferencia de tiempo que se marca como fuera de rango, en segundos. |
+| `VENTANA_SEG` | `app/services/agencies.py:77` | `6.0` | regla | Ventana temporal máxima para asociar una solución de agencia, en segundos. |
+| `VERSION_ASOCIACION` | `app/services/agencies.py:81` | `1` | regla | Versión del criterio de asociación; al cambiarlo se invalida la comparación guardada. |
 
 **Correlación y señal**
 
@@ -328,6 +341,12 @@ Los valores que definen una regla de negocio se listan también en D.2. Esta tab
 
 | Regla | Constante | Valor | Módulo |
 |---|---|---|---|
+| Agencias externas | `ESQUEMA_AGENCIAS` | `1` | `app/services/agencies.py` |
+| Agencias externas | `TOL_KM` | `75.0` | `app/services/agencies.py` |
+| Agencias externas | `TOL_MAG` | `0.2` | `app/services/agencies.py` |
+| Agencias externas | `UMBRAL_TIEMPO_FLAG` | `3.0` | `app/services/agencies.py` |
+| Agencias externas | `VENTANA_SEG` | `6.0` | `app/services/agencies.py` |
+| Agencias externas | `VERSION_ASOCIACION` | `1` | `app/services/agencies.py` |
 | Indicios y prioridad | `CRUCE_AMPLIO_GRADOS` | `2.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `CRUCE_AMPLIO_SEG` | `6.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `CRUCE_ESTRICTO_GRADOS` | `1.0` | `app/services/indicios.py` |

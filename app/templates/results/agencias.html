@@ -1,0 +1,539 @@
+{% extends "base.html" %}
+{% block title %}Comparación con agencias · Trabajo {{ job.id[:8] }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <div class="text-secondary small text-uppercase mb-1">
+      <a class="text-reset text-decoration-none"
+         href="{{ url_for('jobs.detalle', job_id=job.id) }}#resultados">Resultados</a>
+    </div>
+    <h1 class="h3 mb-1">Comparación con agencias</h1>
+    <p class="text-secondary mb-0">
+      EMSC, USGS y GFZ contra el catálogo de referencia del trabajo.
+      Asociación por tiempo y distancia: |Δt| ≤ 6 s y ≤ 75 km.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if resultado and puede_descargar %}
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary dropdown-toggle" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false">
+        Descargar
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item"
+               href="{{ url_for('agencies.descargar', job_id=job.id, tipo='comparacion') }}">
+          Comparación (por par)</a></li>
+        <li><a class="dropdown-item"
+               href="{{ url_for('agencies.descargar', job_id=job.id, tipo='larga') }}">
+          Comparación larga (por solución)</a></li>
+        <li><a class="dropdown-item"
+               href="{{ url_for('agencies.descargar', job_id=job.id, tipo='sin_contraparte') }}">
+          Agencias sin contraparte</a></li>
+        <li><a class="dropdown-item"
+               href="{{ url_for('agencies.descargar', job_id=job.id, tipo='sin_contraparte_listado') }}">
+          Sin contraparte (agrupado)</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item"
+               href="{{ url_for('agencies.descargar', job_id=job.id, tipo='cobertura') }}">
+          Cobertura por agencia</a></li>
+      </ul>
+    </div>
+    {% endif %}
+    {% if puede_ejecutar and referencias %}
+    <button class="btn btn-primary" type="button" data-bs-toggle="collapse"
+            data-bs-target="#panel-comparar" aria-expanded="{% if not resultado %}true{% else %}false{% endif %}"
+            aria-controls="panel-comparar">
+      Comparar agencias
+    </button>
+    {% endif %}
+    <a class="btn btn-outline-primary" href="{{ url_for('jobs.detalle', job_id=job.id) }}#resultados">
+      Volver al trabajo
+    </a>
+  </div>
+</div>
+
+{% if not referencias %}
+<div class="alert alert-warning border" role="alert">
+  El trabajo no tiene catálogos canónicos disponibles. Espere a que termine el
+  procesamiento o revise las fuentes del trabajo.
+</div>
+{% endif %}
+
+{% if estado and estado.estado == 'running' %}
+<div class="alert alert-info border d-flex align-items-center gap-3" role="alert"
+     id="agencias-en-curso" data-en-curso="1">
+  <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+  <div class="flex-grow-1">
+    <strong>Comparación en curso.</strong>
+    La página se actualizará sola cuando termine. También puede
+    <a href="{{ url_for('agencies.index', job_id=job.id) }}">actualizarla ahora</a>.
+  </div>
+</div>
+{% elif estado and estado.estado == 'error' %}
+<div class="alert alert-danger border" role="alert">
+  <strong>La última comparación falló.</strong>
+  {{ estado.mensaje or 'Revise el log del trabajo.' }}
+</div>
+{% endif %}
+
+{% if puede_ejecutar and referencias %}
+<div class="collapse{% if not resultado %} show{% endif %}" id="panel-comparar">
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <form id="form-agencias" method="post"
+            action="{{ url_for('agencies.comparar', job_id=job.id) }}"
+            data-estado-url="{{ url_for('agencies.estado', job_id=job.id, task_id='__TASK__') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label small text-secondary" for="referencia">Catálogo de referencia</label>
+            <select class="form-select" id="referencia" name="referencia">
+              {% for codigo, etiqueta in referencias %}
+              <option value="{{ codigo }}" {% if codigo == referencia %}selected{% endif %}>
+                {{ etiqueta }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <span class="form-label small text-secondary d-block">Agencias</span>
+            {% for agencia in agencias_disponibles %}
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="checkbox" name="agencias"
+                     id="agencia-{{ agencia }}" value="{{ agencia }}"
+                     {% if agencia in agencias_seleccionadas %}checked{% endif %}>
+              <label class="form-check-label" for="agencia-{{ agencia }}">{{ agencia }}</label>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label small text-secondary" for="minmag">Magnitud mínima</label>
+            <input class="form-control" type="number" step="0.1" min="0"
+                   id="minmag" name="minmag" value="{{ minmag }}">
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label small text-secondary" for="desde">Desde (UTC)</label>
+            <input class="form-control" type="datetime-local" id="desde" name="desde"
+                   value="{{ desde }}">
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label small text-secondary" for="hasta">Hasta (UTC)</label>
+            <input class="form-control" type="datetime-local" id="hasta" name="hasta"
+                   value="{{ hasta }}">
+          </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+          <button class="btn btn-primary" type="submit" id="btn-comparar">
+            Comparar
+          </button>
+          <span class="small text-secondary">
+            La descarga consulta las APIs externas; puede tardar unos segundos.
+            GFZ suele llegar con hasta un día de rezago.
+          </span>
+        </div>
+        <div id="agencias-error" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-3 d-none" id="agencias-progreso">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span id="agencias-fase" class="fw-semibold">Preparando…</span>
+      <span id="agencias-porcentaje" class="text-secondary small">0 %</span>
+    </div>
+    <div class="progress" role="progressbar" aria-label="Avance de la comparación"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="agencias-barra-contenedor">
+      <div class="progress-bar progress-bar-striped progress-bar-animated"
+           id="agencias-barra" style="width: 0%"></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if resumen and resultado %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-secondary small text-uppercase">Eventos de referencia</div>
+        <div class="fs-4 fw-semibold">{{ resumen.eventos_referencia or 0 }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-secondary small text-uppercase">Con contraparte</div>
+        <div class="fs-4 fw-semibold">{{ resumen.con_contraparte or 0 }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-secondary small text-uppercase">Solo agencias</div>
+        <div class="fs-4 fw-semibold">{{ resumen.sin_contraparte_eventos or 0 }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-secondary small text-uppercase">Pares asociados</div>
+        <div class="fs-4 fw-semibold">{{ resumen.pares or 0 }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="small text-secondary">
+    {% set periodo = resumen.periodo or {} %}
+    Referencia: <strong>{{ resumen.referencia_etiqueta or resumen.referencia }}</strong>
+    · {{ periodo.desde or '—' }} → {{ periodo.hasta or '—' }} UTC
+    · mag ≥ {{ periodo.minmag if periodo.minmag is not none else '—' }}
+    {% if resumen.generado %}· generado {{ resumen.generado }} UTC{% endif %}
+  </div>
+  <details class="small">
+    <summary class="text-primary">Cobertura por agencia</summary>
+    <div class="table-responsive mt-2">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Agencia</th>
+            <th class="text-end">Eventos</th>
+            <th>Desde (UTC)</th>
+            <th>Hasta (UTC)</th>
+            <th>Rezago</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in (resultado.cobertura.get('agencias', []) if resultado else []) %}
+          <tr>
+            <td>{{ fila.agencia }}</td>
+            <td class="text-end">{{ fila.eventos }}</td>
+            <td>{{ fila.desde or '—' }}</td>
+            <td>{{ fila.hasta or '—' }}</td>
+            <td>{{ fila.rezago or '—' }}</td>
+          </tr>
+          {% if fila.error %}
+          <tr>
+            <td colspan="5" class="text-danger small">{{ fila.error }}</td>
+          </tr>
+          {% endif %}
+          {% else %}
+          <tr><td colspan="5" class="text-secondary">Sin datos de cobertura.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</div>
+
+{% if resultado.truncado %}
+<div class="alert alert-warning border small" role="alert">
+  Se muestran como máximo {{ max_filas }} filas por listado. La descarga incluye
+  el resultado completo.
+</div>
+{% endif %}
+
+<ul class="nav nav-pills flex-wrap gap-2 mb-3" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link active" id="tab-comparacion" data-bs-toggle="pill"
+            data-bs-target="#pane-comparacion" type="button" role="tab"
+            aria-controls="pane-comparacion" aria-selected="true">
+      Comparación <span class="badge text-bg-secondary">{{ resultado.comparacion_total }}</span>
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" id="tab-sin-contraparte" data-bs-toggle="pill"
+            data-bs-target="#pane-sin-contraparte" type="button" role="tab"
+            aria-controls="pane-sin-contraparte" aria-selected="false">
+      Agencias sin contraparte <span class="badge text-bg-secondary">{{ resultado.sin_contraparte_total }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content">
+  <div class="tab-pane fade show active" id="pane-comparacion" role="tabpanel"
+       aria-labelledby="tab-comparacion" tabindex="0">
+    {% if resultado.comparacion_total %}
+    <details class="mb-3">
+      <summary class="btn btn-outline-secondary btn-sm">Ver mapa general</summary>
+      <div class="card border-0 shadow-sm mt-2">
+        <div class="card-body p-2">
+          <img class="img-fluid w-100 rounded border"
+               src="{{ url_for('agencies.mapa', job_id=job.id, vista='comparacion', v=resumen.generado) }}"
+               alt="Mapa de comparación con agencias" loading="lazy">
+        </div>
+      </div>
+    </details>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Fecha y hora</th>
+            <th class="text-end">Lat.</th>
+            <th class="text-end">Lon.</th>
+            <th class="text-end">Prof. (km)</th>
+            <th class="text-end">Mag.</th>
+            <th>Agencias</th>
+            <th class="text-end">Δmáx (km)</th>
+            <th class="text-end">Mapa</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in resultado.comparacion %}
+          <tr>
+            <td>
+              <button class="btn btn-sm btn-link p-0" type="button"
+                      data-bs-toggle="collapse"
+                      data-bs-target="#detalle-cmp-{{ fila.fila }}"
+                      aria-expanded="false"
+                      aria-controls="detalle-cmp-{{ fila.fila }}">
+                ▸
+              </button>
+            </td>
+            <td class="text-nowrap">{{ fila.fecha_hora }}</td>
+            <td class="text-end">{{ fila.latitud_texto }}</td>
+            <td class="text-end">{{ fila.longitud_texto }}</td>
+            <td class="text-end">{{ fila.prof_texto }}</td>
+            <td class="text-end">{{ fila.magnitud_texto }}</td>
+            <td>{{ fila.agencias_texto }}</td>
+            <td class="text-end">{{ fila.dist_max_texto }}</td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-outline-secondary btn-mapa-agencias"
+                 href="{{ url_for('agencies.mapa_fila', job_id=job.id, fila=fila.fila, vista='comparacion', v=resumen.generado) }}"
+                 data-mapa-titulo="Comparación · {{ fila.fecha_hora }}"
+                 data-mapa-nombre="comparacion_{{ fila.fila }}.png">
+                Ver
+              </a>
+            </td>
+          </tr>
+          <tr class="collapse" id="detalle-cmp-{{ fila.fila }}">
+            <td colspan="9" class="bg-light">
+              {% if fila.agencias_detalle %}
+              <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                  <thead>
+                    <tr>
+                      <th>Agencia</th>
+                      <th>Fecha y hora</th>
+                      <th class="text-end">Lat.</th>
+                      <th class="text-end">Lon.</th>
+                      <th class="text-end">Prof.</th>
+                      <th class="text-end">Mag.</th>
+                      <th>Tipo mag.</th>
+                      <th class="text-end">Δt (s)</th>
+                      <th class="text-end">Dist. (km)</th>
+                      <th class="text-end">Δprof (km)</th>
+                      <th class="text-end">Δmag</th>
+                      <th>Fuera de rango</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for detalle in fila.agencias_detalle %}
+                    <tr>
+                      <td>{{ detalle.agencia }}</td>
+                      <td class="text-nowrap">{{ detalle.fecha_hora }}</td>
+                      <td class="text-end">{{ detalle.latitud }}</td>
+                      <td class="text-end">{{ detalle.longitud }}</td>
+                      <td class="text-end">{{ detalle.prof_texto }}</td>
+                      <td class="text-end">{{ detalle.magnitud_texto }}</td>
+                      <td>{{ detalle.tipo_mag or '—' }}</td>
+                      <td class="text-end">{{ detalle.dt_seg_texto }}</td>
+                      <td class="text-end">{{ detalle.dist_km_texto }}</td>
+                      <td class="text-end">{{ detalle.dprof_texto }}</td>
+                      <td class="text-end">{{ detalle.dmag_texto }}</td>
+                      <td>
+                        {% if detalle.flag_tiempo %}<span class="badge text-bg-warning">tiempo</span>{% endif %}
+                        {% if detalle.flag_mag %}<span class="badge text-bg-warning">mag</span>{% endif %}
+                        {% if not detalle.flag_tiempo and not detalle.flag_mag %}—{% endif %}
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% else %}
+              <span class="text-secondary small">Sin agencia asociada para este evento.</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="alert alert-light border" role="alert">
+      No hay eventos de referencia con magnitud suficiente en el período.
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="tab-pane fade" id="pane-sin-contraparte" role="tabpanel"
+       aria-labelledby="tab-sin-contraparte" tabindex="0">
+    {% if resultado.sin_contraparte_total %}
+    <details class="mb-3">
+      <summary class="btn btn-outline-secondary btn-sm">Ver mapa general</summary>
+      <div class="card border-0 shadow-sm mt-2">
+        <div class="card-body p-2">
+          <img class="img-fluid w-100 rounded border"
+               src="{{ url_for('agencies.mapa', job_id=job.id, vista='sin_contraparte', v=resumen.generado) }}"
+               alt="Mapa de agencias sin contraparte" loading="lazy">
+        </div>
+      </div>
+    </details>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Fecha y hora</th>
+            <th class="text-end">Lat.</th>
+            <th class="text-end">Lon.</th>
+            <th class="text-end">Prof. (km)</th>
+            <th class="text-end">Mag.</th>
+            <th>Agencias</th>
+            <th class="text-end">Δmáx (km)</th>
+            <th class="text-end">Mapa</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in resultado.sin_contraparte %}
+          <tr>
+            <td>
+              <button class="btn btn-sm btn-link p-0" type="button"
+                      data-bs-toggle="collapse"
+                      data-bs-target="#detalle-sp-{{ fila.fila }}"
+                      aria-expanded="false"
+                      aria-controls="detalle-sp-{{ fila.fila }}">
+                ▸
+              </button>
+            </td>
+            <td class="text-nowrap">{{ fila.fecha_hora }}</td>
+            <td class="text-end">{{ fila.latitud_texto }}</td>
+            <td class="text-end">{{ fila.longitud_texto }}</td>
+            <td class="text-end">{{ fila.prof_texto }}</td>
+            <td class="text-end">{{ fila.magnitud_texto }}</td>
+            <td>{{ fila.agencias_texto }}</td>
+            <td class="text-end">{{ fila.dist_max_texto }}</td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-outline-secondary btn-mapa-agencias"
+                 href="{{ url_for('agencies.mapa_fila', job_id=job.id, fila=fila.fila, vista='sin_contraparte', v=resumen.generado) }}"
+                 data-mapa-titulo="Sin contraparte · {{ fila.fecha_hora }}"
+                 data-mapa-nombre="sin_contraparte_{{ fila.fila }}.png">
+                Ver
+              </a>
+            </td>
+          </tr>
+          <tr class="collapse" id="detalle-sp-{{ fila.fila }}">
+            <td colspan="9" class="bg-light">
+              <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                  <thead>
+                    <tr>
+                      <th>Agencia</th>
+                      <th>Fecha y hora</th>
+                      <th class="text-end">Lat.</th>
+                      <th class="text-end">Lon.</th>
+                      <th class="text-end">Prof.</th>
+                      <th class="text-end">Mag.</th>
+                      <th>Tipo mag.</th>
+                      <th>Referencia</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for detalle in fila.agencias_detalle %}
+                    <tr>
+                      <td>{{ detalle.agencia }}</td>
+                      <td class="text-nowrap">{{ detalle.fecha_hora }}</td>
+                      <td class="text-end">{{ detalle.latitud }}</td>
+                      <td class="text-end">{{ detalle.longitud }}</td>
+                      <td class="text-end">{{ detalle.prof_texto }}</td>
+                      <td class="text-end">{{ detalle.magnitud_texto }}</td>
+                      <td>{{ detalle.tipo_mag or '—' }}</td>
+                      <td>{{ detalle.referencia or '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="alert alert-light border" role="alert">
+      No hay eventos de agencias sin contraparte en el período.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% elif referencias %}
+<div class="alert alert-light border" role="alert">
+  Todavía no hay una comparación para este trabajo. Use <strong>Comparar agencias</strong>
+  para consultar EMSC, USGS y GFZ.
+</div>
+{% endif %}
+
+<div class="modal fade" id="modal-mapa-agencias" tabindex="-1"
+     aria-labelledby="modal-mapa-agencias-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="h5 modal-title" id="modal-mapa-agencias-titulo">Mapa del evento</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Alcance del mapa">
+            <button type="button" class="btn btn-outline-primary active"
+                    id="mapa-agencias-regional" aria-pressed="true">
+              Regional
+            </button>
+            <button type="button" class="btn btn-outline-primary"
+                    id="mapa-agencias-detalle" aria-pressed="false">
+              Detalle
+            </button>
+          </div>
+          <span class="small text-secondary" id="mapa-agencias-alcance-texto">
+            Vista regional con contexto
+          </span>
+        </div>
+        <div id="mapa-agencias-cargando" class="text-center py-5">
+          <div class="spinner-border text-primary mb-3" role="status"
+               aria-hidden="true"></div>
+          <p class="mb-0 fw-semibold">Generando mapa…</p>
+          <p class="small text-secondary mb-0">
+            La primera generación puede tardar; después queda en caché.
+          </p>
+        </div>
+        <div id="mapa-agencias-error" class="alert alert-danger d-none" role="alert"></div>
+        <div class="border rounded overflow-auto" style="max-height: 70vh;">
+          <img id="mapa-agencias-imagen" class="img-fluid d-none"
+               alt="Mapa del evento con agencias">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <a id="mapa-agencias-descargar" class="btn btn-primary disabled"
+           href="#" download aria-disabled="true">Descargar PNG</a>
+        <button type="button" class="btn btn-outline-secondary"
+                data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/agencias.js') }}"></script>
+{% endblock %}
