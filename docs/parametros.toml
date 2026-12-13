@@ -3,7 +3,7 @@
 # No editar a mano: los cambios se hacen aquí y se regenera el anexo D.
 
 version = 1
-actualizado = "2026-12-12"
+actualizado = "2026-12-13"
 
 [constantes]
 criterio = "Incluye variables de entorno, flags de scripts y constantes numéricas o booleanas que cambian el comportamiento. Excluye estados, etiquetas, rutas y constantes puramente visuales."
