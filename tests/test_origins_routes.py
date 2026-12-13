@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from datetime import UTC, datetime
 
 from app.domain.catalogs import canonical
@@ -177,6 +178,19 @@ def test_revision_muestra_pestana_y_fila_de_origen_alternativo(
     assert "Marcar para revisión" in html
     assert "data-origenes=" in html
     assert "#soluciones-evento" in html
+
+
+def test_atributo_de_origenes_es_json_valido(client, login):
+    job = _job_con_origenes(login)
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
+    ).get_data(as_text=True)
+    coincidencia = re.search(r"data-origenes='([^']*)'", html)
+    assert coincidencia is not None
+    datos = json.loads(coincidencia.group(1))
+    assert datos["preferida"]["origin_id"] == "Origin/preferida"
+    assert datos["mejor_alternativa"]["origin_id"] == "Origin/alternativa"
+    assert datos["alternativas"][0]["origin_id"] == "Origin/alternativa"
 
 
 def test_detalle_muestra_soluciones_del_evento(client, login):

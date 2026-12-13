@@ -820,7 +820,7 @@
               <div class="small">
                 <a class="btn btn-sm btn-warning text-dark js-origenes-alternativos"
                    href="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"
-                   data-origenes="{{ fila.origen_alternativo|tojson }}"
+                   data-origenes='{{ fila.origen_alternativo|tojson }}'
                    data-fila="{{ fila.fila_catalogo }}"
                    data-evento="{{ fila.id_evento_fuente or fila.evento }}"
                    data-url="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"

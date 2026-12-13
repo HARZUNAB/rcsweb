@@ -106,6 +106,9 @@
     try {
       datos = JSON.parse(enlace.dataset.origenes || "{}");
     } catch (error) {
+      if (enlace.href) {
+        window.location.href = enlace.href;
+      }
       return;
     }
     filas.replaceChildren();
