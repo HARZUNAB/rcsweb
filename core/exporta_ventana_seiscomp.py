@@ -2,7 +2,7 @@
 """Exporta a CSV las soluciones preferidas de SeisComp6 de una ventana de tiempo.
 
 Consulta los eventos cuyo origen preferido cae dentro de la ventana indicada y
-escribe tres CSV:
+escribe cuatro CSV:
 
   * <salida>.csv          una fila por evento, con la solución preferida.
   * <salida>_fases.csv    una fila por llegada de estación de esa solución
@@ -17,6 +17,13 @@ escribe tres CSV:
                           tiene_magnitud en "No". Nunca se escribe 0 en una
                           celda sin dato, porque un cero falso se cuela en los
                           promedios sin avisar.
+  * <salida>_origenes.csv una fila por cada origen del evento, incluido el
+                          preferido. Trae la ubicación, las fases usadas,
+                          estaciones usadas, fases asociadas, RMS, azimutal
+                          gap, estado, modo de evaluación, agencia/operador y
+                          la magnitud de cada origen. Sirve para comparar la
+                          solución preferida con otras soluciones del mismo
+                          evento que usaron más datos.
   * <salida>_no_picadas.csv  una fila por estación del inventario que quedó
                           dentro del radio del evento y no fue picada: su
                           distancia al hipocentro, sus datos de inventario y
@@ -393,6 +400,37 @@ CABECERA_FASES = [
     "base_datos",
 ]
 
+# Una fila por origen del evento, incluido el preferido. Sirve para comparar
+# la solución que un analista dejó como preferida con otras soluciones del
+# mismo evento que usaron más fases. No incluye arribos: solo los conteos y
+# la magnitud de cada origen.
+CABECERA_ORIGENES = [
+    "id_evento",
+    "id_origen",
+    "es_preferida",
+    "ot_utc",
+    "latitud",
+    "longitud",
+    "profundidad_km",
+    "fases_usadas",
+    "estaciones_usadas",
+    "fases_asociadas",
+    "rms",
+    "azgap",
+    "estatus",
+    "modo_evaluacion",
+    "agencia",
+    "operador",
+    "region",
+    "magnitud",
+    "tipo_magnitud",
+    "estaciones_magnitud",
+    "estado_magnitud",
+    "autor_magnitud",
+    "magnitudes",
+    "base_datos",
+]
+
 CONSULTA_FASES_SQL = """
 SELECT
     TRIM(po_e.m_publicid::text)          AS id_evento,
@@ -607,6 +645,107 @@ WHERE o.m_time_value >= %s
   AND o.m_time_value <= %s
   AND (%s::text IS NULL OR o.m_evaluationstatus = %s::text)
 ORDER BY red, estacion, instante
+"""
+
+# Orígenes del mismo evento. La relación evento-origen no está en
+# origin._parent_oid: en SeisComp 6 los orígenes se enlazan al evento por la
+# tabla originreference (_parent_oid = event._oid, m_originid = publicid del
+# origen). Verificado contra la base real.
+#
+# La magnitud de cada origen se resuelve en un LATERAL: un origen puede tener
+# varias magnitudes (mB, Mw(mB), mb...). Se ordena primero por el mismo tipo
+# que la magnitud preferida del evento, después por cantidad de estaciones y
+# por último por el id. Se guarda también el resumen de todas las magnitudes
+# para que el analista pueda evaluar su confiabilidad.
+CONSULTA_ORIGENES_SQL = """
+SELECT
+    TRIM(po_e.m_publicid::text) AS id_evento,
+    TRIM(po_o.m_publicid::text) AS id_origen,
+    (o._oid = po_pref._oid) AS es_preferida,
+    o.m_time_value AS ot_utc,
+    ROUND(o.m_latitude_value::numeric, 3) AS latitud,
+    ROUND(o.m_longitude_value::numeric, 3) AS longitud,
+    ROUND(o.m_depth_value::numeric, 1) AS profundidad_km,
+    o.m_quality_usedphasecount AS fases_usadas,
+    o.m_quality_usedstationcount AS estaciones_usadas,
+    o.m_quality_associatedphasecount AS fases_asociadas,
+    o.m_quality_standarderror AS rms,
+    o.m_quality_azimuthalgap AS azgap,
+    o.m_evaluationstatus AS estatus,
+    o.m_evaluationmode AS modo_evaluacion,
+    o.m_creationinfo_agencyid AS agencia,
+    o.m_creationinfo_author AS operador,
+    region.m_text AS region,
+    mag.magnitud,
+    mag.tipo_magnitud,
+    mag.estaciones_magnitud,
+    mag.estado_magnitud,
+    mag.autor_magnitud,
+    mag.magnitudes
+FROM event e
+JOIN publicobject po_e ON po_e._oid = e._oid
+JOIN publicobject po_pref ON po_pref.m_publicid = e.m_preferredoriginid
+JOIN origin o_pref ON o_pref._oid = po_pref._oid
+LEFT JOIN publicobject po_pm ON po_pm.m_publicid = e.m_preferredmagnitudeid
+LEFT JOIN magnitude pm ON pm._oid = po_pm._oid
+JOIN originreference r ON r._parent_oid = e._oid
+JOIN publicobject po_o ON po_o.m_publicid = r.m_originid
+JOIN origin o ON o._oid = po_o._oid
+LEFT JOIN LATERAL (
+    SELECT ed.m_text
+    FROM eventdescription ed
+    WHERE ed._parent_oid = e._oid AND ed.m_type = 'region name'
+    ORDER BY ed._oid
+    LIMIT 1
+) region ON true
+LEFT JOIN LATERAL (
+    SELECT
+        (array_agg(
+            m.m_magnitude_value
+            ORDER BY (m.m_type = pm.m_type) DESC NULLS LAST,
+                     m.m_stationcount DESC NULLS LAST,
+                     m._oid DESC
+        ))[1] AS magnitud,
+        (array_agg(
+            m.m_type
+            ORDER BY (m.m_type = pm.m_type) DESC NULLS LAST,
+                     m.m_stationcount DESC NULLS LAST,
+                     m._oid DESC
+        ))[1] AS tipo_magnitud,
+        (array_agg(
+            m.m_stationcount
+            ORDER BY (m.m_type = pm.m_type) DESC NULLS LAST,
+                     m.m_stationcount DESC NULLS LAST,
+                     m._oid DESC
+        ))[1] AS estaciones_magnitud,
+        (array_agg(
+            m.m_evaluationstatus
+            ORDER BY (m.m_type = pm.m_type) DESC NULLS LAST,
+                     m.m_stationcount DESC NULLS LAST,
+                     m._oid DESC
+        ))[1] AS estado_magnitud,
+        (array_agg(
+            m.m_creationinfo_author
+            ORDER BY (m.m_type = pm.m_type) DESC NULLS LAST,
+                     m.m_stationcount DESC NULLS LAST,
+                     m._oid DESC
+        ))[1] AS autor_magnitud,
+        string_agg(
+            m.m_type || ' ' ||
+            ROUND(m.m_magnitude_value::numeric, 2)::text ||
+            ' (' || COALESCE(m.m_stationcount, 0)::text || ' est.)',
+            '; '
+            ORDER BY (m.m_type = pm.m_type) DESC NULLS LAST,
+                     m.m_stationcount DESC NULLS LAST,
+                     m._oid DESC
+        ) AS magnitudes
+    FROM magnitude m
+    WHERE m._parent_oid = o._oid
+) mag ON true
+WHERE o_pref.m_time_value >= %s
+  AND o_pref.m_time_value <= %s
+  AND (%s::text IS NULL OR o_pref.m_evaluationstatus = %s::text)
+ORDER BY o_pref.m_time_value, e._oid, o.m_time_value
 """
 
 # Valor por defecto de waveform_status mientras no se consulte una fuente de
@@ -967,6 +1106,12 @@ def _ruta_no_picadas(salida_eventos):
     return "%s_no_picadas%s" % (base, extension or ".csv")
 
 
+def _ruta_origenes(salida_eventos):
+    """Deriva el nombre del CSV de todos los orígenes desde el de eventos."""
+    base, extension = os.path.splitext(salida_eventos)
+    return "%s_origenes%s" % (base, extension or ".csv")
+
+
 def _ruta_completo(salida_eventos):
     """
     Nombre de la marca que dice que aquella exportación terminó.
@@ -978,8 +1123,8 @@ def _ruta_completo(salida_eventos):
     return "%s.completo" % salida_eventos
 
 
-def _escribir_marca(ruta, inicio, fin, eventos, fases, no_picadas, radio_km,
-                    bases, descartadas=0):
+def _escribir_marca(ruta, inicio, fin, eventos, fases, no_picadas, origenes,
+                    radio_km, bases, descartadas=0):
     """
     Deja escrito que la exportación de esa ventana llegó hasta el final.
 
@@ -996,11 +1141,11 @@ def _escribir_marca(ruta, inicio, fin, eventos, fases, no_picadas, radio_km,
     """
     with open(ruta, "w", encoding="utf-8") as f:
         f.write("ventana %s %s | eventos %d | fases %d | no_picadas %d"
-                " (radio %.0f km) | descartadas_sin_stream %d | bases %s | %s"
-                " UTC\n"
+                " | origenes %d (radio %.0f km) | descartadas_sin_stream %d"
+                " | bases %s | %s UTC\n"
                 % (inicio.strftime(FORMATO), fin.strftime(FORMATO),
-                   eventos, fases, no_picadas, radio_km, descartadas,
-                   ",".join(bases),
+                   eventos, fases, no_picadas, origenes, radio_km,
+                   descartadas, ",".join(bases),
                    datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")))
 
 
@@ -1621,6 +1766,42 @@ def _consultar_eventos_de_base(base, inicio, fin, solo_confirmados):
     return filas, cobertura, estimadas
 
 
+def _escribir_origenes_de_base(
+    base, inicio, fin, solo_confirmados, dueno, ruta_origenes,
+    progreso=None,
+):
+    """Escribe los orígenes de los eventos que le tocan a una base.
+
+    La consulta es liviana: no trae arribos, solo los datos del origen y un
+    resumen de sus magnitudes. Se filtra por ``dueno`` para que un evento
+    presente en varias bases se escriba una sola vez.
+    """
+    config = configuracion(base)
+    conn = conectar(config)
+    try:
+        cursor = crear_cursor(conn)
+        cursor.execute("SET TIME ZONE 'UTC'")
+        cursor.execute(
+            CONSULTA_ORIGENES_SQL,
+            (inicio, fin) + _parametros_estatus(solo_confirmados),
+        )
+        filas = [
+            dict(fila)
+            for fila in cursor.fetchall()
+            if dueno.get(fila.get("id_evento")) == base
+        ]
+    finally:
+        conn.close()
+    for fila in filas:
+        fila["base_datos"] = base
+    if filas:
+        _verificar_columnas(filas, CABECERA_ORIGENES, "El SELECT de orígenes")
+        _escribir_csv(ruta_origenes, filas, CABECERA_ORIGENES, append=True)
+    if progreso is not None:
+        progreso(base, len(filas))
+    return len(filas)
+
+
 def _consultar_inventario_de_base(base, inicio, fin):
     """
     Trae las estaciones del inventario cuya época se solapa con la ventana.
@@ -1948,7 +2129,7 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
                      actividad_horas=ACTIVIDAD_HORAS,
                      formas_onda=False):
     """
-    Consulta los eventos de la ventana y sus fases, y escribe los tres CSV.
+    Consulta los eventos de la ventana y sus fases, y escribe los cuatro CSV.
     Devuelve un diccionario con las rutas y las cantidades de filas.
 
     Por defecto sale solo lo que un analista revisó (estado "confirmed"). Con
@@ -1966,8 +2147,9 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
     Con reusar=True, si esa ventana ya está exportada y completa, devuelve sus
     archivos sin consultar la base. El resultado trae "reusado": True y las
     cantidades en None, porque las filas no se contaron otra vez. Para que el
-    reuso siga siendo correcto ahora hacen falta los tres CSV: una exportación
-    vieja sin el de no picadas se vuelve a exportar.
+    reuso siga siendo correcto ahora hacen falta los cuatro CSV: una
+    exportación vieja sin el de no picadas o sin el de orígenes se vuelve a
+    exportar.
     """
     if med is not None:
         # Se arranca el cronómetro aquí para incluir el import de psycopg2.
@@ -1982,6 +2164,7 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
                             % (inicio.strftime(FORMATO), fin.strftime(FORMATO)))
     salida_fases = _ruta_fases(salida)
     salida_no_picadas = _ruta_no_picadas(salida)
+    salida_origenes = _ruta_origenes(salida)
     marca = _ruta_completo(salida)
 
     # El reuso exige que el radio coincida: si se pide uno distinto del que
@@ -1991,7 +2174,9 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
     if reusar and os.path.isfile(marca):
         radio_marca = _radio_de_la_marca(marca)
     if reusar and os.path.isfile(salida) and os.path.isfile(salida_fases) \
-            and os.path.isfile(salida_no_picadas) and os.path.isfile(marca) \
+            and os.path.isfile(salida_no_picadas) \
+            and os.path.isfile(salida_origenes) \
+            and os.path.isfile(marca) \
             and radio_marca is not None \
             and abs(radio_marca - round(radio_km)) < 0.5:
         print("   Ventana       : %s  ->  %s  (UTC)"
@@ -2003,9 +2188,11 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
             "ruta": os.path.abspath(salida),
             "ruta_fases": os.path.abspath(salida_fases),
             "ruta_no_picadas": os.path.abspath(salida_no_picadas),
+            "ruta_origenes": os.path.abspath(salida_origenes),
             "eventos": None,
             "fases": None,
             "no_picadas": None,
+            "origenes": None,
             "reusado": True,
         }
     if reusar and os.path.isfile(marca) and radio_marca is not None \
@@ -2080,6 +2267,18 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
     _verificar_columnas(filas)
     _escribir_csv(salida, filas)
     prog.avance(0.50)
+
+    # Los orígenes son una consulta liviana: una fila por origen del evento,
+    # sin arribos. Se escriben antes de las fases para dejar el archivo listo
+    # aunque la consulta de fases sea la que más tarde.
+    _escribir_csv(salida_origenes, [], CABECERA_ORIGENES)
+    total_origenes = 0
+    for nombre in bases:
+        total_origenes += _escribir_origenes_de_base(
+            nombre, inicio, fin, solo_confirmados, dueno, salida_origenes
+        )
+    print("      %d orígenes." % total_origenes)
+    prog.avance(0.55)
 
     # Las fases van por lotes. Lo único que se retiene es el resumen por evento.
     # El archivo se crea aquí, con su encabezado, y después todas las bases
@@ -2218,7 +2417,8 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
     # La marca va al final, después de escribir los tres CSV: es lo último que
     # se hace, y es lo que dice que no quedó nada a medias.
     _escribir_marca(marca, inicio, fin, len(filas), total_fases,
-                    total_no_picadas, radio_km, bases, total_descartadas)
+                    total_no_picadas, total_origenes, radio_km, bases,
+                    total_descartadas)
     prog.avance(1.0)
 
     return {
@@ -2228,6 +2428,8 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
         "fases": total_fases,
         "ruta_no_picadas": os.path.abspath(salida_no_picadas),
         "no_picadas": total_no_picadas,
+        "ruta_origenes": os.path.abspath(salida_origenes),
+        "origenes": total_origenes,
         "descartadas_sin_stream": total_descartadas,
         "radio_km": radio_km,
         "resumen_fases": resumen,
@@ -2394,6 +2596,7 @@ def main():
         print("     Archivo: %s" % resultado["ruta"])
         print("     Archivo: %s" % resultado["ruta_fases"])
         print("     Archivo: %s" % resultado["ruta_no_picadas"])
+        print("     Archivo: %s" % resultado["ruta_origenes"])
         return 0
 
     total = resultado["eventos"]
@@ -2410,6 +2613,13 @@ def main():
     else:
         print("[Aviso] No se encontraron lecturas de estación en la ventana.")
     print("     Archivo: %s" % resultado["ruta_fases"])
+
+    total_origenes = resultado.get("origenes") or 0
+    if total_origenes:
+        print("[OK] %d soluciones de origen exportadas." % total_origenes)
+    else:
+        print("[Aviso] No se encontraron soluciones de origen en la ventana.")
+    print("     Archivo: %s" % resultado["ruta_origenes"])
 
     total_no_picadas = resultado.get("no_picadas") or 0
     print()

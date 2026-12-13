@@ -837,6 +837,16 @@ es la
 posición de esa fila, recuperada de la columna 0 del CSV normalizado. Esos tres
 campos permiten enlazar las extensiones de estaciones sin una tabla relacional.
 
+SeisComp agrega además `seiscomp_<inicio>_<fin>_origenes.csv`, que el adaptador
+convierte en la extensión `origenes.jsonl`. Tiene una fila por origen del evento
+(incluido el preferido) con fases usadas, estaciones usadas, fases asociadas,
+RMS, azimutal gap, estado, modo de evaluación, agencia, operador y la magnitud
+del origen. La relación evento-origen sale de `originreference`; las magnitudes
+cuelgan de `magnitude._parent_oid = origin._oid`. La app sigue usando el evento
+canónico preferido y no reemplaza la solución; la extensión sirve para informar
+y para solicitar revisión. El criterio y la prioridad están en
+`app/services/origins.py` (`UMBRAL_DIFERENCIA_MEDIA = 4`).
+
 **Seisan no es una base de datos.** Sus datos se obtienen de un servidor
 remoto con el programa `select`, que produce `select.out`; luego
 `revisaselect.py` y `revisacollect.py` lo normalizan y el adaptador lo lleva al

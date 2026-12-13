@@ -440,6 +440,12 @@ def _preparar_catalogo(
         {titulo: _valor(fila, clave) for clave, titulo in campos}
         for fila in filas
     ]
+    for item, fila in zip(salida, filas):
+        try:
+            item["_evento"] = f"{opcion}:{int(fila.get('_fila')):06d}"
+        except (TypeError, ValueError):
+            item["_evento"] = ""
+        item["_fila_catalogo"] = fila.get("_fila")
     eventos = plots.eventos_catalogo(archivo, filas, opcion)
     for evento in eventos:
         evento.setdefault("lat", evento.get("latitud"))

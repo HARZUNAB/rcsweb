@@ -65,6 +65,32 @@ def test_resumen_traduce_solucion():
     assert datos["Solución"] == "Sin evaluar"
 
 
+def test_resumen_incluye_solucion_alternativa():
+    evento = _evento()
+    evento["fila"]["origen_alternativo"] = {
+        "tiene_alternativa_mejor": True,
+        "delta_fases": 4,
+        "delta_estaciones": 3,
+        "preferida": {
+            "origin_id": "Origin/preferida",
+            "used_phase_count": 10,
+            "used_station_count": 8,
+        },
+        "mejor_alternativa": {
+            "origin_id": "Origin/alternativa",
+            "used_phase_count": 14,
+            "used_station_count": 11,
+            "magnitude": 4.4,
+            "magnitude_type": "MLv",
+            "magnitude_station_count": 7,
+        },
+    }
+    datos = dict(review_report._resumen(evento))
+    assert datos["Motivo"] == "Solución disponible con más datos"
+    assert "Origin/alternativa" in datos["Solución alternativa"]
+    assert datos["Diferencia"] == "+4 fases · +3 estaciones"
+
+
 def test_docx_no_imprime_evidencia_ni_enlace(tmp_path):
     datos = {
         "job_id": "job-prueba",

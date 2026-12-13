@@ -188,6 +188,17 @@ TERMINOS = {
             "perfil asignado."
         ),
     },
+    "origen_alternativo": {
+        "titulo": "Solución alternativa con más datos",
+        "texto": (
+            "Otro origen del mismo evento usa estrictamente más fases que la "
+            "solución preferida. Se desempata por estaciones usadas y luego "
+            "por menor RMS. La app no reemplaza la solución preferida: solo "
+            "informa para que el revisor decida si corresponde solicitar una "
+            "revisión. La magnitud mostrada es la reportada por SeisComp; su "
+            "confiabilidad la evalúa el analista."
+        ),
+    },
     "cobertura_fuerte": {
         "titulo": "Cobertura fuerte",
         "texto": (
@@ -723,6 +734,7 @@ def _grupo_de(clave: str) -> str:
         "coincidencias_otras_fuentes",
         "publicado_otra_fuente",
         "miniaturas_perfil_planta",
+        "origen_alternativo",
     }:
         return "resultados"
     if clave in {

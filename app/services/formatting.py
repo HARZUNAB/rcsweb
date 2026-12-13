@@ -111,6 +111,7 @@ ETIQUETAS_TIPO_INDICIO = {
     "solo_s": "Solo S",
     "p_desfasada": "P desfasada del tiempo esperado",
     "cobertura_senal": "Cobertura de señal",
+    "origen_alternativo": "Solución alternativa con más datos",
 }
 
 

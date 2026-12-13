@@ -26,6 +26,19 @@
   </div>
 </div>
 
+{% if datos.origenes_resumen and datos.origenes_resumen.eventos_con_alternativa_mejor %}
+<div class="alert alert-info border small" role="status">
+  <strong>{{ datos.origenes_resumen.eventos_con_alternativa_mejor }}</strong>
+  evento{{ '' if datos.origenes_resumen.eventos_con_alternativa_mejor == 1 else 's' }}
+  tienen una solución alternativa con más fases usadas que la preferida.
+  La columna <strong>Solución alternativa</strong> muestra el delta y
+  <a class="alert-link"
+     href="{{ url_for('results.indicios_eventos', job_id=job.id, fuente=opcion, alcance='origenes') }}">
+    revise las soluciones alternativas
+  </a>.
+</div>
+{% endif %}
+
 {% set claves_filtro = columnas_filtro|map(attribute='clave')|list %}
 <div class="card border-0 shadow-sm mb-4">
   <div class="card-body">

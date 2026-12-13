@@ -372,6 +372,115 @@
 </div>
 {% endif %}
 
+{% if origen_evento and origen_evento.n_alternativas %}
+<div class="card border-0 shadow-sm mb-3" id="soluciones-evento">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+      <div>
+        <h2 class="h6 text-uppercase text-secondary mb-1">Soluciones del evento</h2>
+        <div class="small text-secondary">
+          La solución preferida no se reemplaza. Solo se informa si otra
+          solución del mismo evento usó más fases.
+        </div>
+      </div>
+      {% if origen_evento.tiene_alternativa_mejor %}
+      <span class="badge text-bg-warning text-dark">
+        Alternativa con {{ origen_evento.delta_fases }} fases más
+      </span>
+      {% else %}
+      <span class="badge text-bg-secondary">Sin alternativa con más fases</span>
+      {% endif %}
+    </div>
+
+    {{ ayuda_panel("¿Cómo se define una solución con más datos?", [
+      "origen_alternativo"
+    ]) }}
+
+    {% if origen_evento.tiene_alternativa_mejor %}
+    <div class="alert alert-warning border small" role="status">
+      La solución preferida usa
+      <strong>{{ origen_evento.preferida.used_phase_count }}</strong> fases.
+      La alternativa <strong>{{ origen_evento.mejor_alternativa.origin_id }}</strong>
+      usa <strong>{{ origen_evento.mejor_alternativa.used_phase_count }}</strong>
+      ({{ origen_evento.delta_fases }} más) y
+      {{ origen_evento.mejor_alternativa.used_station_count }} estaciones.
+      Revise si corresponde incluir el evento en una solicitud de revisión.
+      <a class="alert-link"
+         href="{{ url_for('results.indicios_eventos', job_id=job.id, fuente=opcion, alcance='origenes') }}">
+        Ver en soluciones alternativas
+      </a>.
+    </div>
+    {% endif %}
+
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Origen</th>
+            <th>Preferida</th>
+            <th class="text-end">Fases usadas</th>
+            <th class="text-end">Estaciones</th>
+            <th class="text-end">Fases asoc.</th>
+            <th class="text-end">RMS</th>
+            <th class="text-end">Azgap</th>
+            <th class="text-end">Mag.</th>
+            <th>Tipo mag.</th>
+            <th class="text-end">Est. mag.</th>
+            <th>Estado</th>
+            <th>Modo</th>
+            <th>Agencia / operador</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% set filas_origen = [] %}
+          {% if origen_evento.preferida %}
+            {% set _ = filas_origen.append(origen_evento.preferida) %}
+          {% endif %}
+          {% for alternativa in origen_evento.alternativas %}
+            {% set _ = filas_origen.append(alternativa) %}
+          {% endfor %}
+          {% for item in filas_origen %}
+          <tr class="{% if item.is_preferred %}table-primary{% elif item.origin_id == origen_evento.mejor_alternativa.origin_id and origen_evento.tiene_alternativa_mejor %}table-warning{% endif %}">
+            <td class="small">{{ item.origin_id }}</td>
+            <td>{% if item.is_preferred %}<strong>Sí</strong>{% else %}No{% endif %}</td>
+            <td class="text-end">{{ item.used_phase_count }}</td>
+            <td class="text-end">{{ item.used_station_count }}</td>
+            <td class="text-end">{{ item.associated_phase_count }}</td>
+            <td class="text-end">
+              {% if item.rms is not none %}{{ item.rms|round(2) }}{% else %}—{% endif %}
+            </td>
+            <td class="text-end">
+              {% if item.azimuthal_gap is not none %}{{ item.azimuthal_gap|round(1) }}{% else %}—{% endif %}
+            </td>
+            <td class="text-end">
+              {% if item.magnitude is not none %}{{ item.magnitude|round(1) }}{% else %}—{% endif %}
+            </td>
+            <td>{{ item.magnitude_type or '—' }}</td>
+            <td class="text-end">{{ item.magnitude_station_count or '—' }}</td>
+            <td>
+              {{ item.magnitude_status or item.evaluation_status or '—' }}
+              {% if item.magnitudes %}
+              <div class="small text-secondary">{{ item.magnitudes }}</div>
+              {% endif %}
+            </td>
+            <td>{{ item.evaluation_mode or '—' }}</td>
+            <td class="small">
+              {{ item.agency or '—' }}
+              {% if item.operator %}<span class="text-secondary">· {{ item.operator }}</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="small text-secondary mt-2">
+      La magnitud de cada origen es la reportada por SeisComp. Su confiabilidad
+      debe evaluarla el analista asignado a la revisión.
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {% if indicios_evento and puede('resultados.ver') %}
 <div class="card border-0 shadow-sm mb-3" id="indicios-fases">
   <div class="card-body">

@@ -22,6 +22,7 @@ from .schema import (
     ArriboCanonico,
     EstacionSinArribosCanonica,
     EventoCanonico,
+    OrigenCanonico,
     TensorMomentoCanonico,
 )
 
@@ -29,6 +30,7 @@ EXTENSIONES = {
     "arribos": "arribos.jsonl",
     "estaciones_sin_arribos": "estaciones_sin_arribos.jsonl",
     "tensores": "tensores.jsonl",
+    "origenes": "origenes.jsonl",
 }
 META = "meta.json"
 
@@ -98,6 +100,10 @@ def ruta_estaciones_sin_arribos(workspace: Path, source_id: str) -> Path:
 
 def ruta_tensores(workspace: Path, source_id: str) -> Path:
     return _ruta(workspace, source_id, EXTENSIONES["tensores"])
+
+
+def ruta_origenes(workspace: Path, source_id: str) -> Path:
+    return _ruta(workspace, source_id, EXTENSIONES["origenes"])
 
 
 def ruta_meta(workspace: Path, source_id: str) -> Path:
@@ -560,6 +566,10 @@ def leer_tensores(workspace: Path, source_id: str) -> list[dict]:
     return _lineas_jsonl(ruta_tensores(workspace, source_id))
 
 
+def leer_origenes(workspace: Path, source_id: str) -> list[dict]:
+    return _lineas_jsonl(ruta_origenes(workspace, source_id))
+
+
 def escribir_registros(ruta: Path, registros: list[dict]) -> None:
     """Escribe una lista de registros canónicos como JSON Lines."""
     _escribir_jsonl(ruta, registros)
@@ -829,6 +839,53 @@ def _extension_tensores(
     return registros
 
 
+def _extension_origenes(
+    filas: list[dict], source_id: str, por_evento, por_origen
+) -> list[dict]:
+    registros = []
+    for fila in filas:
+        event_id = _resolver_evento(fila, por_evento, por_origen)
+        origin_id = _texto(fila.get("id_origen")) or _texto(
+            fila.get("origin_id")
+        )
+        preferido = _boleano(fila.get("es_preferida"))
+        if preferido is None:
+            preferido = _boleano(fila.get("is_preferred"))
+        registros.append(
+            OrigenCanonico(
+                source_id=source_id,
+                event_id=event_id,
+                origin_id=origin_id,
+                is_preferred=bool(preferido),
+                event_time=_texto(fila.get("ot_utc"))
+                or _texto(fila.get("event_time")),
+                latitude=_numero(fila.get("latitud")),
+                longitude=_numero(fila.get("longitud")),
+                depth_km=_numero(fila.get("profundidad_km")),
+                used_phase_count=_entero(fila.get("fases_usadas")),
+                used_station_count=_entero(fila.get("estaciones_usadas")),
+                associated_phase_count=_entero(fila.get("fases_asociadas")),
+                rms=_numero(fila.get("rms")),
+                azimuthal_gap=_numero(fila.get("azgap")),
+                evaluation_status=_texto(fila.get("estatus")),
+                evaluation_mode=_texto(fila.get("modo_evaluacion")),
+                agency=_texto(fila.get("agencia")),
+                operator=_texto(fila.get("operador")),
+                region=_texto(fila.get("region")),
+                magnitude=_numero(fila.get("magnitud")),
+                magnitude_type=_texto(fila.get("tipo_magnitud")),
+                magnitude_station_count=_entero(
+                    fila.get("estaciones_magnitud")
+                ),
+                magnitude_status=_texto(fila.get("estado_magnitud")),
+                magnitude_author=_texto(fila.get("autor_magnitud")),
+                magnitudes=_texto(fila.get("magnitudes")),
+                raw=dict(fila),
+            ).__dict__
+        )
+    return registros
+
+
 def escribir_extensiones(
     workspace: Path,
     source_id: str,
@@ -878,6 +935,10 @@ def escribir_extensiones(
             ]
         elif clave == "tensores":
             registros = _extension_tensores(
+                filas, source_id, por_evento, por_origen
+            )
+        elif clave == "origenes":
+            registros = _extension_origenes(
                 filas, source_id, por_evento, por_origen
             )
         else:

@@ -1,0 +1,216 @@
+"""Pruebas de la comparación de orígenes alternativos de SeisComp."""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+from app.domain.catalogs import canonical
+from app.services import origins
+
+
+def _origen(
+    event_id: str = "seiscomp:000001",
+    origin_id: str = "Origin/1",
+    *,
+    preferred: bool = False,
+    fases: int = 10,
+    estaciones: int = 8,
+    rms: float = 0.3,
+    magnitud: float = 4.5,
+) -> dict:
+    return {
+        "source_id": "seiscomp",
+        "event_id": event_id,
+        "origin_id": origin_id,
+        "is_preferred": preferred,
+        "event_time": "2026-10-01 00:00:00",
+        "latitude": -30.0,
+        "longitude": -71.0,
+        "depth_km": 30.0,
+        "used_phase_count": fases,
+        "used_station_count": estaciones,
+        "associated_phase_count": fases + 2,
+        "rms": rms,
+        "azimuthal_gap": 120.0,
+        "evaluation_status": "confirmed",
+        "evaluation_mode": "manual",
+        "agency": "CSN",
+        "operator": "analista",
+        "region": "Chile",
+        "magnitude": magnitud,
+        "magnitude_type": "MLv",
+        "magnitude_station_count": 7,
+        "magnitude_status": "confirmed",
+        "magnitude_author": "analista",
+        "magnitudes": "MLv 4.50 (7 est.)",
+    }
+
+
+def test_detecta_alternativa_con_mas_fases():
+    resultado = origins.comparar(
+        [
+            _origen(preferred=True, fases=10),
+            _origen(origin_id="Origin/2", fases=12),
+        ]
+    )
+    item = resultado["seiscomp:000001"]
+    assert item["tiene_alternativa_mejor"] is True
+    assert item["delta_fases"] == 2
+    assert item["prioridad"] == "Informativa"
+
+
+def test_prioridad_media_con_cuatro_fases_mas():
+    resultado = origins.comparar(
+        [
+            _origen(preferred=True, fases=10),
+            _origen(origin_id="Origin/2", fases=14),
+        ]
+    )
+    item = resultado["seiscomp:000001"]
+    assert item["delta_fases"] == 4
+    assert item["prioridad"] == "Media"
+
+
+def test_no_marca_si_la_alternativa_tiene_menos_fases():
+    resultado = origins.comparar(
+        [
+            _origen(preferred=True, fases=12),
+            _origen(origin_id="Origin/2", fases=10),
+        ]
+    )
+    assert resultado["seiscomp:000001"]["tiene_alternativa_mejor"] is False
+
+
+def test_desempata_por_estaciones_usadas():
+    resultado = origins.comparar(
+        [
+            _origen(preferred=True, fases=10),
+            _origen(origin_id="Origin/2", fases=12, estaciones=9),
+            _origen(origin_id="Origin/3", fases=12, estaciones=11),
+        ]
+    )
+    mejor = resultado["seiscomp:000001"]["mejor_alternativa"]
+    assert mejor["origin_id"] == "Origin/3"
+
+
+def test_filas_para_revision_usan_datos_del_evento():
+    evento = {
+        "event_id": "seiscomp:000001",
+        "source_event_id": "csn_sc62026abc",
+        "raw_index": 7,
+        "event_time": "2026-10-01 00:00:00",
+        "latitude": -30.0,
+        "longitude": -71.0,
+        "depth_km": 30.0,
+        "magnitude": 4.5,
+        "magnitude_type": "MLv",
+        "analyst": "analista",
+    }
+    comparaciones = origins.comparar(
+        [
+            _origen(preferred=True, fases=10),
+            _origen(origin_id="Origin/2", fases=13),
+        ]
+    )
+    filas = origins.filas_para_revision(comparaciones, [evento])
+    assert len(filas) == 1
+    assert filas[0]["motivo"] == origins.MOTIVO
+    assert filas[0]["fila_catalogo"] == 7
+    assert filas[0]["delta_fases"] == 3
+    assert filas[0]["origen_alternativo"]["mejor_alternativa"]["origin_id"] == (
+        "Origin/2"
+    )
+
+
+def test_extension_canonica_de_origenes(tmp_path: Path):
+    source = "seiscomp"
+    canonical.escribir_registros(
+        canonical.ruta_canonica(tmp_path, source),
+        [
+            {
+                "source_id": source,
+                "event_id": "seiscomp:000001",
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 30.0,
+                "magnitude": 4.5,
+                "magnitude_type": "MLv",
+                "source_event_id": "csn_sc62026abc",
+                "raw_index": 0,
+            }
+        ],
+    )
+    ruta = tmp_path / "datos" / "origenes.csv"
+    ruta.parent.mkdir(parents=True)
+    with ruta.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.writer(archivo)
+        escritor.writerow(
+            [
+                "id_evento",
+                "id_origen",
+                "es_preferida",
+                "ot_utc",
+                "latitud",
+                "longitud",
+                "profundidad_km",
+                "fases_usadas",
+                "estaciones_usadas",
+                "fases_asociadas",
+                "rms",
+                "azgap",
+                "estatus",
+                "modo_evaluacion",
+                "agencia",
+                "operador",
+                "region",
+                "magnitud",
+                "tipo_magnitud",
+                "estaciones_magnitud",
+                "estado_magnitud",
+                "autor_magnitud",
+                "magnitudes",
+                "base_datos",
+            ]
+        )
+        escritor.writerow(
+            [
+                "csn_sc62026abc",
+                "Origin/1",
+                "True",
+                "2026-10-01 00:00:00",
+                "-30.0",
+                "-71.0",
+                "30.0",
+                "10",
+                "8",
+                "12",
+                "0.3",
+                "120",
+                "confirmed",
+                "manual",
+                "CSN",
+                "analista",
+                "Chile",
+                "4.5",
+                "MLv",
+                "7",
+                "confirmed",
+                "analista",
+                "MLv 4.50 (7 est.)",
+                "seiscomp2",
+            ]
+        )
+    canonical.escribir_extensiones(
+        tmp_path,
+        source,
+        "local_export",
+        {"origenes": ruta},
+    )
+    origenes = canonical.leer_origenes(tmp_path, source)
+    assert len(origenes) == 1
+    assert origenes[0]["event_id"] == "seiscomp:000001"
+    assert origenes[0]["is_preferred"] is True
+    assert origenes[0]["used_phase_count"] == 10
+    assert origenes[0]["magnitude_type"] == "MLv"

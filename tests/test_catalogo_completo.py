@@ -344,7 +344,7 @@ def test_generar_zip_con_tres_csv_y_leeme(app):
         assert resumen[0]["distance_min_km"].startswith("55.5")
         assert resumen[0]["derived"] == "True"
         leeme = zf.read("LEEME.txt").decode("utf-8")
-        assert "Esquema canónico: 1.3" in leeme
+        assert "Esquema canónico: 1.4" in leeme
         assert "microsegundos" in leeme
         assert "La vista web muestra un mapa" in leeme
         assert "eventos.json" in leeme
@@ -745,7 +745,7 @@ def test_vista_no_avisa_trabajo_actualizado(
 ):
     job = _preparar(app)
     meta = {
-        "schema_version": "1.3",
+        "schema_version": "1.4",
         "source_id": "seiscomp",
         "format": "local_export",
         "quality_blocks": {

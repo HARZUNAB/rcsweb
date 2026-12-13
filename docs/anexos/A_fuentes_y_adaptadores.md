@@ -138,9 +138,24 @@ CONSULTA_SQL
   → datos/seiscomp_parametros.csv (base + columnas extendidas)
   → canonical.py
   → eventos.jsonl                 (bloques origin_quality, etc.)
+
+CONSULTA_ORIGENES_SQL
+  → seiscomp_<inicio>_<fin>_origenes.csv
+  → canonical.py
+  → origenes.jsonl                (todas las soluciones del evento)
 ```
 
-- Esquema canónico: **1.3**.
+- Esquema canónico: **1.4**.
+- `origenes.jsonl` guarda una fila por origen, incluido el preferido, con
+  fases usadas, estaciones usadas, RMS, azimutal gap, estado, modo de
+  evaluación, agencia/operador y la magnitud de cada origen.
+- La relación evento-origen se toma de `originreference`; no de
+  `origin._parent_oid`.
+- Las magnitudes de cada origen cuelgan de `magnitude._parent_oid = origin._oid`.
+  Si hay varias, se elige la del mismo tipo que la magnitud preferida y, si no,
+  la de más estaciones.
+- La app no reemplaza la solución preferida: `origenes.jsonl` es una extensión
+  para informar y solicitar revisión.
 - `origin_time_us` está en microsegundos.
 - Las distancias de `origin_quality` están en **km**.
 - El CSV crudo conserva `minimum_distance_deg`, `maximum_distance_deg` y

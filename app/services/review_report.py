@@ -212,6 +212,44 @@ def _resumen(evento: dict) -> list[tuple[str, str]]:
     ondas = _ondas(fila)
     if ondas:
         resumen.append(("Formas de onda", ondas))
+    origen_alt = fila.get("origen_alternativo") or {}
+    if origen_alt.get("tiene_alternativa_mejor"):
+        preferida = origen_alt.get("preferida") or {}
+        alternativa = origen_alt.get("mejor_alternativa") or {}
+        resumen.extend(
+            [
+                (
+                    "Motivo",
+                    _texto(
+                        fila.get("texto_origen_alternativo")
+                        or "Solución disponible con más datos"
+                    ),
+                ),
+                (
+                    "Solución preferida",
+                    f"{_texto(preferida.get('origin_id'))} · "
+                    f"{preferida.get('used_phase_count', 0)} fases · "
+                    f"{preferida.get('used_station_count', 0)} estaciones",
+                ),
+                (
+                    "Solución alternativa",
+                    f"{_texto(alternativa.get('origin_id'))} · "
+                    f"{alternativa.get('used_phase_count', 0)} fases · "
+                    f"{alternativa.get('used_station_count', 0)} estaciones",
+                ),
+                (
+                    "Diferencia",
+                    f"+{origen_alt.get('delta_fases', 0)} fases · "
+                    f"+{origen_alt.get('delta_estaciones', 0)} estaciones",
+                ),
+                (
+                    "Magnitud alternativa",
+                    f"{_numero(alternativa.get('magnitude'), 1)} "
+                    f"{_texto(alternativa.get('magnitude_type'))} "
+                    f"({alternativa.get('magnitude_station_count', 0)} est.)",
+                ),
+            ]
+        )
     kind = _texto(fila.get("kind"), "")
     if kind == "publicacion":
         resumen.append(("Tipo de solicitud", "Publicación"))

@@ -1,0 +1,197 @@
+"""Pruebas de integración de orígenes alternativos en catálogo y revisión."""
+
+from __future__ import annotations
+
+import csv
+import json
+from datetime import UTC, datetime
+
+from app.domain.catalogs import canonical
+from app.extensions import db
+from app.models import Job, JobSource, nuevo_uuid
+from app.services import indicios
+from app.services.workspace import crear_workspace
+
+
+def _job_con_origenes(login) -> Job:
+    login()
+    job = Job(
+        id=nuevo_uuid(),
+        period_start=datetime(2026, 10, 1, tzinfo=UTC),
+        period_end=datetime(2026, 10, 31, 23, 59, 59, tzinfo=UTC),
+        status="done",
+    )
+    db.session.add(job)
+    db.session.flush()
+    db.session.add(
+        JobSource(
+            job_id=job.id,
+            kind="seiscomp",
+            alias="SeisComp",
+            format="local_export",
+            role="local_principal",
+            status="ok",
+        )
+    )
+    db.session.commit()
+    workspace = crear_workspace(job.id)
+    (workspace / "datos").mkdir(parents=True, exist_ok=True)
+    (workspace / "resultados").mkdir(parents=True, exist_ok=True)
+    (workspace / "resultados" / "indice.json").write_text(
+        json.dumps(
+            {
+                "no_publicados": {},
+                "no_actualizados": {},
+                "repetidos": {},
+                "catalogos": {
+                    "seiscomp": {
+                        "archivo": "datos/seiscomp_parametros.csv",
+                        "filas": 1,
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    with (
+        workspace / "datos" / "seiscomp_parametros.csv"
+    ).open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.writer(archivo)
+        escritor.writerow(
+            [
+                "Fecha_Hora",
+                "Latitud",
+                "Longitud",
+                "Prof.",
+                "Mag.",
+                "Tipo_mag.",
+                "Analista",
+                "Referencia",
+                "Percep.",
+            ]
+        )
+        escritor.writerow(
+            [
+                "2026-10-01 00:00:00",
+                "-30.0",
+                "-71.0",
+                "30.0",
+                "4.5",
+                "MLv",
+                "analista",
+                "Chile",
+                "No",
+            ]
+        )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"),
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "source_event_id": "csn_sc62026abc",
+                "raw_index": 0,
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 30.0,
+                "magnitude": 4.5,
+                "magnitude_type": "MLv",
+                "analyst": "analista",
+            }
+        ],
+    )
+    canonical.escribir_registros(
+        canonical.ruta_origenes(workspace, "seiscomp"),
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "origin_id": "Origin/preferida",
+                "is_preferred": True,
+                "used_phase_count": 10,
+                "used_station_count": 8,
+                "magnitude": 4.5,
+                "magnitude_type": "MLv",
+                "magnitude_station_count": 7,
+                "evaluation_status": "confirmed",
+                "evaluation_mode": "manual",
+            },
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "origin_id": "Origin/alternativa",
+                "is_preferred": False,
+                "used_phase_count": 14,
+                "used_station_count": 11,
+                "magnitude": 4.4,
+                "magnitude_type": "MLv",
+                "magnitude_station_count": 7,
+                "evaluation_status": "",
+                "evaluation_mode": "automatic",
+            },
+        ],
+    )
+    ruta_resumen = indicios.ruta_resumen(workspace)
+    ruta_resumen.parent.mkdir(parents=True, exist_ok=True)
+    ruta_resumen.write_text(
+        json.dumps(
+            {
+                "esquema": indicios.ESQUEMA_INDICIOS,
+                "fuentes": {},
+                "total": {
+                    "eventos_referencia": 0,
+                    "residual_temporal": False,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    return job
+
+
+def test_catalogo_muestra_columna_de_solucion_alternativa(
+    client, login
+):
+    job = _job_con_origenes(login)
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/catalogo"
+    )
+    html = respuesta.get_data(as_text=True)
+    assert "Solución alternativa" in html
+    assert "1 evento" in html
+
+
+def test_revision_muestra_pestana_y_fila_de_origen_alternativo(
+    client, login
+):
+    job = _job_con_origenes(login)
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
+    ).get_data(as_text=True)
+    assert "Soluciones alternativas" in html
+    assert "Solución alternativa con más datos" in html
+    assert "Origin/alternativa" in html or "Alt. +4 fases" in html
+
+
+def test_detalle_muestra_soluciones_del_evento(client, login):
+    job = _job_con_origenes(login)
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/0"
+    )
+    html = respuesta.get_data(as_text=True)
+    assert respuesta.status_code == 200
+    assert "Soluciones del evento" in html
+    assert "Origin/alternativa" in html
+    assert "Solución alternativa con más datos" in html
+
+
+def test_catalogo_csv_incluye_la_columna_de_origen(client, login):
+    job = _job_con_origenes(login)
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/catalogo.csv"
+    )
+    assert respuesta.status_code == 200
+    texto = respuesta.get_data(as_text=True)
+    assert "Solución alternativa" in texto
+    assert "Sí (+4 fases)" in texto

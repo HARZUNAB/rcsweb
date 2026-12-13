@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 
-SCHEMA_VERSION = "1.3"
+SCHEMA_VERSION = "1.4"
 
 CAPACIDADES = {
     "eventos",
@@ -211,6 +211,45 @@ class TensorMomentoCanonico:
     moment_units_original: str = ""
     moment_magnitude: float | None = None
     is_preferred: bool = False
+    raw: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class OrigenCanonico:
+    """Una solución de origen del evento, preferida o alternativa.
+
+    El evento canónico sigue representando la solución preferida. Esta
+    extensión guarda todas las soluciones del mismo evento para comparar
+    cuántas fases y estaciones usó cada una.
+    """
+
+    source_id: str
+    event_id: str
+    origin_id: str
+    is_preferred: bool = False
+    event_time: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    depth_km: float | None = None
+    used_phase_count: int | None = None
+    used_station_count: int | None = None
+    associated_phase_count: int | None = None
+    rms: float | None = None
+    azimuthal_gap: float | None = None
+    evaluation_status: str = ""
+    evaluation_mode: str = ""
+    agency: str = ""
+    operator: str = ""
+    region: str = ""
+    magnitude: float | None = None
+    magnitude_type: str = ""
+    magnitude_station_count: int | None = None
+    magnitude_status: str = ""
+    magnitude_author: str = ""
+    magnitudes: str = ""
     raw: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:

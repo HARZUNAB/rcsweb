@@ -18,6 +18,7 @@ modulos = [
   "app/services/borders.py",
   "app/services/catalog_export.py",
   "app/services/indicios.py",
+  "app/services/origins.py",
   "app/services/station_review.py",
   "app/services/wadati.py",
   "core/asigna_perfiles.py",
@@ -2240,4 +2241,15 @@ defecto = "1"
 ambito = "regla"
 grupo = "Agencias externas"
 descripcion = "Versión del criterio de asociación; al cambiarlo se invalida la comparación guardada."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "UMBRAL_DIFERENCIA_MEDIA"
+tipo = "constante"
+modulo = "app/services/origins.py"
+simbolo = "UMBRAL_DIFERENCIA_MEDIA"
+defecto = "4"
+ambito = "regla"
+grupo = "Orígenes alternativos"
+descripcion = "Diferencia de fases usadas que sube la solución alternativa a prioridad Media."
 seccion = "D.2"

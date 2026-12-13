@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 74 variables de entorno, 110 constantes y 17 parámetros de scripts.
+Resumen: 74 variables de entorno, 111 constantes y 17 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -65,7 +65,7 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `DEFAULT_PRIMARY_LOCAL` | `app/domain/catalogs/registry.py:168` | `local_export` | despliegue | Fuente local principal por defecto (local_export o local_select). |
 | `RCS_CATALOGO_SISMICIDAD` | `app/config.py:57` | `base_2018_2026.dat` | despliegue | Archivo del catálogo sísmico histórico. |
 | `RCS_CENTRAL_DSN` | `app/config.py:74` | `—` | despliegue | DSN de solo lectura de la base central CSN. |
-| `RCS_DATA_DIR` | `core/exporta_ventana_seiscomp.py:675` | `—` | despliegue | Directorio de datos del core para exportaciones. |
+| `RCS_DATA_DIR` | `core/exporta_ventana_seiscomp.py:814` | `—` | despliegue | Directorio de datos del core para exportaciones. |
 | `RCS_RECORDSTREAM` | `core/disponibilidad.py:107` | `—` | despliegue | Comando de recordstream; si está vacío se lee de global.cfg. |
 | `RCS_SCART` | `core/disponibilidad.py:76` | `—` | despliegue | Comando o ruta de scart para consultar la base. |
 | `RCS_SDS_ROOT` | `core/disponibilidad.py:71` | `—` | despliegue | Raíz del SDS con formas de onda. |
@@ -213,18 +213,18 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Constante | Módulo | Valor | Ámbito | Efecto |
 |---|---|---|---|---|
-| `ACTIVIDAD_HORAS` | `core/exporta_ventana_seiscomp.py:203` | `2.0` | operación | Ventana de actividad para estimar disponibilidad, en horas. |
-| `AVISO_DE_LOTES` | `core/exporta_ventana_seiscomp.py:180` | `200000` | operación | Número de filas que dispara el aviso de volumen. |
-| `AVISO_NO_PICADAS_MB` | `core/exporta_ventana_seiscomp.py:1221` | `200.0` | operación | Tamaño que dispara el aviso de no picadas, en MB. |
-| `GRADO_CELDA` | `core/exporta_ventana_seiscomp.py:1237` | `1.0` | operación | Tamaño de celda geográfica, en grados. |
-| `NO_PICADAS_BYTES_FILA` | `core/exporta_ventana_seiscomp.py:1217` | `154` | operación | Bytes estimados por fila de estaciones sin arribos. |
-| `RADIO_ESTACIONES_KM` | `core/exporta_ventana_seiscomp.py:193` | `400.0` | operación | Radio de búsqueda de estaciones, en km. |
-| `RADIO_TIERRA_KM` | `core/exporta_ventana_seiscomp.py:1230` | `110.574` | operación | Kilómetros por grado de latitud para celdas. |
-| `RADIO_TIERRA_LON_KM` | `core/exporta_ventana_seiscomp.py:1231` | `111.32` | operación | Kilómetros por grado de longitud en el ecuador. |
-| `RANGO_MAG_ESTACION` | `core/exporta_ventana_seiscomp.py:185` | `(-1.0, 10.0)` | operación | Rango válido de magnitud por estación. |
-| `STATEMENT_TIMEOUT_MS` | `core/exporta_ventana_seiscomp.py:172` | `60000` | operación | Timeout de sentencia SQL, en milisegundos. |
-| `TAMANO_LOTE` | `core/exporta_ventana_seiscomp.py:176` | `5000` | operación | Filas por lote en la exportación. |
-| `TIMEOUT_CONEXION` | `core/exporta_ventana_seiscomp.py:165` | `10` | operación | Timeout de conexión a la base, en segundos. |
+| `ACTIVIDAD_HORAS` | `core/exporta_ventana_seiscomp.py:210` | `2.0` | operación | Ventana de actividad para estimar disponibilidad, en horas. |
+| `AVISO_DE_LOTES` | `core/exporta_ventana_seiscomp.py:187` | `200000` | operación | Número de filas que dispara el aviso de volumen. |
+| `AVISO_NO_PICADAS_MB` | `core/exporta_ventana_seiscomp.py:1366` | `200.0` | operación | Tamaño que dispara el aviso de no picadas, en MB. |
+| `GRADO_CELDA` | `core/exporta_ventana_seiscomp.py:1382` | `1.0` | operación | Tamaño de celda geográfica, en grados. |
+| `NO_PICADAS_BYTES_FILA` | `core/exporta_ventana_seiscomp.py:1362` | `154` | operación | Bytes estimados por fila de estaciones sin arribos. |
+| `RADIO_ESTACIONES_KM` | `core/exporta_ventana_seiscomp.py:200` | `400.0` | operación | Radio de búsqueda de estaciones, en km. |
+| `RADIO_TIERRA_KM` | `core/exporta_ventana_seiscomp.py:1375` | `110.574` | operación | Kilómetros por grado de latitud para celdas. |
+| `RADIO_TIERRA_LON_KM` | `core/exporta_ventana_seiscomp.py:1376` | `111.32` | operación | Kilómetros por grado de longitud en el ecuador. |
+| `RANGO_MAG_ESTACION` | `core/exporta_ventana_seiscomp.py:192` | `(-1.0, 10.0)` | operación | Rango válido de magnitud por estación. |
+| `STATEMENT_TIMEOUT_MS` | `core/exporta_ventana_seiscomp.py:179` | `60000` | operación | Timeout de sentencia SQL, en milisegundos. |
+| `TAMANO_LOTE` | `core/exporta_ventana_seiscomp.py:183` | `5000` | operación | Filas por lote en la exportación. |
+| `TIMEOUT_CONEXION` | `core/exporta_ventana_seiscomp.py:172` | `10` | operación | Timeout de conexión a la base, en segundos. |
 
 **Indicios y prioridad**
 
@@ -269,6 +269,12 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `CERCA_KM` | `app/services/station_review.py:23` | `50.0` | operación | Radio para resaltar estaciones cercanas, en km. |
 | `PER_PAGE` | `app/blueprints/admin.py:33` | `50` | operación | Filas por página en administración. |
 | `_CACHE_MAXIMO` | `app/services/catalog_export.py:29` | `16` | operación | Máximo de entradas en la caché de mapas. |
+
+**Orígenes alternativos**
+
+| Constante | Módulo | Valor | Ámbito | Efecto |
+|---|---|---|---|---|
+| `UMBRAL_DIFERENCIA_MEDIA` | `app/services/origins.py:15` | `4` | regla | Diferencia de fases usadas que sube la solución alternativa a prioridad Media. |
 
 **Perfiles y mapas**
 
@@ -378,6 +384,7 @@ Los valores que definen una regla de negocio se listan también en D.2. Esta tab
 | Indicios y prioridad | `VENTANA_COMPATIBLE_PROF_KM` | `20.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `VENTANA_COMPATIBLE_SEG` | `6.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `VERSION_CRUCE` | `5` | `app/services/indicios.py` |
+| Orígenes alternativos | `UMBRAL_DIFERENCIA_MEDIA` | `4` | `app/services/origins.py` |
 | Wadati | `MIN_PARES` | `3` | `app/services/wadati.py` |
 | Wadati | `MIN_PARES_CONSISTENTE` | `4` | `app/services/wadati.py` |
 | Wadati | `UMBRAL_DISPERSION` | `0.5` | `app/services/wadati.py` |

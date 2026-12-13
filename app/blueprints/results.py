@@ -56,6 +56,7 @@ from ..services import (
     colores,
     formatting,
     indicios,
+    origins,
     panels,
     picks_coverage,
     picks_signal,
@@ -981,7 +982,51 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
     filas.extend(_filas_sospechosas_sin_fase(workspace, fuente, filas))
     _combinar_picks(filas, workspace, fuente)
 
+    # Soluciones alternativas de SeisComp. Si el evento ya está en la lista
+    # por fases o picks, se enriquece la misma fila para no duplicarlo.
+    comparaciones_origenes = origins.leer(workspace, fuente)
+    if comparaciones_origenes:
+        eventos_origenes = canonical.leer_canonico(workspace, fuente)
+        candidates = origins.filas_para_revision(
+            comparaciones_origenes, eventos_origenes
+        )
+        existentes = {
+            str(fila.get("evento") or ""): fila for fila in filas
+        }
+        for candidate in candidates:
+            fila = existentes.get(candidate["evento"])
+            if fila is None:
+                filas.append(candidate)
+                existentes[candidate["evento"]] = candidate
+                continue
+            fila["origen_alternativo"] = candidate["origen_alternativo"]
+            fila["delta_fases"] = candidate.get("delta_fases", 0)
+            fila["delta_estaciones"] = candidate.get("delta_estaciones", 0)
+            fila["n_origenes"] = candidate.get("n_origenes", 0)
+            fila["n_alternativas"] = candidate.get("n_alternativas", 0)
+            fila["texto_origen_alternativo"] = candidate.get("texto_motivo")
+
     for fila in filas:
+        if fila.get("motivo") == origins.MOTIVO:
+            fila["solo_picks"] = False
+            fila["prioridad_base"] = fila.get("prioridad") or "Informativa"
+            fila["prioridad_orden"] = indicios.ORDEN_PRIORIDAD[
+                fila["prioridad_base"]
+            ]
+            fila["motivo_prioridad"] = origins.TEXTO_MOTIVO
+            fila["revision_prioritaria"] = (
+                "Sí" if fila["prioridad_base"] == "Media" else "No"
+            )
+            fila["wadati_orden"] = 0
+            fila["cobertura_fuerte"] = 0
+            fila["senal_pendiente"] = False
+            fila["nivel_revision"] = (
+                3 if fila["prioridad_base"] == "Media" else 4
+            )
+            fila["_sospechoso_orden"] = 0
+            fila["_fecha_orden"] = _fecha_orden(fila.get("fecha_hora"))
+            fila["ratio_sin_aportar"] = 0.0
+            continue
         solo_picks = fila.get("motivo") == "picks"
         fila["solo_picks"] = solo_picks
         con_cruce = _estado_cruce_desde_texto(
@@ -1017,6 +1062,15 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
                 fila["motivo_prioridad"] = "No publicado"
             else:
                 fila["motivo_prioridad"] = ""
+        origen_alt = fila.get("origen_alternativo") or {}
+        if (
+            origen_alt.get("prioridad") == "Media"
+            and indicios.ORDEN_PRIORIDAD.get(prioridad, 0)
+            < indicios.ORDEN_PRIORIDAD["Media"]
+        ):
+            prioridad = "Media"
+            fila["prioridad_orden"] = indicios.ORDEN_PRIORIDAD["Media"]
+            fila["motivo_prioridad"] = origins.TEXTO_MOTIVO
         fila["prioridad"] = prioridad
         fila["wadati_orden"] = {
             "consistente": 1,
@@ -1082,6 +1136,7 @@ def indicios_eventos(job_id: str):
         "cruce_eventquery",
         "todos",
         "picks",
+        "origenes",
     ):
         alcance = "prioritarios"
     q = request.args.get("q", "").strip()
@@ -1145,6 +1200,10 @@ def indicios_eventos(job_id: str):
     if q:
         filas = [fila for fila in filas if _coincide_busqueda(fila, q)]
 
+    origenes_alternativos = sum(
+        1 for fila in filas if fila.get("origen_alternativo")
+    )
+
     estados_evento = (
         review.estados_eventos(job.id, [fuente], current_user.id)
         if fuente
@@ -1175,6 +1234,7 @@ def indicios_eventos(job_id: str):
         )
 
     info_fuente = dict((resumen or {}).get("fuentes", {}).get(fuente, {}))
+    info_fuente["origenes_alternativos"] = origenes_alternativos
     info_fuente["con_anomalia_fuerte"] = sum(
         1 for fila in filas if fila.get("fuerza") == "fuerte"
     )
@@ -1223,6 +1283,8 @@ def indicios_eventos(job_id: str):
         ]
     elif alcance == "picks":
         filas = [fila for fila in filas if fila.get("picks_total")]
+    elif alcance == "origenes":
+        filas = [fila for fila in filas if fila.get("origen_alternativo")]
 
     _ordenar_revision(filas, orden)
     filas_alcance = list(filas)
@@ -1850,6 +1912,12 @@ def solicitar_revision(job_id: str):
                     "wadati_dispersion",
                     "wadati_calidad",
                     "ondas",
+                    "origen_alternativo",
+                    "delta_fases",
+                    "delta_estaciones",
+                    "n_origenes",
+                    "n_alternativas",
+                    "texto_origen_alternativo",
                 )
             }
             for fila in seleccionadas
@@ -2476,8 +2544,9 @@ def _datos_catalogo(job: Job, opcion: str) -> tuple[str, str, dict, dict]:
     filtros = _acotar_fechas_catalogo(_filtros_catalogo(), job)
     q = request.args.get("q", "").strip()
     sort = request.args.get("sort", "").strip()
+    workspace = ruta_workspace(job.id)
     datos = catalog_export.preparar_catalogo(
-        ruta_workspace(job.id),
+        workspace,
         archivo,
         opcion,
         q=q,
@@ -2486,6 +2555,23 @@ def _datos_catalogo(job: Job, opcion: str) -> tuple[str, str, dict, dict]:
         direccion=direccion,
         ocultar_analista=usuario_restringido(current_user),
     )
+    if canonical.ruta_origenes(workspace, opcion).is_file():
+        comparaciones = origins.leer(workspace, opcion)
+        etiqueta = "Solución alternativa"
+        for fila in datos["filas"]:
+            item = origins.para_fila(
+                comparaciones, str(fila.get("_evento") or "")
+            )
+            fila[etiqueta] = item["etiqueta"] if item else "—"
+        if etiqueta not in datos["campos"]:
+            datos["campos"].append(etiqueta)
+        datos["origenes_resumen"] = origins.resumen(workspace, opcion)
+    else:
+        etiqueta = "Solución alternativa"
+        if etiqueta in datos["campos"]:
+            datos["campos"].remove(etiqueta)
+        for fila in datos["filas"]:
+            fila.pop(etiqueta, None)
     cache_key = hashlib.sha1(
         json.dumps(
             {
@@ -3947,6 +4033,18 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         revision_solicitud = review.estados_eventos(
             job.id, [source_id], current_user.id
         ).get((source_id, evento_canonico.get("event_id")))
+    origen_evento = None
+    if source_id and evento_canonico.get("event_id"):
+        try:
+            comparaciones_origenes = origins.leer(
+                ruta_workspace(job.id), source_id
+            )
+            origen_evento = origins.para_fila(
+                comparaciones_origenes,
+                str(evento_canonico.get("event_id") or ""),
+            )
+        except Exception:  # noqa: BLE001 - la extensión es opcional
+            origen_evento = None
     if (
         revision_solicitud is None
         and tabla == "catalogos"
@@ -4115,6 +4213,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         revision_estaciones=revision_estaciones,
         respaldo_local=respaldo_local,
         indicios_evento=indicios_evento,
+        origen_evento=origen_evento,
         revision_solicitud=revision_solicitud,
         revision_visible=revision_visible,
         coincidencias_otras_fuentes=coincidencias_otras_fuentes,

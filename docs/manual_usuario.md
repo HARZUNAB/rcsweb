@@ -1459,6 +1459,37 @@ Si el análisis usa residuales completados temporalmente desde otra fuente local
 aparece un aviso. Esos residuales no provienen de la base de la fuente
 analizada; se usan solo para poder evaluar las fases en este trabajo.
 
+### Soluciones alternativas de SeisComp
+
+SeisComp puede guardar varias soluciones del mismo evento. La aplicación sigue
+usando como solución del evento la que el analista dejó como **preferida**.
+Además, extrae y conserva las otras soluciones para poder avisar si alguna usó
+más datos.
+
+El criterio es:
+
+- una alternativa es relevante si tiene **estrictamente más fases usadas** que
+  la preferida;
+- si hay varias, se elige la de más estaciones usadas y, en empate, la de menor
+  RMS;
+- la aplicación **no reemplaza** la solución preferida ni cambia la publicación.
+
+El detalle del evento muestra **Soluciones del evento**, con una fila por
+origen: fases usadas, estaciones usadas, fases asociadas, RMS, azimutal gap,
+magnitud, tipo, estaciones de la magnitud, estado, modo de evaluación, agencia y
+operador. La magnitud de cada origen es la reportada por SeisComp; el analista
+asignado debe evaluar si es confiable.
+
+El catálogo agrega la columna **Solución alternativa**, con `Sí (+N fases)` o
+`—`. En **Revisión de eventos** hay una pestaña **Soluciones alternativas** con
+los eventos que tienen una alternativa con más fases. El revisor puede
+seleccionarlos y solicitar revisión con el motivo **Solución disponible con más
+datos**; el informe incluye la comparación entre la solución preferida y la
+alternativa.
+
+La prioridad es **Informativa** por defecto. Pasa a **Media** si la alternativa
+tiene **4 o más fases usadas más** que la preferida.
+
 ## Paneles sismotectónicos
 
 Los paneles agrupan los eventos por perfil de subducción y, cuando no tienen

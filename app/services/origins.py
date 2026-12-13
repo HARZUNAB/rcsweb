@@ -1,0 +1,242 @@
+"""Comparación entre la solución preferida de SeisComp y sus alternativas.
+
+La app sigue usando la solución preferida como solución del evento. Esta capa
+solo detecta si otro origen del mismo evento usó más fases y lo deja disponible
+para mostrarlo y para solicitar revisión.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from pathlib import Path
+
+from ..domain.catalogs import canonical
+
+UMBRAL_DIFERENCIA_MEDIA = 4
+MOTIVO = "origen_alternativo"
+TEXTO_MOTIVO = "Solución disponible con más datos"
+
+
+def _entero(valor) -> int:
+    try:
+        return int(valor or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _flotante(valor) -> float | None:
+    try:
+        return None if valor in (None, "") else float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _orden_alternativa(origen: dict) -> tuple:
+    """Más fases usadas, luego más estaciones, luego menor RMS."""
+    rms = _flotante(origen.get("rms"))
+    return (
+        -_entero(origen.get("used_phase_count")),
+        -_entero(origen.get("used_station_count")),
+        rms if rms is not None else float("inf"),
+        str(origen.get("origin_id") or ""),
+    )
+
+
+def _datos(origen: dict | None) -> dict | None:
+    if origen is None:
+        return None
+    return {
+        "origin_id": str(origen.get("origin_id") or ""),
+        "is_preferred": bool(origen.get("is_preferred")),
+        "event_time": origen.get("event_time") or "",
+        "latitude": origen.get("latitude"),
+        "longitude": origen.get("longitude"),
+        "depth_km": origen.get("depth_km"),
+        "used_phase_count": _entero(origen.get("used_phase_count")),
+        "used_station_count": _entero(origen.get("used_station_count")),
+        "associated_phase_count": _entero(
+            origen.get("associated_phase_count")
+        ),
+        "rms": origen.get("rms"),
+        "azimuthal_gap": origen.get("azimuthal_gap"),
+        "evaluation_status": origen.get("evaluation_status") or "",
+        "evaluation_mode": origen.get("evaluation_mode") or "",
+        "agency": origen.get("agency") or "",
+        "operator": origen.get("operator") or "",
+        "region": origen.get("region") or "",
+        "magnitude": origen.get("magnitude"),
+        "magnitude_type": origen.get("magnitude_type") or "",
+        "magnitude_station_count": _entero(
+            origen.get("magnitude_station_count")
+        ),
+        "magnitude_status": origen.get("magnitude_status") or "",
+        "magnitude_author": origen.get("magnitude_author") or "",
+        "magnitudes": origen.get("magnitudes") or "",
+    }
+
+
+def comparar(origenes: list[dict]) -> dict[str, dict]:
+    """Agrupa por evento y compara la preferida con la mejor alternativa."""
+    por_evento: dict[str, list[dict]] = defaultdict(list)
+    for origen in origenes:
+        event_id = str(origen.get("event_id") or "")
+        if event_id:
+            por_evento[event_id].append(origen)
+
+    resultado: dict[str, dict] = {}
+    for event_id, lista in por_evento.items():
+        preferidas = [
+            origen for origen in lista if origen.get("is_preferred")
+        ]
+        preferida = preferidas[0] if preferidas else None
+        alternativas = [
+            origen for origen in lista if not origen.get("is_preferred")
+        ]
+        alternativas.sort(key=_orden_alternativa)
+        mejor = alternativas[0] if alternativas else None
+        fase_preferida = _entero(
+            (preferida or {}).get("used_phase_count")
+        )
+        fase_mejor = _entero((mejor or {}).get("used_phase_count"))
+        estacion_preferida = _entero(
+            (preferida or {}).get("used_station_count")
+        )
+        estacion_mejor = _entero((mejor or {}).get("used_station_count"))
+        delta_fases = (
+            fase_mejor - fase_preferida if preferida and mejor else 0
+        )
+        delta_estaciones = (
+            estacion_mejor - estacion_preferida
+            if preferida and mejor
+            else 0
+        )
+        tiene_mejor = bool(preferida and mejor and delta_fases > 0)
+        resultado[event_id] = {
+            "event_id": event_id,
+            "preferida": _datos(preferida),
+            "mejor_alternativa": _datos(mejor),
+            "alternativas": [_datos(origen) for origen in alternativas],
+            "n_origenes": len(lista),
+            "n_alternativas": len(alternativas),
+            "delta_fases": delta_fases,
+            "delta_estaciones": delta_estaciones,
+            "tiene_alternativa_mejor": tiene_mejor,
+            "prioridad": (
+                "Media"
+                if tiene_mejor and delta_fases >= UMBRAL_DIFERENCIA_MEDIA
+                else "Informativa"
+            ),
+            "motivo": MOTIVO,
+            "texto_motivo": TEXTO_MOTIVO,
+        }
+    return resultado
+
+
+def leer(
+    workspace: Path,
+    source_id: str = "seiscomp",
+) -> dict[str, dict]:
+    """Lee la extensión de orígenes y devuelve el índice por evento."""
+    return comparar(canonical.leer_origenes(workspace, source_id))
+
+
+def resumen(
+    workspace: Path,
+    source_id: str = "seiscomp",
+) -> dict:
+    """Conteos para el trabajo y los paneles."""
+    comparaciones = leer(workspace, source_id)
+    con_mejor = [
+        item
+        for item in comparaciones.values()
+        if item.get("tiene_alternativa_mejor")
+    ]
+    return {
+        "eventos_con_origenes": len(comparaciones),
+        "eventos_con_alternativa_mejor": len(con_mejor),
+        "eventos_prioridad_media": sum(
+            1 for item in con_mejor if item.get("prioridad") == "Media"
+        ),
+        "eventos": comparaciones,
+    }
+
+
+def para_fila(
+    comparaciones: dict[str, dict],
+    event_id: str,
+) -> dict | None:
+    """Datos de comparación listos para anotar una fila del catálogo."""
+    item = comparaciones.get(str(event_id or ""))
+    if item is None:
+        return None
+    mejor = item.get("mejor_alternativa") or {}
+    preferida = item.get("preferida") or {}
+    return {
+        **item,
+        "etiqueta": (
+            f"Sí (+{item['delta_fases']} fases)"
+            if item.get("tiene_alternativa_mejor")
+            else "—"
+        ),
+        "resumen": (
+            f"Preferida {preferida.get('used_phase_count', 0)} fases"
+            f" · alternativa {mejor.get('used_phase_count', 0)} fases"
+            if item.get("tiene_alternativa_mejor")
+            else ""
+        ),
+    }
+
+
+def filas_para_revision(
+    comparaciones: dict[str, dict],
+    eventos: list[dict],
+) -> list[dict]:
+    """Una fila por evento con alternativa mejor, con datos para la revisión."""
+    filas = []
+    for evento in eventos:
+        event_id = str(evento.get("event_id") or "")
+        item = comparaciones.get(event_id)
+        if not item or not item.get("tiene_alternativa_mejor"):
+            continue
+        preferida = item.get("preferida") or {}
+        mejor = item.get("mejor_alternativa") or {}
+        filas.append(
+            {
+                "evento": event_id,
+                "id_evento_fuente": str(
+                    evento.get("source_event_id") or ""
+                ),
+                "fila_catalogo": evento.get("raw_index"),
+                "fecha_hora": evento.get("event_time") or "",
+                "latitud": evento.get("latitude"),
+                "longitud": evento.get("longitude"),
+                "profundidad_km": evento.get("depth_km"),
+                "magnitud": evento.get("magnitude"),
+                "tipo_mag": evento.get("magnitude_type") or "",
+                "analista": evento.get("analyst") or "",
+                "prioridad": item.get("prioridad") or "Informativa",
+                "motivo": MOTIVO,
+                "motivo_prioridad": TEXTO_MOTIVO,
+                "texto_motivo": TEXTO_MOTIVO,
+                "fuerza": "",
+                "patron": "",
+                "contexto": "",
+                "n_usadas": preferida.get("used_phase_count", 0),
+                "max_residual_usado": "",
+                "sospechoso": "No",
+                "cruce_eventquery": "",
+                "revision_prioritaria": "No",
+                "tipos_indicio": "origen_alternativo",
+                "resumen": (
+                    f"Solución alternativa: "
+                    f"{mejor.get('used_phase_count', 0)} fases usadas vs "
+                    f"{preferida.get('used_phase_count', 0)} de la preferida"
+                ),
+                "origen_alternativo": item,
+                "delta_fases": item.get("delta_fases", 0),
+                "delta_estaciones": item.get("delta_estaciones", 0),
+                "n_origenes": item.get("n_origenes", 0),
+                "n_alternativas": item.get("n_alternativas", 0),
+            }
+        )
+    return filas
