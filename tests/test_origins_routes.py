@@ -14,7 +14,7 @@ from app.services import indicios
 from app.services.workspace import crear_workspace
 
 
-def _job_con_origenes(login) -> Job:
+def _job_con_origenes(login, modo_alternativa: str = "automatic") -> Job:
     login()
     job = Job(
         id=nuevo_uuid(),
@@ -129,7 +129,7 @@ def _job_con_origenes(login) -> Job:
                 "magnitude_type": "MLv",
                 "magnitude_station_count": 7,
                 "evaluation_status": "",
-                "evaluation_mode": "automatic",
+                "evaluation_mode": modo_alternativa,
             },
         ],
     )
@@ -178,6 +178,19 @@ def test_revision_muestra_pestana_y_fila_de_origen_alternativo(
     assert "Marcar para revisión" in html
     assert "data-origenes=" in html
     assert "#soluciones-evento" in html
+    assert "btn-origen-alternativo" in html
+    assert "btn-warning" in html
+    assert "btn-danger" not in html
+
+
+def test_revision_marca_en_rojo_una_alternativa_manual(client, login):
+    job = _job_con_origenes(login, modo_alternativa="manual")
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
+    ).get_data(as_text=True)
+    assert "btn-origen-alternativo" in html
+    assert "btn-danger" in html
+    assert "La alternativa con más fases es manual" in html
 
 
 def test_atributo_de_origenes_es_json_valido(client, login):

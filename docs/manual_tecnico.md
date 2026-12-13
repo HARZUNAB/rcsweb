@@ -852,7 +852,9 @@ comparación desde el enlace **Alt. +N fases**. El botón **Marcar para revisió
 marca la casilla del evento y dispara el evento `change` que ya usa
 `revision_seleccion.js`, para respetar el analista, el máximo de eventos y los
 eventos que ya están en una solicitud activa. Si la casilla está deshabilitada,
-el modal explica el motivo.
+el modal explica el motivo. El botón usa la clase
+`.btn-origen-alternativo` (`font-size: 0.78rem`) y cambia a `btn-danger` cuando
+`mejor_es_manual` es verdadero; en caso contrario usa `btn-warning`.
 
 **Seisan no es una base de datos.** Sus datos se obtienen de un servidor
 remoto con el programa `select`, que produce `select.out`; luego

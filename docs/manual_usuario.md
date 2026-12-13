@@ -1486,10 +1486,11 @@ los eventos que tienen una alternativa con más fases. En la columna
 **Inconsistencias de fase** aparece **Alt. +N fases**; al pulsarlo se abre un
 modal con la comparación completa: origen, preferida, fases usadas, estaciones,
 RMS, azgap, magnitud, tipo, estado, modo manual/automático, agencia y operador.
-El botón **Marcar para revisión** deja el evento seleccionado en el listado y
-cierra el modal. El revisor puede seleccionarlos y solicitar revisión con el
-motivo **Solución disponible con más datos**; el informe incluye la comparación
-entre la solución preferida y la alternativa.
+El botón es **rojo** si la alternativa con más fases es manual y **ámbar** si es
+automática. El botón **Marcar para revisión** deja el evento seleccionado en el
+listado y cierra el modal. El revisor puede seleccionarlos y solicitar revisión
+con el motivo **Solución disponible con más datos**; el informe incluye la
+comparación entre la solución preferida y la alternativa.
 
 La prioridad es **Informativa** por defecto. Pasa a **Media** si la alternativa
 tiene **4 o más fases usadas más** que la preferida.

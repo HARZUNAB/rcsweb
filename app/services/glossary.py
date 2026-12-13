@@ -196,7 +196,9 @@ TERMINOS = {
             "por menor RMS. La app no reemplaza la solución preferida: solo "
             "informa para que el revisor decida si corresponde solicitar una "
             "revisión. La magnitud mostrada es la reportada por SeisComp; su "
-            "confiabilidad la evalúa el analista."
+            "confiabilidad la evalúa el analista. En la revisión, el botón es "
+            "rojo si la alternativa con más fases es manual y ámbar si es "
+            "automática."
         ),
     },
     "cobertura_fuerte": {

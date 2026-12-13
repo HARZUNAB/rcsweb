@@ -18,6 +18,7 @@ def _origen(
     estaciones: int = 8,
     rms: float = 0.3,
     magnitud: float = 4.5,
+    modo: str = "manual",
 ) -> dict:
     return {
         "source_id": "seiscomp",
@@ -34,7 +35,7 @@ def _origen(
         "rms": rms,
         "azimuthal_gap": 120.0,
         "evaluation_status": "confirmed",
-        "evaluation_mode": "manual",
+        "evaluation_mode": modo,
         "agency": "CSN",
         "operator": "analista",
         "region": "Chile",
@@ -58,6 +59,53 @@ def test_detecta_alternativa_con_mas_fases():
     assert item["tiene_alternativa_mejor"] is True
     assert item["delta_fases"] == 2
     assert item["prioridad"] == "Informativa"
+    assert item["mejor_es_manual"] is True
+    assert "manual" in item["texto_alerta"]
+
+
+def test_alternativa_automatica_no_es_manual():
+    resultado = origins.comparar(
+        [
+            _origen(preferred=True, fases=10),
+            _origen(origin_id="Origin/2", fases=12, modo="automatic"),
+        ]
+    )
+    item = resultado["seiscomp:000001"]
+    assert item["mejor_es_manual"] is False
+    assert item["hay_alternativa_manual"] is False
+    assert "automática" in item["texto_alerta"]
+
+
+def test_manual_adicional_se_informa_si_la_mejor_es_automatica():
+    resultado = origins.comparar(
+        [
+            _origen(preferred=True, fases=10),
+            _origen(
+                origin_id="Origin/automatica",
+                fases=14,
+                modo="automatic",
+            ),
+            _origen(origin_id="Origin/manual", fases=12, modo="manual"),
+        ]
+    )
+    item = resultado["seiscomp:000001"]
+    assert item["mejor_es_manual"] is False
+    assert item["hay_alternativa_manual"] is True
+    assert "también hay una solución manual" in item["texto_alerta"]
+
+
+def test_manual_con_menos_fases_no_cuenta():
+    resultado = origins.comparar(
+        [
+            _origen(preferred=True, fases=12),
+            _origen(origin_id="Origin/2", fases=10, modo="manual"),
+        ]
+    )
+    item = resultado["seiscomp:000001"]
+    assert item["tiene_alternativa_mejor"] is False
+    assert item["mejor_es_manual"] is False
+    assert item["hay_alternativa_manual"] is False
+    assert item["texto_alerta"] == ""
 
 
 def test_prioridad_media_con_cuatro_fases_mas():

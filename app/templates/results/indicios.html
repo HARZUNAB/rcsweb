@@ -170,6 +170,16 @@
   </ul>
 </div>
 
+{% if info_fuente.origenes_alternativos %}
+<div class="small text-secondary mb-2">
+  En <strong>Alt. +N fases</strong>,
+  <span class="text-danger fw-semibold">rojo</span> indica que la
+  alternativa con más fases es manual;
+  <span class="text-warning-emphasis fw-semibold">ámbar</span>, que es
+  automática. Haga clic para comparar todas las soluciones.
+</div>
+{% endif %}
+
 {% set etiquetas_alcance = {
   "prioritarios": "Revisión prioritaria",
   "cruce_eventquery": "Con cruce Eventquery",
@@ -818,13 +828,13 @@
               {% endif %}
               {% if fila.origen_alternativo %}
               <div class="small">
-                <a class="btn btn-sm btn-warning text-dark js-origenes-alternativos"
+                <a class="btn btn-sm btn-origen-alternativo {% if fila.origen_alternativo.mejor_es_manual %}btn-danger{% else %}btn-warning text-dark{% endif %} js-origenes-alternativos"
                    href="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"
                    data-origenes='{{ fila.origen_alternativo|tojson }}'
                    data-fila="{{ fila.fila_catalogo }}"
                    data-evento="{{ fila.id_evento_fuente or fila.evento }}"
                    data-url="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"
-                   title="{{ fila.texto_origen_alternativo or 'Solución disponible con más datos' }}">
+                   title="{{ fila.origen_alternativo.texto_alerta or fila.texto_origen_alternativo or 'Solución disponible con más datos' }}">
                   Alt. +{{ fila.delta_fases }} fases
                 </a>
               </div>

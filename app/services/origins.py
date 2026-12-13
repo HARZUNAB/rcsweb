@@ -111,6 +111,35 @@ def comparar(origenes: list[dict]) -> dict[str, dict]:
             else 0
         )
         tiene_mejor = bool(preferida and mejor and delta_fases > 0)
+        mejor_modo = (
+            str((mejor or {}).get("evaluation_mode") or "").strip().lower()
+        )
+        mejor_manual = bool(tiene_mejor and mejor_modo == "manual")
+        manuales_mejores = [
+            origen
+            for origen in alternativas
+            if _entero(origen.get("used_phase_count")) > fase_preferida
+            and str(origen.get("evaluation_mode") or "").strip().lower()
+            == "manual"
+        ]
+        hay_alternativa_manual = bool(manuales_mejores)
+        if not tiene_mejor:
+            texto_alerta = ""
+        elif mejor_manual:
+            texto_alerta = (
+                "La alternativa con más fases es manual "
+                f"(+{delta_fases} fases)."
+            )
+        elif hay_alternativa_manual:
+            texto_alerta = (
+                "La mejor alternativa es automática; también hay una "
+                "solución manual con más fases."
+            )
+        else:
+            texto_alerta = (
+                "La alternativa con más fases es automática "
+                f"(+{delta_fases} fases)."
+            )
         resultado[event_id] = {
             "event_id": event_id,
             "preferida": _datos(preferida),
@@ -121,6 +150,10 @@ def comparar(origenes: list[dict]) -> dict[str, dict]:
             "delta_fases": delta_fases,
             "delta_estaciones": delta_estaciones,
             "tiene_alternativa_mejor": tiene_mejor,
+            "mejor_es_manual": mejor_manual,
+            "hay_alternativa_manual": hay_alternativa_manual,
+            "n_alternativas_manuales": len(manuales_mejores),
+            "texto_alerta": texto_alerta,
             "prioridad": (
                 "Media"
                 if tiene_mejor and delta_fases >= UMBRAL_DIFERENCIA_MEDIA

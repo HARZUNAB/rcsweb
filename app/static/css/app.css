@@ -845,3 +845,11 @@ footer {
 .rcs-senal-popover .rcs-senal-lista li {
   white-space: nowrap;
 }
+
+/* Botón compacto de soluciones alternativas en Revisión. */
+.btn-origen-alternativo {
+  padding: 0.1rem 0.35rem;
+  font-size: 0.78rem;
+  line-height: 1.15;
+  border-radius: 0.25rem;
+}
