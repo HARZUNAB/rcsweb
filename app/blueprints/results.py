@@ -1347,10 +1347,18 @@ def indicios_eventos(job_id: str):
         archivo_catalogo and (workspace / archivo_catalogo).is_file()
     )
     for fila in filas:
+        valor_fila = fila.get("fila_catalogo")
         try:
-            indice_fila = int(fila.get("fila_catalogo") or "")
+            indice_fila = (
+                int(valor_fila) if valor_fila not in (None, "") else None
+            )
         except (TypeError, ValueError):
             indice_fila = None
+        ancla = (
+            "#soluciones-evento"
+            if fila.get("origen_alternativo")
+            else "#indicios-fases"
+        )
         fila["url_detalle"] = (
             url_for(
                 "results.detalle",
@@ -1361,7 +1369,7 @@ def indicios_eventos(job_id: str):
                 volver=volver,
                 volver_etiqueta="Volver a la revisión",
             )
-            + "#indicios-fases"
+            + ancla
             if catalogo_disponible and indice_fila is not None
             else ""
         )

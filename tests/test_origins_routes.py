@@ -172,6 +172,11 @@ def test_revision_muestra_pestana_y_fila_de_origen_alternativo(
     assert "Soluciones alternativas" in html
     assert "Solución alternativa con más datos" in html
     assert "Origin/alternativa" in html or "Alt. +4 fases" in html
+    assert "modal-origenes-alternativos" in html
+    assert "btn-marcar-origenes" in html
+    assert "Marcar para revisión" in html
+    assert "data-origenes=" in html
+    assert "#soluciones-evento" in html
 
 
 def test_detalle_muestra_soluciones_del_evento(client, login):

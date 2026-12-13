@@ -587,6 +587,7 @@
                      data-evento="{{ fila.evento }}"
                      data-analista="{{ fila.analista_usuario_id or '' }}"
                      data-cerrada="{% if fila.solicitud_info and fila.solicitud_info.estado == 'cerrada' %}1{% else %}0{% endif %}"
+                     data-motivo="{% if not analista_id or analista_id == 'sin' %}Filtre por un usuario analista para seleccionar eventos.{% elif not fila.analista_usuario_id %}El evento no tiene un usuario analista activo.{% elif fila.solicitud_info and fila.solicitud_info.activa %}El evento ya está en una solicitud activa.{% endif %}"
                      {% if fila.picks_total and fila.picks_senal_estado == 'pendiente' %}data-senal-pendiente="1"{% endif %}
                      aria-label="Seleccionar {{ fila.id_evento_fuente or fila.evento }}"
                      {% if not analista_id or analista_id == 'sin' or not fila.analista_usuario_id or (fila.solicitud_info and fila.solicitud_info.activa) %}disabled{% endif %}>
@@ -817,10 +818,15 @@
               {% endif %}
               {% if fila.origen_alternativo %}
               <div class="small">
-                <span class="badge text-bg-warning text-dark"
-                      title="{{ fila.texto_origen_alternativo or 'Solución disponible con más datos' }}">
+                <a class="btn btn-sm btn-warning text-dark js-origenes-alternativos"
+                   href="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"
+                   data-origenes="{{ fila.origen_alternativo|tojson }}"
+                   data-fila="{{ fila.fila_catalogo }}"
+                   data-evento="{{ fila.id_evento_fuente or fila.evento }}"
+                   data-url="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"
+                   title="{{ fila.texto_origen_alternativo or 'Solución disponible con más datos' }}">
                   Alt. +{{ fila.delta_fases }} fases
-                </span>
+                </a>
               </div>
               {% endif %}
             </td>
@@ -914,11 +920,73 @@
   </div>
 </div>
 {% endif %}
+
+<div class="modal fade" id="modal-origenes-alternativos" tabindex="-1"
+     aria-labelledby="modal-origenes-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title h5" id="modal-origenes-titulo">
+            Soluciones del evento
+          </h2>
+          <div class="small text-secondary" id="modal-origenes-evento"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-warning border small" role="status">
+          La aplicación no reemplaza la solución preferida. Solo informa si otra
+          solución del mismo evento usó más fases. La magnitud es la reportada
+          por SeisComp; su confiabilidad la evalúa el analista.
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Origen</th>
+                <th>Preferida</th>
+                <th class="text-end">Fases</th>
+                <th class="text-end">Estaciones</th>
+                <th class="text-end">Asoc.</th>
+                <th class="text-end">RMS</th>
+                <th class="text-end">Azgap</th>
+                <th class="text-end">Mag.</th>
+                <th>Tipo mag.</th>
+                <th class="text-end">Est. mag.</th>
+                <th>Estado</th>
+                <th>Modo</th>
+                <th>Agencia / operador</th>
+              </tr>
+            </thead>
+            <tbody id="modal-origenes-filas"></tbody>
+          </table>
+        </div>
+        <div class="alert alert-danger small d-none mt-3"
+             id="modal-origenes-error" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <a id="modal-origenes-ficha" class="btn btn-outline-secondary"
+           href="#">Ver ficha completa</a>
+        {% if puede_crear_revision %}
+        <button type="button" class="btn btn-primary"
+                id="btn-marcar-origenes">
+          Marcar para revisión
+        </button>
+        {% endif %}
+        <button type="button" class="btn btn-outline-secondary"
+                data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/tabla_orden.js') }}"></script>
 <script src="{{ url_for('static', filename='js/senal_picks.js') }}"></script>
+<script src="{{ url_for('static', filename='js/origenes_alternativos.js') }}"></script>
 {% if puede_crear_revision %}
 <script src="{{ url_for('static', filename='js/revision_seleccion.js') }}"></script>
 {% endif %}

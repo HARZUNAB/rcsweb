@@ -847,6 +847,13 @@ canónico preferido y no reemplaza la solución; la extensión sirve para inform
 y para solicitar revisión. El criterio y la prioridad están en
 `app/services/origins.py` (`UMBRAL_DIFERENCIA_MEDIA = 4`).
 
+En Revisión, `app/static/js/origenes_alternativos.js` abre el modal de
+comparación desde el enlace **Alt. +N fases**. El botón **Marcar para revisión**
+marca la casilla del evento y dispara el evento `change` que ya usa
+`revision_seleccion.js`, para respetar el analista, el máximo de eventos y los
+eventos que ya están en una solicitud activa. Si la casilla está deshabilitada,
+el modal explica el motivo.
+
 **Seisan no es una base de datos.** Sus datos se obtienen de un servidor
 remoto con el programa `select`, que produce `select.out`; luego
 `revisaselect.py` y `revisacollect.py` lo normalizan y el adaptador lo lleva al
