@@ -104,7 +104,7 @@ def test_tabla_no_publicados_muestra_estado_revision(client, login):
         f"/jobs/{job.id}/resultados/no-publicados?fuente=seisan"
     ).get_data(as_text=True)
 
-    assert "Estado revisión" in html
+    assert "Solicitud" in html
     assert "Notificada" in html
     assert "tester" in html
     assert "mdur" in html

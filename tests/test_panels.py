@@ -829,7 +829,7 @@ def test_indice_paneles_referencia_muestra_responsable_probable(
         query_string={"dataset": "catalogo_eventquery"},
     ).get_data(as_text=True)
 
-    assert "Responsable probable" in html
+    assert "Analista probable" in html
     assert 'id="panel-filtro-analista"' in html
     assert "SeisComp: cris; Seisan: beto" in html
     assert "Cruce / publicación" not in html
@@ -991,6 +991,9 @@ def test_panel_muestra_mina_cercana(
     assert evento["mina"]["along_km"] == 50.0
     assert "minas_mapa.js" in html
     assert "Mina cercana" in html
+    assert 'class="col-fecha"' in html
+    assert "Cruce / pub." in html
+    assert "Solicitud" in html
 
     grupo = client.get(
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
@@ -999,6 +1002,9 @@ def test_panel_muestra_mina_cercana(
     assert "Mina Test" in grupo
     assert "along_km" in grupo
     assert "minas_mapa.js" in grupo
+    assert 'class="col-fecha"' in grupo
+    assert "Cruce / pub." in grupo
+    assert "Solicitud" in grupo
 
 
 def test_panel_con_topo_numpy_y_mina(
@@ -1232,7 +1238,7 @@ def test_indice_paneles_muestra_estado_en_bandeja(
 
     assert info["estado"] == "en_bandeja"
     assert info["propia"] is True
-    assert "Estado revisión" in html
+    assert "Solicitud" in html
 
 
 def test_indice_paneles_grupos_reflejan_filtros(client, login, monkeypatch):
@@ -1657,7 +1663,7 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert evento["picks_distancias"]["C1.V18A"] == 54.2
     assert "Analizar señal" in html
     assert "Solo con cruce" in html
-    assert "Responsable" in html
+    assert "Analista" in html
     assert 'id="panel-filtro-analista"' in html
     assert '<option value="ana"' in html
     assert '<option value="beto"' in html
@@ -1690,7 +1696,7 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert "seisan:000000" in grupo
     assert "Consistente" in grupo
     assert "Con cruce" in grupo
-    assert "Responsable" in grupo
+    assert "Analista" in grupo
     assert "grupo-solo-cruce" in grupo
 
     grupo_filtrado = client.get(

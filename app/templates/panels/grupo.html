@@ -269,7 +269,7 @@
              data-lista-mapa>
         <thead class="table-light">
           <tr>
-            <th>Fecha</th>
+            <th class="col-fecha">Fecha</th>
             <th>Tipo</th>
             <th>Fuente</th>
             {% if datos.muestra_percibidos %}
@@ -278,24 +278,24 @@
             <th>Evento</th>
             <th class="text-end">Mag.</th>
             <th class="text-end">Prof. (km)</th>
-            <th>Mina cercana</th>
+            <th title="Mina cercana">Mina</th>
             {% if datos.mostrar_cruce %}
-            <th>Cruce / publicación</th>
-            <th>Responsable</th>
+            <th title="Cruce / publicación">Cruce / pub.</th>
+            <th title="Analista del evento local">Analista</th>
             {% elif datos.mostrar_analista %}
-            <th>Responsable probable</th>
+            <th title="Analista probable del cruce">Analista probable</th>
             {% endif %}
             <th>Solución</th>
             <th>Prioridad</th>
             <th class="text-end">Estaciones</th>
-            <th>Sin aportar / señal</th>
+            <th title="Estaciones sin aportar y estado de señal">Sin aportar</th>
             <th class="text-end">Residual</th>
             <th>Patrón</th>
             <th>Cobertura</th>
             <th>Wadati</th>
             <th>Revisión</th>
             {% if puede_ver_revisiones %}
-            <th>Estado revisión</th>
+            <th title="Estado de la solicitud de revisión">Solicitud</th>
             {% endif %}
             <th class="text-end">Acciones</th>
           </tr>
@@ -304,7 +304,7 @@
           {% for evento in datos.eventos %}
           <tr data-clave="{{ evento.id }}"
               class="fila-enlazada{% if seleccion and evento.id == seleccion %} table-active{% endif %}">
-            <td>{{ evento.fecha or '—' }}</td>
+            <td class="col-fecha">{{ evento.fecha or '—' }}</td>
             <td>
               {% if evento.tipo_observacion %}
                 {{ etiquetas_tipo.get(evento.tipo_observacion, evento.tipo_observacion) }}

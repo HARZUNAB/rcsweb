@@ -978,7 +978,8 @@ El resumen distingue estos conteos:
 - **Cobertura del cruce:** cuántas referencias tienen al menos un cruce local y
   cuántas no lo tienen.
 
-Cada evento muestra una columna **Cruce / publicación** con estos valores:
+Cada evento muestra una columna **Cruce / pub.** (título completo
+**Cruce / publicación**) con estos valores:
 
 - **Con cruce**
 - **Sin cruce**
@@ -990,15 +991,16 @@ estimación basada en la referencia.
 Cada evento combina dos lecturas:
 
 - **Solución:** indica si la localización es sospechosa, normal o no evaluable.
-- **Inconsistencias de fase:** detalla los indicios de fases. Si el evento solo
-  tiene solución sospechosa, muestra **Sin inconsistencia de fases**.
+- **Inconsist. fase** (título completo **Inconsistencias de fase**): detalla
+  los indicios de fases. Si el evento solo tiene solución sospechosa, muestra
+  **Sin inconsistencia de fases**.
 
-La columna **Mina cercana** agrega una referencia geográfica para eventos
-someros: si el evento tiene hasta 40 km de profundidad y hay una mina o faena
-a 30 km o menos del epicentro, muestra su nombre, la distancia y la dirección
-cardinal. El tooltip incluye país, región, comuna, tipo, estado, recurso,
-empresa y fuente. Si no hay mina en el radio o el evento es más profundo,
-muestra `—`.
+La columna **Mina** (título completo **Mina cercana**) agrega una referencia
+geográfica para eventos someros: si el evento tiene hasta 40 km de profundidad
+y hay una mina o faena a 30 km o menos del epicentro, muestra su nombre, la
+distancia y la dirección cardinal. El tooltip incluye país, región, comuna,
+tipo, estado, recurso, empresa y fuente. Si no hay mina en el radio o el evento
+es más profundo, muestra `—`.
 
 La mina es una referencia, no una conclusión: no cambia la prioridad, la
 solución ni el cruce. Sirve para que el revisor evalúe si la localización
@@ -1006,7 +1008,7 @@ somera calza con el contexto minero de la zona y, si no calza, solicite una
 revisión.
 
 La vista ya no tiene una columna **Motivo** separada: esa información se deduce
-de **Solución** y **Inconsistencias de fase**.
+de **Solución** y **Inconsist. fase**.
 
 La opción **Vista compacta** oculta columnas secundarias para reducir el
 desplazamiento horizontal; la preferencia se conserva en el navegador. La
@@ -1365,11 +1367,11 @@ Administradores y supervisores ven todos. La revisión se solicita desde
    El PDF es el formato principal; si falla, se genera un DOCX de respaldo.
 
 El borrador se crea cuando el informe está listo y usa la hora de elaboración
-en el PDF. La columna **Estado revisión** aparece en Revisión, Paneles,
-No publicados, No actualizados, Repetidos y Catálogos. Muestra **En bandeja**,
-**Enviando**, **Borrador**, **Notificada**, **En proceso** o **Cerrada**, con
-una segunda línea que indica quién la creó, a quién está asignada o en qué
-bandeja está. Cuando el evento está en una bandeja ajena se muestra
+en el PDF. La columna **Solicitud** (título completo **Estado revisión**) aparece
+en Revisión, Paneles, No publicados, No actualizados, Repetidos y Catálogos.
+Muestra **En bandeja**, **Enviando**, **Borrador**, **Notificada**, **En
+proceso** o **Cerrada**, con una segunda línea que indica quién la creó, a quién
+está asignada o en qué bandeja está. Cuando el evento está en una bandeja ajena se muestra
 **Bandeja de &lt;usuario&gt;**. Mientras la revisión está activa, el evento no se
 puede volver a seleccionar ni solicitar. Si está cerrada, se puede volver a
 incluir en una solicitud nueva.
@@ -1506,7 +1508,7 @@ asignado debe evaluar si es confiable.
 El catálogo agrega la columna **Solución alternativa**, con `Sí (+N fases)` o
 `—`. En **Revisión de eventos** hay una pestaña **Soluciones alternativas** con
 los eventos que tienen una alternativa con más fases. En la columna
-**Inconsistencias de fase** aparece **Alt. +N fases**; al pulsarlo se abre un
+**Inconsist. fase** aparece **Alt. +N fases**; al pulsarlo se abre un
 modal con la comparación completa: origen, preferida, fases usadas, estaciones,
 RMS, azgap, magnitud, tipo, estado, modo manual/automático, agencia y operador.
 El botón es **rojo** si la alternativa con más fases es manual y **ámbar** si es

@@ -238,6 +238,9 @@ def test_lista_y_detalle_de_indicios(app, client, login):
     assert "mdur" in html
     assert "· sin usuario" in html
     assert "Cruce / publicación" in html
+    assert "Inconsist. fase" in html
+    assert "Estaciones disp." in html
+    assert 'class="col-fecha"' in html
     assert "¿Qué significan estos términos?" in html
     assert "Mostrar miniaturas de perfil y planta" in html
     assert "Ver miniaturas" in html

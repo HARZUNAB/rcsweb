@@ -1277,7 +1277,7 @@
           '"' +
           (seleccionados.has(evento.id) ? " checked" : "") +
           ' aria-label="Seleccionar evento">' +
-          "</td><td>" +
+          "</td><td class=\"col-fecha\">" +
           esc(evento.fecha) +
           "</td><td>" +
           tipo +

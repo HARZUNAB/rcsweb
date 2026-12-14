@@ -86,6 +86,14 @@ footer {
   --perfil-ancho: 150px;
 }
 
+/* Fecha completa: no se parte ni se comprime con el resto de la tabla. */
+.col-fecha {
+  width: 9.5rem;
+  min-width: 9.5rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .table {
   --fila-hover: #f1f4f8;
   --fila-activa: #e7f1ff;
@@ -125,16 +133,18 @@ footer {
   white-space: nowrap;
 }
 
-/* Solo la casilla de selección queda fija al desplazar en horizontal. */
+/* La casilla, la fecha y el evento quedan fijos al desplazar en horizontal.
+   La fecha mantiene ancho propio para no partirse ni quedar tapada. */
 .tabla-revision-fija {
   --seleccion-ancho: 2.4rem;
+  --fecha-ancho: 9.5rem;
 }
 
 .tabla-revision-fija.con-seleccion thead th:nth-child(1),
 .tabla-revision-fija.con-seleccion tbody td:nth-child(1) {
   position: sticky;
   left: 0;
-  z-index: 3;
+  z-index: 4;
   width: var(--seleccion-ancho);
   min-width: var(--seleccion-ancho);
   max-width: var(--seleccion-ancho);
@@ -148,17 +158,43 @@ footer {
 }
 
 .tabla-revision-fija.con-seleccion thead th:nth-child(1) {
+  z-index: 5;
+  background: #eef4fa;
+}
+
+.tabla-revision-fija.con-seleccion thead th:nth-child(2),
+.tabla-revision-fija.con-seleccion tbody td:nth-child(2),
+.tabla-revision-fija:not(.con-seleccion) thead th:nth-child(1),
+.tabla-revision-fija:not(.con-seleccion) tbody td:nth-child(1) {
+  position: sticky;
+  left: var(--seleccion-ancho);
+  z-index: 3;
+  width: var(--fecha-ancho);
+  min-width: var(--fecha-ancho);
+  max-width: var(--fecha-ancho);
+  background-color: #fff;
+  background-clip: padding-box;
+  isolation: isolate;
+  box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.18);
+}
+
+.tabla-revision-fija:not(.con-seleccion) thead th:nth-child(1),
+.tabla-revision-fija:not(.con-seleccion) tbody td:nth-child(1) {
+  left: 0;
+}
+
+.tabla-revision-fija.con-seleccion thead th:nth-child(2),
+.tabla-revision-fija:not(.con-seleccion) thead th:nth-child(1) {
   z-index: 4;
   background: #eef4fa;
 }
 
-/* La columna Evento también queda fija para no perder el contexto al
-   desplazarse en horizontal. */
 .tabla-revision-fija.con-seleccion thead th:nth-child(3),
 .tabla-revision-fija.con-seleccion tbody td:nth-child(3),
 .tabla-revision-fija:not(.con-seleccion) thead th:nth-child(2),
 .tabla-revision-fija:not(.con-seleccion) tbody td:nth-child(2) {
   position: sticky;
+  left: calc(var(--seleccion-ancho) + var(--fecha-ancho));
   z-index: 2;
   background-color: #fff;
   background-clip: padding-box;
@@ -166,14 +202,9 @@ footer {
   box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.18);
 }
 
-.tabla-revision-fija.con-seleccion thead th:nth-child(3),
-.tabla-revision-fija.con-seleccion tbody td:nth-child(3) {
-  left: var(--seleccion-ancho);
-}
-
 .tabla-revision-fija:not(.con-seleccion) thead th:nth-child(2),
 .tabla-revision-fija:not(.con-seleccion) tbody td:nth-child(2) {
-  left: 0;
+  left: var(--fecha-ancho);
 }
 
 .tabla-revision-fija.con-seleccion thead th:nth-child(3),

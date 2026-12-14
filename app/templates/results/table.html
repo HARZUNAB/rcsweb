@@ -197,7 +197,7 @@
               </th>
               <th class="text-nowrap">Evento</th>
               {% for clave, titulo in columnas %}
-              <th class="text-nowrap">
+              <th class="text-nowrap{% if clave in ('Fecha_Hora', 'fecha_hora', 'fecha_local', 'fecha_eventquery') %} col-fecha{% endif %}">
                 <a class="text-decoration-none text-reset"
                    href="{{ url_orden(clave) }}">{{ titulo }}
                   {% if tabla.sort == clave %}
@@ -207,7 +207,7 @@
               </th>
               {% endfor %}
               {% if puede_ver_revisiones %}
-              <th>Estado revisión</th>
+              <th title="Estado de la solicitud de revisión">Solicitud</th>
               {% endif %}
               {% if not catalogo_restringido %}
               <th class="text-end">Detalle</th>
@@ -293,7 +293,7 @@
                 ) }}
               </td>
               {% for clave, _titulo in columnas %}
-              <td>
+              <td{% if clave in ('Fecha_Hora', 'fecha_hora', 'fecha_local', 'fecha_eventquery') %} class="col-fecha"{% endif %}>
                 {% if clave == 'revision' %}
                   {{ badge_revision(fila.get(clave, '')) }}
                 {% else %}

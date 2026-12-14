@@ -1695,7 +1695,7 @@ fases/solución y la de picks. La columna **Sin aportar** muestra
 expone como `solo_picks`. Aunque su prioridad de picks sea Alta o Media, no se
 marcan como `revision_prioritaria`, para que la pestaña **Revisión prioritaria**
 siga significando cruce/solución o fases. En la plantilla, las filas
-`solo_picks` muestran **No evaluado (solo picks)** en Cruce / publicación y
+`solo_picks` muestran **No evaluado (solo picks)** en **Cruce / pub.** y
 **No evaluada** en Solución, y
 **Solo cobertura de picks** como motivo de prioridad. Si la fila también tiene
 fases o solución, `motivo` pasa a `ambas` y sí puede entrar en la revisión
@@ -2065,10 +2065,10 @@ deshabilitan.
 El listado muestra un aviso **Filtro activo** con el alcance seleccionado y el
 conteo de eventos. El botón **Quitar filtro** vuelve a **Todos los indicios**.
 
-La columna **Inconsistencias de fase** detalla los indicios de fases. Para
+La columna **Inconsist. fase** detalla los indicios de fases. Para
 eventos que solo tienen solución sospechosa se muestra **Sin inconsistencia de
 fases**. La vista no tiene una columna **Motivo** separada: la combinación se
-deduce de **Solución** y **Inconsistencias de fase**.
+deduce de **Solución** y **Inconsist. fase**.
 
 La celda **Solución** muestra el residuo al slab en la misma línea como
 `slab X km`. Es la diferencia vertical entre la profundidad del evento y el slab
@@ -3514,13 +3514,13 @@ flask --app app generar-calidad --job <job_id>
 El comando también se puede ejecutar sin `--job` para regenerar todos los
 trabajos.
 
-La columna **Sin aportar / señal** muestra `pendiente`, `N con señal`,
+La columna **Sin aportar** muestra `pendiente`, `N con señal`,
 `sin señal clara`, `sin datos` o `sin candidatas`. `N con señal` usa el mismo
 popover de `senal_picks.js` que Revisión: estaciones, bandas y distancia. Los
 resultados salen del CSV guardado, que el worker actualiza al terminar el
 análisis; no se consulta la base de señal en cada carga.
 
-La columna **Cruce / publicación** y la columna **Responsable** solo aparecen
+La columna **Cruce / pub.** y la columna **Analista** solo aparecen
 cuando el conjunto incluye fuentes locales. Los eventos que coinciden con
 Eventquery muestran **Podría estar publicado**; el responsable es el analista
 del evento local. En el índice hay un interruptor **Solo con cruce** para
@@ -3531,7 +3531,7 @@ controles con `?cruce=1` y `?analista=...`. El selector **Analista** usa el
 mismo campo que **Responsable** y filtra listado, mapa de planta y perfil. Si
 no hay coincidencias, el listado explica si faltan eventos con cruce, si ambos
 filtros no se cruzan o si el analista no tiene eventos. En la fuente de
-referencia se oculta **Cruce / publicación**, pero se muestra **Responsable
+referencia se oculta **Cruce / pub.**, pero se muestra **Analista
 probable** y el selector de analista con los responsables inferidos del cruce
 con las fuentes locales.
 
@@ -3766,7 +3766,7 @@ con `review_drafts.listar_bandejas()`, que recorre
 La macro `estado_revision` de `_macros.html` muestra el badge, el enlace a la
 solicitud y una segunda línea con `creada_por → asignada` o
 `Bandeja de <username>`. Se usa en Revisión, en las tablas de Resultados y en
-Paneles. Los grupos de Paneles agregan la columna **Estado revisión** en el
+Paneles. Los grupos de Paneles agregan la columna **Solicitud** en el
 listado y en su detalle.
 
 `review.conflictos(..., incluir_bandeja=True)` bloquea agregar a bandeja o crear
