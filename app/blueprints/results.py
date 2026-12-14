@@ -95,12 +95,14 @@ from ..services.links import url_catalogo_dia
 from ..services.maps import modo_mapa
 from ..services.minas import mina_cercana
 from ..services.plots import (
+    altitud_en_perfil,
     clasificar_eventos,
     generar_mapa,
     generar_miniatura,
     mapa_comparacion_cruce,
     marcar_sospechosos,
     perfil_desde_eventos,
+    proyectar_en_perfil,
     resumen_mapa,
 )
 from ..services.results import (
@@ -4070,6 +4072,20 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         or contexto["fila"].get("Prof.")
         or contexto["fila"].get("prof"),
     )
+    if mina_evento and perfil_obj is not None:
+        try:
+            datos_perfil = proyectar_en_perfil(
+                mina_evento.get("lon"), mina_evento.get("lat"), perfil_obj
+            )
+        except Exception:
+            datos_perfil = None
+        if datos_perfil:
+            perp, along = datos_perfil
+            mina_evento["perp_km"] = round(float(perp), 3)
+            mina_evento["along_km"] = round(float(along), 3)
+            mina_evento["altitud_km"] = altitud_en_perfil(
+                perfil_obj, along
+            )
     indicios_evento = None
     revision_solicitud = None
     if source_id and evento_canonico.get("event_id"):
@@ -4303,6 +4319,8 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         historico=historico,
         frontera_evento=frontera_evento,
         mina_evento=mina_evento,
+        mina_mapa=mina_evento,
+        tiene_minas=bool(mina_evento),
         leyenda_mapa=leyenda,
         mapa_modo=mapa_modo,
         titulo_columna=titulo_columna,

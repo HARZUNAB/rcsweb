@@ -57,6 +57,14 @@
     historicoDatos = null;
   }
 
+  const minaEl = document.getElementById("mapa-mina");
+  let minaFija = null;
+  try {
+    minaFija = minaEl ? JSON.parse(minaEl.textContent || "null") : null;
+  } catch (error) {
+    minaFija = null;
+  }
+
   const modo = contenedor.dataset.modo || "offline";
   let modoEfectivo = modo;
   const aviso = document.getElementById("mapa-aviso");
@@ -426,6 +434,11 @@
   let mapaLeaflet = null;
   let perfilEventos = [];
   let perfilTrazaIdx = null;
+  let marcadorMina = null;
+  let minaPlantaIdx = null;
+  let minaPerfilIdx = null;
+  let perfilTopoP = [];
+  let perfilTopoAlt = [];
 
   const urlRegiones = contenedor.dataset.urlRegiones || "";
   let regionesChile = null;
@@ -688,6 +701,52 @@
     );
   }
 
+  function actualizarMarcadorMina(mina) {
+    if (!mapaLeaflet || !window.L) {
+      return;
+    }
+    const valida =
+      mina &&
+      Number.isFinite(Number(mina.lat)) &&
+      Number.isFinite(Number(mina.lon));
+    if (!valida) {
+      if (marcadorMina) {
+        mapaLeaflet.removeLayer(marcadorMina);
+        marcadorMina = null;
+      }
+      return;
+    }
+    const latlng = [Number(mina.lat), Number(mina.lon)];
+    if (!marcadorMina) {
+      const icono =
+        window.RCSMinasMapa && window.RCSMinasMapa.iconoLeaflet();
+      if (!icono) {
+        return;
+      }
+      marcadorMina = window.L.marker(latlng, { icon: icono }).addTo(
+        mapaLeaflet
+      );
+    } else {
+      marcadorMina.setLatLng(latlng);
+    }
+    marcadorMina.bindTooltip(
+      mina.tooltip || mina.nombre || "Mina cercana",
+      { direction: "top" }
+    );
+  }
+
+  function actualizarMinaMapa(mina) {
+    if (window.RCSMinasMapa) {
+      window.RCSMinasMapa.actualizarPlanta(
+        contenedor, minaPlantaIdx, mina
+      );
+      window.RCSMinasMapa.actualizarPerfil(
+        perfil, minaPerfilIdx, mina, perfilTopoP, perfilTopoAlt
+      );
+    }
+    actualizarMarcadorMina(mina);
+  }
+
   function seleccionar(punto, ancla) {
     if (!punto) {
       return;
@@ -698,6 +757,9 @@
     mostrarSeleccion(punto, ancla);
     resaltarPlanta(buscarIndice(puntos, punto));
     resaltarPerfil(buscarIndice(perfilEventos, punto));
+    if (!minaFija) {
+      actualizarMinaMapa(punto && punto.mina);
+    }
     document.dispatchEvent(
       new CustomEvent("rcs:punto-seleccionado", {
         detail: { clave: claveLista(punto), punto: punto },
@@ -725,6 +787,9 @@
     temporizadorPrevio = null;
     resaltarPlanta(-1);
     resaltarPerfil(-1);
+    if (!minaFija) {
+      actualizarMinaMapa(null);
+    }
     document.dispatchEvent(new CustomEvent("rcs:punto-deseleccionado"));
     if (panelContenido) {
       panelContenido.innerHTML = TEXTO_SIN_SELECCION;
@@ -948,6 +1013,19 @@
     if (superpuestosPerfil) {
       trazas.push(superpuestosPerfil);
     }
+    const minaInicial = minaFija || (seleccionado && seleccionado.mina);
+    if (window.RCSMinasMapa) {
+      minaPerfilIdx = trazas.length;
+      trazas.push(
+        window.RCSMinasMapa.trazaPerfil(
+          minaInicial, datos.topo_p, datos.topo_alt
+        )
+      );
+    } else {
+      minaPerfilIdx = null;
+    }
+    perfilTopoP = datos.topo_p || [];
+    perfilTopoAlt = datos.topo_alt || [];
     const xs = [];
     const ys = [];
     (datos.topo_p || []).concat(datos.slab_p || []).concat(
@@ -962,6 +1040,17 @@
       if (typeof valor === "number" && Number.isFinite(valor)) ys.push(-valor);
     });
     eventos.forEach(function (evento) { ys.push(-evento.prof); });
+    if (minaInicial && window.RCSMinasMapa) {
+      const alongMina = Number(minaInicial.along_km);
+      if (Number.isFinite(alongMina)) {
+        xs.push(alongMina);
+        ys.push(
+          window.RCSMinasMapa.altitudTopo(
+            alongMina, datos.topo_p, datos.topo_alt
+          )
+        );
+      }
+    }
     // La capa histórica no participa del rango: si sus profundidades entraran
     // en el mínimo/máximo, el perfil se achataba al activar la casilla.
     const xMin = xs.length ? Math.min.apply(null, xs) : undefined;
@@ -2206,7 +2295,21 @@
     if (superpuestosMapa) {
       trazas.push(superpuestosMapa);
     }
+    const minaInicial = minaFija || (seleccionado && seleccionado.mina);
+    if (window.RCSMinasMapa) {
+      minaPlantaIdx = trazas.length;
+      trazas.push(window.RCSMinasMapa.trazaPlanta(minaInicial));
+    } else {
+      minaPlantaIdx = null;
+    }
     const puntosVista = puntos.concat(estacionesInicialesValidas());
+    if (
+      minaInicial &&
+      Number.isFinite(Number(minaInicial.lat)) &&
+      Number.isFinite(Number(minaInicial.lon))
+    ) {
+      puntosVista.push(minaInicial);
+    }
     const latitudes = puntosVista.map(function (punto) { return punto.lat; });
     const longitudes = puntosVista.map(function (punto) { return punto.lon; });
     const latMin = Math.min.apply(null, latitudes);
@@ -3054,6 +3157,7 @@
   function dibujarLeaflet() {
     plantaTipo = "leaflet";
     marcadoresLeaflet = [];
+    marcadorMina = null;
     if (window.RCSRegiones) {
       window.RCSRegiones.ocultar(contenedor);
     }
@@ -3113,6 +3217,19 @@
       marcadoresLeaflet.push(marcador);
       coordenadas.push([punto.lat, punto.lon]);
     });
+    const minaInicial = minaFija || (seleccionado && seleccionado.mina);
+    if (minaInicial) {
+      actualizarMarcadorMina(minaInicial);
+      if (
+        Number.isFinite(Number(minaInicial.lat)) &&
+        Number.isFinite(Number(minaInicial.lon))
+      ) {
+        coordenadas.push([
+          Number(minaInicial.lat),
+          Number(minaInicial.lon),
+        ]);
+      }
+    }
     estacionesInicialesValidas().forEach(function (punto) {
       coordenadas.push([punto.lat, punto.lon]);
     });

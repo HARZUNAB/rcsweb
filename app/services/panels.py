@@ -619,7 +619,7 @@ def _archivos_fuente(workspace: Path, dataset: str) -> list[Path]:
 
 
 def _fingerprint(workspace: Path, dataset: str) -> str:
-    partes = ["v8", dataset]
+    partes = ["v9", dataset]
     for ruta in _archivos_fuente(workspace, dataset):
         try:
             estado = ruta.stat()
@@ -679,6 +679,22 @@ def cargar(workspace: Path, dataset: str) -> dict:
     for evento in eventos:
         if evento.get("perfil") not in perfiles_por_id:
             evento["perfil"] = None
+        mina = evento.get("mina")
+        perfil = perfiles_por_id.get(evento.get("perfil"))
+        if not mina or perfil is None:
+            continue
+        try:
+            datos_perfil = plots.proyectar_en_perfil(
+                mina["lon"], mina["lat"], perfil
+            )
+        except Exception:
+            continue
+        if not datos_perfil:
+            continue
+        perp, along = datos_perfil
+        mina["perp_km"] = round(float(perp), 3)
+        mina["along_km"] = round(float(along), 3)
+        mina["altitud_km"] = plots.altitud_en_perfil(perfil, along)
     _categorizar_territorio(
         [evento for evento in eventos if not evento.get("perfil")]
     )

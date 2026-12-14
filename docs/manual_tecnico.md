@@ -894,11 +894,30 @@ solución ni cruce.
 La referencia se integra en:
 
 - Paneles: `panels._evento`, `panels._eventos_vista` y la firma de caché
-  `panels._fingerprint`.
+  `panels._fingerprint`. En `panels.cargar`, cada mina se proyecta al perfil
+  del evento con `plots.proyectar_en_perfil()` y se le agregan `along_km`,
+  `perp_km` y `altitud_km`. `_puntos_grupo()` copia `mina` a cada punto del
+  mapa y `paneles.js` dibuja solo la mina del evento seleccionado.
 - Revisión: `results._filas_revision`.
 - Detalle de la solicitud: `revisiones.detalle` y `revisiones/detail.html`.
 - Informe: `review_report._resumen`.
-- Detalle del evento: `results.detalle` y `results/event.html`.
+- Detalle del evento: `results.detalle` y `results/event.html`. La mina
+  proyectada se pasa como `mina_mapa` y `_mapa_detalle.html` la publica en
+  `#mapa-mina`; el mapa la muestra siempre porque la ficha es de un solo
+  evento.
+
+El marcador se dibuja con `app/static/js/minas_mapa.js`: diamante violeta
+(`#6f42c1`), borde blanco y tooltip con el detalle. `paneles.js` y
+`mapa_detalle.js` usan las trazas de planta y perfil del helper; en el perfil
+la mina se ubica en su `along_km` y a la altura de la topografía. La leyenda
+agrega **Mina cercana**.
+
+El PNG del informe se genera con `plots.generar_mapa()`. Esa función calcula la
+mina del evento de referencia con `_mina_para_mapa()`, la proyecta al perfil y
+la pasa al subproceso `plot_cli.py`, que dibuja el diamante y el nombre en la
+planta y el perfil con `_dibujar_mina()`. La ruta de caché del PNG incluye un
+hash de `minas.firma()` para regenerarlo si cambia el catálogo. El PNG del
+evento en la ficha también pasa por `generar_mapa()`.
 
 **Seisan no es una base de datos.** Sus datos se obtienen de un servidor
 remoto con el programa `select`, que produce `select.out`; luego

@@ -43,6 +43,11 @@
       <span><span class="d-inline-block me-1"
                    style="width: 12px; height: 3px; background: #1f1f1f;"></span>Slab</span>
       {% endif %}
+      {% if tiene_minas %}
+      <span>
+        <span class="rcs-mina-simbolo d-inline-block me-1"></span>Mina cercana
+      </span>
+      {% endif %}
     </div>
 
     <div id="mapa-aviso" class="alert alert-warning small d-none" role="status">
@@ -133,6 +138,9 @@
   </div>
 </div>
 <script type="application/json" id="mapa-datos">{{ puntos_mapa|tojson }}</script>
+{% if mina_mapa %}
+<script type="application/json" id="mapa-mina">{{ mina_mapa|tojson }}</script>
+{% endif %}
 {% if perfil_datos %}
 <script type="application/json" id="perfil-datos">{{ perfil_datos|tojson }}</script>
 {% endif %}

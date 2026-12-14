@@ -567,6 +567,22 @@ footer {
   overflow: visible;
 }
 
+.rcs-mina-icono {
+  background: transparent;
+  border: 0;
+}
+
+.rcs-mina-simbolo {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: #6f42c1;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transform: rotate(45deg);
+  vertical-align: middle;
+}
+
 .rcs-estacion-simbolo {
   position: relative;
   display: block;

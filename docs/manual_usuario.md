@@ -314,6 +314,8 @@ Al pulsar **Ver** en una fila se abre la ficha del evento.
   la cabecera agrega **Mina cercana** con el nombre, la distancia y la
   dirección. El tooltip incluye el detalle y la fuente. Es una referencia para
   evaluar el contexto sismotectónico, no una afirmación de relación causal.
+  La mina también se dibuja como un **diamante violeta** en la planta y en el
+  perfil, y se incluye en el PNG del evento.
 
 - La columna izquierda muestra los parámetros de la solución local.
 - La columna derecha muestra **Coincidencias en otras fuentes**: para cada
@@ -1554,6 +1556,9 @@ perfil, por territorio.
 - **Mina cercana** aparece en el listado del grupo para eventos de hasta 40 km
   de profundidad con una mina a 30 km o menos del epicentro. Muestra el nombre,
   la distancia y la dirección; el tooltip agrega tipo, estado, región y fuente.
+  Al seleccionar un evento, su mina se dibuja como un **diamante violeta** en
+  la planta y en el perfil; al pasar el mouse por el diamante se ve el detalle.
+  Si no hay evento seleccionado o el evento no tiene mina cercana, no se dibuja.
 - **Ir al listado** lleva a la tabla de eventos del grupo.
 - **Descargar** permite bajar todo, lo filtrado o lo seleccionado.
 - **PNG del grupo**: identifica el perfil o territorio, la fuente y los filtros
@@ -1642,7 +1647,8 @@ Si el evento tiene hasta 40 km de profundidad y una mina a 30 km o menos, el
 informe y la tabla de eventos de la solicitud agregan **Mina cercana** con el
 nombre, la distancia, la dirección, el tipo, el estado y la fuente. Es el mismo
 dato que se ve en Paneles y Revisión, para que el analista que recibe la
-solicitud conserve el contexto geográfico.
+solicitud conserve el contexto geográfico. El PNG del informe también muestra
+la mina como un **diamante violeta** con su nombre en la planta y en el perfil.
 
 ### Revisión desde el índice de Paneles y otras tablas
 

@@ -956,6 +956,10 @@ def test_panel_muestra_mina_cercana(
     )
     app.config["RCS_MINAS_CSV"] = str(ruta)
     minas.limpiar_cache()
+    monkeypatch.setattr(
+        "app.services.plots.proyectar_en_perfil",
+        lambda *args, **kwargs: (1.0, 50.0),
+    )
     login()
 
     html = client.get(
@@ -974,12 +978,16 @@ def test_panel_muestra_mina_cercana(
     )
     assert evento["mina"]["nombre"] == "Mina Test"
     assert evento["mina"]["direccion"] == "SO"
+    assert evento["mina"]["along_km"] == 50.0
+    assert "minas_mapa.js" in html
 
     grupo = client.get(
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
     ).get_data(as_text=True)
     assert "Mina cercana" in grupo
     assert "Mina Test" in grupo
+    assert "along_km" in grupo
+    assert "minas_mapa.js" in grupo
 
 
 def test_grupo_eventos_distingue_perfil_y_territorio():

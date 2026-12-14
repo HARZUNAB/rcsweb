@@ -101,6 +101,8 @@
     analista: filtroAnalista ? filtroAnalista.value : "",
     trazaMapa: null,
     trazaPerfil: null,
+    trazaMinaMapa: null,
+    trazaMinaPerfil: null,
   };
 
   function idsValidos() {
@@ -304,6 +306,18 @@
     return eventos.slice().sort(function (a, b) {
       return (esPercibido(a) ? 1 : 0) - (esPercibido(b) ? 1 : 0);
     });
+  }
+
+  function eventoMinaVisible(eventos) {
+    if (!estado.evento) {
+      return null;
+    }
+    const lista = eventos || eventosVisibles();
+    return lista.some(function (evento) {
+      return evento.id === estado.evento.id;
+    })
+      ? estado.evento
+      : null;
   }
 
   function resumenGrupo(eventos) {
@@ -1785,6 +1799,7 @@
       }
       mapaEl._panelClick = false;
       estado.trazaMapa = null;
+      estado.trazaMinaMapa = null;
       mostrarMapaVacio(
         true,
         "Sin eventos para mostrar",
@@ -1841,6 +1856,16 @@
       hoverinfo: "none",
       name: "Eventos",
     });
+
+    if (window.RCSMinasMapa) {
+      const eventoMina = eventoMinaVisible(eventos);
+      estado.trazaMinaMapa = trazas.length;
+      trazas.push(
+        window.RCSMinasMapa.trazaPlanta(eventoMina && eventoMina.mina)
+      );
+    } else {
+      estado.trazaMinaMapa = null;
+    }
 
     const layout = {
       margin: { l: 0, r: 0, t: 0, b: 0 },
@@ -1905,6 +1930,7 @@
 
   function limpiarPerfil() {
     estado.trazaPerfil = null;
+    estado.trazaMinaPerfil = null;
     if (perfilEl && window.Plotly && perfilEl.data) {
       window.Plotly.purge(perfilEl);
       perfilEl._panelClick = false;
@@ -2108,6 +2134,20 @@
       name: "Eventos",
     });
 
+    if (window.RCSMinasMapa) {
+      const eventoMina = eventoMinaVisible(eventos);
+      estado.trazaMinaPerfil = trazas.length;
+      trazas.push(
+        window.RCSMinasMapa.trazaPerfil(
+          eventoMina && eventoMina.mina,
+          grafico.topo_p,
+          grafico.topo_alt
+        )
+      );
+    } else {
+      estado.trazaMinaPerfil = null;
+    }
+
     const shapes = [
       {
         type: "line",
@@ -2135,6 +2175,20 @@
       if (typeof valor === "number" && Number.isFinite(valor)) ys.push(-valor);
     });
     eventos.forEach(function (evento) { ys.push(-evento.prof); });
+    const eventoMina = eventoMinaVisible(eventos);
+    if (window.RCSMinasMapa && eventoMina && eventoMina.mina) {
+      const alongMina = Number(eventoMina.mina.along_km);
+      if (Number.isFinite(alongMina)) {
+        xs.push(alongMina);
+        ys.push(
+          window.RCSMinasMapa.altitudTopo(
+            alongMina,
+            grafico.topo_p,
+            grafico.topo_alt
+          )
+        );
+      }
+    }
     const xMin = xs.length ? Math.min.apply(null, xs) : undefined;
     const xMax = xs.length ? Math.max.apply(null, xs) : undefined;
     const yMin = ys.length ? Math.min.apply(null, ys) : undefined;
@@ -2206,6 +2260,14 @@
       },
       [estado.trazaMapa]
     );
+    if (window.RCSMinasMapa) {
+      const eventoMina = eventoMinaVisible(eventos);
+      window.RCSMinasMapa.actualizarPlanta(
+        mapaEl,
+        estado.trazaMinaMapa,
+        eventoMina && eventoMina.mina
+      );
+    }
   }
 
   function resaltarEventoPerfil() {
@@ -2235,6 +2297,17 @@
       },
       [estado.trazaPerfil]
     );
+    if (window.RCSMinasMapa) {
+      const grafico = estado.grupo ? graficos[estado.grupo.id] : null;
+      const eventoMina = eventoMinaVisible(eventos);
+      window.RCSMinasMapa.actualizarPerfil(
+        perfilEl,
+        estado.trazaMinaPerfil,
+        eventoMina && eventoMina.mina,
+        grafico ? grafico.topo_p : [],
+        grafico ? grafico.topo_alt : []
+      );
+    }
   }
 
   function encontrarEvento(id) {

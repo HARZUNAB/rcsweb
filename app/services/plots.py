@@ -23,12 +23,13 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 from flask import current_app  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 from ..domain.catalogs import manifest as fuentes_manifest  # noqa: E402
 from ..domain.catalogs.registry import adaptador as obtener_adaptador  # noqa: E402
-from . import colores
+from . import colores, minas
 from .borders import texto_frontera_coords  # noqa: E402
 from .detail import (  # noqa: E402
     construir_soluciones,
@@ -204,6 +205,30 @@ def _asignar(eventos: list[dict], perfiles):
         except Exception:
             continue
     return eventos, perfil
+
+
+def proyectar_en_perfil(lon, lat, perfil):
+    """Distancia perpendicular y posición a lo largo del perfil."""
+    if perfil is None:
+        return None
+    _preparar_core()
+    import asigna_perfiles as ap  # type: ignore
+
+    return ap.distancia_al_perfil(lon, lat, perfil)
+
+
+def altitud_en_perfil(perfil, along_km) -> float:
+    """Altitud topográfica en km para una posición del perfil."""
+    if perfil is None or along_km is None:
+        return 0.0
+    topo_p = perfil.get("topo_p") or []
+    topo_alt = perfil.get("topo_alt") or []
+    if len(topo_p) < 2 or len(topo_alt) < 2:
+        return 0.0
+    try:
+        return float(np.interp(float(along_km), topo_p, topo_alt)) / 1000.0
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _fuente(tabla: str, opcion: str) -> str:
@@ -978,6 +1003,7 @@ def _renderizar_core(
     localidades: bool = True,
     diferencias: bool = True,
     titulos: bool = True,
+    mina: dict | None = None,
 ) -> bytes:
     """Ejecuta el renderizador del core y compone el encabezado."""
     if destino.is_file():
@@ -1028,6 +1054,7 @@ def _renderizar_core(
                         "localidades": localidades,
                         "diferencias": diferencias,
                         "titulos": titulos,
+                        "mina": mina,
                     },
                     ensure_ascii=False,
                 ),
@@ -1058,6 +1085,44 @@ def _renderizar_core(
             )
 
 
+def _mina_para_mapa(eventos: list[dict]) -> dict | None:
+    """Mina del evento de referencia, proyectada al perfil si existe."""
+    if not eventos:
+        return None
+    referencia = next(
+        (
+            evento
+            for evento in eventos
+            if evento.get("rol") in ("local", "seleccionado")
+        ),
+        eventos[0],
+    )
+    mina = minas.mina_cercana(
+        referencia.get("latitud"),
+        referencia.get("longitud"),
+        referencia.get("prof"),
+    )
+    if not mina:
+        return None
+    try:
+        _asignados, perfil = _asignar(eventos, _perfiles())
+    except Exception:
+        perfil = None
+    if perfil is not None:
+        try:
+            datos = proyectar_en_perfil(
+                mina.get("lon"), mina.get("lat"), perfil
+            )
+            if datos:
+                perp, along = datos
+                mina["perp_km"] = round(float(perp), 3)
+                mina["along_km"] = round(float(along), 3)
+                mina["altitud_km"] = altitud_en_perfil(perfil, along)
+        except Exception:
+            pass
+    return mina
+
+
 def generar_mapa(
     workspace: Path,
     tabla: str,
@@ -1066,18 +1131,26 @@ def generar_mapa(
     filas: list[dict],
     indice: int,
     resumen: dict | None = None,
+    mina: dict | None = None,
 ) -> bytes:
     """Mapa completo (planta + perfil) con resumen del evento en el PNG."""
+    firma_minas = minas.firma()
+    sufijo = "_resumen2_" + hashlib.sha1(
+        firma_minas.encode("utf-8")
+    ).hexdigest()[:8]
     destino = _ruta_cache(
-        workspace, "mapas", tabla, archivo, indice, sufijo="_resumen2"
+        workspace, "mapas", tabla, archivo, indice, sufijo=sufijo
     )
     eventos = _eventos(tabla, archivo, filas, indice, opcion=opcion)
+    if mina is None:
+        mina = _mina_para_mapa(eventos)
     return _renderizar_core(
         workspace,
         destino,
         eventos,
         _fuente(tabla, opcion),
         resumen,
+        mina=mina,
     )
 
 

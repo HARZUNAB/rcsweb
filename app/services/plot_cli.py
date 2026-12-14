@@ -18,7 +18,9 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import cartopy.crs as ccrs  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
+from cartopy.mpl.geoaxes import GeoAxes  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.transforms import Bbox  # noqa: E402
 
@@ -273,6 +275,96 @@ def _leyenda_catalogo(figura, items: list[dict], modo: str):
     )
 
 
+def _dibujar_mina(figura, mina) -> None:
+    """Dibuja la mina cercana sobre la planta y el perfil del PNG."""
+    if not mina:
+        return
+    try:
+        lat = float(mina.get("lat"))
+        lon = float(mina.get("lon"))
+    except (TypeError, ValueError):
+        lat = lon = None
+    ax_planta = next(
+        (eje for eje in figura.axes if isinstance(eje, GeoAxes)), None
+    )
+    if ax_planta is None and len(figura.axes) > 1:
+        ax_planta = figura.axes[0]
+    if ax_planta is not None and lat is not None and lon is not None:
+        kwargs = {}
+        if isinstance(ax_planta, GeoAxes):
+            kwargs["transform"] = ccrs.PlateCarree()
+        try:
+            ax_planta.scatter(
+                [lon],
+                [lat],
+                marker="D",
+                s=55,
+                c="#6f42c1",
+                edgecolors="white",
+                linewidths=1.0,
+                zorder=20,
+                **kwargs,
+            )
+            ax_planta.annotate(
+                mina.get("nombre") or "Mina",
+                (lon, lat),
+                xytext=(4, 4),
+                textcoords="offset points",
+                fontsize=7,
+                color="#4c2a85",
+                zorder=21,
+                **kwargs,
+            )
+        except Exception:
+            pass
+    along = mina.get("along_km")
+    if along is None:
+        return
+    try:
+        along = float(along)
+        altitud = float(mina.get("altitud_km") or 0.0)
+    except (TypeError, ValueError):
+        return
+    ax_perfil = next(
+        (
+            eje
+            for eje in figura.axes
+            if eje is not ax_planta and not isinstance(eje, GeoAxes)
+        ),
+        None,
+    )
+    if ax_perfil is None and len(figura.axes) > 1:
+        ax_perfil = (
+            figura.axes[-1]
+            if figura.axes[-1] is not ax_planta
+            else figura.axes[0]
+        )
+    if ax_perfil is None:
+        return
+    try:
+        ax_perfil.scatter(
+            [along],
+            [altitud],
+            marker="D",
+            s=55,
+            c="#6f42c1",
+            edgecolors="white",
+            linewidths=1.0,
+            zorder=20,
+        )
+        ax_perfil.annotate(
+            mina.get("nombre") or "Mina",
+            (along, altitud),
+            xytext=(4, 4),
+            textcoords="offset points",
+            fontsize=7,
+            color="#4c2a85",
+            zorder=21,
+        )
+    except Exception:
+        pass
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("uso: plot_cli.py <salida.png>", file=sys.stderr)
@@ -359,6 +451,7 @@ def main() -> int:
         _ajustar_localidades(figura, modo, datos.get("eventos"))
     elif not datos.get("leyenda", True):
         _quitar_leyendas(figura)
+    _dibujar_mina(figura, datos.get("mina"))
     if modo == "perfil" and figura.axes:
         figura.canvas.draw()
         perfil = figura.axes[-1]

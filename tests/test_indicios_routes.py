@@ -1594,6 +1594,8 @@ def test_listado_y_detalle_muestran_mina_cercana(
     ).get_data(as_text=True)
     assert "Mina cercana:" in detalle
     assert "Mina Test" in detalle
+    assert 'id="mapa-mina"' in detalle
+    assert "minas_mapa.js" in detalle
 
 
 def test_informe_incluye_mina_cercana(app, tmp_path):
