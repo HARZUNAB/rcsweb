@@ -990,6 +990,7 @@ def test_panel_muestra_mina_cercana(
     assert evento["mina"]["direccion"] == "SO"
     assert evento["mina"]["along_km"] == 50.0
     assert "minas_mapa.js" in html
+    assert "Mina cercana" in html
 
     grupo = client.get(
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
