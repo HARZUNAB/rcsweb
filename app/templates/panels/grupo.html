@@ -185,15 +185,15 @@
 
 {% if referencia_vacia %}
 <div class="alert alert-info small">
-  <strong>Eventquery no tiene eventos en el período.</strong>
+  <strong>{{ datos.etiqueta_referencia }} no tiene eventos en el período.</strong>
   Se muestran solo los datos de las fuentes locales.
 </div>
 {% endif %}
 
 {% if datos.es_referencia and datos.tiene_soluciones_locales %}
 <div class="alert alert-info small">
-  Las señales corresponden a la solución local cruzada con Eventquery.
-  Eventquery no tiene formas de onda asociadas.
+  Las señales corresponden a la solución local cruzada con {{ datos.etiqueta_referencia }}.
+  {{ datos.etiqueta_referencia }} no tiene formas de onda asociadas.
 </div>
 {% endif %}
 
@@ -331,16 +331,25 @@
             {% if datos.mostrar_cruce %}
             <td class="text-nowrap">
               {% if evento.es_referencia %}
-                <span class="text-secondary">No aplica</span>
+                <span class="badge text-bg-success"
+                      title="Catálogo publicado extraído al crear el trabajo">
+                  Publicado
+                </span>
               {% elif evento.cruce_eventquery == 'con_cruce' %}
                 <span class="badge text-bg-primary"
-                      title="El evento local coincide con una referencia publicada">
-                  Podría estar publicado
+                      title="Se encontró en la extracción de {{ datos.etiqueta_referencia }} del trabajo. No confirma que el evento siga publicado.">
+                  Con cruce
                 </span>
               {% elif evento.cruce_eventquery == 'sin_cruce' %}
-                <span class="badge text-bg-secondary">Sin cruce</span>
+                <span class="badge text-bg-secondary"
+                      title="No se encontró en la extracción de {{ datos.etiqueta_referencia }} del trabajo. La solución local pudo cambiar y no estar actualizada en la publicación.">
+                  Sin cruce
+                </span>
               {% else %}
-                <span class="badge text-bg-light text-dark">Sin evaluar</span>
+                <span class="badge text-bg-light text-dark"
+                      title="No se pudo evaluar el cruce con {{ datos.etiqueta_referencia }}.">
+                  Sin evaluar
+                </span>
               {% endif %}
             </td>
             <td class="text-nowrap" title="Analista del evento local">

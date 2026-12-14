@@ -210,12 +210,12 @@
         {% if coincidencias_otras_fuentes %}
         <div class="small text-secondary mb-2">
           {% if coincidencias_otras_fuentes.fuentes_con_cruce %}
-          Con cruce Eventquery en:
+          Con cruce con {{ etiqueta_referencia }} en:
           <strong>{{ coincidencias_otras_fuentes.fuentes_con_cruce|join(', ') }}</strong>.
           {% elif coincidencias_otras_fuentes.fuentes_con_evento_no_derivadas %}
           Existe en
           <strong>{{ coincidencias_otras_fuentes.fuentes_con_evento_no_derivadas|join(', ') }}</strong>,
-          pero sin cruce Eventquery.
+          pero sin cruce con {{ etiqueta_referencia }}.
           {% elif coincidencias_otras_fuentes.fuentes_con_evento %}
           Solo aparece en fuentes derivadas: no se puede concluir publicación.
           {% else %}
@@ -228,7 +228,7 @@
               <tr>
                 <th>Fuente</th>
                 <th>Existe</th>
-                <th>Cruce Eventquery</th>
+                <th>Cruce / publicación</th>
                 <th class="text-end">Δt (s)</th>
                 <th class="text-end">Dist. (km)</th>
                 <th>Analista</th>
@@ -474,7 +474,7 @@
       </table>
     </div>
     <div class="small text-secondary mt-2">
-      La magnitud de cada origen es la reportada por SeisComp. Su confiabilidad
+      La magnitud de cada origen es la reportada por {{ etiqueta_fuente }}. Su confiabilidad
       debe evaluarla el analista asignado a la revisión.
     </div>
   </div>
@@ -522,7 +522,7 @@
     ]) }}
 
     <div class="small text-secondary mb-2">
-      Cruce Eventquery:
+      Cruce con {{ etiqueta_referencia }}:
       <strong>
         {% if indicios_evento.cruce_eventquery is none %}sin evaluar
         {% elif indicios_evento.cruce_eventquery %}con cruce

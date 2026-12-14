@@ -715,20 +715,38 @@
   }
 
   function celdaCruce(evento) {
+    const referencia = (datos && datos.etiqueta_referencia) || "la referencia";
     if (evento.es_referencia) {
-      return '<td class="text-nowrap"><span class="text-secondary">No aplica</span></td>';
+      return (
+        '<td class="text-nowrap"><span class="badge text-bg-success"' +
+        ' title="Catálogo publicado extraído al crear el trabajo">' +
+        "Publicado</span></td>"
+      );
     }
     if (evento.cruce_eventquery === "con_cruce") {
       return (
         '<td class="text-nowrap"><span class="badge text-bg-primary"' +
-        ' title="El evento local coincide con una referencia publicada">' +
-        "Podría estar publicado</span></td>"
+        ' title="Se encontró en la extracción de ' +
+        esc(referencia) +
+        ' del trabajo. No confirma que el evento siga publicado.">' +
+        "Con cruce</span></td>"
       );
     }
     if (evento.cruce_eventquery === "sin_cruce") {
-      return '<td class="text-nowrap"><span class="badge text-bg-secondary">Sin cruce</span></td>';
+      return (
+        '<td class="text-nowrap"><span class="badge text-bg-secondary"' +
+        ' title="No se encontró en la extracción de ' +
+        esc(referencia) +
+        ' del trabajo. La solución local pudo cambiar y no estar actualizada en la publicación.">' +
+        "Sin cruce</span></td>"
+      );
     }
-    return '<td class="text-nowrap"><span class="badge text-bg-light text-dark">Sin evaluar</span></td>';
+    return (
+      '<td class="text-nowrap"><span class="badge text-bg-light text-dark"' +
+      ' title="No se pudo evaluar el cruce con ' +
+      esc(referencia) +
+      '.">Sin evaluar</span></td>'
+    );
   }
 
   function celdaResponsable(evento) {

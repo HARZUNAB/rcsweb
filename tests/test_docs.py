@@ -61,8 +61,8 @@ def test_manuales_usan_el_vocabulario_de_cruce_eventquery():
     usuario = (DOCS / "manual_usuario.md").read_text(encoding="utf-8")
     tecnico = (DOCS / "manual_tecnico.md").read_text(encoding="utf-8")
 
-    assert "Con cruce Eventquery" in usuario
-    assert "Cruce Eventquery" in usuario
+    assert "Con cruce con la referencia" in usuario
+    assert "Cruce / publicación" in usuario
     assert "**Publicados:**" not in usuario
     assert "cruce_eventquery" in tecnico
     assert "soluciones_con_cruce" in tecnico
@@ -72,8 +72,8 @@ def test_manuales_usan_el_vocabulario_de_cruce_eventquery():
 
     with zipfile.ZipFile(DOCS / "manual_usuario.docx") as archivo:
         xml = archivo.read("word/document.xml").decode("utf-8")
-    assert "Con cruce Eventquery" in xml
-    assert "Cruce Eventquery" in xml
+    assert "Con cruce con la referencia" in xml
+    assert "Cruce / publicación" in xml
 
 
 def test_guia_despliegue_prueba_existe_y_tiene_anexo():

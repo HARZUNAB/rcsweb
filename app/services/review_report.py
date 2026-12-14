@@ -203,7 +203,7 @@ def _resumen(evento: dict) -> list[tuple[str, str]]:
             etiqueta_analista,
             _texto(fila.get("analista") or canonico.get("analyst")),
         ),
-        ("Cruce Eventquery", _cruce(fila.get("cruce_eventquery"))),
+        ("Cruce / publicación", _cruce(fila.get("cruce_eventquery"))),
         ("Solución", _solucion(fila.get("sospechoso"))),
     ]
     wadati = _wadati(fila)

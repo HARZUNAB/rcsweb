@@ -1564,7 +1564,8 @@ fases/solución y la de picks. La columna **Sin aportar** muestra
 expone como `solo_picks`. Aunque su prioridad de picks sea Alta o Media, no se
 marcan como `revision_prioritaria`, para que la pestaña **Revisión prioritaria**
 siga significando cruce/solución o fases. En la plantilla, las filas
-`solo_picks` muestran **No aplica** en Cruce Eventquery y Solución, y
+`solo_picks` muestran **No evaluado (solo picks)** en Cruce / publicación y
+**No evaluada** en Solución, y
 **Solo cobertura de picks** como motivo de prioridad. Si la fila también tiene
 fases o solución, `motivo` pasa a `ambas` y sí puede entrar en la revisión
 prioritaria.
@@ -1820,7 +1821,7 @@ para mostrar `n_disponibles`, `n_usadas`, `max_residual_usado` y `contexto`
 (cobertura). Conservan el motivo **Solución sospechosa** y el patrón **Sin
 inconsistencia de fases**.
 
-##### Cruce Eventquery: extras y sin cruce
+##### Cruce con la referencia: extras y sin cruce
 
 `indicios.detalle_cruce()` reúne los dos antecedentes del cruce y los guarda en
 un único artefacto:

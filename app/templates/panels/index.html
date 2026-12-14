@@ -186,15 +186,15 @@
 
 {% if referencia_vacia %}
 <div class="alert alert-info small mb-3">
-  <strong>Eventquery no tiene eventos en el período.</strong>
+  <strong>{{ datos.etiqueta_referencia }} no tiene eventos en el período.</strong>
   Se muestran solo los paneles de las fuentes locales.
 </div>
 {% endif %}
 
 {% if datos.es_referencia and datos.tiene_soluciones_locales %}
 <div class="alert alert-info small mb-3">
-  Las señales corresponden a la solución local cruzada con Eventquery.
-  Eventquery no tiene formas de onda asociadas.
+  Las señales corresponden a la solución local cruzada con {{ datos.etiqueta_referencia }}.
+  {{ datos.etiqueta_referencia }} no tiene formas de onda asociadas.
 </div>
 {% endif %}
 
@@ -234,7 +234,7 @@
                 <th class="text-end text-nowrap" title="Eventos percibidos">Perc.</th>
                 {% endif %}
                 {% if datos.mostrar_cruce %}
-                <th class="text-end text-nowrap" title="Eventos que coinciden con Eventquery">Cruce</th>
+                <th class="text-end text-nowrap" title="Eventos que coinciden con {{ datos.etiqueta_referencia }}">Cruce</th>
                 {% endif %}
                 {% if dataset == 'observaciones' %}
                 <th class="text-end text-nowrap">No pub.</th>
@@ -311,7 +311,7 @@
                 <th class="text-end text-nowrap" title="Eventos percibidos">Perc.</th>
                 {% endif %}
                 {% if datos.mostrar_cruce %}
-                <th class="text-end text-nowrap" title="Eventos que coinciden con Eventquery">Cruce</th>
+                <th class="text-end text-nowrap" title="Eventos que coinciden con {{ datos.etiqueta_referencia }}">Cruce</th>
                 {% endif %}
                 {% if dataset == 'observaciones' %}
                 <th class="text-end text-nowrap">No pub.</th>

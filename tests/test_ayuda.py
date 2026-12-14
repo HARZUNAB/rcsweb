@@ -62,7 +62,7 @@ def test_pagina_ayuda_lista_el_glosario(client, login):
     assert "Cobertura débil" in html
     assert "Indicio débil" in html
     assert "Residual extremo" in html
-    assert "Cruce Eventquery" in html
+    assert "Cruce con la referencia" in html
     assert "Fase fuerte" in html
     assert "Residual temporal" in html
     assert "Parámetros actualizados" in html

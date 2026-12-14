@@ -14,7 +14,12 @@ from app.services import indicios
 from app.services.workspace import crear_workspace
 
 
-def _job_con_origenes(login, modo_alternativa: str = "automatic") -> Job:
+def _job_con_origenes(
+    login,
+    modo_alternativa: str = "automatic",
+    alias_referencia: str = "Eventquery",
+    alias_fuente: str = "SeisComp",
+) -> Job:
     login()
     job = Job(
         id=nuevo_uuid(),
@@ -28,9 +33,19 @@ def _job_con_origenes(login, modo_alternativa: str = "automatic") -> Job:
         JobSource(
             job_id=job.id,
             kind="seiscomp",
-            alias="SeisComp",
+            alias=alias_fuente,
             format="local_export",
             role="local_principal",
+            status="ok",
+        )
+    )
+    db.session.add(
+        JobSource(
+            job_id=job.id,
+            kind="eventquery",
+            alias=alias_referencia,
+            format="referencia",
+            role="referencia",
             status="ok",
         )
     )
@@ -191,6 +206,51 @@ def test_revision_marca_en_rojo_una_alternativa_manual(client, login):
     assert "btn-origen-alternativo" in html
     assert "btn-danger" in html
     assert "La alternativa con más fases es manual" in html
+
+
+def test_revision_y_detalle_usan_alias_dinamicos(client, login):
+    job = _job_con_origenes(
+        login,
+        alias_referencia="Referencia CSN",
+        alias_fuente="Soluciones CSN",
+    )
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
+    ).get_data(as_text=True)
+    html_plano = " ".join(html.split())
+    assert "Cruce estimado contra Referencia CSN" in html_plano
+    assert "Cruce estimado contra Eventquery" not in html_plano
+    assert "reportada por Soluciones CSN" in html_plano
+
+    detalle = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/0"
+    ).get_data(as_text=True)
+    detalle_plano = " ".join(detalle.split())
+    assert "Cruce con Referencia CSN" in detalle_plano
+    assert "reportada por Soluciones CSN" in detalle_plano
+
+
+def test_origen_alternativo_hereda_cruce_y_solucion(
+    client, login, monkeypatch
+):
+    monkeypatch.setattr(
+        "app.blueprints.results.indicios.estado_cruce_eventquery",
+        lambda *args, **kwargs: True,
+    )
+    monkeypatch.setattr(
+        "app.blueprints.results._clasificacion_sospechoso",
+        lambda *args, **kwargs: {
+            "sospechoso": True,
+            "residuo_km": 1.0,
+            "perp_km": 2.0,
+        },
+    )
+    job = _job_con_origenes(login)
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
+    ).get_data(as_text=True)
+    assert "Con cruce" in html
+    assert "Sospechosa" in html
 
 
 def test_atributo_de_origenes_es_json_valido(client, login):

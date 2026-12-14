@@ -15,13 +15,13 @@
     </div>
     <h1 class="h3 mb-1">Revisión de eventos</h1>
     <p class="text-secondary mb-0">
-      Eventos con cruce Eventquery y solución sospechosa, eventos con
+      Eventos con cruce con {{ etiqueta_referencia }} y solución sospechosa, eventos con
       inconsistencias en las fases y eventos con estaciones cercanas que no
       aportaron a la solución. La revisión es posterior al procesamiento.
       La prioridad combina cruce, solución, fases y cobertura de picks.
     </p>
     <div class="small text-secondary mt-1">
-      Cruce estimado contra Eventquery
+      Cruce estimado contra {{ etiqueta_referencia }}
       ({{ resumen.total.get('eventos_referencia', 0) }} eventos de referencia).
     </div>
   </div>
@@ -83,7 +83,7 @@
       <div class="card-body">
         <div class="text-secondary small text-uppercase">Con cruce en esta vista</div>
         <div class="fs-3 fw-semibold">{{ info_fuente.con_cruce_eventquery or 0 }}</div>
-        <div class="small text-secondary">soluciones locales que cruzan con Eventquery</div>
+        <div class="small text-secondary">soluciones locales que cruzan con {{ etiqueta_referencia }}</div>
       </div>
     </div>
   </div>
@@ -140,7 +140,7 @@
     <li class="nav-item">
       <a class="nav-link {% if alcance == 'cruce_eventquery' %}active{% endif %}"
          href="{{ url_for('results.indicios_eventos', job_id=job.id, fuente=fuente, alcance='cruce_eventquery', q=q) }}">
-        Con cruce Eventquery
+        Con cruce
       </a>
     </li>
     <li class="nav-item">
@@ -182,7 +182,7 @@
 
 {% set etiquetas_alcance = {
   "prioritarios": "Revisión prioritaria",
-  "cruce_eventquery": "Con cruce Eventquery",
+  "cruce_eventquery": "Con cruce",
   "todos": "Todos los indicios",
   "picks": "Sin aportar",
   "origenes": "Soluciones alternativas",
@@ -199,7 +199,7 @@
       {% elif alcance == 'prioritarios' %}
       en revisión prioritaria.
       {% elif alcance == 'cruce_eventquery' %}
-      con cruce Eventquery.
+      con cruce con {{ etiqueta_referencia }}.
       {% elif alcance == 'origenes' %}
       con una solución alternativa que usa más fases que la preferida.
       {% else %}
@@ -545,7 +545,7 @@
             <th data-sort-key="evento" data-sort-type="text">Evento</th>
             <th data-sort-key="magnitud" data-sort-type="number" class="text-end">Mag.</th>
             <th data-sort-key="cruce_eventquery" data-sort-type="order"
-                class="col-secundaria">Cruce Eventquery</th>
+                class="col-secundaria">Cruce / publicación</th>
             <th data-sort-key="solucion" data-sort-type="order">Solución</th>
             <th data-sort-key="prioridad" data-sort-type="order">
               Prioridad
@@ -624,15 +624,24 @@
             <td class="text-nowrap col-secundaria" data-sort-value="{% if fila.cruce_eventquery == 'con_cruce' %}2{% elif fila.cruce_eventquery == 'sin_cruce' %}1{% else %}0{% endif %}">
               {% if fila.solo_picks %}
               <span class="badge text-bg-light text-dark"
-                    title="Evento agregado por cobertura de picks. No se evaluó el cruce con Eventquery.">
-                No aplica
+                    title="Evento agregado por cobertura de picks; no se evaluó el cruce ni la solución.">
+                No evaluado (solo picks)
               </span>
               {% elif fila.cruce_eventquery == 'con_cruce' %}
-              <span class="badge text-bg-primary">Con cruce</span>
+              <span class="badge text-bg-primary"
+                    title="Se encontró en la extracción de {{ etiqueta_referencia }} del trabajo. No confirma que el evento siga publicado.">
+                Con cruce
+              </span>
               {% elif fila.cruce_eventquery == 'sin_cruce' %}
-              <span class="badge text-bg-secondary">Sin cruce</span>
+              <span class="badge text-bg-secondary"
+                    title="No se encontró en la extracción de {{ etiqueta_referencia }} del trabajo. La solución local pudo cambiar y no estar actualizada en la publicación.">
+                Sin cruce
+              </span>
               {% else %}
-              <span class="badge text-bg-light text-dark">Sin evaluar</span>
+              <span class="badge text-bg-light text-dark"
+                    title="No se pudo evaluar el cruce con {{ etiqueta_referencia }}.">
+                Sin evaluar
+              </span>
               {% endif %}
             </td>
             <td class="text-nowrap"
@@ -640,8 +649,8 @@
                 {% if fila.sospechoso_residuo_km %}title="Diferencia vertical con el slab de subducción: slab {{ "%.1f"|format(fila.sospechoso_residuo_km|float) }} km. No es un residual de tiempos de fase."{% endif %}>
               {% if fila.solo_picks %}
               <span class="badge text-bg-light text-dark"
-                    title="Evento agregado por cobertura de picks. No se evaluó la solución.">
-                No aplica
+                    title="Evento agregado por cobertura de picks; no se evaluó la solución.">
+                No evaluada
               </span>
               {% elif fila.sospechoso == 'Sí' %}
               <span class="badge text-bg-danger">Sospechosa</span>
@@ -949,7 +958,7 @@
         <div class="alert alert-warning border small" role="status">
           La aplicación no reemplaza la solución preferida. Solo informa si otra
           solución del mismo evento usó más fases. La magnitud es la reportada
-          por SeisComp; su confiabilidad la evalúa el analista.
+          por {{ etiqueta_fuente }}; su confiabilidad la evalúa el analista.
         </div>
         <div class="table-responsive">
           <table class="table table-sm align-middle mb-0">

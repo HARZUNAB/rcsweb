@@ -115,6 +115,7 @@ from ..services.results import (
 from ..services.results import (
     exportar_seleccionados as exportar_seleccionados_csv,
 )
+from ..services.sources import etiqueta_mostrada
 from ..services.station_review import (
     filas_para_csv,
     filas_visibles,
@@ -990,6 +991,40 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
         candidates = origins.filas_para_revision(
             comparaciones_origenes, eventos_origenes
         )
+        eventos_por_id = {
+            str(evento.get("event_id") or ""): evento
+            for evento in eventos_origenes
+        }
+        for candidate in candidates:
+            evento = eventos_por_id.get(str(candidate.get("evento") or ""))
+            if evento is None:
+                continue
+            try:
+                cruce = indicios.estado_cruce_eventquery(
+                    workspace, fuente, evento
+                )
+            except Exception:  # noqa: BLE001 - el cruce es opcional
+                cruce = None
+            candidate["cruce_eventquery"] = (
+                "con_cruce"
+                if cruce is True
+                else "sin_cruce"
+                if cruce is False
+                else ""
+            )
+            clasificacion = _clasificacion_sospechoso(
+                workspace, fuente, evento.get("raw_index")
+            )
+            if clasificacion:
+                candidate["sospechoso"] = (
+                    "Sí" if clasificacion["sospechoso"] else "No"
+                )
+                candidate["sospechoso_residuo_km"] = clasificacion[
+                    "residuo_km"
+                ]
+                candidate["sospechoso_perp_km"] = clasificacion["perp_km"]
+            else:
+                candidate["sospechoso"] = ""
         existentes = {
             str(fila.get("evento") or ""): fila for fila in filas
         }
@@ -1375,6 +1410,10 @@ def indicios_eventos(job_id: str):
         )
 
     etiquetas = {codigo: _alias(job, codigo) for codigo in fuentes}
+    etiqueta_referencia = etiqueta_mostrada(
+        job, fuentes_manifest.referencia().id
+    )
+    etiqueta_fuente = etiquetas.get(fuente, fuente)
     return render_template(
         "results/indicios.html",
         job=job,
@@ -1382,6 +1421,8 @@ def indicios_eventos(job_id: str):
         fuentes=fuentes,
         etiquetas=etiquetas,
         fuente=fuente,
+        etiqueta_referencia=etiqueta_referencia,
+        etiqueta_fuente=etiqueta_fuente,
         alcance=alcance,
         filas=filas,
         analistas=analistas,
@@ -3974,6 +4015,12 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
     )
     source_id = fuente_de_fila(tabla, opcion)
     fuente_evento = _fuente_evento(tabla, opcion)
+    etiqueta_fuente = (
+        etiqueta_mostrada(job, fuente_evento) if fuente_evento else ""
+    )
+    etiqueta_referencia = etiqueta_mostrada(
+        job, fuentes_manifest.referencia().id
+    )
     evento_canonico = (revision_estaciones or {}).get("evento") or {}
     if fuente_evento and not evento_canonico.get("event_id"):
         evento_canonico = (
@@ -4208,6 +4255,8 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         desde_indicios=desde_indicios,
         archivo=archivo,
         evento_canonico=evento_canonico,
+        etiqueta_fuente=etiqueta_fuente,
+        etiqueta_referencia=etiqueta_referencia,
         url_mapa=url_mapa,
         puntos_mapa=puntos,
         perfil_datos=perfil_datos,

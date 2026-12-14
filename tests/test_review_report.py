@@ -228,7 +228,7 @@ def test_resumen_solucion_local_con_referencia_eventquery():
 
     datos = dict(review_report._resumen(evento))
 
-    assert datos["Cruce Eventquery"] == "Con cruce"
+    assert datos["Cruce / publicación"] == "Con cruce"
     assert "eventquery:001013" in datos["Referencia Eventquery (antecedente)"]
     assert "Δt 0.0 s" in datos["Comparación"]
     assert datos["Criterio de cruce"].startswith("Cruce según la atribución")

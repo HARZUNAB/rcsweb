@@ -112,6 +112,14 @@ def etiquetas() -> dict[str, str]:
     return salida
 
 
+def etiqueta_mostrada(job, codigo: str) -> str:
+    """Alias definido en el trabajo, o el label del manifiesto."""
+    for source in getattr(job, "sources", None) or []:
+        if source.kind == codigo:
+            return source.alias_mostrado
+    return etiqueta(codigo)
+
+
 def fuentes_locales() -> list[Formato]:
     return _formatos_locales()
 

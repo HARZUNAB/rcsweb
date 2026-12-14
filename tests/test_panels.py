@@ -1567,7 +1567,7 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
     assert "<th>Evento</th>" in grupo
     assert "seisan:000000" in grupo
     assert "Consistente" in grupo
-    assert "Podría estar publicado" in grupo
+    assert "Con cruce" in grupo
     assert "Responsable" in grupo
     assert "grupo-solo-cruce" in grupo
 

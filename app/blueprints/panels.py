@@ -50,6 +50,7 @@ from ..services.audit import registrar
 from ..services.borders import texto_frontera_coords
 from ..services.history import datos as historico_datos
 from ..services.maps import modo_mapa
+from ..services.sources import etiqueta_mostrada
 from ..services.workspace import ruta_workspace
 
 panels_bp = Blueprint("panels", __name__)
@@ -2010,6 +2011,9 @@ def index(job_id: str):
     }
     datos_vista["eventos"] = eventos_vista
     datos_vista["mostrar_cruce"] = mostrar_cruce
+    datos_vista["etiqueta_referencia"] = etiqueta_mostrada(
+        job, fuentes_manifest.referencia().id
+    )
     datos_vista["mostrar_analista"] = bool(
         analistas or hay_sin_analista
     )
@@ -2258,6 +2262,9 @@ def grupo(job_id: str, dataset: str, grupo: str, ident: str):
         "percibidos": resumen.get("percibidos", 0),
         "muestra_percibidos": bool(resumen.get("tiene_percibidos")),
         "mostrar_cruce": mostrar_cruce,
+        "etiqueta_referencia": etiqueta_mostrada(
+            job, fuentes_manifest.referencia().id
+        ),
         "mostrar_analista": bool(analistas or hay_sin_analista),
         "mostrar_sospechosos": True,
         "es_referencia": any(

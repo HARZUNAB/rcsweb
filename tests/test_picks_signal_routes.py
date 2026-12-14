@@ -413,7 +413,7 @@ def test_solo_picks_no_entra_a_revision_prioritaria(app, client, login):
         query_string={"fuente": "seiscomp", "alcance": "todos"},
     ).get_data(as_text=True)
     assert "seiscomp:000001" in todos
-    assert "No aplica" in todos
+    assert "No evaluado (solo picks)" in todos
     assert "Solo cobertura de picks" in todos
 
 

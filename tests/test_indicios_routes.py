@@ -221,7 +221,7 @@ def test_lista_y_detalle_de_indicios(app, client, login):
     assert "Estaciones" in html
     assert "mdur" in html
     assert "· sin usuario" in html
-    assert "Cruce Eventquery" in html
+    assert "Cruce / publicación" in html
     assert "¿Qué significan estos términos?" in html
     assert "Mostrar miniaturas de perfil y planta" in html
     assert "Ver miniaturas" in html
@@ -321,7 +321,7 @@ def test_alcance_publicados_redirige_a_cruce_eventquery(app, client, login):
     final = client.get(respuesta.headers["Location"])
     assert final.status_code == 200
     html = final.get_data(as_text=True)
-    assert "Con cruce Eventquery" in html
+    assert "Con cruce" in html
 
 
 def test_miniatura_de_evento_de_revision(app, client, login):

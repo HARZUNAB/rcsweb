@@ -911,9 +911,9 @@ la página del trabajo abre el listado. Hay cuatro alcances:
   duda de localización manda; la fase distingue la calidad de catálogo. No
   incluye los eventos que solo tienen cobertura de picks; esos quedan en
   **Todos los indicios** y en **Sin aportar**.
-- **Con cruce Eventquery:** soluciones locales que cruzan con Eventquery, con
-  solución sospechosa o con fases inconsistentes.
-- **Todos:** agrega las soluciones sin cruce Eventquery que tienen fases
+- **Con cruce con la referencia:** soluciones locales que cruzan con la fuente
+  de referencia, con solución sospechosa o con fases inconsistentes.
+- **Todos:** agrega las soluciones sin cruce con la referencia que tienen fases
   inconsistentes, para revisar la calidad del catálogo. Las soluciones
   sospechosas sin cruce y sin fase quedan en los paneles.
 - **Sin aportar:** eventos con estaciones cercanas que no aportaron a la
@@ -972,7 +972,7 @@ El resumen distingue estos conteos:
 - **Cobertura del cruce:** cuántas referencias tienen al menos un cruce local y
   cuántas no lo tienen.
 
-Cada evento muestra una columna **Cruce Eventquery** con estos valores:
+Cada evento muestra una columna **Cruce / publicación** con estos valores:
 
 - **Con cruce**
 - **Sin cruce**
@@ -1134,11 +1134,12 @@ indicios muestran:
 con una solución sospechosa. Si la señal está pendiente, no se penaliza el
 evento ni se bloquea la generación de indicios.
 
-Los eventos que solo tienen cobertura de picks no se evaluaron contra
-Eventquery ni con la clasificación de solución. Por eso, en **Cruce Eventquery**
-y **Solución** muestran **No aplica**, y bajo la prioridad aparece **Solo
-cobertura de picks**. Esas filas no entran en **Revisión prioritaria**; se
-revisan desde **Todos los indicios** o desde **Sin aportar**.
+Los eventos que solo tienen cobertura de picks no se evaluaron contra la fuente
+de referencia ni con la clasificación de solución. Por eso, en **Cruce /
+publicación** y **Solución** muestran **No evaluado (solo picks)** y
+**No evaluada**, y bajo la prioridad aparece **Solo cobertura de picks**. Esas
+filas no entran en **Revisión prioritaria**; se revisan desde **Todos los
+indicios** o desde **Sin aportar**.
 
 El resultado del análisis de señal se conserva aunque se vuelva a generar el
 reporte de cobertura. Solo se repite si cambian el evento, sus estaciones

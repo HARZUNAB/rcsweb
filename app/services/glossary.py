@@ -7,7 +7,7 @@ tooltips y en la página /ayuda. No se guardan en base de datos.
 from __future__ import annotations
 
 GRUPOS = (
-    ("publicacion", "Publicación y cruce Eventquery"),
+    ("publicacion", "Publicación y cruce con la referencia"),
     ("fases", "Fases y patrones"),
     ("cobertura", "Cobertura y estaciones"),
     ("picks", "Cobertura de picks"),
@@ -20,26 +20,26 @@ GRUPOS = (
 
 TERMINOS = {
     "cruce_eventquery": {
-        "titulo": "Cruce Eventquery",
+        "titulo": "Cruce con la referencia",
         "texto": (
             "Estimación de si una solución local corresponde a un evento "
-            "publicado en Eventquery. La fuente local no declara publicación "
-            "por sí sola."
+            "publicado en la fuente de referencia. La fuente local no declara "
+            "publicación por sí sola."
         ),
     },
     "con_cruce": {
         "titulo": "Con cruce",
         "texto": (
             "La solución local coincide en tiempo y posición con un evento de "
-            "Eventquery dentro de la ventana de comparación."
+            "la fuente de referencia dentro de la ventana de comparación."
         ),
     },
     "sin_cruce": {
         "titulo": "Sin cruce",
         "texto": (
-            "La solución local no encontró un evento equivalente en Eventquery. "
-            "No confirma que el evento no esté publicado: solo que no se pudo "
-            "establecer el cruce."
+            "La solución local no encontró un evento equivalente en la fuente "
+            "de referencia. No confirma que el evento no esté publicado: solo "
+            "que no se pudo establecer el cruce."
         ),
     },
     "sin_evaluar": {
@@ -51,13 +51,14 @@ TERMINOS = {
     },
     "eventos_referencia": {
         "titulo": "Eventos de referencia",
-        "texto": "Eventos únicos del catálogo publicado Eventquery.",
+        "texto": "Eventos únicos del catálogo publicado de la fuente de referencia.",
     },
     "soluciones_con_cruce": {
         "titulo": "Soluciones con cruce",
         "texto": (
-            "Soluciones locales que cruzaron con Eventquery. Puede haber más "
-            "de una solución local para un mismo evento de referencia."
+            "Soluciones locales que cruzaron con la fuente de referencia. "
+            "Puede haber más de una solución local para un mismo evento de "
+            "referencia."
         ),
     },
     "coincidencias_extra": {
@@ -70,17 +71,17 @@ TERMINOS = {
     "referencias_con_cruce": {
         "titulo": "Referencias con cruce",
         "texto": (
-            "Eventos de Eventquery que tienen al menos una solución local "
-            "asociada."
+            "Eventos de la fuente de referencia que tienen al menos una "
+            "solución local asociada."
         ),
     },
     "referencias_sin_cruce": {
         "titulo": "Referencias sin cruce",
         "texto": (
-            "Eventos de Eventquery que no tienen ninguna solución local "
-            "asociada en el trabajo. El botón Ver sin cruce muestra cuáles "
-            "son y el candidato local más cercano dentro de 120 s y 50 km, "
-            "si existe."
+            "Eventos de la fuente de referencia que no tienen ninguna solución "
+            "local asociada en el trabajo. El botón Ver sin cruce muestra "
+            "cuáles son y el candidato local más cercano dentro de 120 s y "
+            "50 km, si existe."
         ),
     },
     "fuente_derivada": {
@@ -94,9 +95,9 @@ TERMINOS = {
     "percibido": {
         "titulo": "Percibido",
         "texto": (
-            "Indica si el evento fue percibido por la población. Eventquery es "
-            "la fuente que trae este dato; en una fuente local puede ser un "
-            "valor heredado del cruce, no declarado por esa fuente."
+            "Indica si el evento fue percibido por la población. La fuente de "
+            "referencia es la que trae este dato; en una fuente local puede ser "
+            "un valor heredado del cruce, no declarado por esa fuente."
         ),
     },
     "solucion_sospechosa": {
@@ -195,10 +196,10 @@ TERMINOS = {
             "solución preferida. Se desempata por estaciones usadas y luego "
             "por menor RMS. La app no reemplaza la solución preferida: solo "
             "informa para que el revisor decida si corresponde solicitar una "
-            "revisión. La magnitud mostrada es la reportada por SeisComp; su "
-            "confiabilidad la evalúa el analista. En la revisión, el botón es "
-            "rojo si la alternativa con más fases es manual y ámbar si es "
-            "automática."
+            "revisión. La magnitud mostrada es la reportada por la fuente de "
+            "soluciones; su confiabilidad la evalúa el analista. En la "
+            "revisión, el botón es rojo si la alternativa con más fases es "
+            "manual y ámbar si es automática."
         ),
     },
     "cobertura_fuerte": {
