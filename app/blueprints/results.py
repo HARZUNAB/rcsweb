@@ -1027,6 +1027,89 @@ def _ordenar_revision(filas: list[dict], orden: str) -> None:
     filas.sort(key=clave)
 
 
+SORT_REVISION = {
+    "fecha": "fecha",
+    "evento": "evento",
+    "magnitud": "magnitud",
+    "mina": "mina",
+    "cruce_eventquery": "cruce",
+    "solucion": "solucion",
+    "prioridad": "prioridad",
+    "disponibles": "disponibles",
+    "usadas": "usadas",
+    "picks": "picks",
+    "residual": "residual",
+    "patron": "patron",
+    "contexto": "contexto",
+    "wadati": "wadati",
+    "analista": "analista",
+    "revision": "revision",
+    "indicios": "indicios",
+}
+
+
+def _valor_sort_revision(fila: dict, clave: str):
+    """Valor comparable para el ordenamiento de columnas de Revisión."""
+    if clave == "fecha":
+        return fila.get("_fecha_orden", 0)
+    if clave == "evento":
+        return str(
+            fila.get("id_evento_fuente") or fila.get("evento") or ""
+        ).lower()
+    if clave == "magnitud":
+        return _orden_numerico(fila.get("magnitud"))
+    if clave == "mina":
+        mina = fila.get("mina") or {}
+        return _orden_numerico(mina.get("distancia_km"))
+    if clave == "cruce":
+        return {
+            "con_cruce": 2,
+            "sin_cruce": 1,
+        }.get(str(fila.get("cruce_eventquery") or ""), 0)
+    if clave == "solucion":
+        return {"Sí": 2, "No": 1}.get(fila.get("sospechoso"), 0)
+    if clave == "prioridad":
+        return int(fila.get("prioridad_orden") or 0)
+    if clave == "disponibles":
+        return _orden_numerico(fila.get("n_disponibles"))
+    if clave == "usadas":
+        return _orden_numerico(fila.get("n_usadas"))
+    if clave == "picks":
+        return int(fila.get("picks_total") or 0)
+    if clave == "residual":
+        return _orden_numerico(fila.get("max_residual_usado"))
+    if clave == "patron":
+        return str(fila.get("patron") or "").lower()
+    if clave == "contexto":
+        return 1 if fila.get("contexto") == "fuerte" else 0
+    if clave == "wadati":
+        return int(fila.get("wadati_orden") or 0)
+    if clave == "analista":
+        return str(fila.get("analista") or "").lower()
+    if clave == "revision":
+        info = fila.get("solicitud_info") or {}
+        return str(info.get("estado") or "")
+    if clave == "indicios":
+        if fila.get("motivo") == "sospechosa" or fila.get(
+            "tipos_indicio"
+        ) == "solución_sospechosa":
+            return "sin inconsistencia de fases"
+        return str(fila.get("tipos_indicio") or "").lower()
+    return ""
+
+
+def _ordenar_revision_columna(
+    filas: list[dict], sort: str, direccion: str
+) -> None:
+    clave = SORT_REVISION.get(sort)
+    if not clave:
+        return
+    filas.sort(
+        key=lambda fila: _valor_sort_revision(fila, clave),
+        reverse=direccion == "desc",
+    )
+
+
 def _filas_revision(workspace, fuente, usuario) -> list[dict]:
     """Filas de revisión: fase, solución, prioridad y visibilidad."""
     filas = indicios.leer_indicios(workspace, fuente) if fuente else []
@@ -1406,6 +1489,12 @@ def indicios_eventos(job_id: str):
     orden = request.args.get("orden", "recomendado").strip()
     if orden not in ORDENES_REVISION:
         orden = "recomendado"
+    sort = request.args.get("sort", "").strip()
+    if sort not in SORT_REVISION:
+        sort = ""
+    direccion = request.args.get("dir", "asc").strip()
+    if direccion not in ("asc", "desc"):
+        direccion = "asc"
     filtro_senal = request.args.get("senal", "").strip()
     if filtro_senal not in FILTROS_SENAL:
         filtro_senal = ""
@@ -1439,6 +1528,8 @@ def indicios_eventos(job_id: str):
             for fila in filas
             if _coincide_senal(fila, filtro_senal)
         ]
+    if sort:
+        _ordenar_revision_columna(filas, sort, direccion)
     info_fuente["senal_pendientes"] = senal_pendientes
     info_fuente["senal_con_senal"] = sum(
         1
@@ -1479,6 +1570,53 @@ def indicios_eventos(job_id: str):
     corrida_actual = (
         picks_signal_runs.estado_corrida(corrida) if corrida else None
     )
+
+    total_filas = len(filas)
+    try:
+        por_pagina = int(
+            current_app.config.get("RCS_REVISION_POR_PAGINA", 100) or 100
+        )
+    except (TypeError, ValueError):
+        por_pagina = 100
+    if por_pagina < 1:
+        por_pagina = 100
+    paginas = max(1, (total_filas + por_pagina - 1) // por_pagina)
+    try:
+        pagina = int(request.args.get("pagina", "1"))
+    except (TypeError, ValueError):
+        pagina = 1
+    pagina = max(1, min(pagina, paginas))
+    inicio_pagina = (pagina - 1) * por_pagina
+    filas = filas[inicio_pagina : inicio_pagina + por_pagina]
+
+    def url_pagina(numero: int) -> str:
+        argumentos = request.args.to_dict(flat=True)
+        argumentos.pop("pagina", None)
+        if numero > 1:
+            argumentos["pagina"] = str(numero)
+        return url_for(
+            "results.indicios_eventos",
+            job_id=job.id,
+            _anchor="revision-listado",
+            **argumentos,
+        )
+
+    def url_orden_columna(clave: str) -> str:
+        argumentos = request.args.to_dict(flat=True)
+        argumentos.pop("pagina", None)
+        argumentos.pop("orden", None)
+        actual = request.args.get("sort", "").strip()
+        actual_dir = request.args.get("dir", "asc").strip()
+        argumentos["sort"] = clave
+        argumentos["dir"] = (
+            "desc" if actual == clave and actual_dir != "desc" else "asc"
+        )
+        return url_for(
+            "results.indicios_eventos",
+            job_id=job.id,
+            _anchor="revision-listado",
+            **argumentos,
+        )
 
     volver = request.full_path.rstrip("?")
     archivo_catalogo = _archivo_tabla("catalogos", fuente, job) if fuente else None
@@ -1529,6 +1667,14 @@ def indicios_eventos(job_id: str):
         etiqueta_fuente=etiqueta_fuente,
         alcance=alcance,
         filas=filas,
+        total_filas=total_filas,
+        pagina=pagina,
+        paginas=paginas,
+        por_pagina=por_pagina,
+        url_pagina=url_pagina,
+        url_orden_columna=url_orden_columna,
+        sort=sort,
+        direccion=direccion,
         analistas=analistas,
         analista_id=analista_id,
         analista_fuente=analista_fuente,

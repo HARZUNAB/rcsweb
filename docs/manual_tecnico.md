@@ -3537,6 +3537,18 @@ Los nombres de las columnas se centran globalmente desde `.table thead th`; las
 celdas de datos mantienen su alineación y los campos de filtro quedan a la
 izquierda.
 
+El listado de Revisión (`results.indicios_eventos`) se pagina en el servidor con
+`RCS_REVISION_POR_PAGINA` (100 por defecto) y el parámetro `pagina`. El orden por
+encabezado usa `sort` y `dir`, se aplica después de los filtros de alcance,
+analista, búsqueda y señal, y antes de recortar la página; las URL se generan con
+`url_pagina()` y `url_orden_columna()`, conservando los filtros. La tabla dejó de
+ordenarse en el navegador para no ordenar solo la página visible.
+`revision_seleccion.js` guarda la selección completa en `localStorage` y una
+cuenta de detalles (`:detalles`); las casillas de la página actual se sincronizan
+con ese conjunto, el contador y el envío usan todos los IDs seleccionados, y la
+selección sobrevive al cambio de página. Esto reduce el HTML de Revisión de
+~22 MB a menos de 1 MB por página en el trabajo de referencia.
+
 La columna **Cruce / pub.** y la columna **Analista** solo aparecen
 cuando el conjunto incluye fuentes locales. Los eventos que coinciden con
 Eventquery muestran **Podría estar publicado**; el responsable es el analista

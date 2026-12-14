@@ -5,6 +5,13 @@
 {% from "_macros.html" import identificador_evento %}
 {% block title %}Revisión de eventos · Trabajo {{ job.id[:8] }}{% endblock %}
 
+{% macro encabezado_orden(clave, texto) -%}
+<a class="text-decoration-none text-reset"
+   href="{{ url_orden_columna(clave) }}">{{ texto }}{% if sort == clave %}
+  <span class="ms-1" aria-hidden="true">{{ '▲' if direccion == 'asc' else '▼' }}</span>
+{% endif %}</a>
+{%- endmacro %}
+
 {% block content %}
 {% include "results/_mapa_chile.svg" %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
@@ -507,12 +514,32 @@
 </div>
 {% endif %}
 
-<div class="card border-0 shadow-sm">
+<div class="card border-0 shadow-sm" id="revision-listado">
   <div class="card-body">
     {% if filas %}
-    <div class="text-secondary small mb-2">
-      {{ filas|length }} evento{{ '' if filas|length == 1 else 's' }}
-      con indicios en {{ etiquetas.get(fuente, fuente) }}.
+    {% set inicio = (pagina - 1) * por_pagina + 1 %}
+    {% set fin = inicio + filas|length - 1 %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <div class="text-secondary small">
+        Mostrando {{ inicio }}–{{ fin }} de {{ total_filas }}
+        evento{{ '' if total_filas == 1 else 's' }}
+        con indicios en {{ etiquetas.get(fuente, fuente) }}.
+      </div>
+      {% if paginas > 1 %}
+      <div class="btn-group btn-group-sm">
+        <a class="btn btn-outline-secondary {% if pagina <= 1 %}disabled{% endif %}"
+           href="{{ url_pagina(1) }}">Primera</a>
+        <a class="btn btn-outline-secondary {% if pagina <= 1 %}disabled{% endif %}"
+           href="{{ url_pagina(pagina - 1) }}">Anterior</a>
+        <span class="btn btn-outline-secondary disabled">
+          {{ pagina }} / {{ paginas }}
+        </span>
+        <a class="btn btn-outline-secondary {% if pagina >= paginas %}disabled{% endif %}"
+           href="{{ url_pagina(pagina + 1) }}">Siguiente</a>
+        <a class="btn btn-outline-secondary {% if pagina >= paginas %}disabled{% endif %}"
+           href="{{ url_pagina(paginas) }}">Última</a>
+      </div>
+      {% endif %}
     </div>
     <div class="form-check form-switch small mb-2">
       <input class="form-check-input" type="checkbox" id="toggle-miniaturas"
@@ -530,7 +557,7 @@
     </div>
     <div class="table-responsive tabla-listado-scroll">
       <table class="table table-sm table-hover align-middle mb-0 tabla-revision tabla-miniaturas tabla-revision-fija{% if puede_crear_revision %} con-seleccion{% endif %}"
-             data-miniaturas-tabla data-revision-tabla data-sortable>
+             data-miniaturas-tabla data-revision-tabla>
         <thead class="table-light">
           <tr>
             {% if puede_crear_revision %}
@@ -541,58 +568,79 @@
                      {% if not analista_id or analista_id == 'sin' %}disabled{% endif %}>
             </th>
             {% endif %}
-            <th data-sort-key="fecha" data-sort-type="text"
-                class="col-fecha">Fecha y hora</th>
-            <th data-sort-key="evento" data-sort-type="text">Evento</th>
-            <th data-sort-key="magnitud" data-sort-type="number" class="text-end">Mag.</th>
-            <th data-sort-key="mina" data-sort-type="number"
-                title="Mina cercana: mina o faena más cercana al epicentro dentro de 30 km, para eventos de hasta 40 km de profundidad.">
-              Mina
+            <th class="col-fecha"
+                {% if sort == 'fecha' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('fecha', 'Fecha y hora') }}
             </th>
-            <th data-sort-key="cruce_eventquery" data-sort-type="order"
-                class="col-secundaria"
-                title="Cruce / publicación">Cruce / pub.</th>
-            <th data-sort-key="solucion" data-sort-type="order">Solución</th>
-            <th data-sort-key="prioridad" data-sort-type="order">
-              Prioridad
+            <th {% if sort == 'evento' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('evento', 'Evento') }}
             </th>
-            <th data-sort-key="disponibles" data-sort-type="number"
-                class="text-end col-secundaria"
-                title="Estaciones disponibles: usadas en la solución más inventario sin arribos">
-              Estaciones disp.
+            <th class="text-end"
+                {% if sort == 'magnitud' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('magnitud', 'Mag.') }}
             </th>
-            <th data-sort-key="usadas" data-sort-type="number" class="text-end"
-                title="Estaciones usadas en la solución">
-              Usadas
+            <th title="Mina cercana: mina o faena más cercana al epicentro dentro de 30 km, para eventos de hasta 40 km de profundidad."
+                {% if sort == 'mina' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('mina', 'Mina') }}
             </th>
-            <th data-sort-key="picks" data-sort-type="number" class="text-end"
-                title="Estaciones cercanas con registro disponible que no aportaron: sin picar + picadas no usadas">
-              Sin aportar
+            <th class="col-secundaria" title="Cruce / publicación"
+                {% if sort == 'cruce_eventquery' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('cruce_eventquery', 'Cruce / pub.') }}
             </th>
-            <th data-sort-key="residual" data-sort-type="number"
-                class="text-end col-secundaria">Máx. residual</th>
-            <th data-sort-key="patron" data-sort-type="text"
-                class="col-secundaria">Patrón</th>
-            <th data-sort-key="contexto" data-sort-type="order"
-                class="col-secundaria"
-                title="Cobertura suficiente: al menos 5 estaciones, azimutal gap ≤ 180° y perfil asignado. Cobertura débil: pocas estaciones, azimutal gap > 180° o sin perfil asignado.">
-              Cobertura
+            <th {% if sort == 'solucion' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('solucion', 'Solución') }}
             </th>
-            <th data-sort-key="wadati" data-sort-type="order"
-                title="Relación Vp/Vs y coherencia de los tiempos P/S. Es informativo: no cambia la prioridad ni la revisión prioritaria.">
-              Wadati
+            <th {% if sort == 'prioridad' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('prioridad', 'Prioridad') }}
+            </th>
+            <th class="text-end col-secundaria"
+                title="Estaciones disponibles: usadas en la solución más inventario sin arribos"
+                {% if sort == 'disponibles' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('disponibles', 'Estaciones disp.') }}
+            </th>
+            <th class="text-end" title="Estaciones usadas en la solución"
+                {% if sort == 'usadas' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('usadas', 'Usadas') }}
+            </th>
+            <th class="text-end"
+                title="Estaciones cercanas con registro disponible que no aportaron: sin picar + picadas no usadas"
+                {% if sort == 'picks' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('picks', 'Sin aportar') }}
+            </th>
+            <th class="text-end col-secundaria"
+                {% if sort == 'residual' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('residual', 'Máx. residual') }}
+            </th>
+            <th class="col-secundaria"
+                {% if sort == 'patron' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('patron', 'Patrón') }}
+            </th>
+            <th class="col-secundaria"
+                title="Cobertura suficiente: al menos 5 estaciones, azimutal gap ≤ 180° y perfil asignado. Cobertura débil: pocas estaciones, azimutal gap > 180° o sin perfil asignado."
+                {% if sort == 'contexto' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('contexto', 'Cobertura') }}
+            </th>
+            <th title="Relación Vp/Vs y coherencia de los tiempos P/S. Es informativo: no cambia la prioridad ni la revisión prioritaria."
+                {% if sort == 'wadati' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('wadati', 'Wadati') }}
             </th>
             {% if puede_crear_revision %}
-            <th data-sort-key="analista" data-sort-type="text"
-                class="col-secundaria">Analista</th>
+            <th class="col-secundaria"
+                {% if sort == 'analista' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('analista', 'Analista') }}
+            </th>
             {% endif %}
             {% if puede_ver_revisiones %}
-            <th data-sort-key="revision" data-sort-type="text"
-                class="col-secundaria"
-                title="Estado de la solicitud de revisión">Solicitud</th>
+            <th class="col-secundaria"
+                title="Estado de la solicitud de revisión"
+                {% if sort == 'revision' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('revision', 'Solicitud') }}
+            </th>
             {% endif %}
-            <th data-sort-key="indicios" data-sort-type="text"
-                title="Inconsistencias de fase">Inconsist. fase</th>
+            <th title="Inconsistencias de fase"
+                {% if sort == 'indicios' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
+              {{ encabezado_orden('indicios', 'Inconsist. fase') }}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -879,6 +927,23 @@
         </tbody>
       </table>
     </div>
+    {% if paginas > 1 %}
+    <div class="d-flex justify-content-end mt-2">
+      <div class="btn-group btn-group-sm">
+        <a class="btn btn-outline-secondary {% if pagina <= 1 %}disabled{% endif %}"
+           href="{{ url_pagina(1) }}">Primera</a>
+        <a class="btn btn-outline-secondary {% if pagina <= 1 %}disabled{% endif %}"
+           href="{{ url_pagina(pagina - 1) }}">Anterior</a>
+        <span class="btn btn-outline-secondary disabled">
+          {{ pagina }} / {{ paginas }}
+        </span>
+        <a class="btn btn-outline-secondary {% if pagina >= paginas %}disabled{% endif %}"
+           href="{{ url_pagina(pagina + 1) }}">Siguiente</a>
+        <a class="btn btn-outline-secondary {% if pagina >= paginas %}disabled{% endif %}"
+           href="{{ url_pagina(paginas) }}">Última</a>
+      </div>
+    </div>
+    {% endif %}
     {% else %}
     <div class="text-center text-secondary py-5">
       <div class="mb-2">No hay eventos para este filtro.</div>
@@ -1028,7 +1093,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/tabla_orden.js') }}"></script>
 <script src="{{ url_for('static', filename='js/senal_picks.js') }}"></script>
 <script src="{{ url_for('static', filename='js/origenes_alternativos.js') }}"></script>
 {% if puede_crear_revision %}

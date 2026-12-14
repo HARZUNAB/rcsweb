@@ -226,8 +226,8 @@ def test_lista_y_detalle_de_indicios(app, client, login):
     assert "csn_sc62026vdkls" in html
     assert "Revisión prioritaria" in html
     assert "Prioridad" in html
-    assert "data-sortable" in html
-    assert "tabla_orden.js" in html
+    assert "sort=fecha" in html
+    assert "Mostrando 1–2 de 2" in html
     assert "tabla-revision-fija" in html
     assert "con-seleccion" in html
     assert "Mapa</a>" not in html
@@ -298,6 +298,50 @@ def test_lista_y_detalle_de_indicios(app, client, login):
         f"/jobs/{job.id}/indicios/seiscomp/seiscomp:000001"
     )
     assert antigua.status_code == 404
+
+
+def test_listado_revision_pagina_y_ordena_en_servidor(app, client, login, monkeypatch):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    monkeypatch.setitem(app.config, "RCS_REVISION_POR_PAGINA", 1)
+    login()
+
+    primera = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={"fuente": "seiscomp", "alcance": "todos"},
+    ).get_data(as_text=True)
+    assert "Mostrando 1–1 de 2" in primera
+    assert "pagina=2" in primera
+    assert "Siguiente" in primera
+    assert "1 / 2" in primera
+
+    segunda = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={
+            "fuente": "seiscomp",
+            "alcance": "todos",
+            "pagina": "2",
+            "sort": "fecha",
+            "dir": "desc",
+        },
+    ).get_data(as_text=True)
+    assert "Mostrando 2–2 de 2" in segunda
+    assert 'aria-sort="descending"' in segunda
+    assert "▼" in segunda
+    assert "Anterior" in segunda
+    assert "sort=fecha" in segunda
+
+    ordenada = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={
+            "fuente": "seiscomp",
+            "alcance": "todos",
+            "sort": "evento",
+            "dir": "asc",
+        },
+    ).get_data(as_text=True)
+    assert "sort=evento" in ordenada
+    assert "dir=desc" in ordenada
 
 
 def test_detalle_con_cruce_muestra_web_del_dia_eventquery(app, client, login):

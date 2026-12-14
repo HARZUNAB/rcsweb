@@ -1260,11 +1260,14 @@ Junto a la prioridad se muestra el **motivo**:
 - **Fases:** Media por fase fuerte con solución normal.
 - **No publicado:** Baja por no cruzar con Eventquery.
 
-El listado principal y la tabla de evidencia se ordenan haciendo clic en
-cualquier encabezado. El segundo clic invierte el orden. No se recarga la
-página. El orden inicial es prioridad, solución, mayor residual y fecha.
-El listado tiene scroll propio con la cabecera y la barra horizontal fijas para
-recorrer eventos sin perder los nombres de las columnas.
+El listado principal se ordena haciendo clic en cualquier encabezado: el orden
+se aplica en el servidor sobre todos los eventos filtrados y el segundo clic
+invierte la dirección. El orden inicial es prioridad, solución, mayor residual
+y fecha. El listado se muestra paginado en bloques de 100 eventos; use
+**Primera**, **Anterior**, **Siguiente** y **Última** para recorrerlo.
+La selección para revisión se conserva entre páginas y la solicitud incluye
+todos los eventos marcados aunque estén en otra página. La barra horizontal
+superior y la cabecera quedan fijas al recorrer la página.
 
 Sobre la tabla hay un interruptor **Mostrar miniaturas de perfil y planta**.
 Cada fila también permite abrir solo sus miniaturas con **Ver miniaturas**.

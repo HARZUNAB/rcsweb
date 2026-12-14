@@ -17,6 +17,7 @@
   const analistaNombre = panel.dataset.analistaNombre || "";
   const maximo = Number(panel.dataset.max || 50);
   const clave = "rcs-revision-seleccion:" + (panel.dataset.clave || "");
+  const claveDetalles = clave + ":detalles";
 
   const casillas = function () {
     return Array.from(document.querySelectorAll(".seleccion-revision"));
@@ -44,6 +45,7 @@
   const btnGenerar = document.getElementById("btn-generar-revision");
 
   let seleccion = new Set();
+  let detalles = {};
   let sondeo = null;
   let recargarAlCerrar = false;
 
@@ -55,6 +57,20 @@
   } catch (error) {
     seleccion = new Set();
   }
+  try {
+    const guardadosDetalles = JSON.parse(
+      window.localStorage.getItem(claveDetalles) || "{}"
+    );
+    if (
+      guardadosDetalles &&
+      typeof guardadosDetalles === "object" &&
+      !Array.isArray(guardadosDetalles)
+    ) {
+      detalles = guardadosDetalles;
+    }
+  } catch (error) {
+    detalles = {};
+  }
 
   function guardar() {
     try {
@@ -62,19 +78,24 @@
         clave,
         JSON.stringify(Array.from(seleccion))
       );
+      window.localStorage.setItem(
+        claveDetalles,
+        JSON.stringify(detalles)
+      );
     } catch (error) {
       // Sin almacenamiento: la selección sigue en memoria.
     }
   }
 
-  function seleccionadas() {
-    return casillas().filter(function (caja) {
-      return caja.checked;
-    });
+  function datosCaja(caja) {
+    return {
+      analista: String(caja.dataset.analista || ""),
+      cerrada: String(caja.dataset.cerrada || "0"),
+    };
   }
 
   function actualizar() {
-    const total = seleccionadas().length;
+    const total = seleccion.size;
     if (contador) {
       contador.textContent =
         total + " seleccionado" + (total === 1 ? "" : "s");
@@ -103,12 +124,22 @@
   }
 
   function sincronizar() {
-    // Conserva los IDs guardados aunque el filtro actual los oculte: al
-    // recargar tras un análisis de señal la selección debe seguir viva.
+    // Conserva los IDs guardados aunque estén en otra página o el filtro
+    // actual los oculte: la selección debe seguir viva al paginar.
     casillas().forEach(function (caja) {
       const valor = String(caja.value);
-      caja.checked = seleccion.has(valor) && !caja.disabled;
+      if (caja.disabled) {
+        seleccion.delete(valor);
+        delete detalles[valor];
+        caja.checked = false;
+        return;
+      }
+      if (seleccion.has(valor)) {
+        detalles[valor] = datosCaja(caja);
+      }
+      caja.checked = seleccion.has(valor);
     });
+    guardar();
     actualizar();
     const visibles = new Set(
       casillas().map(function (caja) {
@@ -125,7 +156,7 @@
         (ocultos === 1 ? "" : "s") +
         " seleccionado" +
         (ocultos === 1 ? "" : "s") +
-        " quedó fuera del filtro actual. Limpie los filtros para verlo.";
+        " está en otra página o fuera del filtro actual.";
     }
   }
 
@@ -136,6 +167,7 @@
     if (seleccionarTodos) {
       seleccionarTodos.disabled = true;
     }
+    actualizar();
     mostrarAviso("Filtre por un usuario analista para seleccionar eventos.");
   } else {
     sincronizar();
@@ -145,18 +177,21 @@
     caja.addEventListener("change", function () {
       const valor = String(caja.value);
       if (caja.checked) {
-        const otra = seleccionadas().find(function (otraCaja) {
+        const otro = Array.from(seleccion).find(function (id) {
+          const info = detalles[id] || {};
           return (
-            String(otraCaja.value) !== valor &&
-            otraCaja.dataset.analista !== caja.dataset.analista
+            String(id) !== valor &&
+            info.analista &&
+            caja.dataset.analista &&
+            info.analista !== caja.dataset.analista
           );
         });
-        if (otra) {
+        if (otro) {
           caja.checked = false;
           mostrarAviso("Seleccione solo eventos del mismo analista.");
           return;
         }
-        if (seleccionadas().length > maximo) {
+        if (!seleccion.has(valor) && seleccion.size >= maximo) {
           caja.checked = false;
           mostrarAviso(
             "Máximo " + maximo + " eventos por solicitud. Quite uno antes de agregar otro."
@@ -164,8 +199,10 @@
           return;
         }
         seleccion.add(valor);
+        detalles[valor] = datosCaja(caja);
       } else {
         seleccion.delete(valor);
+        delete detalles[valor];
       }
       mostrarAviso("");
       guardar();
@@ -179,19 +216,33 @@
         return !caja.disabled;
       });
       if (seleccionarTodos.checked) {
-        if (disponibles.length > maximo) {
+        disponibles.forEach(function (caja) {
+          const valor = String(caja.value);
+          if (seleccion.has(valor)) {
+            caja.checked = true;
+            return;
+          }
+          if (seleccion.size >= maximo) {
+            caja.checked = false;
+            return;
+          }
+          caja.checked = true;
+          seleccion.add(valor);
+          detalles[valor] = datosCaja(caja);
+        });
+        if (disponibles.filter(function (caja) {
+          return !caja.checked;
+        }).length > 0) {
           mostrarAviso(
-            "Hay " + disponibles.length + " eventos y el máximo es " + maximo + "."
+            "Máximo " + maximo + " eventos por solicitud. Quite uno antes de agregar otro."
           );
         }
-        disponibles.slice(0, maximo).forEach(function (caja) {
-          caja.checked = true;
-          seleccion.add(String(caja.value));
-        });
       } else {
         disponibles.forEach(function (caja) {
+          const valor = String(caja.value);
           caja.checked = false;
-          seleccion.delete(String(caja.value));
+          seleccion.delete(valor);
+          delete detalles[valor];
         });
       }
       guardar();
@@ -252,6 +303,7 @@
           }
           // La solicitud ya existe: limpiar la selección de este analista.
           seleccion.clear();
+          detalles = {};
           guardar();
           casillas().forEach(function (caja) {
             caja.checked = false;
@@ -292,7 +344,7 @@
 
   if (boton) {
     boton.addEventListener("click", function () {
-      const total = seleccionadas().length;
+      const total = seleccion.size;
       if (!total || !analista || !modal) {
         return;
       }
@@ -303,8 +355,8 @@
         modalCantidad.textContent = String(total);
       }
       if (modalAvisoCerrada) {
-        const cerrada = seleccionadas().some(function (caja) {
-          return caja.dataset.cerrada === "1";
+        const cerrada = Array.from(seleccion).some(function (id) {
+          return (detalles[id] || {}).cerrada === "1";
         });
         modalAvisoCerrada.classList.toggle("d-none", !cerrada);
         modalAvisoCerrada.textContent = cerrada
@@ -331,7 +383,7 @@
 
   if (btnGenerar) {
     btnGenerar.addEventListener("click", function () {
-      const total = seleccionadas().length;
+      const total = seleccion.size;
       if (!total || !analista) {
         return;
       }
@@ -346,8 +398,8 @@
       datos.append("formato", formato);
       datos.append("nota", modalNota ? modalNota.value.trim() : "");
       datos.append("accion", "bandeja");
-      seleccionadas().forEach(function (caja) {
-        datos.append("eventos", String(caja.value));
+      Array.from(seleccion).forEach(function (id) {
+        datos.append("eventos", String(id));
       });
 
       btnGenerar.disabled = true;
@@ -382,6 +434,7 @@
           }
           if (resultado.datos && resultado.datos.estado === "bandeja") {
             seleccion.clear();
+            detalles = {};
             guardar();
             if (window.RCSBandeja && urlBandejaFragmento) {
               window.RCSBandeja.abrir(urlBandejaFragmento);
