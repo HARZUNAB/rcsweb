@@ -10,7 +10,6 @@ correlación. Este módulo deja el reporte preparado para esa segunda etapa.
 
 from __future__ import annotations
 
-import copy
 import csv
 import json
 import logging
@@ -547,6 +546,25 @@ def _parsear_json(fila: dict) -> dict:
     return fila
 
 
+def decodificar_fila(fila: dict) -> dict:
+    """Copia de una fila con ``detalle`` y ``fases_no_usadas`` decodificados."""
+    return _parsear_json(dict(fila))
+
+
+_CACHE: OrderedDict[tuple, list[dict]] = OrderedDict()
+_CACHE_CRUDO: OrderedDict[tuple, list[dict]] = OrderedDict()
+_CACHE_LOCK = threading.Lock()
+_CACHE_MAX = 4
+
+
+def _firma(destino: Path) -> tuple | None:
+    try:
+        estado = destino.stat()
+    except OSError:
+        return None
+    return (str(destino), estado.st_mtime_ns, estado.st_size)
+
+
 def _leer_csv(workspace: Path, fuente: str) -> list[dict]:
     destino = ruta(workspace, fuente)
     if not destino.is_file():
@@ -557,7 +575,7 @@ def _leer_csv(workspace: Path, fuente: str) -> list[dict]:
             guardado = _CACHE_CRUDO.get(clave)
             if guardado is not None:
                 _CACHE_CRUDO.move_to_end(clave)
-                return copy.deepcopy(guardado)
+                return [dict(fila) for fila in guardado]
     try:
         with destino.open(encoding="utf-8", newline="") as archivo:
             filas = list(csv.DictReader(archivo))
@@ -566,7 +584,7 @@ def _leer_csv(workspace: Path, fuente: str) -> list[dict]:
         return []
     if clave is not None:
         with _CACHE_LOCK:
-            _CACHE_CRUDO[clave] = copy.deepcopy(filas)
+            _CACHE_CRUDO[clave] = [dict(fila) for fila in filas]
             _CACHE_CRUDO.move_to_end(clave)
             while len(_CACHE_CRUDO) > _CACHE_MAX:
                 _CACHE_CRUDO.popitem(last=False)
@@ -583,11 +601,11 @@ def leer(workspace: Path, fuente: str) -> list[dict]:
             guardado = _CACHE.get(clave)
             if guardado is not None:
                 _CACHE.move_to_end(clave)
-                return copy.deepcopy(guardado)
+                return [dict(fila) for fila in guardado]
     filas = [_parsear_json(fila) for fila in _leer_csv(workspace, fuente)]
     if clave is not None:
         with _CACHE_LOCK:
-            _CACHE[clave] = copy.deepcopy(filas)
+            _CACHE[clave] = [dict(fila) for fila in filas]
             _CACHE.move_to_end(clave)
             while len(_CACHE) > _CACHE_MAX:
                 _CACHE.popitem(last=False)
@@ -637,6 +655,7 @@ __all__ = [
     "actualizar_senal",
     "actualizar_senales",
     "cerca_km",
+    "decodificar_fila",
     "fila_evento",
     "generar",
     "leer",

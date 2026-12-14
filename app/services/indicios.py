@@ -19,7 +19,8 @@ import json
 import logging
 import math
 import statistics
-from collections import defaultdict
+import threading
+from collections import OrderedDict, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -322,6 +323,19 @@ def _referencias_cruzadas(workspace: Path) -> set[str]:
     return referencias
 
 
+_CACHE_CRUCES: OrderedDict[tuple, dict | None] = OrderedDict()
+_CACHE_CRUCES_LOCK = threading.Lock()
+_CACHE_CRUCES_MAX = 8
+
+
+def _firma_cruces(ruta: Path) -> tuple | None:
+    try:
+        estado = ruta.stat()
+    except OSError:
+        return None
+    return (str(ruta), estado.st_mtime_ns, estado.st_size)
+
+
 def _indice_cruces_eventquery(workspace: Path, source_id: str) -> dict[str, list[tuple[float | None, float | None]]] | None:
     """Eventos locales que cruzaron con la referencia publicada.
 
@@ -331,19 +345,32 @@ def _indice_cruces_eventquery(workspace: Path, source_id: str) -> dict[str, list
     ruta = Path(workspace) / "datos" / f"atribucion_{source_id}.csv"
     if not ruta.is_file():
         return None
+    clave = _firma_cruces(ruta)
+    if clave is not None:
+        with _CACHE_CRUCES_LOCK:
+            if clave in _CACHE_CRUCES:
+                _CACHE_CRUCES.move_to_end(clave)
+                return _CACHE_CRUCES[clave]
     indice: dict[str, list[tuple[float | None, float | None]]] = defaultdict(list)
     try:
         with ruta.open(encoding="utf-8-sig", newline="") as archivo:
             for fila in csv.DictReader(archivo):
-                clave = _clave_tiempo(fila.get("fecha_local"))
-                if not clave:
+                clave_tiempo = _clave_tiempo(fila.get("fecha_local"))
+                if not clave_tiempo:
                     continue
-                indice[clave].append(
+                indice[clave_tiempo].append(
                     (_numero(fila.get("lat_local")), _numero(fila.get("lon_local")))
                 )
     except OSError:
         return None
-    return dict(indice) or None
+    resultado = dict(indice) or None
+    if clave is not None:
+        with _CACHE_CRUCES_LOCK:
+            _CACHE_CRUCES[clave] = resultado
+            _CACHE_CRUCES.move_to_end(clave)
+            while len(_CACHE_CRUCES) > _CACHE_CRUCES_MAX:
+                _CACHE_CRUCES.popitem(last=False)
+    return resultado
 
 
 def _cruza_eventquery(

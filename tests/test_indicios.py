@@ -1459,3 +1459,28 @@ def test_criterio_fuera_del_amplio(tmp_path):
     assert evento["criterio"]["amplio"] is False
     assert "Fuera del criterio amplio" in evento["criterio"]["texto"]
     assert "Δt 37.0 s > 6 s" in evento["criterio"]["texto"]
+
+
+def test_indice_cruces_eventquery_se_cachea_y_actualiza(tmp_path):
+    ruta = tmp_path / "datos" / "atribucion_seiscomp.csv"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(
+        "fecha_local,lat_local,lon_local\n"
+        "2026-01-01 00:00:00,-30.0,-71.0\n",
+        encoding="utf-8",
+    )
+
+    primero = indicios.indice_cruces_eventquery(tmp_path, "seiscomp")
+    assert primero is not None
+    assert "2026-01-01 00:00:00" in primero
+
+    ruta.write_text(
+        "fecha_local,lat_local,lon_local\n"
+        "2026-01-02 00:00:00,-31.0,-72.0\n",
+        encoding="utf-8",
+    )
+    segundo = indicios.indice_cruces_eventquery(tmp_path, "seiscomp")
+
+    assert segundo is not None
+    assert "2026-01-02 00:00:00" in segundo
+    assert "2026-01-01 00:00:00" not in segundo

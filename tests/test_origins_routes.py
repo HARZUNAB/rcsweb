@@ -238,11 +238,22 @@ def test_origen_alternativo_hereda_cruce_y_solucion(
         lambda *args, **kwargs: True,
     )
     monkeypatch.setattr(
-        "app.blueprints.results._clasificacion_sospechoso",
+        "app.blueprints.results._panel_catalogo",
         lambda *args, **kwargs: {
-            "sospechoso": True,
-            "residuo_km": 1.0,
-            "perp_km": 2.0,
+            "eventos": [
+                {
+                    "origen": {
+                        "tabla": "catalogos",
+                        "opcion": "seiscomp",
+                        "fila": 0,
+                    },
+                    "sospechoso": True,
+                    "residuo_km": 1.0,
+                    "perp_km": 2.0,
+                    "along_km": 10.0,
+                    "perfil": "P001",
+                }
+            ]
         },
     )
     job = _job_con_origenes(login)
@@ -261,11 +272,22 @@ def test_solucion_alternativa_mixta_muestra_cruce_y_solucion(
         lambda *args, **kwargs: True,
     )
     monkeypatch.setattr(
-        "app.blueprints.results._clasificacion_sospechoso",
+        "app.blueprints.results._panel_catalogo",
         lambda *args, **kwargs: {
-            "sospechoso": True,
-            "residuo_km": 1.0,
-            "perp_km": 2.0,
+            "eventos": [
+                {
+                    "origen": {
+                        "tabla": "catalogos",
+                        "opcion": "seiscomp",
+                        "fila": 0,
+                    },
+                    "sospechoso": True,
+                    "residuo_km": 1.0,
+                    "perp_km": 2.0,
+                    "along_km": 10.0,
+                    "perfil": "P001",
+                }
+            ]
         },
     )
     job = _job_con_origenes(login)

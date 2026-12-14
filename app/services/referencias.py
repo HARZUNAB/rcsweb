@@ -57,6 +57,7 @@ def _buscar_evento(
     fecha_local: str,
     lat_local: float | None,
     lon_local: float | None,
+    indice: dict[str, list[dict]] | None = None,
 ) -> dict | None:
     clave = _clave_tiempo(fecha_local)
 
@@ -72,11 +73,14 @@ def _buscar_evento(
             return 0.0
         return abs(lat - lat_local) + abs(lon - lon_local)
 
-    exactos = [
-        evento
-        for evento in eventos
-        if _clave_tiempo(evento.get("event_time")) == clave
-    ]
+    if indice is not None:
+        exactos = list(indice.get(clave, ()))
+    else:
+        exactos = [
+            evento
+            for evento in eventos
+            if _clave_tiempo(evento.get("event_time")) == clave
+        ]
     if exactos:
         return min(exactos, key=distancia)
 
@@ -108,6 +112,15 @@ def _buscar_evento(
     return min(cercanos, key=lambda item: (item[0], item[1]))[2]
 
 
+def _indice_eventos(eventos: list[dict]) -> dict[str, list[dict]]:
+    indice: dict[str, list[dict]] = defaultdict(list)
+    for evento in eventos:
+        clave = _clave_tiempo(evento.get("event_time"))
+        if clave:
+            indice[clave].append(evento)
+    return dict(indice)
+
+
 def _probable(
     analista_probable: str, fuente: str, analista: str
 ) -> bool:
@@ -136,6 +149,7 @@ def soluciones_por_referencia(
     """
     workspace = Path(workspace)
     cache = dict(canonicos or {})
+    indices: dict[str, dict[str, list[dict]]] = {}
     mapa: dict[str, list[dict]] = defaultdict(list)
     carpeta = workspace / "datos"
     if not carpeta.is_dir():
@@ -157,6 +171,8 @@ def soluciones_por_referencia(
                         cache[fuente] = canonical.leer_canonico(
                             workspace, fuente
                         )
+                    if fuente not in indices:
+                        indices[fuente] = _indice_eventos(cache[fuente])
                     fecha_local = _texto(fila.get("fecha_local"))
                     lat_local = _numero(fila.get("lat_local"))
                     lon_local = _numero(fila.get("lon_local"))
@@ -165,6 +181,7 @@ def soluciones_por_referencia(
                         fecha_local,
                         lat_local,
                         lon_local,
+                        indice=indices[fuente],
                     )
                     if evento is None:
                         continue

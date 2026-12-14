@@ -407,6 +407,30 @@ def limpiar_cache() -> None:
         _CACHE.clear()
 
 
+def _clasificaciones_panel(workspace: Path, opcion: str) -> dict[str, dict]:
+    """Clasificación por fila del catálogo, desde el caché de Paneles."""
+    try:
+        datos = panels.cargar(workspace, f"catalogo_{opcion}")
+    except Exception:  # noqa: BLE001 - se recalcula con asigna_perfiles
+        return {}
+    clasificaciones: dict[str, dict] = {}
+    for evento in datos.get("eventos", []):
+        origen = evento.get("origen") or {}
+        if origen.get("tabla") != "catalogos":
+            continue
+        fila = origen.get("fila")
+        if fila is None:
+            continue
+        clasificaciones[str(fila)] = {
+            "perfil": evento.get("perfil"),
+            "along_km": evento.get("along_km"),
+            "perp_km": evento.get("perp_km"),
+            "residuo_km": evento.get("residuo_km"),
+            "sospechoso": bool(evento.get("sospechoso")),
+        }
+    return clasificaciones
+
+
 def _preparar_catalogo(
     workspace: Path,
     archivo: str,
@@ -446,7 +470,16 @@ def _preparar_catalogo(
         except (TypeError, ValueError):
             item["_evento"] = ""
         item["_fila_catalogo"] = fila.get("_fila")
-    eventos = plots.eventos_catalogo(archivo, filas, opcion)
+    clasificaciones = _clasificaciones_panel(workspace, opcion)
+    if clasificaciones:
+        eventos = plots.eventos_catalogo(
+            archivo,
+            filas,
+            opcion,
+            clasificaciones=clasificaciones,
+        )
+    else:
+        eventos = plots.eventos_catalogo(archivo, filas, opcion)
     for evento in eventos:
         evento.setdefault("lat", evento.get("latitud"))
         evento.setdefault("lon", evento.get("longitud"))

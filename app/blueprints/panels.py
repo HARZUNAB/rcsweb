@@ -416,22 +416,42 @@ def _antecedentes_panel(workspace, eventos: list[dict]):
     distancias_por_evento: dict[str, dict[str, float]] = {}
     for fuente in fuentes:
         filas = picks_coverage.leer_crudo(workspace, fuente)
+        terminales = []
+        huellas = {}
+        analizados = set()
+        for fila in filas:
+            event_id = str(fila.get("evento") or "").strip()
+            if not event_id:
+                continue
+            estado_senal = str(fila.get("senal_estado") or "")
+            if estado_senal in picks_signal.ESTADOS_TERMINALES:
+                decodificada = picks_coverage.decodificar_fila(fila)
+                huella = picks_signal.huella_fila(decodificada)
+                huellas[event_id] = huella
+                terminales.append((event_id, huella))
+                if estado_senal == "analizado":
+                    analizados.add(event_id)
         try:
-            resultados = picks_signal.mapa_resultados(fuente, filas)
+            resultados = picks_signal.mapa_resultados_por_claves(
+                fuente, terminales
+            )
         except Exception:  # noqa: BLE001 - la señal es opcional
             resultados = {}
-        try:
-            distancias_por_evento.update(
-                picks_signal.distancias_canonicas(workspace, fuente)
-            )
-        except Exception:  # noqa: BLE001 - la distancia es opcional
-            pass
+        if analizados:
+            try:
+                distancias_por_evento.update(
+                    picks_signal.distancias_canonicas(
+                        workspace, fuente, event_ids=analizados
+                    )
+                )
+            except Exception:  # noqa: BLE001 - la distancia es opcional
+                pass
         for fila in filas:
             evento_id = str(fila.get("evento") or "").strip()
             if evento_id:
                 picks_por_evento[evento_id] = fila
                 resultado = resultados.get(
-                    (evento_id, picks_signal.huella_fila(fila))
+                    (evento_id, huellas.get(evento_id))
                 )
                 if resultado is not None:
                     senal_por_evento[evento_id] = resultado

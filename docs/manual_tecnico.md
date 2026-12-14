@@ -1416,8 +1416,9 @@ exportaciones CSV agregan `ID_fuente` e `ID_interno`.
 
 Eventquery no trae un ID nativo en su CSV: se muestra el ID interno. Si una
 fuente no se puede resolver contra el catálogo canónico, el ID de fuente queda
-vacío y la interfaz conserva el ID interno disponible. La caché de Paneles sube
-a la versión `v7` para regenerar los JSON con los nuevos campos.
+vacío y la interfaz conserva el ID interno disponible. La caché de Paneles usa
+la versión `v10` para regenerar los JSON con los campos y optimizaciones
+actuales.
 
 #### Revisión de eventos
 
@@ -1550,19 +1551,20 @@ La clasificación **sospechoso** se reutiliza de `plots.clasificar_eventos` y
 paneles (`paneles/catalogo_<fuente>.json`), que incluye `sospechoso`,
 `perfil`, `along_km`, `perp_km` y `residuo_km`. `_filas_revision()` arma un
 mapa por `origen.fila` y no vuelve a leer el catálogo ni a clasificar cada
-evento. Si el panel no está disponible, usa `_clasificacion_sospechoso()` como
-respaldo. Agrega, con `_filas_sospechosas_sin_fase`, las soluciones con cruce
-Eventquery y solución sospechosa que no tienen indicio de fase. Las soluciones
-sin cruce y sin fase no se listan; quedan en los paneles.
+evento; las candidatas de orígenes alternativos usan el mismo mapa. Si el panel
+no está disponible, usa `_clasificacion_sospechoso()` como respaldo. Agrega,
+con `_filas_sospechosas_sin_fase`, las soluciones con cruce Eventquery y
+solución sospechosa que no tienen indicio de fase. Las soluciones sin cruce y
+sin fase no se listan; quedan en los paneles.
 
 `leer_csv()`/`leer_filas()`, `cargar_indice()` y `picks_coverage.leer()`
 mantienen una caché en memoria por `(ruta, mtime_ns, tamaño)`, acotada a 4, 8 y
-4 entradas. Devuelven copias defensivas para que los filtros y el orden no
-modifiquen la caché. Si el worker reescribe el archivo, cambia `mtime`/tamaño y
-la entrada se reemplaza; los errores no se cachean. La caché de paneles es un
-JSON persistente y se comparte entre workers; la de CSV es por proceso. La
-huella del panel usa `v7` para invalidar los JSON anteriores a
-`residuo_km`/`perp_km`.
+4 entradas. Devuelven copias superficiales de las filas para que los filtros y
+el orden no modifiquen la caché de primer nivel. Si el worker reescribe el
+archivo, cambia `mtime`/tamaño y la entrada se reemplaza; los errores no se
+cachean. La caché de paneles es un JSON persistente y se comparte entre
+workers; la de CSV es por proceso. La huella del panel usa `v10` para invalidar
+los JSON anteriores a `residuo_km`/`perp_km` y a las optimizaciones de listados.
 
 Los JSON Lines grandes (`arribos.jsonl`, `estaciones_sin_arribos.jsonl`) tienen
 un índice en memoria por `event_id` y firma del archivo, acotado a 6 entradas.
@@ -1573,29 +1575,50 @@ primero filtra los candidatos con cruce y luego pide únicamente sus arribos y
 estaciones. Si el archivo cambia durante la indexación, se descarta el índice y
 se vuelve a leer completo.
 
-`_combinar_picks()` calcula la huella de cada fila una sola vez y la reutiliza
-en `mapa_resultados_por_claves()`; antes se calculaba dos veces por evento.
-`huella_regla()` se memoriza porque depende solo de las constantes de la regla.
+`_combinar_picks()` usa `picks_coverage.leer_crudo()`, que no decodifica
+`detalle`, y solo decodifica las filas que tienen señal analizada o un
+resultado persistente. `picks_signal.resultados_por_evento()` consulta los
+resultados vigentes por `event_id` sin calcular huellas; la huella se calcula
+solo para los eventos que tienen resultado. `distancias_canonicas()` acepta
+`event_ids` y usa los lectores indexados de canónicos, de modo que no recorre
+todos los arribos cuando solo hay unos pocos eventos analizados.
+
+`indicios._indice_cruces_eventquery()` cachea el índice de
+`atribucion_<fuente>.csv` por firma del archivo, acotado a 8 entradas.
+`_filas_revision()` lo carga una vez y lo pasa a `estado_cruce_eventquery()`.
+
+`panels._antecedentes_panel()` también consulta resultados por evento y solo
+decodifica/calcula huella de filas con estado terminal; las distancias
+canónicas se calculan solo para eventos analizados.
+`referencias._buscar_evento()` usa un índice por clave de tiempo para no
+recorrer todo el catálogo por cada fila de atribución.
+
+`catalog_export._clasificaciones_panel()` reutiliza el panel cacheado para
+asignar `perfil`, `along_km`, `perp_km`, `residuo_km` y `sospechoso` a los
+eventos del catálogo. `plots.eventos_catalogo()` evita volver a ejecutar
+`asigna_perfiles` cuando recibe esas clasificaciones.
 
 ##### Rendimiento medido
 
-Medición local sobre el trabajo de noviembre de 2026: 2 979 eventos, 2 960 filas
-de revisión y 2 949 eventos con cobertura de picks. Los tiempos son del
-servidor, con el panel del catálogo ya generado:
+Medición local sobre el trabajo de noviembre de 2026: 2 990 filas de revisión,
+2 979 filas de cobertura de picks y un `revision_picks_seiscomp.csv` de 47 MB,
+con la caché de paneles del catálogo ya generada en disco. "Después" es el
+primer request de un proceso nuevo (cachés en memoria frías); entre paréntesis,
+el segundo request.
 
 | Vista | Antes | Después |
 |---|---:|---:|
-| Listado de Revisión (`/indicios`) | 12,36 s | 4,28 s |
-| Detalle de evento del catálogo | 9,28 s | 0,47 s |
-| Tabla de Resultados | 0,17 s | 0,21 s |
-| Paneles | 0,49 s | 0,44 s |
-| Explorar catálogo (caché caliente) | 0,011 s | 0,014 s |
+| Listado de Revisión (`/indicios`, Todos) | 62,9 s | 4,7 s (1,9 s) |
+| Listado de Revisión (`/indicios`, Prioritarios) | 62,9 s | 1,4 s |
+| Paneles (`/paneles?dataset=catalogo_seiscomp`) | 13,1 s | 1,0 s |
+| Paneles detalle de perfil P001 | 12,8 s | 0,6 s |
+| Resultados catálogo (`seiscomp`) | 11,5 s | 2,6 s (0,7 s) |
 
 La primera visita después de desplegar o de cambiar la huella del panel agrega
-la regeneración única de `paneles/catalogo_<fuente>.json`; en la misma medición
-fue de 20,4 s frente a 29,6 s del flujo anterior. Las tablas y Paneles no
-cambian porque su costo está en el renderizado y en la caché existente. Las
-cifras son orientativas: dependen del tamaño del catálogo y del disco.
+la regeneración única de `paneles/catalogo_<fuente>.json`. Las cifras son
+orientativas y dependen del tamaño del catálogo y del disco. El HTML de
+Revisión con **Todos** sigue siendo grande (unos 22 MB) y Paneles incrusta el
+JSON del panel; la paginación y el JSON diferido son la siguiente etapa.
 
 ##### Veto por tendencia histórica
 

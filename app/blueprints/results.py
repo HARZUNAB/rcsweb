@@ -721,11 +721,12 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
     """Agrega a la revisión las estaciones cercanas que no aportaron."""
     if not fuente:
         return
-    picks = picks_coverage.leer(workspace, fuente)
+    picks = picks_coverage.leer_crudo(workspace, fuente)
     if not picks:
         return
     seleccion = []
-    claves = []
+    event_ids = set()
+    eventos_analizados = set()
     for pick in picks:
         event_id = str(pick.get("evento") or "")
         if not event_id:
@@ -734,25 +735,45 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
         no_usadas = int(pick.get("no_usadas_n") or 0)
         if sin_picar + no_usadas <= 0:
             continue
-        huella = picks_signal.huella_fila(pick)
-        seleccion.append((pick, event_id, huella))
-        claves.append((event_id, huella))
-    mapa_senal = picks_signal.mapa_resultados_por_claves(fuente, claves)
+        event_ids.add(event_id)
+        if str(pick.get("senal_estado") or "") == "analizado":
+            eventos_analizados.add(event_id)
+        seleccion.append((pick, event_id))
+    resultados = picks_signal.resultados_por_evento(fuente, event_ids)
     try:
         distancias_canonicas = picks_signal.distancias_canonicas(
-            workspace, fuente
+            workspace,
+            fuente,
+            event_ids=eventos_analizados | set(resultados),
         )
     except Exception:  # noqa: BLE001 - la distancia es opcional
         distancias_canonicas = {}
     por_evento = {
         str(fila.get("evento") or ""): fila for fila in filas
     }
-    for pick, event_id, huella in seleccion:
+    for pick, event_id in seleccion:
         sin_picar = int(pick.get("sin_picar_n") or 0)
         no_usadas = int(pick.get("no_usadas_n") or 0)
         total = sin_picar + no_usadas
         prioridad = str(pick.get("prioridad") or "Informativa")
         orden = indicios.ORDEN_PRIORIDAD.get(prioridad, 1)
+        estado_senal = str(pick.get("senal_estado") or "pendiente")
+        resultado_senal = None
+        decodificada = None
+        if event_id in resultados:
+            decodificada = picks_coverage.decodificar_fila(pick)
+            huella = picks_signal.huella_fila(decodificada)
+            for candidato in resultados[event_id]:
+                if candidato.fingerprint == huella:
+                    resultado_senal = candidato
+                    break
+            if resultado_senal is not None:
+                pick = decodificada
+        con_detalle = estado_senal == "analizado" or resultado_senal is not None
+        if con_detalle and decodificada is None:
+            decodificada = picks_coverage.decodificar_fila(pick)
+            pick = decodificada
+        detalle_pick = (pick.get("detalle") or []) if con_detalle else []
         campos = {
             "picks_sin_picar": sin_picar,
             "picks_no_usadas": no_usadas,
@@ -764,9 +785,9 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
             "picks_prioridad": prioridad,
             "picks_orden": orden,
             "picks_estaciones": pick.get("estaciones") or "",
-            "picks_detalle": pick.get("detalle") or [],
-            "picks_distancias": _distancias_picks(
-                pick.get("detalle")
+            "picks_detalle": detalle_pick,
+            "picks_distancias": (
+                _distancias_picks(detalle_pick) if con_detalle else {}
             ),
             "picks_senal_n": int(pick.get("senal_n") or 0),
             "picks_senal_estaciones": pick.get("senal_estaciones") or "",
@@ -774,11 +795,14 @@ def _combinar_picks(filas: list[dict], workspace, fuente: str) -> None:
             "picks_senal_debiles_n": 0,
             "picks_senal_solo_p_n": 0,
             "picks_senal_solo_s_n": 0,
-            "picks_senal_estado": pick.get("senal_estado") or "pendiente",
+            "picks_senal_estado": estado_senal,
             "picks_n_usadas": int(pick.get("n_usadas") or 0),
         }
-        resultado_senal = mapa_senal.get((event_id, huella))
-        distancias = dict(distancias_canonicas.get(event_id) or {})
+        distancias = (
+            dict(distancias_canonicas.get(event_id) or {})
+            if con_detalle
+            else {}
+        )
         distancias.update(campos.get("picks_distancias") or {})
         detalle_ui: dict = {}
         if resultado_senal is not None:
@@ -1045,13 +1069,14 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             str(evento.get("event_id") or ""): evento
             for evento in eventos_origenes
         }
+        indice_cruces = indicios.indice_cruces_eventquery(workspace, fuente)
         for candidate in candidates:
             evento = eventos_por_id.get(str(candidate.get("evento") or ""))
             if evento is None:
                 continue
             try:
                 cruce = indicios.estado_cruce_eventquery(
-                    workspace, fuente, evento
+                    workspace, fuente, evento, indice=indice_cruces
                 )
             except Exception:  # noqa: BLE001 - el cruce es opcional
                 cruce = None
@@ -1062,17 +1087,23 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
                 if cruce is False
                 else ""
             )
-            clasificacion = _clasificacion_sospechoso(
-                workspace, fuente, evento.get("raw_index")
+            clasificacion = clasificaciones.get(
+                str(evento.get("raw_index"))
             )
+            if clasificacion is None and not clasificaciones:
+                clasificacion = _clasificacion_sospechoso(
+                    workspace, fuente, evento.get("raw_index")
+                )
             if clasificacion:
                 candidate["sospechoso"] = (
-                    "Sí" if clasificacion["sospechoso"] else "No"
+                    "Sí" if clasificacion.get("sospechoso") else "No"
                 )
-                candidate["sospechoso_residuo_km"] = clasificacion[
+                candidate["sospechoso_residuo_km"] = clasificacion.get(
                     "residuo_km"
-                ]
-                candidate["sospechoso_perp_km"] = clasificacion["perp_km"]
+                )
+                candidate["sospechoso_perp_km"] = clasificacion.get(
+                    "perp_km"
+                )
             else:
                 candidate["sospechoso"] = ""
         existentes = {

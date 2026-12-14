@@ -611,3 +611,44 @@ def test_extender_extent_incluye_punto_y_margen():
     assert (lon_min, lon_max) == (-98.0, -71.0)
     assert lat_max - lat_min == pytest.approx(27.0 / 2.0)
     assert (lat_min + lat_max) / 2 == pytest.approx(-36.5)
+
+
+def test_eventos_catalogo_usa_clasificacion_cacheada(monkeypatch):
+    from app.services import plots
+
+    monkeypatch.setattr(
+        plots,
+        "_eventos",
+        lambda *args, **kwargs: [
+            {
+                "lat": -30.0,
+                "lon": -71.0,
+                "latitud": -30.0,
+                "longitud": -71.0,
+            }
+        ],
+    )
+
+    def no_recalcular():
+        raise AssertionError("no debe recalcular perfiles")
+
+    monkeypatch.setattr(plots, "_perfiles", no_recalcular)
+
+    eventos = plots.eventos_catalogo(
+        "catalogo.csv",
+        [{"_fila": 0}],
+        "seiscomp",
+        clasificaciones={
+            "0": {
+                "perfil": "P001",
+                "along_km": 10.0,
+                "perp_km": 2.0,
+                "residuo_km": 1.0,
+                "sospechoso": True,
+            }
+        },
+    )
+
+    assert eventos[0]["perfil"] == "P001"
+    assert eventos[0]["sospechoso"] is True
+    assert eventos[0]["residuo_km"] == 1.0

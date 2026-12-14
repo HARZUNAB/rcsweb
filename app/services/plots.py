@@ -127,19 +127,29 @@ def _eventos(
 
 
 def eventos_catalogo(
-    archivo: str, filas: list[dict], opcion: str
+    archivo: str,
+    filas: list[dict],
+    opcion: str,
+    clasificaciones: dict[str, dict] | None = None,
 ) -> list[dict]:
     """Eventos de un catálogo completo, con perfil cuando corresponde."""
     eventos = []
     for fila in filas:
-        eventos.extend(
-            _eventos("catalogos", archivo, [fila], 0, opcion=opcion)
+        nuevos = _eventos("catalogos", archivo, [fila], 0, opcion=opcion)
+        clasificacion = (clasificaciones or {}).get(
+            str(fila.get("_fila"))
         )
+        if clasificacion:
+            for evento in nuevos:
+                evento.update(clasificacion)
+        eventos.extend(nuevos)
     if not eventos:
         return []
     for evento in eventos:
         evento.setdefault("lat", evento.get("latitud"))
         evento.setdefault("lon", evento.get("longitud"))
+    if clasificaciones:
+        return eventos
     try:
         perfiles = _perfiles()
     except Exception:

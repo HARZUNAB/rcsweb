@@ -572,27 +572,14 @@ def mapa_resultados(
     return mapa_resultados_por_claves(fuente, claves)
 
 
-def mapa_resultados_por_claves(
-    fuente: str,
-    claves: list[tuple[str, str]],
-) -> dict[tuple[str, str], object]:
-    """Resultados vigentes para claves ``(evento, huella)`` ya calculadas."""
-    if not has_app_context():
-        return {}
-    claves = [
-        (event_id, huella)
-        for event_id, huella in claves
-        if event_id and huella
-    ]
-    if not claves:
-        return {}
-    claves_set = set(claves)
-    event_ids = sorted({event_id for event_id, _ in claves})
+def _resultados_vigentes(fuente: str, event_ids: list[str]) -> list:
+    if not has_app_context() or not event_ids:
+        return []
     regla = huella_regla()
     try:
         modelo = _modelo()
         sesion = _sesion()
-        resultados = sesion.scalars(
+        return sesion.scalars(
             select(modelo).where(
                 modelo.source_id == fuente,
                 modelo.rule_version == regla,
@@ -606,12 +593,51 @@ def mapa_resultados_por_claves(
             _sesion().rollback()
         except Exception:  # noqa: BLE001
             pass
+        return []
+
+
+def mapa_resultados_por_claves(
+    fuente: str,
+    claves: list[tuple[str, str]],
+) -> dict[tuple[str, str], object]:
+    """Resultados vigentes para claves ``(evento, huella)`` ya calculadas."""
+    claves = [
+        (event_id, huella)
+        for event_id, huella in claves
+        if event_id and huella
+    ]
+    if not claves:
         return {}
+    claves_set = set(claves)
+    event_ids = sorted({event_id for event_id, _ in claves})
+    resultados = _resultados_vigentes(fuente, event_ids)
     return {
         (_texto(resultado.event_id), resultado.fingerprint): resultado
         for resultado in resultados
         if (_texto(resultado.event_id), resultado.fingerprint) in claves_set
     }
+
+
+def resultados_por_evento(
+    fuente: str,
+    event_ids,
+) -> dict[str, list[object]]:
+    """Resultados vigentes agrupados por evento, sin calcular huellas."""
+    ids = sorted(
+        {
+            _texto(event_id)
+            for event_id in event_ids or ()
+            if _texto(event_id)
+        }
+    )
+    if not ids:
+        return {}
+    agrupados: dict[str, list[object]] = defaultdict(list)
+    for resultado in _resultados_vigentes(fuente, ids):
+        event_id = _texto(resultado.event_id)
+        if event_id:
+            agrupados[event_id].append(resultado)
+    return dict(agrupados)
 
 
 def resultado_evento(
@@ -1004,17 +1030,27 @@ def detalle_ampliado(
 def distancias_canonicas(
     workspace: Path,
     fuente: str,
+    event_ids: set[str] | None = None,
 ) -> dict[str, dict[str, float]]:
     """Distancias por evento y estación a partir de los archivos canónicos.
 
     Sirve como respaldo para resultados antiguos que no guardaron
-    ``distancias`` en su detalle de señal.
+    ``distancias`` en su detalle de señal. Si se pasan ``event_ids``, solo se
+    leen y calculan esos eventos.
     """
     workspace = Path(workspace)
+    objetivos = None
+    if event_ids is not None:
+        objetivos = {
+            _texto(event_id) for event_id in event_ids if _texto(event_id)
+        }
+        if not objetivos:
+            return {}
     eventos = {
         _texto(evento.get("event_id")): evento
         for evento in canonical.leer_canonico(workspace, fuente)
         if _texto(evento.get("event_id"))
+        and (objetivos is None or _texto(evento.get("event_id")) in objetivos)
     }
     salida: dict[str, dict[str, float]] = defaultdict(dict)
 
@@ -1037,9 +1073,19 @@ def distancias_canonicas(
         if actual is None or distancia < actual:
             salida[event_id][etiqueta] = round(float(distancia), 1)
 
-    for fila in canonical.leer_estaciones_sin_arribos(workspace, fuente):
+    if objetivos is None:
+        estaciones = canonical.leer_estaciones_sin_arribos(workspace, fuente)
+        arribos = canonical.leer_arribos(workspace, fuente)
+    else:
+        estaciones = canonical.leer_estaciones_sin_arribos_eventos(
+            workspace, fuente, objetivos
+        )
+        arribos = canonical.leer_arribos_eventos(
+            workspace, fuente, objetivos
+        )
+    for fila in estaciones:
         agregar(fila)
-    for fila in canonical.leer_arribos(workspace, fuente):
+    for fila in arribos:
         agregar(fila)
     return {
         event_id: dict(distancias)

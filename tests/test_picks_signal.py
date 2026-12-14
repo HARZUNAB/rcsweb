@@ -1559,3 +1559,43 @@ def test_detalle_ui_incluye_solo_p_y_verificacion_sp():
     assert "C1.SOLO" in resumen["solo_p"]
     assert resumen["metricas"]["C1.PS"]["s_sta_lta_max"] == 7.0
     assert resumen["metricas"]["C1.PS"]["s_p_diferencia_s"] == 0.0
+
+
+def test_distancias_canonicas_filtra_por_evento(tmp_path):
+    workspace = _preparar_reporte(tmp_path)
+
+    todas = picks_signal.distancias_canonicas(workspace, "seiscomp")
+    filtradas = picks_signal.distancias_canonicas(
+        workspace, "seiscomp", event_ids={"seiscomp:000001"}
+    )
+
+    assert "seiscomp:000001" in todas
+    assert filtradas == todas
+    assert (
+        picks_signal.distancias_canonicas(
+            workspace, "seiscomp", event_ids={"seiscomp:otro"}
+        )
+        == {}
+    )
+
+
+def test_resultados_por_evento_agrupa_resultados_vigentes(app, tmp_path):
+    workspace = _preparar_reporte(tmp_path)
+    fila = picks_coverage.leer(workspace, "seiscomp")[0]
+    picks_signal.guardar_resultado(
+        "seiscomp",
+        fila,
+        {
+            "senal_n": 2,
+            "senal_estaciones": "C1.CAND (1-5,1-10)",
+            "senal_estado": "analizado",
+            "detalle": {},
+        },
+    )
+
+    resultados = picks_signal.resultados_por_evento(
+        "seiscomp", [fila["evento"]]
+    )
+
+    assert fila["evento"] in resultados
+    assert resultados[fila["evento"]][0].senal_n == 2
