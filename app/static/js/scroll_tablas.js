@@ -115,6 +115,24 @@
     actualizarAhora();
   }
 
+  function tieneScrollVerticalExterno(contenedor) {
+    if (contenedor.closest(".panel-grupos-scroll")) {
+      return true;
+    }
+    let actual = contenedor.parentElement;
+    while (actual && actual !== document.body) {
+      const estilo = window.getComputedStyle(actual);
+      if (
+        (estilo.overflowY === "auto" || estilo.overflowY === "scroll") &&
+        estilo.maxHeight !== "none"
+      ) {
+        return true;
+      }
+      actual = actual.parentElement;
+    }
+    return false;
+  }
+
   function esListadoExtenso(contenedor, tabla) {
     if (contenedor.classList.contains("tabla-listado-scroll")) {
       return true;
@@ -123,6 +141,9 @@
       return false;
     }
     if (contenedor.dataset.tablaScrollListado === "0") {
+      return false;
+    }
+    if (tieneScrollVerticalExterno(contenedor)) {
       return false;
     }
     let filas = 0;

@@ -993,6 +993,7 @@ def test_panel_muestra_mina_cercana(
     assert "Mina cercana" in html
     assert 'class="col-fecha"' in html
     assert 'class="table-responsive tabla-listado-scroll"' in html
+    assert 'data-tabla-scroll-listado="0"' in html
     assert "Cruce / pub." in html
     assert "Solicitud" in html
     assert "<th>Revisión</th>" not in html
