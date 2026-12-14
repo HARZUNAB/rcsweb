@@ -293,7 +293,6 @@
             <th>Patrón</th>
             <th>Cobertura</th>
             <th>Wadati</th>
-            <th>Revisión</th>
             {% if puede_ver_revisiones %}
             <th title="Estado de la solicitud de revisión">Solicitud</th>
             {% endif %}
@@ -386,11 +385,12 @@
               {% endif %}
             </td>
             <td class="text-nowrap">
-              {% if evento.prioridad == 'Alta' %}
+              {% set prioridad = evento.prioridad or evento.revision %}
+              {% if prioridad == 'Alta' %}
                 <span class="badge text-bg-danger">Alta</span>
-              {% elif evento.prioridad == 'Media' %}
+              {% elif prioridad == 'Media' %}
                 <span class="badge text-bg-warning text-dark">Media</span>
-              {% elif evento.prioridad == 'Baja' %}
+              {% elif prioridad == 'Baja' %}
                 <span class="badge text-bg-secondary">Baja</span>
               {% else %}
                 <span class="text-secondary">—</span>
@@ -451,7 +451,6 @@
               <span class="text-secondary">—</span>
               {% endif %}
             </td>
-            <td>{{ evento.revision or 'Sin revisión' }}</td>
             {% if puede_ver_revisiones %}
             <td class="text-nowrap">
               {{ estado_revision(evento.revision_info, puede_ver_revisiones) }}
@@ -476,7 +475,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="{{ 17 + (1 if datos.muestra_percibidos else 0) + (2 if datos.mostrar_cruce else (1 if datos.mostrar_analista else 0)) + (1 if puede_ver_revisiones else 0) }}"
+            <td colspan="{{ 16 + (1 if datos.muestra_percibidos else 0) + (2 if datos.mostrar_cruce else (1 if datos.mostrar_analista else 0)) + (1 if puede_ver_revisiones else 0) }}"
                 class="text-center text-secondary py-3">
               {% if analista_actual %}
               No hay eventos de {{ 'sin analista' if analista_actual == '__sin__' else analista_actual }} en este grupo.

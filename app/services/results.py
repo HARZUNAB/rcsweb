@@ -119,7 +119,7 @@ NO_ACT_COLUMNS = (
     ("dlon", "Δlon (°)"),
     ("dist_km", "Dist. (km)"),
     ("publicacion_probable", "Publicación probable"),
-    ("revision", "Revisión"),
+    ("revision", "Prioridad"),
     ("revision_motivo", "Motivo de revisión"),
     ("revision_orden", "Orden de revisión"),
     ("discrepancias", "Parámetros que difieren"),

@@ -573,7 +573,6 @@
             <th>Patrón</th>
             <th>Cobertura</th>
             <th>Wadati</th>
-            <th>Revisión</th>
             {% if puede_ver_revisiones %}
             <th title="Estado de la solicitud de revisión">Solicitud</th>
             {% endif %}
@@ -582,7 +581,7 @@
         </thead>
         <tbody id="panel-eventos">
           <tr>
-            <td colspan="{{ (20 if datos.mostrar_cruce else (19 if datos.mostrar_analista else 18)) + (1 if puede_ver_revisiones else 0) }}"
+            <td colspan="{{ (19 if datos.mostrar_cruce else (18 if datos.mostrar_analista else 17)) + (1 if puede_ver_revisiones else 0) }}"
                 class="text-center text-secondary py-3">
               Seleccione un perfil o territorio.
             </td>

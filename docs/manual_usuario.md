@@ -1376,6 +1376,12 @@ está asignada o en qué bandeja está. Cuando el evento está en una bandeja aj
 puede volver a seleccionar ni solicitar. Si está cerrada, se puede volver a
 incluir en una solicitud nueva.
 
+La columna **Prioridad** es distinta de **Solicitud**: en Paneles muestra la
+prioridad local del evento y, en **No actualizados**, la prioridad de la
+comparación (`Alta`/`Baja`). En Resultados, la columna `revision` de **No
+actualizados** también se muestra como **Prioridad**. **Solicitud** es siempre
+el estado del flujo de revisión.
+
 Si eligió **No** notificar, la solicitud se envía igual y el detalle muestra
 **No enviada: se creó la solicitud sin notificar por correo**. En el listado de
 **Revisiones** aparece un distintivo **Pendiente** y, si tiene permiso, un
@@ -1555,7 +1561,7 @@ perfil, por territorio.
 - **Perfil**: topografía, slab y eventos. La casilla de sismicidad histórica
   carga la serie del perfil seleccionado.
 - **Solo sospechosos** limita la vista a los eventos marcados.
-- **Mina cercana** aparece en el listado del grupo para eventos de hasta 40 km
+- **Mina** (título completo **Mina cercana**) aparece en el listado del grupo para eventos de hasta 40 km
   de profundidad con una mina a 30 km o menos del epicentro. Muestra el nombre,
   la distancia y la dirección; el tooltip agrega tipo, estado, región y fuente.
   Al seleccionar un evento, su mina se dibuja como un **diamante violeta** en

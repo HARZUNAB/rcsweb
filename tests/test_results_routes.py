@@ -7,6 +7,8 @@ import json
 import re
 from datetime import UTC, datetime, timedelta
 
+from bs4 import BeautifulSoup
+
 from app.domain.catalogs import canonical
 from app.extensions import db
 from app.models import (
@@ -1404,3 +1406,43 @@ def test_detalle_oculta_volver_al_trabajo_si_el_retorno_es_el_trabajo(
 
     assert ">Volver al trabajo</a>" in html
     assert ">Volver a la tabla</a>" in html
+
+
+def test_tabla_no_actualizados_muestra_prioridad_y_solicitud(
+    client, login
+):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    (workspace / "resultados" / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,"
+        "tipo_mag_local,fecha_eventquery,lat_eventquery,lon_eventquery,"
+        "prof_eventquery,mag_eventquery,tipo_mag_eventquery,analista,"
+        "dt_seg,dlat,dlon,dist_km,publicacion_probable,revision,"
+        "revision_motivo,revision_orden,discrepancias\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,"
+        "2026-10-01 00:00:00,-30.0,-71.0,10.0,2.5,ML,ana,"
+        "0,0,0,0,Esta fuente,Alta,,1,\n",
+        encoding="utf-8",
+    )
+    indice_path = workspace / "resultados" / "indice.json"
+    indice = json.loads(indice_path.read_text(encoding="utf-8"))
+    indice["no_actualizados"] = {
+        "seisan": {
+            "archivo": "no_actualizados_seisan.csv",
+            "filas": 1,
+        }
+    }
+    indice_path.write_text(json.dumps(indice), encoding="utf-8")
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/no-actualizados?fuente=seisan"
+    ).get_data(as_text=True)
+
+    sopa = BeautifulSoup(html, "html.parser")
+    encabezados = [
+        th.get_text(" ", strip=True) for th in sopa.select("thead th")
+    ]
+    assert "Prioridad" in encabezados
+    assert "Revisión" not in encabezados
+    assert "Solicitud" in encabezados
+    assert "Alta" in html

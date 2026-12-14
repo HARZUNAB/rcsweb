@@ -680,9 +680,9 @@
         "</dd>";
     }
     html +=
-      '<dt class="col-5 text-secondary fw-normal">Revisión</dt>' +
+      '<dt class="col-5 text-secondary fw-normal">Prioridad</dt>' +
       '<dd class="col-7">' +
-      esc(evento.revision || "—") +
+      esc(evento.prioridad || evento.revision || "—") +
       "</dd>" +
       '<dt class="col-5 text-secondary fw-normal">Sospechoso</dt>' +
       '<dd class="col-7">' +
@@ -810,12 +810,13 @@
   }
 
   function celdaPrioridad(evento) {
+    const prioridad = evento.prioridad || evento.revision || "";
     let badge = '<span class="text-secondary">—</span>';
-    if (evento.prioridad === "Alta") {
+    if (prioridad === "Alta") {
       badge = '<span class="badge text-bg-danger">Alta</span>';
-    } else if (evento.prioridad === "Media") {
+    } else if (prioridad === "Media") {
       badge = '<span class="badge text-bg-warning text-dark">Media</span>';
-    } else if (evento.prioridad === "Baja") {
+    } else if (prioridad === "Baja") {
       badge = '<span class="badge text-bg-secondary">Baja</span>';
     }
     return '<td class="text-nowrap">' + badge + "</td>";
@@ -1308,9 +1309,6 @@
           cobertura +
           "</td>" +
           celdaWadati(evento) +
-          "<td>" +
-          esc(evento.revision || "Sin revisión") +
-          "</td>" +
           (datos.puede_ver_revisiones
             ? celdaEstadoRevision(evento)
             : "") +
@@ -1402,7 +1400,7 @@
       "Analista",
       "Magnitud",
       "Profundidad (km)",
-      "Revisión",
+      "Prioridad",
       "Sospechoso",
       "Perfil",
       "Territorio",
@@ -1427,7 +1425,7 @@
           evento.analista || "",
           evento.mag || "",
           profundidad,
-          evento.revision || "",
+          evento.prioridad || evento.revision || "",
           evento.sospechoso ? "Sí" : "No",
           evento.perfil || "No disponible",
           evento.territorio || "",

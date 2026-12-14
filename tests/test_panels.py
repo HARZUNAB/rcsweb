@@ -994,6 +994,7 @@ def test_panel_muestra_mina_cercana(
     assert 'class="col-fecha"' in html
     assert "Cruce / pub." in html
     assert "Solicitud" in html
+    assert "<th>Revisión</th>" not in html
 
     grupo = client.get(
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
@@ -1005,6 +1006,7 @@ def test_panel_muestra_mina_cercana(
     assert 'class="col-fecha"' in grupo
     assert "Cruce / pub." in grupo
     assert "Solicitud" in grupo
+    assert "<th>Revisión</th>" not in grupo
 
 
 def test_panel_con_topo_numpy_y_mina(

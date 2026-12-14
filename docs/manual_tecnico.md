@@ -3520,6 +3520,12 @@ popover de `senal_picks.js` que Revisión: estaciones, bandas y distancia. Los
 resultados salen del CSV guardado, que el worker actualiza al terminar el
 análisis; no se consulta la base de señal en cada carga.
 
+La columna **Prioridad** usa la prioridad local del evento o, en
+**No actualizados**, el campo `revision` de la comparación (`Alta`/`Baja`). La
+columna **Solicitud** es el estado de la solicitud de revisión, no la prioridad.
+Paneles ya no muestra una columna **Revisión** separada; en Resultados, para
+**No actualizados**, el encabezado de `revision` es **Prioridad**.
+
 La columna **Cruce / pub.** y la columna **Analista** solo aparecen
 cuando el conjunto incluye fuentes locales. Los eventos que coinciden con
 Eventquery muestran **Podría estar publicado**; el responsable es el analista
@@ -3528,7 +3534,7 @@ mostrar únicamente esos eventos; el conteo junto al interruptor indica cuántos
 hay en el grupo. El filtro se guarda en la URL como `cruce=1`,
 `sospechosos=1` y `analista=<nombre>`, y la página de grupo tiene los mismos
 controles con `?cruce=1` y `?analista=...`. El selector **Analista** usa el
-mismo campo que **Responsable** y filtra listado, mapa de planta y perfil. Si
+mismo campo que **Analista** y filtra listado, mapa de planta y perfil. Si
 no hay coincidencias, el listado explica si faltan eventos con cruce, si ambos
 filtros no se cruzan o si el analista no tiene eventos. En la fuente de
 referencia se oculta **Cruce / pub.**, pero se muestra **Analista
