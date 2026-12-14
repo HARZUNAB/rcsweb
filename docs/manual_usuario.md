@@ -1141,6 +1141,10 @@ publicación** y **Solución** muestran **No evaluado (solo picks)** y
 filas no entran en **Revisión prioritaria**; se revisan desde **Todos los
 indicios** o desde **Sin aportar**.
 
+Si el mismo evento además tiene una solución alternativa, la fila deja de ser
+solo de picks: en **Soluciones alternativas** muestra el cruce y la solución
+reales del evento preferido, no las etiquetas de solo picks.
+
 El resultado del análisis de señal se conserva aunque se vuelva a generar el
 reporte de cobertura. Solo se repite si cambian el evento, sus estaciones
 candidatas o la regla de análisis, o si se solicita manualmente.

@@ -1568,7 +1568,11 @@ siga significando cruce/solución o fases. En la plantilla, las filas
 **No evaluada** en Solución, y
 **Solo cobertura de picks** como motivo de prioridad. Si la fila también tiene
 fases o solución, `motivo` pasa a `ambas` y sí puede entrar en la revisión
-prioritaria.
+prioritaria. Si la fila nace por picks pero luego se enriquece con una solución
+alternativa, `_filas_revision` copia el cruce y la clasificación de la solución
+preferida y deja de marcarla como `solo_picks`: la pestaña **Soluciones
+alternativas** muestra el cruce y la solución reales, no las etiquetas de solo
+picks.
 
 La confirmación de señal es una segunda etapa bajo demanda. El reporte guarda
 `senal_n`, `senal_estaciones`, `senal_estado` y `senal_actualizado`. Los estados

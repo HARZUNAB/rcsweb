@@ -1040,6 +1040,16 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             fila["n_origenes"] = candidate.get("n_origenes", 0)
             fila["n_alternativas"] = candidate.get("n_alternativas", 0)
             fila["texto_origen_alternativo"] = candidate.get("texto_motivo")
+            if candidate.get("cruce_eventquery"):
+                fila["cruce_eventquery"] = candidate["cruce_eventquery"]
+            if candidate.get("sospechoso"):
+                fila["sospechoso"] = candidate["sospechoso"]
+                fila["sospechoso_residuo_km"] = candidate.get(
+                    "sospechoso_residuo_km"
+                )
+                fila["sospechoso_perp_km"] = candidate.get(
+                    "sospechoso_perp_km"
+                )
 
     for fila in filas:
         if fila.get("motivo") == origins.MOTIVO:
@@ -1062,7 +1072,10 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             fila["_fecha_orden"] = _fecha_orden(fila.get("fecha_hora"))
             fila["ratio_sin_aportar"] = 0.0
             continue
-        solo_picks = fila.get("motivo") == "picks"
+        solo_picks = (
+            fila.get("motivo") == "picks"
+            and not fila.get("origen_alternativo")
+        )
         fila["solo_picks"] = solo_picks
         con_cruce = _estado_cruce_desde_texto(
             fila.get("cruce_eventquery")
@@ -1098,13 +1111,16 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             else:
                 fila["motivo_prioridad"] = ""
         origen_alt = fila.get("origen_alternativo") or {}
+        origen_prioridad = origen_alt.get("prioridad") or ""
         if (
-            origen_alt.get("prioridad") == "Media"
-            and indicios.ORDEN_PRIORIDAD.get(prioridad, 0)
-            < indicios.ORDEN_PRIORIDAD["Media"]
+            origen_prioridad
+            and indicios.ORDEN_PRIORIDAD.get(origen_prioridad, 0)
+            > indicios.ORDEN_PRIORIDAD.get(prioridad, 0)
         ):
-            prioridad = "Media"
-            fila["prioridad_orden"] = indicios.ORDEN_PRIORIDAD["Media"]
+            prioridad = origen_prioridad
+            fila["prioridad_orden"] = indicios.ORDEN_PRIORIDAD[
+                origen_prioridad
+            ]
             fila["motivo_prioridad"] = origins.TEXTO_MOTIVO
         fila["prioridad"] = prioridad
         fila["wadati_orden"] = {

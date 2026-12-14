@@ -11,7 +11,7 @@ from app.domain.catalogs import canonical
 from app.extensions import db
 from app.models import Job, JobSource, nuevo_uuid
 from app.services import indicios
-from app.services.workspace import crear_workspace
+from app.services.workspace import crear_workspace, ruta_workspace
 
 
 def _job_con_origenes(
@@ -249,6 +249,36 @@ def test_origen_alternativo_hereda_cruce_y_solucion(
     html = client.get(
         f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
     ).get_data(as_text=True)
+    assert "Con cruce" in html
+    assert "Sospechosa" in html
+
+
+def test_solucion_alternativa_mixta_muestra_cruce_y_solucion(
+    client, login, monkeypatch
+):
+    monkeypatch.setattr(
+        "app.blueprints.results.indicios.estado_cruce_eventquery",
+        lambda *args, **kwargs: True,
+    )
+    monkeypatch.setattr(
+        "app.blueprints.results._clasificacion_sospechoso",
+        lambda *args, **kwargs: {
+            "sospechoso": True,
+            "residuo_km": 1.0,
+            "perp_km": 2.0,
+        },
+    )
+    job = _job_con_origenes(login)
+    workspace = ruta_workspace(job.id)
+    (workspace / "resultados" / "revision_picks_seiscomp.csv").write_text(
+        "evento,sin_picar_n,no_usadas_n\nseiscomp:000000,2,0\n",
+        encoding="utf-8",
+    )
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
+    ).get_data(as_text=True)
+    assert "No evaluado (solo picks)" not in html
+    assert "No evaluada" not in html
     assert "Con cruce" in html
     assert "Sospechosa" in html
 
