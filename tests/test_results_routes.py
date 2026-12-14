@@ -1446,3 +1446,4 @@ def test_tabla_no_actualizados_muestra_prioridad_y_solicitud(
     assert "Revisión" not in encabezados
     assert "Solicitud" in encabezados
     assert "Alta" in html
+    assert sopa.select_one(".table-responsive.tabla-listado-scroll") is not None

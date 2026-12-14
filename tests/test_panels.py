@@ -992,6 +992,7 @@ def test_panel_muestra_mina_cercana(
     assert "minas_mapa.js" in html
     assert "Mina cercana" in html
     assert 'class="col-fecha"' in html
+    assert 'class="table-responsive tabla-listado-scroll"' in html
     assert "Cruce / pub." in html
     assert "Solicitud" in html
     assert "<th>Revisión</th>" not in html
@@ -1004,6 +1005,7 @@ def test_panel_muestra_mina_cercana(
     assert "along_km" in grupo
     assert "minas_mapa.js" in grupo
     assert 'class="col-fecha"' in grupo
+    assert 'class="table-responsive tabla-listado-scroll"' in grupo
     assert "Cruce / pub." in grupo
     assert "Solicitud" in grupo
     assert "<th>Revisión</th>" not in grupo

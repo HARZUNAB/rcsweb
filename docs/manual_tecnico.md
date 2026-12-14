@@ -3526,6 +3526,17 @@ columna **Solicitud** es el estado de la solicitud de revisión, no la prioridad
 Paneles ya no muestra una columna **Revisión** separada; en Resultados, para
 **No actualizados**, el encabezado de `revision` es **Prioridad**.
 
+Los listados extensos usan el contenedor `.table-responsive.tabla-listado-scroll`:
+`app/static/js/scroll_tablas.js` agrega la barra horizontal superior sincronizada
+y fija cada fila del `thead` dentro del scroll vertical del contenedor. En
+Resultados, la fila de filtros queda debajo de los títulos midiendo la altura de
+la primera fila; las columnas fijas de Revisión y Resultados conservan un
+`z-index` superior en la cabecera. `paneles.js` ajusta la altura del listado
+según el filtro fijo y conserva `scrollLeft` al volver a renderizar las filas.
+Los nombres de las columnas se centran globalmente desde `.table thead th`; las
+celdas de datos mantienen su alineación y los campos de filtro quedan a la
+izquierda.
+
 La columna **Cruce / pub.** y la columna **Analista** solo aparecen
 cuando el conjunto incluye fuentes locales. Los eventos que coinciden con
 Eventquery muestran **Podría estar publicado**; el responsable es el analista

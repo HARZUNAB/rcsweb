@@ -221,8 +221,10 @@ de la fuente local.
   ID interno de la app (`seiscomp:000055`). Si la fuente no trae un ID propio,
   como Eventquery, se usa el ID interno. Las descargas agregan las columnas
   **ID de fuente** e **ID interno**.
-- La barra horizontal superior permite desplazar la tabla sin bajar hasta el
-  final.
+- Los listados extensos tienen scroll propio: la fila de encabezados queda
+  fija arriba y la barra horizontal superior sigue disponible mientras se baja
+  por las filas. Los nombres de las columnas se muestran centrados; los datos
+  conservan su alineación (números a la derecha, texto a la izquierda).
 
 ## Comparación con agencias
 
@@ -1261,6 +1263,8 @@ Junto a la prioridad se muestra el **motivo**:
 El listado principal y la tabla de evidencia se ordenan haciendo clic en
 cualquier encabezado. El segundo clic invierte el orden. No se recarga la
 página. El orden inicial es prioridad, solución, mayor residual y fecha.
+El listado tiene scroll propio con la cabecera y la barra horizontal fijas para
+recorrer eventos sin perder los nombres de las columnas.
 
 Sobre la tabla hay un interruptor **Mostrar miniaturas de perfil y planta**.
 Cada fila también permite abrir solo sus miniaturas con **Ver miniaturas**.

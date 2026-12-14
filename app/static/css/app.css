@@ -26,6 +26,13 @@ body {
   letter-spacing: 0.04em;
   color: #6c757d;
   font-weight: 600;
+  text-align: center !important;
+  vertical-align: middle;
+}
+
+/* Los campos de la fila de filtros conservan su texto alineado a la izquierda. */
+.table thead th .form-control {
+  text-align: left;
 }
 
 .btn-primary {
@@ -461,8 +468,52 @@ footer {
   margin-bottom: 4px;
 }
 
+/* En listados extensos la barra se mantiene visible al recorrer la página. */
+.tabla-scroll-superior.tabla-scroll-superior-fijo {
+  position: sticky;
+  top: var(--tabla-scroll-top, 0px);
+  z-index: 8;
+  background-color: #fff;
+}
+
 .tabla-scroll-superior-espacio {
   height: 1px;
+}
+
+/* Listados extensos: scroll propio para conservar la cabecera y la barra
+   horizontal mientras se baja por las filas. */
+.table-responsive.tabla-listado-scroll {
+  max-height: var(--tabla-listado-alto, calc(100vh - 10rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.tabla-listado-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background-color: #eef4fa;
+  background-clip: padding-box;
+  box-shadow: inset 0 -1px 0 #dee2e6;
+}
+
+/* La cabecera queda por encima de las columnas fijas horizontales. */
+.tabla-listado-scroll .tabla-revision-fija.con-seleccion thead th:nth-child(1),
+.tabla-listado-scroll .tabla-revision-fija:not(.con-seleccion) thead th:nth-child(1),
+.tabla-listado-scroll .tabla-resultados thead th:nth-child(1),
+.tabla-listado-scroll .tabla-resultados thead th:nth-child(2),
+.tabla-listado-scroll .tabla-resultados thead th:last-child {
+  z-index: 12;
+}
+
+.tabla-listado-scroll .tabla-revision-fija.con-seleccion thead th:nth-child(2),
+.tabla-listado-scroll .tabla-revision-fija:not(.con-seleccion) thead th:nth-child(2) {
+  z-index: 11;
+}
+
+.tabla-listado-scroll .tabla-revision-fija.con-seleccion thead th:nth-child(3) {
+  z-index: 10;
 }
 
 

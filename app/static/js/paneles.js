@@ -536,7 +536,7 @@
       fila.classList.toggle("table-active", activo);
     });
     cerrarVineta();
-    renderEventos();
+    renderEventos(true);
     dibujarMapa();
     renderPerfil();
     setTimeout(function () {
@@ -1127,7 +1127,22 @@
     return "No hay eventos con estos filtros.";
   }
 
-  function renderEventos() {
+  function renderEventos(reiniciarScrollVertical) {
+    const contenedorTabla = tbody ? tbody.closest(".table-responsive") : null;
+    const scrollLeft = contenedorTabla ? contenedorTabla.scrollLeft : 0;
+    const scrollTop = contenedorTabla ? contenedorTabla.scrollTop : 0;
+
+    function finalizarRender() {
+      if (!contenedorTabla) {
+        return;
+      }
+      contenedorTabla.scrollLeft = scrollLeft;
+      contenedorTabla.scrollTop = reiniciarScrollVertical ? 0 : scrollTop;
+      if (window.RCSTablasScroll) {
+        window.RCSTablasScroll.actualizar(contenedorTabla);
+      }
+    }
+
     titulo.textContent = "Listado de eventos";
     const columnas =
       (datos.mostrar_cruce ? 19 : datos.mostrar_analista ? 18 : 17) +
@@ -1154,6 +1169,7 @@
         "No hay eventos para el filtro seleccionado.</td></tr>";
       aviso.classList.add("d-none");
       actualizarSeleccion();
+      finalizarRender();
       return;
     }
     if (!estado.grupo) {
@@ -1164,6 +1180,7 @@
         "Seleccione un perfil o territorio.</td></tr>";
       aviso.classList.add("d-none");
       actualizarSeleccion();
+      finalizarRender();
       return;
     }
     if (!visibles.length) {
@@ -1175,6 +1192,7 @@
         "</td></tr>";
       aviso.classList.add("d-none");
       actualizarSeleccion();
+      finalizarRender();
       return;
     }
     tbody.innerHTML = visibles
@@ -1332,6 +1350,7 @@
       aviso.classList.add("d-none");
     }
     actualizarSeleccion();
+    finalizarRender();
     if (estado.evento) {
       document.dispatchEvent(
         new CustomEvent("rcs:punto-seleccionado", {
@@ -2461,7 +2480,7 @@
       );
       cerrarVineta();
       actualizarGrupos();
-      renderEventos();
+      renderEventos(true);
       dibujarMapa();
       renderPerfil();
     });
@@ -2476,7 +2495,7 @@
       );
       cerrarVineta();
       actualizarGrupos();
-      renderEventos();
+      renderEventos(true);
       dibujarMapa();
       renderPerfil();
     });
@@ -2491,7 +2510,7 @@
       );
       cerrarVineta();
       actualizarGrupos();
-      renderEventos();
+      renderEventos(true);
       dibujarMapa();
       renderPerfil();
     });
@@ -2517,7 +2536,7 @@
       );
       cerrarVineta();
       actualizarGrupos();
-      renderEventos();
+      renderEventos(true);
       dibujarMapa();
       renderPerfil();
     });
@@ -2549,6 +2568,23 @@
       : 16;
     if (listadoEl) {
       listadoEl.style.scrollMarginTop = margen + "px";
+      const altoFiltros = fija
+        ? Math.ceil(filtrosEl.getBoundingClientRect().height)
+        : 0;
+      listadoEl.style.setProperty("--tabla-scroll-top", altoFiltros + "px");
+      const contenedorTabla = listadoEl.querySelector(
+        ".table-responsive.tabla-listado-scroll"
+      );
+      if (contenedorTabla) {
+        const disponible = Math.max(
+          320,
+          window.innerHeight - altoFiltros - 190
+        );
+        contenedorTabla.style.setProperty(
+          "--tabla-listado-alto",
+          disponible + "px"
+        );
+      }
     }
     if (gruposEl) {
       gruposEl.style.scrollMarginTop = margen + "px";
