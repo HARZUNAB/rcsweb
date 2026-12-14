@@ -49,6 +49,11 @@
       {% if frontera_evento and frontera_evento != '—' %}
         <span>Frontera: {{ frontera_evento }}</span>
       {% endif %}
+      {% if mina_evento %}
+        <span class="text-nowrap" title="{{ mina_evento.tooltip }}">
+          Mina cercana: {{ mina_evento.texto }}
+        </span>
+      {% endif %}
     </div>
     {% if revision_motivo and publicacion == 'No evaluable' %}
     <div class="alert alert-light border small mt-2 mb-0" role="status">

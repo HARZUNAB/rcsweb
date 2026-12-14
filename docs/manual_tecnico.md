@@ -856,6 +856,50 @@ el modal explica el motivo. El botón usa la clase
 `.btn-origen-alternativo` (`font-size: 0.78rem`) y cambia a `btn-danger` cuando
 `mejor_es_manual` es verdadero; en caso contrario usa `btn-warning`.
 
+#### Referencia de minas
+
+`app/data/minas.csv` es un catálogo global de referencia para eventos someros.
+No es un insumo del pipeline ni se copia al workspace: lo carga
+`app/services/minas.py` y la ruta se puede cambiar con `RCS_MINAS_CSV`. Si la
+variable no está definida, usa `app/data/minas.csv`.
+
+Columnas:
+
+`nombre,lat,lon,pais,region,comuna,tipo,estado,empresa,recurso,fuente,id_origen,nombre_fuente,dist_frontera_km`
+
+Las coordenadas están en WGS84. `fuente` distingue `SERNAGEOMIN 2020` de
+`USGS MRDS 2022`; `id_origen` y `nombre_fuente` permiten auditar el registro
+original.
+
+El catálogo se genera con `scripts/generar_minas.py`:
+
+- Chile: catastro público de faenas de SERNAGEOMIN/Ministerio de Minería
+  (`datos.gob.cl`), solo minas subterráneas, rajo abierto, canteras, lavaderos
+  y bocas mina.
+- Sur de Chile: USGS MRDS, productores o productores pasados al sur de -36°.
+- Países vecinos: USGS MRDS, minas nombradas, productores o productores
+  pasados, dentro de 40 km de la frontera chilena, sin “Unnamed”,
+  “Occurrence” ni canteras.
+- Deduplicación por nombre normalizado y coordenadas redondeadas.
+
+`mina_cercana(lat, lon, profundidad_km)` devuelve la mina más cercana dentro de
+`RADIO_KM = 30` km y solo si la profundidad es menor o igual a
+`PROFUNDIDAD_MAX_KM = 40` km. Si faltan coordenadas o profundidad, devuelve
+`None`. El cálculo es epicentral y usa un índice por celdas de
+`PASO_CELDA = 0.5°`, con caché por coordenada y firma del archivo. El resultado
+incluye nombre, distancia, dirección cardinal, país, región, comuna, tipo,
+estado, recurso, empresa, fuente, texto corto y tooltip. No cambia prioridad,
+solución ni cruce.
+
+La referencia se integra en:
+
+- Paneles: `panels._evento`, `panels._eventos_vista` y la firma de caché
+  `panels._fingerprint`.
+- Revisión: `results._filas_revision`.
+- Detalle de la solicitud: `revisiones.detalle` y `revisiones/detail.html`.
+- Informe: `review_report._resumen`.
+- Detalle del evento: `results.detalle` y `results/event.html`.
+
 **Seisan no es una base de datos.** Sus datos se obtienen de un servidor
 remoto con el programa `select`, que produce `select.out`; luego
 `revisaselect.py` y `revisacollect.py` lo normalizan y el adaptador lo lleva al

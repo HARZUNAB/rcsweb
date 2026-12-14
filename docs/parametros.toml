@@ -18,6 +18,7 @@ modulos = [
   "app/services/borders.py",
   "app/services/catalog_export.py",
   "app/services/indicios.py",
+  "app/services/minas.py",
   "app/services/origins.py",
   "app/services/station_review.py",
   "app/services/wadati.py",
@@ -594,6 +595,17 @@ descripcion = "Máximo de eventos por solicitud de revisión."
 seccion = "D.1"
 
 [[parametros]]
+nombre = "RCS_MINAS_CSV"
+tipo = "entorno"
+modulo = "app/config.py"
+simbolo = "RCS_MINAS_CSV"
+defecto = "BASE_DIR / 'app' / 'data' / 'minas.csv'"
+ambito = "despliegue"
+grupo = "Catálogos y fuentes"
+descripcion = "Catálogo de minas para la referencia geográfica de eventos someros."
+seccion = "D.1"
+
+[[parametros]]
 nombre = "RCS_NOTIFICAR_REVISION_DEFAULT"
 tipo = "entorno"
 modulo = "app/config.py"
@@ -866,6 +878,50 @@ defecto = "RUTA_JSON"
 ambito = "validación"
 grupo = "Generación de mapas"
 descripcion = "Ruta del JSON de contorno y regiones."
+seccion = "D.3"
+
+[[parametros]]
+nombre = "--faenas"
+tipo = "script"
+modulo = "scripts/generar_minas.py"
+simbolo = "faenas"
+defecto = "descarga automática"
+ambito = "validación"
+grupo = "Generación de minas"
+descripcion = "CSV de faenas de SERNAGEOMIN; si se omite, se descarga."
+seccion = "D.3"
+
+[[parametros]]
+nombre = "--mrds"
+tipo = "script"
+modulo = "scripts/generar_minas.py"
+simbolo = "mrds"
+defecto = "descarga automática"
+ambito = "validación"
+grupo = "Generación de minas"
+descripcion = "CSV de USGS MRDS; si se omite, se descarga."
+seccion = "D.3"
+
+[[parametros]]
+nombre = "--salida"
+tipo = "script"
+modulo = "scripts/generar_minas.py"
+simbolo = "salida"
+defecto = "app/data/minas.csv"
+ambito = "validación"
+grupo = "Generación de minas"
+descripcion = "Ruta del CSV de minas generado."
+seccion = "D.3"
+
+[[parametros]]
+nombre = "--buffer-km"
+tipo = "script"
+modulo = "scripts/generar_minas.py"
+simbolo = "buffer_km"
+defecto = "40.0"
+ambito = "validación"
+grupo = "Generación de minas"
+descripcion = "Distancia máxima a la frontera para minas vecinas."
 seccion = "D.3"
 
 [[parametros]]
@@ -2252,4 +2308,37 @@ defecto = "4"
 ambito = "regla"
 grupo = "Orígenes alternativos"
 descripcion = "Diferencia de fases usadas que sube la solución alternativa a prioridad Media."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "PROFUNDIDAD_MAX_KM"
+tipo = "constante"
+modulo = "app/services/minas.py"
+simbolo = "PROFUNDIDAD_MAX_KM"
+defecto = "40.0"
+ambito = "regla"
+grupo = "Referencia de minas"
+descripcion = "Profundidad máxima del evento para mostrar una mina cercana."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "RADIO_KM"
+tipo = "constante"
+modulo = "app/services/minas.py"
+simbolo = "RADIO_KM"
+defecto = "30.0"
+ambito = "regla"
+grupo = "Referencia de minas"
+descripcion = "Radio epicentral máximo para buscar la mina más cercana."
+seccion = "D.2"
+
+[[parametros]]
+nombre = "PASO_CELDA"
+tipo = "constante"
+modulo = "app/services/minas.py"
+simbolo = "PASO_CELDA"
+defecto = "0.5"
+ambito = "operación"
+grupo = "Referencia de minas"
+descripcion = "Tamaño en grados de la celda del índice espacial de minas."
 seccion = "D.2"

@@ -35,6 +35,7 @@ from ..security import (
 from ..services import formatting, notifications, review, review_reports
 from ..services.analysts import usuarios_analistas_activos
 from ..services.audit import registrar
+from ..services.minas import mina_cercana
 from ..services.workspace import guardar_archivo_limitado, ruta_workspace
 
 revisiones_bp = Blueprint("revisiones", __name__, url_prefix="/revisiones")
@@ -256,9 +257,16 @@ def detalle(request_id: int):
     gestion_borrador = _puede_gestionar_borrador(solicitud)
     puede_notificar = _puede_notificar(solicitud)
     puede_editar = _puede_editar_borrador(solicitud)
+    minas_eventos = {
+        evento.id: mina_cercana(
+            evento.latitude, evento.longitude, evento.depth_km
+        )
+        for evento in solicitud.events
+    }
     return render_template(
         "revisiones/detail.html",
         solicitud=solicitud,
+        minas_eventos=minas_eventos,
         etiqueta_estado=ESTADOS_ETIQUETA.get(
             solicitud.status, solicitud.status
         ),

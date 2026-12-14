@@ -278,6 +278,7 @@
             <th>Evento</th>
             <th class="text-end">Mag.</th>
             <th class="text-end">Prof. (km)</th>
+            <th>Mina cercana</th>
             {% if datos.mostrar_cruce %}
             <th>Cruce / publicación</th>
             <th>Responsable</th>
@@ -327,6 +328,23 @@
             <td class="text-end">{{ evento.mag or '—' }}</td>
             <td class="text-end">
               {{ '%.1f'|format(evento.prof) if evento.prof is not none else '—' }}
+            </td>
+            <td class="text-nowrap">
+              {% if evento.mina %}
+              <div class="small fw-semibold text-truncate"
+                   style="max-width: 12rem"
+                   title="{{ evento.mina.tooltip }}">{{ evento.mina.nombre }}</div>
+              <div class="small text-secondary">
+                {{ evento.mina.distancia_texto }}{% if evento.mina.direccion %} {{ evento.mina.direccion }}{% endif %}
+                {% if evento.mina.pais and evento.mina.pais != 'Chile' %}
+                · {{ evento.mina.pais }}
+                {% elif evento.mina.estado %}
+                · {{ evento.mina.estado }}
+                {% endif %}
+              </div>
+              {% else %}
+              <span class="text-secondary">—</span>
+              {% endif %}
             </td>
             {% if datos.mostrar_cruce %}
             <td class="text-nowrap">
@@ -458,7 +476,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="{{ 15 + (1 if datos.mostrar_cruce else (1 if datos.mostrar_analista else 0)) + (1 if puede_ver_revisiones else 0) }}"
+            <td colspan="{{ 17 + (1 if datos.muestra_percibidos else 0) + (2 if datos.mostrar_cruce else (1 if datos.mostrar_analista else 0)) + (1 if puede_ver_revisiones else 0) }}"
                 class="text-center text-secondary py-3">
               {% if analista_actual %}
               No hay eventos de {{ 'sin analista' if analista_actual == '__sin__' else analista_actual }} en este grupo.

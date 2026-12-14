@@ -54,6 +54,12 @@ class Config:
     RCS_CORE_DATA = Path(
         os.environ.get("RCS_CORE_DATA", BASE_DIR / "core_data")
     ).resolve()
+    # Catálogo de minas para la referencia geográfica de eventos someros.
+    RCS_MINAS_CSV = Path(
+        os.environ.get(
+            "RCS_MINAS_CSV", str(BASE_DIR / "app" / "data" / "minas.csv")
+        )
+    )
     RCS_CATALOGO_SISMICIDAD = os.environ.get(
         "RCS_CATALOGO_SISMICIDAD", "base_2018_2026.dat"
     )

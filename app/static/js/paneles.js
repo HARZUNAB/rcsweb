@@ -749,6 +749,30 @@
     );
   }
 
+  function celdaMina(evento) {
+    const mina = evento.mina;
+    if (!mina) {
+      return '<td class="text-nowrap"><span class="text-secondary">—</span></td>';
+    }
+    const rumbo = [mina.distancia_texto, mina.direccion]
+      .filter(Boolean)
+      .join(" ");
+    const contexto =
+      mina.pais && mina.pais !== "Chile" ? mina.pais : mina.estado;
+    const detalle = [rumbo, contexto].filter(Boolean).join(" · ");
+    return (
+      '<td class="text-nowrap">' +
+      '<div class="small fw-semibold text-truncate" style="max-width:12rem" title="' +
+      esc(mina.tooltip || "") +
+      '">' +
+      esc(mina.nombre) +
+      "</div>" +
+      '<div class="small text-secondary">' +
+      esc(detalle) +
+      "</div></td>"
+    );
+  }
+
   function celdaResponsable(evento) {
     return (
       '<td class="text-nowrap" title="Analista del evento local">' +
@@ -1252,6 +1276,7 @@
           '</td><td class="text-end">' +
           prof +
           "</td>" +
+          celdaMina(evento) +
           (datos.mostrar_cruce
             ? celdaCruce(evento) + celdaResponsable(evento)
             : datos.mostrar_analista

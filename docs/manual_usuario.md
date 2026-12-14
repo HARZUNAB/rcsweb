@@ -310,6 +310,10 @@ Al pulsar **Ver** en una fila se abre la ficha del evento.
 
 - La cabecera muestra el **Evento** interno y el **ID de fuente**. El ID de
   fuente queda como `—` cuando la fuente no lo entrega.
+- Si el evento tiene hasta 40 km de profundidad y una mina a 30 km o menos,
+  la cabecera agrega **Mina cercana** con el nombre, la distancia y la
+  dirección. El tooltip incluye el detalle y la fuente. Es una referencia para
+  evaluar el contexto sismotectónico, no una afirmación de relación causal.
 
 - La columna izquierda muestra los parámetros de la solución local.
 - La columna derecha muestra **Coincidencias en otras fuentes**: para cada
@@ -987,6 +991,18 @@ Cada evento combina dos lecturas:
 - **Inconsistencias de fase:** detalla los indicios de fases. Si el evento solo
   tiene solución sospechosa, muestra **Sin inconsistencia de fases**.
 
+La columna **Mina cercana** agrega una referencia geográfica para eventos
+someros: si el evento tiene hasta 40 km de profundidad y hay una mina o faena
+a 30 km o menos del epicentro, muestra su nombre, la distancia y la dirección
+cardinal. El tooltip incluye país, región, comuna, tipo, estado, recurso,
+empresa y fuente. Si no hay mina en el radio o el evento es más profundo,
+muestra `—`.
+
+La mina es una referencia, no una conclusión: no cambia la prioridad, la
+solución ni el cruce. Sirve para que el revisor evalúe si la localización
+somera calza con el contexto minero de la zona y, si no calza, solicite una
+revisión.
+
 La vista ya no tiene una columna **Motivo** separada: esa información se deduce
 de **Solución** y **Inconsistencias de fase**.
 
@@ -1535,6 +1551,9 @@ perfil, por territorio.
 - **Perfil**: topografía, slab y eventos. La casilla de sismicidad histórica
   carga la serie del perfil seleccionado.
 - **Solo sospechosos** limita la vista a los eventos marcados.
+- **Mina cercana** aparece en el listado del grupo para eventos de hasta 40 km
+  de profundidad con una mina a 30 km o menos del epicentro. Muestra el nombre,
+  la distancia y la dirección; el tooltip agrega tipo, estado, región y fuente.
 - **Ir al listado** lleva a la tabla de eventos del grupo.
 - **Descargar** permite bajar todo, lo filtrado o lo seleccionado.
 - **PNG del grupo**: identifica el perfil o territorio, la fuente y los filtros
@@ -1618,6 +1637,12 @@ el cruce y el antecedente, pero omite la prioridad y su motivo. Si el evento loc
 `atribucion_<fuente>.csv`, el informe muestra la **Referencia Eventquery**
 como antecedente, con `Δt`, distancia y diferencias de profundidad y magnitud,
 aunque el evento no aparezca en el listado de indicios.
+
+Si el evento tiene hasta 40 km de profundidad y una mina a 30 km o menos, el
+informe y la tabla de eventos de la solicitud agregan **Mina cercana** con el
+nombre, la distancia, la dirección, el tipo, el estado y la fuente. Es el mismo
+dato que se ve en Paneles y Revisión, para que el analista que recibe la
+solicitud conserve el contexto geográfico.
 
 ### Revisión desde el índice de Paneles y otras tablas
 

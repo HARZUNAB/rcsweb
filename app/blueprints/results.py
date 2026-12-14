@@ -93,6 +93,7 @@ from ..services.detail import (
 from ..services.history import datos as historico_datos
 from ..services.links import url_catalogo_dia
 from ..services.maps import modo_mapa
+from ..services.minas import mina_cercana
 from ..services.plots import (
     clasificar_eventos,
     generar_mapa,
@@ -1156,6 +1157,13 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             "No": 1,
         }.get(fila.get("sospechoso"), 0)
         fila["_fecha_orden"] = _fecha_orden(fila.get("fecha_hora"))
+
+    for fila in filas:
+        fila["mina"] = mina_cercana(
+            fila.get("latitud"),
+            fila.get("longitud"),
+            fila.get("profundidad_km"),
+        )
 
     if usuario_restringido(usuario):
         filas = [fila for fila in filas if evento_visible(fila, usuario)]
@@ -4048,6 +4056,20 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
             )
             or {}
         )
+    mina_evento = mina_cercana(
+        evento_canonico.get("latitude")
+        or contexto["fila"].get("lat_local")
+        or contexto["fila"].get("Latitud")
+        or contexto["fila"].get("latitud"),
+        evento_canonico.get("longitude")
+        or contexto["fila"].get("lon_local")
+        or contexto["fila"].get("Longitud")
+        or contexto["fila"].get("longitud"),
+        evento_canonico.get("depth_km")
+        or contexto["fila"].get("profundidad_km")
+        or contexto["fila"].get("Prof.")
+        or contexto["fila"].get("prof"),
+    )
     indicios_evento = None
     revision_solicitud = None
     if source_id and evento_canonico.get("event_id"):
@@ -4280,6 +4302,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         historico_activo=historico_activo,
         historico=historico,
         frontera_evento=frontera_evento,
+        mina_evento=mina_evento,
         leyenda_mapa=leyenda,
         mapa_modo=mapa_modo,
         titulo_columna=titulo_columna,

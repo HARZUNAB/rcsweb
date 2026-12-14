@@ -659,6 +659,7 @@ def _eventos_vista(
                 "mag": evento["mag"],
                 "tipo": evento.get("tipo", ""),
                 "prof": evento["prof"],
+                "mina": evento.get("mina"),
                 "revision": evento["revision"],
                 "sospechoso": evento["sospechoso"],
                 "territorio": evento["territorio"],

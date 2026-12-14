@@ -24,7 +24,9 @@ from app.models import (
 from app.services import (
     availability,
     indicios,
+    minas,
     review_drafts,
+    review_report,
     review_reports,
 )
 from app.services.workspace import crear_workspace, ruta_workspace
@@ -148,6 +150,19 @@ def _preparar(app, admin: User):
         encoding="utf-8",
     )
     return job
+
+
+def _configurar_mina(app, tmp_path, nombre="Mina Test", lat=-52.85, lon=-71.57):
+    ruta = tmp_path / "minas.csv"
+    ruta.write_text(
+        "nombre,lat,lon,pais,region,comuna,tipo,estado,empresa,recurso,"
+        "fuente,id_origen,nombre_fuente,dist_frontera_km\n"
+        f"{nombre},{lat},{lon},Chile,Los Lagos,,Subterránea,Activa,,"
+        f"Oro,SERNAGEOMIN 2020,1,{nombre.upper()},\n",
+        encoding="utf-8",
+    )
+    app.config["RCS_MINAS_CSV"] = str(ruta)
+    minas.limpiar_cache()
 
 
 def test_listado_marca_wadati_invalido(app, client, login):
@@ -1558,3 +1573,79 @@ def test_no_se_edita_una_solicitud_ya_enviada(
     assert respuesta.status_code == 403
     db.session.refresh(solicitud)
     assert solicitud.note != "No debería cambiar"
+
+
+def test_listado_y_detalle_muestran_mina_cercana(
+    app, client, login, tmp_path
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    _configurar_mina(app, tmp_path)
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=todos"
+    ).get_data(as_text=True)
+    assert "Mina cercana" in html
+    assert "Mina Test" in html
+
+    detalle = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/0"
+    ).get_data(as_text=True)
+    assert "Mina cercana:" in detalle
+    assert "Mina Test" in detalle
+
+
+def test_informe_incluye_mina_cercana(app, tmp_path):
+    _configurar_mina(app, tmp_path)
+    fila = {
+        "evento": "seiscomp:000001",
+        "latitud": -52.857,
+        "longitud": -71.570,
+        "profundidad_km": 10.0,
+        "magnitud": 3.0,
+        "cruce_eventquery": "con_cruce",
+        "sospechoso": "No",
+    }
+
+    resumen = dict(review_report._resumen({"fila": fila}))
+
+    assert resumen["Mina cercana"].startswith("Mina Test")
+
+
+def test_detalle_solicitud_muestra_mina_cercana(
+    app, client, login, tmp_path
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    _configurar_mina(app, tmp_path)
+    solicitud = ReviewRequest(
+        job_id=job.id,
+        source_id="seiscomp",
+        created_by_id=admin.id,
+        status="borrador",
+        report_format="pdf",
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    db.session.add(
+        ReviewRequestEvent(
+            request_id=solicitud.id,
+            source_id="seiscomp",
+            event_id="seiscomp:000001",
+            source_event_id="csn_sc62026vdkls",
+            fila_catalogo=0,
+            latitude=-52.857,
+            longitude=-71.570,
+            depth_km=10.0,
+        )
+    )
+    db.session.commit()
+    login()
+
+    html = client.get(
+        f"/revisiones/{solicitud.id}"
+    ).get_data(as_text=True)
+
+    assert "Mina cercana" in html
+    assert "Mina Test" in html

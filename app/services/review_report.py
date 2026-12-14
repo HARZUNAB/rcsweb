@@ -8,6 +8,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from . import formatting
+from .minas import mina_cercana
 
 
 def _texto(valor, default="—") -> str:
@@ -59,6 +60,23 @@ def _solucion(valor) -> str:
     if texto in {"", "Desconocido"}:
         return "Sin evaluar"
     return texto
+
+
+def _mina_texto(mina: dict | None) -> str:
+    if not mina:
+        return ""
+    rumbo = (
+        f"{mina.get('distancia_texto', '')} {mina.get('direccion', '')}"
+    ).strip()
+    partes = [
+        mina.get("nombre"),
+        rumbo,
+        mina.get("tipo"),
+        mina.get("estado"),
+        mina.get("pais") if mina.get("pais") != "Chile" else "",
+        mina.get("fuente"),
+    ]
+    return " · ".join(str(parte) for parte in partes if parte)
 
 
 def _wadati(fila: dict) -> str:
@@ -206,6 +224,11 @@ def _resumen(evento: dict) -> list[tuple[str, str]]:
         ("Cruce / publicación", _cruce(fila.get("cruce_eventquery"))),
         ("Solución", _solucion(fila.get("sospechoso"))),
     ]
+    mina_texto = _mina_texto(
+        mina_cercana(latitud, longitud, profundidad)
+    )
+    if mina_texto:
+        resumen.append(("Mina cercana", mina_texto))
     wadati = _wadati(fila)
     if wadati:
         resumen.append(("Wadati", wadati))

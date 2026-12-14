@@ -23,7 +23,7 @@ from flask import current_app
 
 from ..domain.catalogs import canonical
 from ..domain.catalogs import manifest as fuentes_manifest
-from . import colores, plots, ubicacion
+from . import colores, minas, plots, ubicacion
 from .analysts import evento_visible, usuario_restringido
 from .results import cargar_indice
 from .station_review import resolver_evento_en
@@ -107,6 +107,7 @@ def _evento(
         "latitud": latitud,
         "longitud": longitud,
         "prof": profundidad,
+        "mina": minas.mina_cercana(latitud, longitud, profundidad),
         "mag": _texto(fila.get(mag)),
         "magnitud": _texto(fila.get(mag)),
         "tipo": _texto(fila.get(tipo)),
@@ -635,6 +636,7 @@ def _fingerprint(workspace: Path, dataset: str) -> str:
     except OSError:
         partes.append("catalogo_sismicidad:falta")
     partes.append(plots.version_clasificacion())
+    partes.append(minas.firma())
     for perfil in plots._perfiles():
         partes.append(str(perfil.get("id")))
     return hashlib.sha1("|".join(partes).encode("utf-8")).hexdigest()
@@ -697,6 +699,7 @@ def cargar(workspace: Path, dataset: str) -> dict:
                 "evento": evento.get("evento", ""),
                 "id_evento_fuente": evento.get("id_evento_fuente", ""),
                 "mag": evento.get("mag", ""),
+                "mina": evento.get("mina"),
                 "tipo": evento.get("tipo", ""),
                 "analista": evento.get("analista", ""),
                 "perfil": evento.get("perfil"),

@@ -544,6 +544,10 @@
             <th data-sort-key="fecha" data-sort-type="text">Fecha y hora</th>
             <th data-sort-key="evento" data-sort-type="text">Evento</th>
             <th data-sort-key="magnitud" data-sort-type="number" class="text-end">Mag.</th>
+            <th data-sort-key="mina" data-sort-type="number"
+                title="Mina o faena más cercana al epicentro dentro de 30 km, para eventos de hasta 40 km de profundidad.">
+              Mina cercana
+            </th>
             <th data-sort-key="cruce_eventquery" data-sort-type="order"
                 class="col-secundaria">Cruce / publicación</th>
             <th data-sort-key="solucion" data-sort-type="order">Solución</th>
@@ -621,6 +625,23 @@
               ) }}
             </td>
             <td class="text-end text-nowrap" data-sort-value="{{ fila.magnitud or '' }}">{{ fila.magnitud or '' }}</td>
+            <td class="text-nowrap" data-sort-value="{% if fila.mina %}{{ fila.mina.distancia_km }}{% endif %}">
+              {% if fila.mina %}
+              <div class="small fw-semibold text-truncate"
+                   style="max-width: 12rem"
+                   title="{{ fila.mina.tooltip }}">{{ fila.mina.nombre }}</div>
+              <div class="small text-secondary">
+                {{ fila.mina.distancia_texto }}{% if fila.mina.direccion %} {{ fila.mina.direccion }}{% endif %}
+                {% if fila.mina.pais and fila.mina.pais != 'Chile' %}
+                · {{ fila.mina.pais }}
+                {% elif fila.mina.estado %}
+                · {{ fila.mina.estado }}
+                {% endif %}
+              </div>
+              {% else %}
+              <span class="text-secondary">—</span>
+              {% endif %}
+            </td>
             <td class="text-nowrap col-secundaria" data-sort-value="{% if fila.cruce_eventquery == 'con_cruce' %}2{% elif fila.cruce_eventquery == 'sin_cruce' %}1{% else %}0{% endif %}">
               {% if fila.solo_picks %}
               <span class="badge text-bg-light text-dark"

@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 from app.domain.catalogs import canonical
 from app.extensions import db
 from app.models import Job, User, nuevo_uuid
-from app.services import indicios, panels, picks_coverage, plots, review_drafts
+from app.services import indicios, minas, panels, picks_coverage, plots, review_drafts
 from app.services.workspace import crear_workspace, ruta_workspace
 
 
@@ -940,6 +940,46 @@ def _panel_con_perfil_y_territorio(monkeypatch):
         encoding="utf-8",
     )
     return job
+
+
+def test_panel_muestra_mina_cercana(
+    client, login, app, monkeypatch, tmp_path
+):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    ruta = tmp_path / "minas.csv"
+    ruta.write_text(
+        "nombre,lat,lon,pais,region,comuna,tipo,estado,empresa,recurso,"
+        "fuente,id_origen,nombre_fuente,dist_frontera_km\n"
+        "Mina Test,-30.01,-71.01,Chile,Atacama,Diego de Almagro,"
+        "Rajo abierto,Activa,,Oro,SERNAGEOMIN 2020,1,MINA TEST,\n",
+        encoding="utf-8",
+    )
+    app.config["RCS_MINAS_CSV"] = str(ruta)
+    minas.limpiar_cache()
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    datos = json.loads(
+        re.search(
+            r'<script type="application/json" id="panel-datos">(.*?)</script>',
+            html,
+            re.S,
+        ).group(1)
+    )
+    evento = next(
+        item for item in datos["eventos"] if item["lat"] == -30.0
+    )
+    assert evento["mina"]["nombre"] == "Mina Test"
+    assert evento["mina"]["direccion"] == "SO"
+
+    grupo = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
+    ).get_data(as_text=True)
+    assert "Mina cercana" in grupo
+    assert "Mina Test" in grupo
 
 
 def test_grupo_eventos_distingue_perfil_y_territorio():

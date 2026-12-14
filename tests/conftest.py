@@ -10,6 +10,7 @@ from app import create_app
 from app.config import TestConfig
 from app.extensions import db
 from app.models import User
+from app.services import minas
 
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
 
@@ -19,6 +20,8 @@ def app(tmp_path):
     aplicacion = create_app(TestConfig)
     aplicacion.config["WORKSPACE_ROOT"] = tmp_path / "workspace"
     aplicacion.config["RCS_CORE_PATH"] = tmp_path / "core"
+    aplicacion.config["RCS_MINAS_CSV"] = tmp_path / "minas.csv"
+    minas.limpiar_cache()
 
     contexto = aplicacion.app_context()
     contexto.push()
@@ -33,6 +36,7 @@ def app(tmp_path):
     db.session.remove()
     db.drop_all()
     contexto.pop()
+    minas.limpiar_cache()
 
 
 @pytest.fixture()

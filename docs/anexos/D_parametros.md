@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 74 variables de entorno, 111 constantes y 17 parámetros de scripts.
+Resumen: 75 variables de entorno, 114 constantes y 21 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -33,7 +33,7 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `ADMIN_USERNAME` | `app/cli.py:43` | `admin` | despliegue | Usuario administrador inicial creado por seed-admin. |
 | `APP_VERSION` | `app/config.py:30` | `0.8.0` | despliegue | Versión visible de la aplicación. |
 | `CARTOPY_DATA_DIR` | `app/services/plot_cli.py:31` | `—` | despliegue | Datos de Cartopy para mapas offline. |
-| `DATOS_PATH` | `app/config.py:60` | `/data` | despliegue | Datos externos montados dentro del contenedor. |
+| `DATOS_PATH` | `app/config.py:66` | `/data` | despliegue | Datos externos montados dentro del contenedor. |
 | `MAPS_MODE` | `app/services/maps.py:33` | `auto` | despliegue | Modo de mapas: auto, online u offline. |
 | `MAX_UPLOAD_MB` | `app/config.py:31` | `200` | despliegue | Tamaño máximo de archivos subidos, en MB. |
 | `RCS_CORE_DATA` | `app/config.py:54` | `BASE_DIR / 'core_data'` | despliegue | Datos grandes del core (grillas, catálogo sísmico). |
@@ -52,7 +52,7 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
-| `RCS_CATALOGO_COMPLETO_ACTIVO` | `app/config.py:84` | `1` | despliegue | Habilita la exportación temporal del catálogo completo desde el detalle del trabajo. |
+| `RCS_CATALOGO_COMPLETO_ACTIVO` | `app/config.py:90` | `1` | despliegue | Habilita la exportación temporal del catálogo completo desde el detalle del trabajo. |
 
 **Catálogos y fuentes**
 
@@ -63,13 +63,14 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `CATALOG_SOURCES_MANIFEST` | `app/domain/catalogs/manifest.py:89` | `—` | despliegue | Ruta alternativa del manifiesto de fuentes. |
 | `CSN_DUMP_PATH` | `app/blueprints/health.py:41` | `/data/csn/dumps/csn_test_full_2026-09-30.dump` | despliegue | Dump de la base CSN usado por el chequeo de salud. |
 | `DEFAULT_PRIMARY_LOCAL` | `app/domain/catalogs/registry.py:168` | `local_export` | despliegue | Fuente local principal por defecto (local_export o local_select). |
-| `RCS_CATALOGO_SISMICIDAD` | `app/config.py:57` | `base_2018_2026.dat` | despliegue | Archivo del catálogo sísmico histórico. |
-| `RCS_CENTRAL_DSN` | `app/config.py:74` | `—` | despliegue | DSN de solo lectura de la base central CSN. |
+| `RCS_CATALOGO_SISMICIDAD` | `app/config.py:63` | `base_2018_2026.dat` | despliegue | Archivo del catálogo sísmico histórico. |
+| `RCS_CENTRAL_DSN` | `app/config.py:80` | `—` | despliegue | DSN de solo lectura de la base central CSN. |
 | `RCS_DATA_DIR` | `core/exporta_ventana_seiscomp.py:814` | `—` | despliegue | Directorio de datos del core para exportaciones. |
+| `RCS_MINAS_CSV` | `app/config.py:58` | `BASE_DIR / 'app' / 'data' / 'minas.csv'` | despliegue | Catálogo de minas para la referencia geográfica de eventos someros. |
 | `RCS_RECORDSTREAM` | `core/disponibilidad.py:107` | `—` | despliegue | Comando de recordstream; si está vacío se lee de global.cfg. |
 | `RCS_SCART` | `core/disponibilidad.py:76` | `—` | despliegue | Comando o ruta de scart para consultar la base. |
 | `RCS_SDS_ROOT` | `core/disponibilidad.py:71` | `—` | despliegue | Raíz del SDS con formas de onda. |
-| `RCS_SEISAN_STATIONS_DIR` | `app/config.py:64` | `str(DATOS_PATH / 'csn' / 'datseisan')` | despliegue | Directorio de listas de estaciones de Seisan. |
+| `RCS_SEISAN_STATIONS_DIR` | `app/config.py:70` | `str(DATOS_PATH / 'csn' / 'datseisan')` | despliegue | Directorio de listas de estaciones de Seisan. |
 | `RCS_VETO_TENDENCIA` | `core/sismicidad.py:86` | `1` | despliegue | Activa el veto por tendencia histórica (1 = sí). |
 | `RV_ENTREGABLES` | `core/rutas.py:41` | `—` | despliegue | Directorio de entregables del pipeline. |
 | `RV_PROG` | `core/prog.py:25` | `—` | despliegue | Directorio de programas del pipeline. |
@@ -85,8 +86,8 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
-| `CELERY_BROKER_URL` | `app/config.py:127` | `redis://redis:6379/0` | despliegue | Broker de Celery. |
-| `CELERY_RESULT_BACKEND` | `app/config.py:128` | `redis://redis:6379/1` | despliegue | Backend de resultados de Celery. |
+| `CELERY_BROKER_URL` | `app/config.py:133` | `redis://redis:6379/0` | despliegue | Broker de Celery. |
+| `CELERY_RESULT_BACKEND` | `app/config.py:134` | `redis://redis:6379/1` | despliegue | Backend de resultados de Celery. |
 | `PIPELINE_STEP_TIMEOUT` | `app/services/pipeline.py:58` | `1800` | despliegue | Timeout por paso del pipeline, en segundos. |
 | `RCS_ENRIQUECER_RESIDUALES` | `app/services/pipeline.py:513` | `1` | despliegue | Enriquece residuales con fuentes locales (1 = sí). |
 
@@ -94,50 +95,50 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
-| `RCS_PICKS_CERCA_KM` | `app/config.py:151` | `100` | regla | Distancia para prioridad alta de una estación cercana. |
-| `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:154` | `60` | regla | Máximo de estaciones candidatas por evento. |
-| `RCS_PICKS_RADIO_KM` | `app/config.py:148` | `400` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
-| `RCS_SENAL_EMERGENTE` | `app/config.py:169` | `1` | regla | Agrega una segunda escala STA/LTA para fases emergentes o lejanas. |
-| `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:157` | `120` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
-| `RCS_SENAL_SP_TOLERANCIA_S` | `app/config.py:163` | `6` | regla | Tolerancia en segundos entre S-P observado y esperado. |
-| `RCS_SENAL_SP_VERIFICAR` | `app/config.py:166` | `1` | regla | Exige coherencia P+S para contar una estación como señal clara. |
-| `RCS_SENAL_VP_VS` | `app/config.py:160` | `1.73` | regla | Relación Vp/Vs usada para estimar el tiempo S esperado. |
-| `RCS_TIMEZONE` | `app/config.py:172` | `America/Santiago` | regla | Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC. |
+| `RCS_PICKS_CERCA_KM` | `app/config.py:157` | `100` | regla | Distancia para prioridad alta de una estación cercana. |
+| `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:160` | `60` | regla | Máximo de estaciones candidatas por evento. |
+| `RCS_PICKS_RADIO_KM` | `app/config.py:154` | `400` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
+| `RCS_SENAL_EMERGENTE` | `app/config.py:175` | `1` | regla | Agrega una segunda escala STA/LTA para fases emergentes o lejanas. |
+| `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:163` | `120` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
+| `RCS_SENAL_SP_TOLERANCIA_S` | `app/config.py:169` | `6` | regla | Tolerancia en segundos entre S-P observado y esperado. |
+| `RCS_SENAL_SP_VERIFICAR` | `app/config.py:172` | `1` | regla | Exige coherencia P+S para contar una estación como señal clara. |
+| `RCS_SENAL_VP_VS` | `app/config.py:166` | `1.73` | regla | Relación Vp/Vs usada para estimar el tiempo S esperado. |
+| `RCS_TIMEZONE` | `app/config.py:178` | `America/Santiago` | regla | Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC. |
 
 **Disponibilidad de ondas**
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
 | `RCS_DISPONIBILIDAD_HOST` | `app/services/availability_service.py:241` | `0.0.0.0` | despliegue | Interfaz donde escucha el sidecar. |
-| `RCS_DISPONIBILIDAD_MAX_ESTACIONES` | `app/config.py:140` | `150` | despliegue | Máximo de estaciones por consulta. |
-| `RCS_DISPONIBILIDAD_MAX_STREAMS` | `app/config.py:143` | `5000` | despliegue | Máximo duro de streams por consulta. |
+| `RCS_DISPONIBILIDAD_MAX_ESTACIONES` | `app/config.py:146` | `150` | despliegue | Máximo de estaciones por consulta. |
+| `RCS_DISPONIBILIDAD_MAX_STREAMS` | `app/config.py:149` | `5000` | despliegue | Máximo duro de streams por consulta. |
 | `RCS_DISPONIBILIDAD_PORT` | `app/services/availability_service.py:242` | `8010` | despliegue | Puerto del sidecar. |
-| `RCS_DISPONIBILIDAD_TIMEOUT` | `app/config.py:137` | `240` | despliegue | Timeout de la consulta de disponibilidad, en segundos. |
-| `RCS_DISPONIBILIDAD_TOKEN` | `app/config.py:134` | `—` | despliegue | Token compartido con el sidecar. |
-| `RCS_DISPONIBILIDAD_URL` | `app/config.py:131` | `—` | despliegue | URL del sidecar de disponibilidad. |
+| `RCS_DISPONIBILIDAD_TIMEOUT` | `app/config.py:143` | `240` | despliegue | Timeout de la consulta de disponibilidad, en segundos. |
+| `RCS_DISPONIBILIDAD_TOKEN` | `app/config.py:140` | `—` | despliegue | Token compartido con el sidecar. |
+| `RCS_DISPONIBILIDAD_URL` | `app/config.py:137` | `—` | despliegue | URL del sidecar de disponibilidad. |
 
 **Informes y correo**
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
-| `MAIL_DEFAULT_SENDER` | `app/config.py:115` | `rcsweb@localhost` | despliegue | Remitente por defecto. |
-| `MAIL_FROM_NAME` | `app/config.py:118` | `RCS Web` | despliegue | Nombre visible del remitente. |
-| `MAIL_PASSWORD` | `app/config.py:114` | `—` | despliegue | Clave SMTP. |
-| `MAIL_PORT` | `app/config.py:110` | `25` | despliegue | Puerto SMTP. |
-| `MAIL_SERVER` | `app/config.py:109` | `—` | despliegue | Servidor SMTP. |
-| `MAIL_SIGNATURE` | `app/config.py:119` | `RCS Web\|Centro Sismológico Nacional\|Universidad de Chile` | despliegue | Firma al pie de los correos. |
-| `MAIL_SUPPRESS_SEND` | `app/config.py:124` | `0` | despliegue | No envía correos; solo los registra (1 = sí). |
-| `MAIL_TIMEOUT` | `app/config.py:123` | `10` | despliegue | Timeout SMTP, en segundos. |
-| `MAIL_USERNAME` | `app/config.py:113` | `—` | despliegue | Usuario SMTP. |
-| `MAIL_USE_SSL` | `app/config.py:111` | `0` | despliegue | Usa SSL para el correo (1 = sí). |
-| `MAIL_USE_TLS` | `app/config.py:112` | `0` | despliegue | Usa TLS para el correo (1 = sí). |
-| `RCS_EVIDENCIA_MAX_MB` | `app/config.py:80` | `20` | despliegue | Tamaño máximo de la evidencia de cierre, en MB. |
-| `RCS_INFORME_MAX_EVENTOS` | `app/config.py:77` | `50` | despliegue | Máximo de eventos por solicitud de revisión. |
-| `RCS_NOTIFICACION_COPIAS_OBLIGATORIAS` | `app/config.py:103` | `0` | despliegue | Exige las copias disponibles al notificar (1 = sí). |
-| `RCS_NOTIFICACION_MODO` | `app/config.py:99` | `correo` | despliegue | Modo del aviso: correo (sin enlace) o plataforma (con enlace). |
-| `RCS_NOTIFICACION_OBLIGATORIA` | `app/config.py:94` | `0` | despliegue | Exige notificar por correo al enviar una solicitud (1 = sí). |
-| `RCS_NOTIFICAR_REVISION_DEFAULT` | `app/config.py:89` | `0` | despliegue | Preselecciona la notificación por correo (1 = sí). |
-| `RCS_PUBLIC_URL` | `app/config.py:106` | `—` | despliegue | URL pública usada en los enlaces de los correos. |
+| `MAIL_DEFAULT_SENDER` | `app/config.py:121` | `rcsweb@localhost` | despliegue | Remitente por defecto. |
+| `MAIL_FROM_NAME` | `app/config.py:124` | `RCS Web` | despliegue | Nombre visible del remitente. |
+| `MAIL_PASSWORD` | `app/config.py:120` | `—` | despliegue | Clave SMTP. |
+| `MAIL_PORT` | `app/config.py:116` | `25` | despliegue | Puerto SMTP. |
+| `MAIL_SERVER` | `app/config.py:115` | `—` | despliegue | Servidor SMTP. |
+| `MAIL_SIGNATURE` | `app/config.py:125` | `RCS Web\|Centro Sismológico Nacional\|Universidad de Chile` | despliegue | Firma al pie de los correos. |
+| `MAIL_SUPPRESS_SEND` | `app/config.py:130` | `0` | despliegue | No envía correos; solo los registra (1 = sí). |
+| `MAIL_TIMEOUT` | `app/config.py:129` | `10` | despliegue | Timeout SMTP, en segundos. |
+| `MAIL_USERNAME` | `app/config.py:119` | `—` | despliegue | Usuario SMTP. |
+| `MAIL_USE_SSL` | `app/config.py:117` | `0` | despliegue | Usa SSL para el correo (1 = sí). |
+| `MAIL_USE_TLS` | `app/config.py:118` | `0` | despliegue | Usa TLS para el correo (1 = sí). |
+| `RCS_EVIDENCIA_MAX_MB` | `app/config.py:86` | `20` | despliegue | Tamaño máximo de la evidencia de cierre, en MB. |
+| `RCS_INFORME_MAX_EVENTOS` | `app/config.py:83` | `50` | despliegue | Máximo de eventos por solicitud de revisión. |
+| `RCS_NOTIFICACION_COPIAS_OBLIGATORIAS` | `app/config.py:109` | `0` | despliegue | Exige las copias disponibles al notificar (1 = sí). |
+| `RCS_NOTIFICACION_MODO` | `app/config.py:105` | `correo` | despliegue | Modo del aviso: correo (sin enlace) o plataforma (con enlace). |
+| `RCS_NOTIFICACION_OBLIGATORIA` | `app/config.py:100` | `0` | despliegue | Exige notificar por correo al enviar una solicitud (1 = sí). |
+| `RCS_NOTIFICAR_REVISION_DEFAULT` | `app/config.py:95` | `0` | despliegue | Preselecciona la notificación por correo (1 = sí). |
+| `RCS_PUBLIC_URL` | `app/config.py:112` | `—` | despliegue | URL pública usada en los enlaces de los correos. |
 
 ### D.2 Constantes de módulos
 
@@ -297,6 +298,14 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `UMBRAL_DIST_KM` | `core/asigna_perfiles.py:90` | `110.0` | operación | Distancia máxima para asignar un perfil, en km. |
 | `UMBRAL_PERP_KM` | `core/asigna_perfiles.py:97` | `None` | operación | Umbral de distancia perpendicular; None lo desactiva. |
 
+**Referencia de minas**
+
+| Constante | Módulo | Valor | Ámbito | Efecto |
+|---|---|---|---|---|
+| `PASO_CELDA` | `app/services/minas.py:23` | `0.5` | operación | Tamaño en grados de la celda del índice espacial de minas. |
+| `PROFUNDIDAD_MAX_KM` | `app/services/minas.py:22` | `40.0` | regla | Profundidad máxima del evento para mostrar una mina cercana. |
+| `RADIO_KM` | `app/services/minas.py:21` | `30.0` | regla | Radio epicentral máximo para buscar la mina más cercana. |
+
 **Wadati**
 
 | Constante | Módulo | Valor | Ámbito | Efecto |
@@ -316,6 +325,10 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `--datos` | `generar_mapa_chile.py` | `os.environ.get('CARTOPY_DATA_DIR')` | Directorio de datos de Cartopy. |
 | `--json` | `generar_mapa_chile.py` | `RUTA_JSON` | Ruta del JSON de contorno y regiones. |
 | `--salida` | `generar_mapa_chile.py` | `RUTA_SALIDA` | Ruta del SVG del mini mapa. |
+| `--buffer-km` | `generar_minas.py` | `40.0` | Distancia máxima a la frontera para minas vecinas. |
+| `--faenas` | `generar_minas.py` | `descarga automática` | CSV de faenas de SERNAGEOMIN; si se omite, se descarga. |
+| `--mrds` | `generar_minas.py` | `descarga automática` | CSV de USGS MRDS; si se omite, se descarga. |
+| `--salida` | `generar_minas.py` | `app/data/minas.csv` | Ruta del CSV de minas generado. |
 | `--bandas` | `validar_correlacion.py` | `1-10` | Bandas separadas por coma; ejemplo 1-5,1-10,2-15. |
 | `--detalle` | `validar_correlacion.py` | `—` | Muestra el detalle por estación y banda. |
 | `--estrategia` | `validar_correlacion.py` | `picks` | Selección de eventos: picks o cobertura. |
@@ -385,6 +398,8 @@ Los valores que definen una regla de negocio se listan también en D.2. Esta tab
 | Indicios y prioridad | `VENTANA_COMPATIBLE_SEG` | `6.0` | `app/services/indicios.py` |
 | Indicios y prioridad | `VERSION_CRUCE` | `5` | `app/services/indicios.py` |
 | Orígenes alternativos | `UMBRAL_DIFERENCIA_MEDIA` | `4` | `app/services/origins.py` |
+| Referencia de minas | `PROFUNDIDAD_MAX_KM` | `40.0` | `app/services/minas.py` |
+| Referencia de minas | `RADIO_KM` | `30.0` | `app/services/minas.py` |
 | Wadati | `MIN_PARES` | `3` | `app/services/wadati.py` |
 | Wadati | `MIN_PARES_CONSISTENTE` | `4` | `app/services/wadati.py` |
 | Wadati | `UMBRAL_DISPERSION` | `0.5` | `app/services/wadati.py` |

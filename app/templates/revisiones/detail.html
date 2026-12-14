@@ -376,6 +376,7 @@
             <th class="text-end">Lat.</th>
             <th class="text-end">Lon.</th>
             <th class="text-end">Prof. (km)</th>
+            <th>Mina cercana</th>
             <th class="text-end">Mag.</th>
             <th>Tipo</th>
             <th>Analista</th>
@@ -425,6 +426,24 @@
             </td>
             <td class="text-end">
               {{ formato.numero(evento.depth_km, 1) if evento.depth_km is not none else '—' }}
+            </td>
+            {% set mina = minas_eventos.get(evento.id) %}
+            <td class="text-nowrap">
+              {% if mina %}
+              <div class="small fw-semibold text-truncate"
+                   style="max-width: 12rem"
+                   title="{{ mina.tooltip }}">{{ mina.nombre }}</div>
+              <div class="small text-secondary">
+                {{ mina.distancia_texto }}{% if mina.direccion %} {{ mina.direccion }}{% endif %}
+                {% if mina.pais and mina.pais != 'Chile' %}
+                · {{ mina.pais }}
+                {% elif mina.estado %}
+                · {{ mina.estado }}
+                {% endif %}
+              </div>
+              {% else %}
+              <span class="text-secondary">—</span>
+              {% endif %}
             </td>
             <td class="text-end">
               {{ formato.numero(evento.magnitude, 1) if evento.magnitude is not none else '—' }}

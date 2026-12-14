@@ -58,7 +58,13 @@ dev = [
 include = ["app*", "tasks*"]
 
 [tool.setuptools.package-data]
-app = ["templates/**/*", "static/**/*", "domain/catalogs/*.json"]
+app = [
+  "templates/**/*",
+  "static/**/*",
+  "domain/catalogs/*.json",
+  "data/*.csv",
+  "data/*.md",
+]
 
 [tool.ruff]
 line-length = 100
