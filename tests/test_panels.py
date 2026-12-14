@@ -1659,6 +1659,7 @@ def test_ruta_detalle_grupo_perfil(client, login, monkeypatch):
     assert "volver_etiqueta=Volver+al+listado" in html
     assert "Solicitar revisión" in html
     assert re.search(r">\s*Revisión\s*</a>", html)
+    assert 'class="acciones-lista"' in html
     assert "/revisar" in html
     volver_paneles = re.search(
         r'href="([^"]*paneles[^"]*)"[^>]*>\s*Volver a Paneles',

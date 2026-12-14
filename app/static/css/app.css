@@ -853,3 +853,14 @@ footer {
   line-height: 1.15;
   border-radius: 0.25rem;
 }
+
+/* Acciones de los listados: botones apilados y del mismo ancho. */
+.acciones-lista {
+  display: inline-grid;
+  gap: 0.25rem;
+  min-width: 5.25rem;
+}
+
+.acciones-lista .btn {
+  width: 100%;
+}

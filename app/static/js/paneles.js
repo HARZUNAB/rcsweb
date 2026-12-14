@@ -1148,14 +1148,16 @@
             evento.revision_info.estado === "cerrada")
         ) {
           acciones.push(
-            '<a class="btn btn-sm btn-outline-secondary ms-1" ' +
+            '<a class="btn btn-sm btn-outline-secondary" ' +
               'title="Solicitar revisión" ' +
               'aria-label="Solicitar revisión" href="' +
               esc(urlConFiltros(evento.revision_url, evento)) +
               '">Revisión</a>'
           );
         }
-        const accion = acciones.join("");
+        const accion = acciones.length
+          ? '<div class="acciones-lista">' + acciones.join("") + "</div>"
+          : "";
         const patron = evento.patron
           ? '<span class="badge text-bg-light text-dark" title="' +
             esc(evento.patron) +
@@ -1255,7 +1257,7 @@
           (datos.puede_ver_revisiones
             ? celdaEstadoRevision(evento)
             : "") +
-          '<td class="text-end">' +
+          '<td class="text-end text-nowrap">' +
           accion +
           "</td></tr>"
         );

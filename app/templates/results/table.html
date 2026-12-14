@@ -308,16 +308,18 @@
               {% endif %}
               {% if not catalogo_restringido %}
               <td class="text-end text-nowrap">
-                <a class="btn btn-sm btn-outline-primary"
-                   href="{{ url_detalle(fila.get('_fila')) }}">Ver</a>
-                {% if puede('revisiones.crear') and clave in ('no_publicados', 'no_actualizados', 'repetidos') and (not fila.get('revision_info') or fila.get('revision_info').estado == 'cerrada') %}
-                <a class="btn btn-sm btn-outline-secondary ms-1"
-                   title="Solicitar revisión"
-                   aria-label="Solicitar revisión"
-                   href="{{ url_revisar(fila.get('_fila')) }}">
-                  Revisión
-                </a>
-                {% endif %}
+                <div class="acciones-lista">
+                  <a class="btn btn-sm btn-outline-primary"
+                     href="{{ url_detalle(fila.get('_fila')) }}">Ver</a>
+                  {% if puede('revisiones.crear') and clave in ('no_publicados', 'no_actualizados', 'repetidos') and (not fila.get('revision_info') or fila.get('revision_info').estado == 'cerrada') %}
+                  <a class="btn btn-sm btn-outline-secondary"
+                     title="Solicitar revisión"
+                     aria-label="Solicitar revisión"
+                     href="{{ url_revisar(fila.get('_fila')) }}">
+                    Revisión
+                  </a>
+                  {% endif %}
+                </div>
               </td>
               {% endif %}
             </tr>

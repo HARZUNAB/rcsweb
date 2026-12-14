@@ -117,6 +117,7 @@ def test_tabla_resultados_usa_boton_revision_compacto(client, login):
     ).get_data(as_text=True)
     assert "title=\"Solicitar revisión\"" in html
     assert re.search(r">\s*Revisión\s*</a>", html)
+    assert 'class="acciones-lista"' in html
     assert f"/jobs/{job.id}/resultados/no_publicados/seisan/0/revisar" in html
 
 
