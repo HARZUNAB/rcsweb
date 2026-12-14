@@ -4077,15 +4077,15 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
             datos_perfil = proyectar_en_perfil(
                 mina_evento.get("lon"), mina_evento.get("lat"), perfil_obj
             )
+            if datos_perfil:
+                perp, along = datos_perfil
+                mina_evento["perp_km"] = round(float(perp), 3)
+                mina_evento["along_km"] = round(float(along), 3)
+                mina_evento["altitud_km"] = altitud_en_perfil(
+                    perfil_obj, along
+                )
         except Exception:
-            datos_perfil = None
-        if datos_perfil:
-            perp, along = datos_perfil
-            mina_evento["perp_km"] = round(float(perp), 3)
-            mina_evento["along_km"] = round(float(along), 3)
-            mina_evento["altitud_km"] = altitud_en_perfil(
-                perfil_obj, along
-            )
+            pass
     indicios_evento = None
     revision_solicitud = None
     if source_id and evento_canonico.get("event_id"):

@@ -221,11 +221,13 @@ def altitud_en_perfil(perfil, along_km) -> float:
     """Altitud topográfica en km para una posición del perfil."""
     if perfil is None or along_km is None:
         return 0.0
-    topo_p = perfil.get("topo_p") or []
-    topo_alt = perfil.get("topo_alt") or []
-    if len(topo_p) < 2 or len(topo_alt) < 2:
+    topo_p = perfil.get("topo_p")
+    topo_alt = perfil.get("topo_alt")
+    if topo_p is None or topo_alt is None:
         return 0.0
     try:
+        if len(topo_p) < 2 or len(topo_alt) < 2:
+            return 0.0
         return float(np.interp(float(along_km), topo_p, topo_alt)) / 1000.0
     except (TypeError, ValueError):
         return 0.0

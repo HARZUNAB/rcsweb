@@ -687,14 +687,14 @@ def cargar(workspace: Path, dataset: str) -> dict:
             datos_perfil = plots.proyectar_en_perfil(
                 mina["lon"], mina["lat"], perfil
             )
+            if not datos_perfil:
+                continue
+            perp, along = datos_perfil
+            mina["perp_km"] = round(float(perp), 3)
+            mina["along_km"] = round(float(along), 3)
+            mina["altitud_km"] = plots.altitud_en_perfil(perfil, along)
         except Exception:
             continue
-        if not datos_perfil:
-            continue
-        perp, along = datos_perfil
-        mina["perp_km"] = round(float(perp), 3)
-        mina["along_km"] = round(float(along), 3)
-        mina["altitud_km"] = plots.altitud_en_perfil(perfil, along)
     _categorizar_territorio(
         [evento for evento in eventos if not evento.get("perfil")]
     )

@@ -990,6 +990,69 @@ def test_panel_muestra_mina_cercana(
     assert "minas_mapa.js" in grupo
 
 
+def test_panel_con_topo_numpy_y_mina(
+    client, login, app, monkeypatch, tmp_path
+):
+    import numpy as np
+
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    perfil = {
+        "id": "P001",
+        "topo_p": np.array([0.0, 100.0]),
+        "topo_alt": np.array([0.0, 2000.0]),
+        "slab": {
+            "p": np.array([0.0, 100.0]),
+            "depth": np.array([10.0, 20.0]),
+        },
+    }
+
+    def _asignar_numpy(eventos):
+        for evento in eventos:
+            if evento["lat"] > -35:
+                evento["perfil"] = "P001"
+                evento["along_km"] = 50.0
+                evento["sospechoso"] = False
+            else:
+                evento["perfil"] = None
+                evento["sospechoso"] = True
+        return eventos, [perfil]
+
+    monkeypatch.setattr(panels, "_asignar", _asignar_numpy)
+    ruta = tmp_path / "minas.csv"
+    ruta.write_text(
+        "nombre,lat,lon,pais,region,comuna,tipo,estado,empresa,recurso,"
+        "fuente,id_origen,nombre_fuente,dist_frontera_km\n"
+        "Mina Test,-30.01,-71.01,Chile,Atacama,Diego de Almagro,"
+        "Rajo abierto,Activa,,Oro,SERNAGEOMIN 2020,1,MINA TEST,\n",
+        encoding="utf-8",
+    )
+    app.config["RCS_MINAS_CSV"] = str(ruta)
+    minas.limpiar_cache()
+    monkeypatch.setattr(
+        "app.services.plots.proyectar_en_perfil",
+        lambda *args, **kwargs: (1.0, 50.0),
+    )
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    datos = json.loads(
+        re.search(
+            r'<script type="application/json" id="panel-datos">(.*?)</script>',
+            html,
+            re.S,
+        ).group(1)
+    )
+    evento = next(
+        item for item in datos["eventos"] if item["lat"] == -30.0
+    )
+
+    assert evento["mina"]["along_km"] == 50.0
+    assert evento["mina"]["altitud_km"] == 1.0
+
+
 def test_grupo_eventos_distingue_perfil_y_territorio():
     eventos = [
         {

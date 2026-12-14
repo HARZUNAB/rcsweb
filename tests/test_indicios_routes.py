@@ -8,6 +8,7 @@ import json
 import re
 import zipfile
 
+import numpy as np
 from docx import Document
 
 from app.domain.catalogs import canonical
@@ -1651,3 +1652,38 @@ def test_detalle_solicitud_muestra_mina_cercana(
 
     assert "Mina cercana" in html
     assert "Mina Test" in html
+
+
+def test_detalle_evento_con_perfil_numpy_y_mina(
+    app, client, login, tmp_path, monkeypatch
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    _configurar_mina(app, tmp_path)
+    perfil = {
+        "id": "P001",
+        "topo_p": np.array([0.0, 100.0]),
+        "topo_alt": np.array([0.0, 2000.0]),
+        "slab": {
+            "p": np.array([0.0, 100.0]),
+            "depth": np.array([10.0, 20.0]),
+        },
+    }
+    monkeypatch.setattr(
+        "app.blueprints.results.clasificar_eventos",
+        lambda *args, **kwargs: ([], perfil),
+    )
+    monkeypatch.setattr(
+        "app.blueprints.results.proyectar_en_perfil",
+        lambda *args, **kwargs: (0.0, 50.0),
+    )
+    login()
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/0"
+    )
+
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    assert "Mina Test" in html
+    assert 'id="mapa-mina"' in html

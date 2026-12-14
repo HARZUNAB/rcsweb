@@ -7,6 +7,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 
 from app.services import plot_cli, plots  # noqa: E402
 
@@ -18,6 +19,16 @@ def test_altitud_en_perfil_interpola_topo():
     assert plots.altitud_en_perfil(perfil, None) == 0.0
     assert plots.altitud_en_perfil(None, 50) == 0.0
     assert plots.altitud_en_perfil({}, 50) == 0.0
+
+
+def test_altitud_en_perfil_acepta_arreglos_numpy():
+    perfil = {
+        "topo_p": np.array([0.0, 100.0]),
+        "topo_alt": np.array([0.0, 2000.0]),
+    }
+
+    assert plots.altitud_en_perfil(perfil, 50) == 1.0
+    assert plots.altitud_en_perfil(perfil, None) == 0.0
 
 
 def test_mina_para_mapa_proyecta_al_perfil(monkeypatch):
