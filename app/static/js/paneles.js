@@ -2,23 +2,79 @@
 (function () {
   "use strict";
 
+  const panelListadoEl = document.getElementById("panel-listado");
   const datosEl = document.getElementById("panel-datos");
   const graficosEl = document.getElementById("panel-perfiles-grafico");
   const mapaEl = document.getElementById("panel-mapa");
   const perfilEl = document.getElementById("panel-perfil");
-  if (!datosEl || !mapaEl) {
+  if (!mapaEl) {
     return;
   }
 
+  const urlDatos = panelListadoEl
+    ? panelListadoEl.dataset.urlDatos || ""
+    : "";
   let datos = null;
   let graficos = {};
-  try {
-    datos = JSON.parse(datosEl.textContent || "null");
-    graficos = graficosEl ? JSON.parse(graficosEl.textContent || "{}") : {};
-  } catch (error) {
-    return;
+  const graficosPendientes = {};
+
+  function decodificarDatosPanel(payload) {
+    if (!payload || Array.isArray(payload.eventos) === false) {
+      return payload;
+    }
+    const campos = payload.campos_evento || [];
+    if (!campos.length) {
+      return payload;
+    }
+    const defectos = payload.defectos_evento || {};
+    const eventos = payload.eventos.map(function (fila) {
+      const evento = {};
+      campos.forEach(function (campo) {
+        if (!Object.prototype.hasOwnProperty.call(defectos, campo)) {
+          evento[campo] = null;
+          return;
+        }
+        const valor = defectos[campo];
+        if (Array.isArray(valor)) {
+          evento[campo] = [];
+        } else if (valor && typeof valor === "object") {
+          evento[campo] = {};
+        } else {
+          evento[campo] = valor;
+        }
+      });
+      if (Array.isArray(fila)) {
+        for (let i = 0; i < fila.length; i += 2) {
+          const campo = campos[fila[i]];
+          if (campo) {
+            evento[campo] = fila[i + 1];
+          }
+        }
+      } else if (fila && typeof fila === "object") {
+        Object.keys(fila).forEach(function (campo) {
+          evento[campo] = fila[campo];
+        });
+      }
+      return evento;
+    });
+    const resultado = Object.assign({}, payload);
+    resultado.eventos = eventos;
+    return resultado;
   }
-  if (!datos || !Array.isArray(datos.eventos)) {
+
+  try {
+    graficos = graficosEl ? JSON.parse(graficosEl.textContent || "{}") : {};
+    if (datosEl) {
+      datos = JSON.parse(datosEl.textContent || "null");
+    }
+  } catch (error) {
+    graficos = {};
+    datos = null;
+  }
+  if (datos && !Array.isArray(datos.eventos)) {
+    datos = null;
+  }
+  if (!datos && !urlDatos) {
     return;
   }
 
@@ -35,6 +91,9 @@
   const cerrarEventoEl = document.getElementById("panel-cerrar-evento");
   const urlHistorico = perfilEl
     ? perfilEl.dataset.urlHistorico || ""
+    : "";
+  const urlGraficoPerfilBase = perfilEl
+    ? perfilEl.dataset.urlGrafico || ""
     : "";
   const urlRegiones = mapaEl ? mapaEl.dataset.urlRegiones || "" : "";
   let regionesChile = null;
@@ -142,8 +201,6 @@
       // Sin almacenamiento: la selección sigue en memoria.
     }
   }
-
-  cargarSeleccion();
 
   const COLORES_TIPO = {
     no_publicado: "#dc3545",
@@ -1996,6 +2053,47 @@
       });
   }
 
+  // La topografía y el slab de cada perfil se piden al seleccionarlo; el HTML
+  // solo lleva el perfil inicial para no incrustar todas las series.
+  function cargarGraficoPerfil(perfilId) {
+    if (
+      !urlGraficoPerfilBase ||
+      !perfilId ||
+      graficos[perfilId] ||
+      graficosPendientes[perfilId]
+    ) {
+      return;
+    }
+    graficosPendientes[perfilId] = true;
+    const url = urlGraficoPerfilBase.replace(
+      "__PERFIL__",
+      encodeURIComponent(perfilId)
+    );
+    fetch(url, { headers: { Accept: "application/json" } })
+      .then(function (respuesta) {
+        if (!respuesta.ok) {
+          throw new Error("No se pudo cargar el perfil.");
+        }
+        return respuesta.json();
+      })
+      .then(function (datos) {
+        graficos[perfilId] = (datos && datos[perfilId]) || {};
+      })
+      .catch(function () {
+        graficos[perfilId] = {};
+      })
+      .finally(function () {
+        delete graficosPendientes[perfilId];
+        if (
+          estado.grupo &&
+          estado.grupo.tipo === "perfil" &&
+          estado.grupo.id === perfilId
+        ) {
+          renderPerfil();
+        }
+      });
+  }
+
   function rangoConMargen(minimo, maximo, margenMinimo, porcentaje) {
     if (minimo === undefined || maximo === undefined) {
       return undefined;
@@ -2036,6 +2134,7 @@
     }
     const grafico = graficos[estado.grupo.id];
     if (!grafico) {
+      cargarGraficoPerfil(estado.grupo.id);
       limpiarPerfil();
       mostrarPerfilVacio(true);
       return;
@@ -2623,21 +2722,6 @@
   ajustarMargenes();
   window.addEventListener("resize", ajustarMargenes);
 
-  if (
-    listadoEl &&
-    listadoEl.dataset.scroll === "1" &&
-    !(
-      window.RCSSenalProgreso &&
-      window.RCSSenalProgreso.hayScrollPendiente()
-    )
-  ) {
-    window.setTimeout(desplazarAlListado, 250);
-  }
-
-  if (!datos.eventos.length) {
-    actualizarConteos([]);
-  }
-
   if (historicoCheckbox) {
     historicoCheckbox.addEventListener("change", function () {
       mostrarHistorico = historicoCheckbox.checked;
@@ -2677,34 +2761,75 @@
   // Al cambiar el ancho de la tarjeta se vuelve a proyectar la capa regional.
   window.addEventListener("resize", programarOverlay);
 
-  const parametros = new URLSearchParams(window.location.search);
-  if (soloSospechosos && parametros.get("sospechosos") === "1") {
-    soloSospechosos.checked = true;
-    estado.solo = true;
+  function mostrarErrorCargaPanel() {
+    if (aviso) {
+      aviso.textContent = "No se pudieron cargar los datos del panel.";
+      aviso.classList.remove("d-none");
+    }
   }
-  if (soloCruce && parametros.get("cruce") === "1") {
-    soloCruce.checked = true;
-    estado.soloCruce = true;
-  }
-  actualizarGrupos();
 
-  const grupoInicial = gruposEl ? gruposEl.dataset.grupoInicial || "" : "";
-  const identInicial = gruposEl ? gruposEl.dataset.identInicial || "" : "";
-  if (grupoInicial && identInicial) {
-    seleccionarGrupo(grupoInicial, identInicial, true);
-  } else if (datos.perfiles && datos.perfiles.length) {
-    seleccionarGrupo("perfil", datos.perfiles[0].id, true);
-  } else if (datos.territorios && datos.territorios.length) {
-    seleccionarGrupo("territorio", datos.territorios[0].nombre, true);
+  function iniciarPanel() {
+    if (!datos || !Array.isArray(datos.eventos)) {
+      mostrarErrorCargaPanel();
+      return;
+    }
+    cargarSeleccion();
+    if (!datos.eventos.length) {
+      actualizarConteos([]);
+    }
+    const parametros = new URLSearchParams(window.location.search);
+    if (soloSospechosos && parametros.get("sospechosos") === "1") {
+      soloSospechosos.checked = true;
+      estado.solo = true;
+    }
+    if (soloCruce && parametros.get("cruce") === "1") {
+      soloCruce.checked = true;
+      estado.soloCruce = true;
+    }
+    actualizarGrupos();
+
+    const grupoInicial = gruposEl ? gruposEl.dataset.grupoInicial || "" : "";
+    const identInicial = gruposEl ? gruposEl.dataset.identInicial || "" : "";
+    if (grupoInicial && identInicial) {
+      seleccionarGrupo(grupoInicial, identInicial, true);
+    } else if (datos.perfiles && datos.perfiles.length) {
+      seleccionarGrupo("perfil", datos.perfiles[0].id, true);
+    } else if (datos.territorios && datos.territorios.length) {
+      seleccionarGrupo("territorio", datos.territorios[0].nombre, true);
+    }
+    const filaActiva = gruposEl
+      ? gruposEl.querySelector(".fila-panel.table-active")
+      : null;
+    const scrollPendiente =
+      window.RCSSenalProgreso &&
+      window.RCSSenalProgreso.hayScrollPendiente();
+    if (filaActiva && !scrollPendiente) {
+      filaActiva.scrollIntoView({ block: "nearest" });
+    }
+    if (
+      listadoEl &&
+      listadoEl.dataset.scroll === "1" &&
+      !scrollPendiente
+    ) {
+      window.setTimeout(desplazarAlListado, 250);
+    }
   }
-  const filaActiva = gruposEl
-    ? gruposEl.querySelector(".fila-panel.table-active")
-    : null;
-  const scrollPendiente =
-    window.RCSSenalProgreso &&
-    window.RCSSenalProgreso.hayScrollPendiente();
-  if (filaActiva && !scrollPendiente) {
-    filaActiva.scrollIntoView({ block: "nearest" });
+
+  if (datos) {
+    iniciarPanel();
+  } else if (urlDatos) {
+    fetch(urlDatos, { headers: { Accept: "application/json" } })
+      .then(function (respuesta) {
+        if (!respuesta.ok) {
+          throw new Error("No se pudieron cargar los datos del panel.");
+        }
+        return respuesta.json();
+      })
+      .then(function (payload) {
+        datos = decodificarDatosPanel(payload);
+        iniciarPanel();
+      })
+      .catch(mostrarErrorCargaPanel);
   }
 
   window.PanelesSeleccion = {

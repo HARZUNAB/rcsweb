@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import re
 from datetime import UTC, datetime
@@ -13,6 +14,42 @@ from app.extensions import db
 from app.models import Job, User, nuevo_uuid
 from app.services import indicios, minas, panels, picks_coverage, plots, review_drafts
 from app.services.workspace import crear_workspace, ruta_workspace
+
+
+def _decodificar_datos_panel(payload):
+    campos = payload.get("campos_evento") or []
+    defectos = payload.get("defectos_evento") or {}
+    eventos = []
+    for fila in payload.get("eventos") or []:
+        evento = {}
+        for campo in campos:
+            valor = defectos.get(campo)
+            if isinstance(valor, dict):
+                valor = dict(valor)
+            elif isinstance(valor, list):
+                valor = list(valor)
+            evento[campo] = valor
+        if isinstance(fila, list):
+            for indice in range(0, len(fila), 2):
+                evento[campos[fila[indice]]] = fila[indice + 1]
+        elif isinstance(fila, dict):
+            evento.update(fila)
+        eventos.append(evento)
+    datos = dict(payload)
+    datos["eventos"] = eventos
+    return datos
+
+
+def _datos_panel(client, job_id, query_string=None):
+    respuesta = client.get(
+        f"/jobs/{job_id}/paneles/datos",
+        query_string=query_string or {},
+        headers={"Accept-Encoding": "identity"},
+    )
+    assert respuesta.status_code == 200
+    return _decodificar_datos_panel(
+        json.loads(respuesta.get_data(as_text=True))
+    )
 
 
 class _BandejaFakeRedis:
@@ -227,9 +264,7 @@ def test_ruta_paneles_renderiza_el_resumen(client, login, monkeypatch):
     assert respuesta.status_code == 200
     html = respuesta.get_data(as_text=True)
     assert "Contexto sismotectónico" in html
-    assert "Resultados" in html
     assert "P001" in html
-    assert "No publicado" in html
     assert "panel-mapa" in html
     assert 'id="panel-mapa-vacio"' in html
     assert "Sin eventos para mostrar" in html
@@ -255,10 +290,69 @@ def test_ruta_paneles_renderiza_el_resumen(client, login, monkeypatch):
     assert 'id="panel-evento-contenido"' in html
     assert 'id="panel-cerrar-evento"' in html
     assert 'data-job-id=' in html
+    assert 'data-url-datos=' in html
+    assert 'id="panel-datos"' not in html
     assert '"slab_lon"' in html
-    assert '"lat"' in html
-    assert '"revision_url"' in html
-    assert "/resultados/no_publicados/seisan/0/revisar" in html
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
+    assert datos["titulo"] == "Resultados"
+    assert datos["eventos"][0]["lat"] == -30.0
+    assert datos["eventos"][0]["tipo_observacion"] == "no_publicado"
+    assert (
+        "/resultados/no_publicados/seisan/0/revisar"
+        in datos["eventos"][0]["revision_url"]
+    )
+
+
+def test_paneles_carga_datos_compactos_aparte_y_con_gzip(
+    client, login, monkeypatch
+):
+    _asignacion_falsa(monkeypatch)
+    job = _job()
+    workspace = ruta_workspace(job.id)
+    (workspace / "resultados").mkdir(parents=True, exist_ok=True)
+    (workspace / "resultados" / "no_publicados_seisan.csv").write_text(
+        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,ana\n",
+        encoding="utf-8",
+    )
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    assert 'id="panel-datos"' not in html
+    assert 'data-url-datos="' in html
+    assert 'data-url-grafico="' in html
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/paneles/datos",
+        query_string={"dataset": "observaciones"},
+        headers={"Accept-Encoding": "gzip"},
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.headers["Content-Encoding"] == "gzip"
+    payload = json.loads(
+        gzip.decompress(respuesta.get_data()).decode("utf-8")
+    )
+    assert "campos_evento" in payload
+    assert "defectos_evento" in payload
+    assert isinstance(payload["eventos"][0], list)
+    assert len(payload["eventos"][0]) < len(payload["campos_evento"]) * 2
+    evento = _decodificar_datos_panel(payload)["eventos"][0]
+    assert evento["fuente"] in ("seisan", "seiscomp")
+    assert evento["tipo_observacion"] == "no_publicado"
+
+    grafico = client.get(
+        f"/jobs/{job.id}/paneles/perfil/P001/grafico",
+        headers={"Accept-Encoding": "identity"},
+    )
+    assert grafico.status_code == 200
+    series = grafico.get_json()["P001"]
+    assert series["slab_lon"] == [-71.0, -71.5, -72.0]
+    assert client.get(
+        f"/jobs/{job.id}/paneles/perfil/P999/grafico"
+    ).status_code == 404
 
 
 def test_filtrar_recalcula_resumenes():
@@ -375,12 +469,14 @@ def test_ruta_paneles_filtra_por_tipo_y_fuente(client, login, monkeypatch):
     assert 'id="panel-perfil-detalle"' in html
     assert "SeisComp" in html
     assert "Seisan" in html
-    datos = json.loads(
-        re.search(
-            r'<script type="application/json" id="panel-datos">(.*?)</script>',
-            html,
-            re.S,
-        ).group(1)
+    datos = _datos_panel(
+        client,
+        job.id,
+        {
+            "dataset": "observaciones",
+            "tipo": "no_publicado",
+            "fuente": "seiscomp",
+        },
     )
     assert datos["total"] == 1
     assert datos["eventos"][0]["fuente"] == "seiscomp"
@@ -690,13 +786,7 @@ def test_eventquery_muestra_senales_de_sus_soluciones_locales(
         f"/jobs/{job.id}/paneles",
         query_string={"dataset": "catalogo_eventquery"},
     ).get_data(as_text=True)
-    datos = json.loads(
-        re.search(
-            r'<script type="application/json" id="panel-datos">(.*?)</script>',
-            html,
-            re.S,
-        ).group(1)
-    )
+    datos = _datos_panel(client, job.id, {"dataset": "catalogo_eventquery"})
     evento = datos["eventos"][0]
     assert len(evento["soluciones_senal"]) == 2
     por_fuente = {
@@ -770,13 +860,7 @@ def test_indice_paneles_referencia_no_muestra_cruce(
         f"/jobs/{job.id}/paneles",
         query_string={"dataset": "catalogo_eventquery"},
     ).get_data(as_text=True)
-    datos = json.loads(
-        re.search(
-            r'<script type="application/json" id="panel-datos">(.*?)</script>',
-            html,
-            re.S,
-        ).group(1)
-    )
+    datos = _datos_panel(client, job.id, {"dataset": "catalogo_eventquery"})
 
     assert datos["mostrar_cruce"] is False
     assert "<th>Cruce / publicación</th>" not in html
@@ -976,13 +1060,7 @@ def test_panel_muestra_mina_cercana(
         f"/jobs/{job.id}/paneles",
         query_string={"dataset": "observaciones"},
     ).get_data(as_text=True)
-    datos = json.loads(
-        re.search(
-            r'<script type="application/json" id="panel-datos">(.*?)</script>',
-            html,
-            re.S,
-        ).group(1)
-    )
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
     evento = next(
         item for item in datos["eventos"] if item["lat"] == -30.0
     )
@@ -1056,17 +1134,14 @@ def test_panel_con_topo_numpy_y_mina(
     )
     login()
 
-    html = client.get(
-        f"/jobs/{job.id}/paneles",
-        query_string={"dataset": "observaciones"},
-    ).get_data(as_text=True)
-    datos = json.loads(
-        re.search(
-            r'<script type="application/json" id="panel-datos">(.*?)</script>',
-            html,
-            re.S,
-        ).group(1)
+    assert (
+        client.get(
+            f"/jobs/{job.id}/paneles",
+            query_string={"dataset": "observaciones"},
+        ).status_code
+        == 200
     )
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
     evento = next(
         item for item in datos["eventos"] if item["lat"] == -30.0
     )
@@ -1198,14 +1273,7 @@ def test_indice_paneles_muestra_estado_en_bandeja(
         f"/jobs/{job.id}/paneles",
         query_string={"dataset": "observaciones"},
     ).get_data(as_text=True)
-    datos = json.loads(
-        re.search(
-            r'<script type="application/json" id="panel-datos">'
-            r"(.*?)</script>",
-            html,
-            re.S,
-        ).group(1)
-    )
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
     evento = next(
         item for item in datos["eventos"] if item.get("evento_id")
     )
@@ -1227,14 +1295,7 @@ def test_indice_paneles_muestra_estado_en_bandeja(
         f"/jobs/{job.id}/paneles",
         query_string={"dataset": "observaciones"},
     ).get_data(as_text=True)
-    datos = json.loads(
-        re.search(
-            r'<script type="application/json" id="panel-datos">'
-            r"(.*?)</script>",
-            html,
-            re.S,
-        ).group(1)
-    )
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
     info = next(
         item["revision_info"]
         for item in datos["eventos"]
@@ -1255,13 +1316,10 @@ def test_indice_paneles_grupos_reflejan_filtros(client, login, monkeypatch):
             f"/jobs/{job.id}/paneles",
             query_string={"dataset": "observaciones", **parametros},
         ).get_data(as_text=True)
-        datos = json.loads(
-            re.search(
-                r'<script type="application/json" id="panel-datos">'
-                r"(.*?)</script>",
-                html,
-                re.S,
-            ).group(1)
+        datos = _datos_panel(
+            client,
+            job.id,
+            {"dataset": "observaciones", **parametros},
         )
         return datos, html
 
@@ -1410,20 +1468,21 @@ def test_indice_paneles_vuelve_al_grupo_del_evento(client, login, monkeypatch):
     job = _panel_con_perfil_y_territorio(monkeypatch)
     login()
 
-    html = client.get(
-        f"/jobs/{job.id}/paneles",
-        query_string={
-            "dataset": "observaciones",
-            "analista": "ana",
-            "cruce": "1",
-        },
-    ).get_data(as_text=True)
-    datos = json.loads(
-        re.search(
-            r'<script type="application/json" id="panel-datos">(.*?)</script>',
-            html,
-            re.S,
-        ).group(1)
+    assert (
+        client.get(
+            f"/jobs/{job.id}/paneles",
+            query_string={
+                "dataset": "observaciones",
+                "analista": "ana",
+                "cruce": "1",
+            },
+        ).status_code
+        == 200
+    )
+    datos = _datos_panel(
+        client,
+        job.id,
+        {"dataset": "observaciones", "analista": "ana", "cruce": "1"},
     )
 
     por_grupo = {
@@ -1643,13 +1702,7 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
         f"/jobs/{job.id}/paneles",
         query_string={"dataset": "observaciones"},
     ).get_data(as_text=True)
-    datos = json.loads(
-        re.search(
-            r'<script type="application/json" id="panel-datos">(.*?)</script>',
-            html,
-            re.S,
-        ).group(1)
-    )
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
     assert datos["mostrar_cruce"] is True
     evento = next(
         item for item in datos["eventos"] if item["evento_id"] == "seisan:000000"

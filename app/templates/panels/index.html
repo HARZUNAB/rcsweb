@@ -448,7 +448,8 @@
             <div class="position-relative">
               <div id="panel-perfil" class="rounded border"
                    style="height: 430px;"
-                   data-url-historico="{{ url_for('panels.historico', job_id=job.id, perfil_id='__PERFIL__') }}"></div>
+                   data-url-historico="{{ url_for('panels.historico', job_id=job.id, perfil_id='__PERFIL__') }}"
+                   data-url-grafico="{{ grafico_url }}"></div>
               <div id="panel-perfil-vacio" class="perfil-vacio d-none">
                 <div>
                   <div class="fw-semibold">Perfil no disponible</div>
@@ -506,6 +507,7 @@
      data-scroll="{{ '1' if scroll_listado else '0' }}"
      data-job-id="{{ job.id }}"
      data-dataset="{{ dataset }}"
+     data-url-datos="{{ datos_url }}"
      data-senal-url="{{ senal_url }}"
      data-senal-estado-url="{{ senal_estado_url }}"
      data-puede-analizar-senal="{{ '1' if puede_analizar_senal else '0' }}"
@@ -593,7 +595,6 @@
   </div>
 </div>
 
-<script type="application/json" id="panel-datos">{{ datos|tojson }}</script>
 <script type="application/json" id="panel-perfiles-grafico">{{ perfiles_grafico|tojson }}</script>
 {% endblock %}
 

@@ -1543,6 +1543,9 @@ perfil, por territorio.
 - **Fuente** y **Tipo** filtran los grupos, la planta, el perfil y el listado.
   Una pestaña con cero eventos se puede abrir y muestra el aviso
   correspondiente.
+- Los eventos del panel y las series de topografía/slab del perfil se cargan
+  bajo demanda: la página aparece primero y el listado y los mapas se completan
+  al recibir los datos.
 - **Grupos**: seleccione un perfil o territorio. Las flechas **↑/↓** recorren
   la lista. Cuando hay muchos perfiles, la lista tiene su propio scroll para
   que la planta y el perfil sigan visibles; la cabecera de la tabla queda fija.

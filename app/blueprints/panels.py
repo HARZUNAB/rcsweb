@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 from collections.abc import Callable
 from io import BytesIO
@@ -11,6 +12,7 @@ from uuid import uuid4
 
 from flask import (
     Blueprint,
+    Response,
     abort,
     current_app,
     flash,
@@ -1854,6 +1856,320 @@ def bandeja_enviar(job_id: str):
     return redirect(_url_bandeja(job, volver, volver_etiqueta))
 
 
+def _datos_panel_vista(
+    job: Job, dataset: str, tipo: str = "", fuente: str = ""
+) -> dict:
+    """Datos y vista del panel para el índice y su carga diferida."""
+    workspace = ruta_workspace(job.id)
+    if dataset == "observaciones":
+        if tipo not in TIPOS_VALIDOS:
+            tipo = ""
+        if fuente not in _fuentes_observaciones():
+            fuente = ""
+    else:
+        tipo = ""
+        fuente = ""
+
+    datos_completos = panels.filtrar_por_analista(
+        panels.cargar(workspace, dataset), current_user
+    )
+    resumen_conteos = panels.conteos(datos_completos)
+    datos = panels.filtrar(datos_completos, tipo or None, fuente or None)
+    volver = _url_panel(job.id, dataset, tipo=tipo, fuente=fuente)
+    antecedentes = _antecedentes_panel(workspace, datos["eventos"])
+    eventos_vista = _eventos_vista(
+        job,
+        datos["eventos"],
+        volver,
+        antecedentes,
+        volver_por_evento=lambda evento: _volver_panel_evento(
+            job, dataset, tipo, fuente, evento, volver
+        ),
+    )
+    _adjuntar_revisiones(job, eventos_vista)
+    fuentes_sin_calidad = sorted(antecedentes[7])
+    analistas = sorted(
+        {
+            _analista_evento(evento)
+            for evento in eventos_vista
+            if _analista_evento(evento)
+        }
+    )
+    hay_sin_analista = any(
+        not _analista_evento(evento) for evento in eventos_vista
+    )
+    analista_actual = request.args.get("analista", "").strip()
+    if analista_actual == "__sin__":
+        if not hay_sin_analista:
+            analista_actual = ""
+    elif analista_actual and analista_actual not in analistas:
+        analista_actual = ""
+    mostrar_cruce = any(
+        not evento.get("es_referencia") for evento in datos["eventos"]
+    )
+    solo_cruce = mostrar_cruce and request.args.get("cruce") == "1"
+    solo_sospechosos = request.args.get("sospechosos") == "1"
+    eventos_filtrados = _filtrar_eventos_panel(
+        eventos_vista,
+        cruce=solo_cruce,
+        sospechosos=solo_sospechosos,
+        analista=analista_actual,
+    )
+    resumen_visible = panels.resumir_visibles(datos, eventos_filtrados)
+    filtros_grupo = {
+        clave: valor
+        for clave, valor in (
+            ("cruce", "1" if solo_cruce else ""),
+            ("sospechosos", "1" if solo_sospechosos else ""),
+            ("analista", analista_actual),
+        )
+        if valor
+    }
+    datos_vista = {
+        clave: valor for clave, valor in datos.items() if clave != "eventos"
+    }
+    datos_vista["eventos"] = eventos_vista
+    datos_vista["mostrar_cruce"] = mostrar_cruce
+    datos_vista["etiqueta_referencia"] = etiqueta_mostrada(
+        job, fuentes_manifest.referencia().id
+    )
+    datos_vista["mostrar_analista"] = bool(analistas or hay_sin_analista)
+    datos_vista["es_referencia"] = any(
+        evento.get("es_referencia") for evento in datos["eventos"]
+    )
+    datos_vista["tiene_soluciones_locales"] = any(
+        evento.get("soluciones_senal") for evento in eventos_vista
+    )
+    datos_vista["total_visible"] = resumen_visible["total"]
+    datos_vista["con_perfil_visible"] = resumen_visible["con_perfil"]
+    datos_vista["sin_perfil_visible"] = resumen_visible["sin_perfil"]
+    datos_vista["sospechosos_visible"] = resumen_visible["sospechosos"]
+    datos_vista["percibidos_visible"] = resumen_visible["percibidos"]
+    datos_vista["muestra_percibidos"] = resumen_visible[
+        "muestra_percibidos"
+    ]
+    datos_vista["perfiles"] = resumen_visible["perfiles"]
+    datos_vista["territorios"] = resumen_visible["territorios"]
+    datos_vista["solo_cruce"] = solo_cruce
+    datos_vista["solo_sospechosos"] = solo_sospechosos
+    datos_vista["filtros_grupo"] = filtros_grupo
+    datos_vista["puede_ver_revisiones"] = tiene_permiso(
+        current_user, "revisiones.ver"
+    )
+    return {
+        "workspace": workspace,
+        "tipo": tipo,
+        "fuente": fuente,
+        "datos_completos": datos_completos,
+        "resumen_conteos": resumen_conteos,
+        "datos": datos,
+        "datos_vista": datos_vista,
+        "volver": volver,
+        "fuentes_sin_calidad": fuentes_sin_calidad,
+        "analistas": analistas,
+        "hay_sin_analista": hay_sin_analista,
+        "analista_actual": analista_actual,
+        "mostrar_cruce": mostrar_cruce,
+        "solo_cruce": solo_cruce,
+        "solo_sospechosos": solo_sospechosos,
+        "filtros_grupo": filtros_grupo,
+    }
+
+
+CAMPOS_EVENTO_PANEL = (
+    "along_km",
+    "analista",
+    "analista_canonico",
+    "azimutal_gap",
+    "candidato_local",
+    "color",
+    "contexto",
+    "cruce_aplica",
+    "cruce_eventquery",
+    "es_referencia",
+    "evento",
+    "evento_id",
+    "extremo",
+    "fecha",
+    "fila_catalogo",
+    "fuente",
+    "fuente_etiqueta",
+    "fuerza",
+    "id",
+    "id_evento_fuente",
+    "inventario_disponible",
+    "lat",
+    "lon",
+    "mag",
+    "max_residual_usado",
+    "mina",
+    "n_disponibles",
+    "n_usadas",
+    "patron",
+    "percibido",
+    "perfil",
+    "picks_distancias",
+    "picks_estaciones",
+    "picks_fases_no_usadas",
+    "picks_min_distancia",
+    "picks_no_usadas",
+    "picks_prioridad",
+    "picks_senal_actualizado",
+    "picks_senal_debiles_n",
+    "picks_senal_detalle",
+    "picks_senal_estaciones",
+    "picks_senal_estado",
+    "picks_senal_n",
+    "picks_senal_solo_p_n",
+    "picks_senal_solo_s_n",
+    "picks_sin_picar",
+    "picks_total",
+    "prioridad",
+    "prof",
+    "residual_mediana",
+    "revision",
+    "revision_info",
+    "revision_url",
+    "senal_evento_id",
+    "senal_fuente",
+    "senal_pendiente",
+    "sin_cruce",
+    "solucion",
+    "soluciones_senal",
+    "sospechoso",
+    "territorio",
+    "tipo",
+    "tipo_observacion",
+    "url",
+    "wadati_calidad",
+    "wadati_dispersion",
+    "wadati_n",
+    "wadati_r2",
+    "wadati_vp_vs",
+)
+
+DEFECTOS_EVENTO_PANEL = {
+    campo: "" for campo in CAMPOS_EVENTO_PANEL
+}
+DEFECTOS_EVENTO_PANEL.update(
+    {
+        "along_km": None,
+        "candidato_local": None,
+        "cruce_aplica": False,
+        "es_referencia": False,
+        "mina": None,
+        "n_disponibles": None,
+        "n_usadas": None,
+        "perfil": None,
+        "picks_distancias": {},
+        "picks_fases_no_usadas": 0,
+        "picks_no_usadas": 0,
+        "picks_senal_debiles_n": 0,
+        "picks_senal_detalle": {},
+        "picks_senal_n": 0,
+        "picks_senal_solo_p_n": 0,
+        "picks_senal_solo_s_n": 0,
+        "picks_sin_picar": 0,
+        "picks_total": 0,
+        "revision_info": None,
+        "senal_pendiente": False,
+        "sin_cruce": False,
+        "soluciones_senal": [],
+        "sospechoso": False,
+        "territorio": None,
+    }
+)
+
+
+def _es_defecto_panel(valor, defecto) -> bool:
+    if isinstance(defecto, bool):
+        return valor is defecto
+    if defecto is None:
+        return valor is None
+    if isinstance(defecto, (dict, list, str)):
+        return valor == defecto
+    if isinstance(defecto, (int, float)) and not isinstance(defecto, bool):
+        return (
+            isinstance(valor, (int, float))
+            and not isinstance(valor, bool)
+            and valor == defecto
+        )
+    return False
+
+
+def _compactar_datos_panel(datos_vista: dict) -> dict:
+    """Serializa los eventos en columnas dispersas para reducir el payload."""
+    eventos = datos_vista.get("eventos") or []
+    filas = []
+    for evento in eventos:
+        fila = []
+        for indice, campo in enumerate(CAMPOS_EVENTO_PANEL):
+            if campo not in evento:
+                continue
+            valor = evento[campo]
+            defecto = DEFECTOS_EVENTO_PANEL[campo]
+            if _es_defecto_panel(valor, defecto):
+                continue
+            fila.extend([indice, valor])
+        filas.append(fila)
+    compacto = {
+        clave: valor
+        for clave, valor in datos_vista.items()
+        if clave != "eventos"
+    }
+    compacto["campos_evento"] = list(CAMPOS_EVENTO_PANEL)
+    compacto["defectos_evento"] = DEFECTOS_EVENTO_PANEL
+    compacto["eventos"] = filas
+    return compacto
+
+
+def _respuesta_json_panel(payload: dict) -> Response:
+    cuerpo = json.dumps(
+        payload, ensure_ascii=False, separators=(",", ":")
+    ).encode("utf-8")
+    cabeceras = {"Cache-Control": "no-store"}
+    if "gzip" in request.headers.get("Accept-Encoding", "").lower():
+        cuerpo = gzip.compress(cuerpo, compresslevel=6)
+        cabeceras["Content-Encoding"] = "gzip"
+        cabeceras["Vary"] = "Accept-Encoding"
+    return Response(cuerpo, mimetype="application/json", headers=cabeceras)
+
+
+@panels_bp.get("/jobs/<job_id>/paneles/datos")
+@login_required
+@permiso_requerido("paneles.ver")
+def datos_panel(job_id: str):
+    """Datos del panel cargados bajo demanda y en formato compacto."""
+    job = _job_panel(job_id)
+    workspace = ruta_workspace(job.id)
+    opciones = panels.datasets_disponibles(workspace)
+    claves = [opcion["clave"] for opcion in opciones]
+    dataset = request.args.get("dataset") or (claves[0] if claves else "")
+    if dataset not in claves:
+        abort(404)
+    ctx = _datos_panel_vista(
+        job,
+        dataset,
+        request.args.get("tipo", ""),
+        request.args.get("fuente", ""),
+    )
+    return _respuesta_json_panel(
+        _compactar_datos_panel(ctx["datos_vista"])
+    )
+
+
+@panels_bp.get("/jobs/<job_id>/paneles/perfil/<ident>/grafico")
+@login_required
+@permiso_requerido("paneles.ver")
+def perfil_grafico(job_id: str, ident: str):
+    """Series de topografía y slab de un perfil, cargadas bajo demanda."""
+    _job_panel(job_id)
+    datos = panels.perfiles_grafico([ident])
+    if ident not in datos:
+        abort(404)
+    return _respuesta_json_panel(datos)
+
+
 @panels_bp.get("/jobs/<job_id>/paneles")
 @login_required
 @permiso_requerido("paneles.ver")
@@ -1874,21 +2190,15 @@ def index(job_id: str):
     if dataset not in claves:
         abort(404)
 
-    datos_completos = panels.filtrar_por_analista(
-        panels.cargar(workspace, dataset), current_user
+    ctx = _datos_panel_vista(
+        job,
+        dataset,
+        request.args.get("tipo", ""),
+        request.args.get("fuente", ""),
     )
-    tipo = request.args.get("tipo", "")
-    fuente = request.args.get("fuente", "")
-    if dataset == "observaciones":
-        if tipo not in TIPOS_VALIDOS:
-            tipo = ""
-        if fuente not in _fuentes_observaciones():
-            fuente = ""
-    else:
-        tipo = ""
-        fuente = ""
-
-    resumen_conteos = panels.conteos(datos_completos)
+    tipo = ctx["tipo"]
+    fuente = ctx["fuente"]
+    resumen_conteos = ctx["resumen_conteos"]
     fuentes_tipo = (
         resumen_conteos["fuentes_por_tipo"].get(tipo, {})
         if tipo
@@ -1898,7 +2208,7 @@ def index(job_id: str):
     # el usuario debe poder abrir la pestaña vacía y ver el aviso, en lugar de
     # volver silenciosamente a "Todas".
 
-    datos = panels.filtrar(datos_completos, tipo or None, fuente or None)
+    datos = ctx["datos"]
 
     grupo_inicial = request.args.get("grupo", "")
     ident_inicial = request.args.get("ident", "")
@@ -1974,98 +2284,34 @@ def index(job_id: str):
     tipo_titulo = _titulo_tipo(tipo)
     fuente_titulo = _titulo_fuente(fuente)
 
-    volver = _url_panel(job.id, dataset, tipo=tipo, fuente=fuente)
-    antecedentes = _antecedentes_panel(
-        ruta_workspace(job.id), datos["eventos"]
-    )
-    eventos_vista = _eventos_vista(
-        job,
-        datos["eventos"],
-        volver,
-        antecedentes,
-        volver_por_evento=lambda evento: _volver_panel_evento(
-            job, dataset, tipo, fuente, evento, volver
-        ),
-    )
-    _adjuntar_revisiones(job, eventos_vista)
-    fuentes_sin_calidad = sorted(antecedentes[7])
-    analistas = sorted(
-        {
-            _analista_evento(evento)
-            for evento in eventos_vista
-            if _analista_evento(evento)
-        }
-    )
-    hay_sin_analista = any(
-        not _analista_evento(evento) for evento in eventos_vista
-    )
-    analista_actual = request.args.get("analista", "").strip()
-    if analista_actual == "__sin__":
-        if not hay_sin_analista:
-            analista_actual = ""
-    elif analista_actual and analista_actual not in analistas:
-        analista_actual = ""
-    mostrar_cruce = any(
-        not evento.get("es_referencia") for evento in datos["eventos"]
-    )
-    solo_cruce = mostrar_cruce and request.args.get("cruce") == "1"
-    solo_sospechosos = request.args.get("sospechosos") == "1"
-    eventos_filtrados = _filtrar_eventos_panel(
-        eventos_vista,
-        cruce=solo_cruce,
-        sospechosos=solo_sospechosos,
-        analista=analista_actual,
-    )
-    resumen_visible = panels.resumir_visibles(
-        datos, eventos_filtrados
-    )
-    filtros_grupo = {
-        clave: valor
-        for clave, valor in (
-            ("cruce", "1" if solo_cruce else ""),
-            ("sospechosos", "1" if solo_sospechosos else ""),
-            ("analista", analista_actual),
-        )
-        if valor
-    }
-    datos_vista = {
-        clave: valor for clave, valor in datos.items() if clave != "eventos"
-    }
-    datos_vista["eventos"] = eventos_vista
-    datos_vista["mostrar_cruce"] = mostrar_cruce
-    datos_vista["etiqueta_referencia"] = etiqueta_mostrada(
-        job, fuentes_manifest.referencia().id
-    )
-    datos_vista["mostrar_analista"] = bool(
-        analistas or hay_sin_analista
-    )
-    datos_vista["es_referencia"] = any(
-        evento.get("es_referencia") for evento in datos["eventos"]
-    )
-    datos_vista["tiene_soluciones_locales"] = any(
-        evento.get("soluciones_senal") for evento in eventos_vista
-    )
-    datos_vista["total_visible"] = resumen_visible["total"]
-    datos_vista["con_perfil_visible"] = resumen_visible["con_perfil"]
-    datos_vista["sin_perfil_visible"] = resumen_visible["sin_perfil"]
-    datos_vista["sospechosos_visible"] = resumen_visible["sospechosos"]
-    datos_vista["percibidos_visible"] = resumen_visible["percibidos"]
-    datos_vista["muestra_percibidos"] = resumen_visible[
-        "muestra_percibidos"
-    ]
-    datos_vista["perfiles"] = resumen_visible["perfiles"]
-    datos_vista["territorios"] = resumen_visible["territorios"]
-    datos_vista["solo_cruce"] = solo_cruce
-    datos_vista["solo_sospechosos"] = solo_sospechosos
-    datos_vista["filtros_grupo"] = filtros_grupo
-    datos_vista["puede_ver_revisiones"] = tiene_permiso(
-        current_user, "revisiones.ver"
-    )
+    volver = ctx["volver"]
+    fuentes_sin_calidad = ctx["fuentes_sin_calidad"]
+    analistas = ctx["analistas"]
+    hay_sin_analista = ctx["hay_sin_analista"]
+    analista_actual = ctx["analista_actual"]
+    datos_vista = ctx["datos_vista"]
+    perfil_inicial = ""
+    if grupo_inicial == "perfil":
+        perfil_inicial = ident_inicial
+    elif not grupo_inicial and datos["perfiles"]:
+        perfil_inicial = datos["perfiles"][0]["id"]
     puede_analizar_senal = (
         availability.configurada()
         and tiene_permiso(current_user, "trabajos.crear")
         and tiene_permiso(current_user, "resultados.ver")
     )
+
+    parametros_datos = {"dataset": dataset}
+    if tipo:
+        parametros_datos["tipo"] = tipo
+    if fuente:
+        parametros_datos["fuente"] = fuente
+    if analista_actual:
+        parametros_datos["analista"] = analista_actual
+    if ctx["solo_cruce"]:
+        parametros_datos["cruce"] = "1"
+    if ctx["solo_sospechosos"]:
+        parametros_datos["sospechosos"] = "1"
 
     return render_template(
         "panels/index.html",
@@ -2073,8 +2319,20 @@ def index(job_id: str):
         datos=datos_vista,
         opciones=opciones,
         dataset=dataset,
-        perfiles_grafico=panels.perfiles_grafico(
-            [perfil["id"] for perfil in datos["perfiles"]]
+        datos_url=url_for(
+            "panels.datos_panel",
+            job_id=job.id,
+            **parametros_datos,
+        ),
+        grafico_url=url_for(
+            "panels.perfil_grafico",
+            job_id=job.id,
+            ident="__PERFIL__",
+        ),
+        perfiles_grafico=(
+            panels.perfiles_grafico([perfil_inicial])
+            if perfil_inicial
+            else {}
         ),
         tipo_actual=tipo,
         fuente_actual=fuente,

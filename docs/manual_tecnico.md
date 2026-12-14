@@ -3658,6 +3658,16 @@ mapa interactivo. Los perfiles usan `modo="auto"` (planta + perfil) y los
 territorios `modo="planta"`. La caché de
 `workspace/<job>/plots/paneles/` incluye el grupo y los filtros en la huella.
 
+El índice de Paneles ya no incrusta `panel-datos` ni todas las series de
+perfiles en el HTML. `panels.js` pide `/jobs/<job>/paneles/datos` con los filtros
+actuales; el endpoint reutiliza `_datos_panel_vista()` y serializa los eventos
+en columnas dispersas (`campos_evento`, `defectos_evento`) para omitir valores
+por defecto, además de responder con gzip cuando el navegador lo acepta. Las
+series de cada perfil se piden al seleccionarlo a
+`/jobs/<job>/paneles/perfil/<ident>/grafico` y se cachean en memoria; el HTML
+solo incluye el perfil inicial. En el trabajo de referencia el HTML de Paneles
+bajó de ~10 MB a ~90 KB y el JSON comprimido quedó en ~0,7 MB.
+
 El detalle de un grupo reutiliza el parcial `app/templates/_mapa_detalle.html` y
 `app/static/js/mapa_detalle.js`, igual que Resultados y Catálogos. La vista
 general de Paneles mantiene el mapa liviano de `app/static/js/paneles.js`.
