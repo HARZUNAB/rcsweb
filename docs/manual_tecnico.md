@@ -3399,10 +3399,11 @@ referencia se oculta **Cruce / publicación**, pero se muestra **Responsable
 probable** y el selector de analista con los responsables inferidos del cruce
 con las fuentes locales.
 
-Los enlaces **Ver** y **Solicitar revisión** conservan `analista`, `cruce` y
-`sospechosos` en su `volver`. En el índice, `paneles.js` reescribe esos enlaces
-al renderizar las filas para incluir el estado actual de los filtros; en la
-página de grupo el servidor arma el `volver` con los mismos parámetros.
+Los enlaces **Ver** y **Revisión** (tooltip **Solicitar revisión**) conservan
+`analista`, `cruce` y `sospechosos` en su `volver`. En el índice, `paneles.js`
+reescribe esos enlaces al renderizar las filas para incluir el estado actual de
+los filtros; en la página de grupo el servidor arma el `volver` con los mismos
+parámetros.
 
 En las fuentes que informan percepción, Paneles agrega el conteo de eventos
 percibidos. `panels._resumen_perfil()` y `panels._resumen_territorio()` calculan

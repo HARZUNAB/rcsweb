@@ -1549,8 +1549,8 @@ En el detalle de un grupo, el mapa y el listado de eventos están enlazados:
 - en **Repetidos**, lo mismo aplica al grupo de duplicados.
 
 Así no hay que memorizar parámetros: el evento queda seleccionado en el listado
-y **Solicitar revisión** está en esa misma fila. El botón de la fila no dispara
-la selección del mapa.
+y **Revisión** (con tooltip **Solicitar revisión**) está en esa misma fila. El
+botón de la fila no dispara la selección del mapa.
 
 Al abrir **Ver**, el detalle ofrece **Volver al listado**, que regresa al grupo
 de Paneles con sus filtros y deja seleccionado el mismo evento, además de
@@ -1579,7 +1579,7 @@ Los eventos que no tienen indicios muestran solo sus datos.
 ### Solicitar revisión de una publicación
 
 Los eventos del catálogo **Eventquery** —lo que está publicado en la web—
-muestran **Solicitar revisión**. Al abrirlo se ve:
+muestran **Revisión** (con tooltip **Solicitar revisión**). Al abrirlo se ve:
 
 - el evento publicado: fecha, coordenadas, profundidad, magnitud y región;
 - la solución local más cercana, si existe, con `Δt`, distancia,
@@ -1605,9 +1605,9 @@ solicitada**: revisar la publicación y, si corresponde, actualizarla con la
 solución local. La solicitud aparece en **Revisiones** con la etiqueta
 **Publicación**.
 
-Los eventos locales del grupo también muestran **Solicitar revisión**. El
-formulario resume prioridad, cruce Eventquery, fuerza y patrón de fases, Wadati
-y formas de onda. La solicitud se asigna al analista del evento; si no tiene
+Los eventos locales del grupo también muestran **Revisión** (tooltip
+**Solicitar revisión**). El formulario resume prioridad, cruce Eventquery,
+fuerza y patrón de fases, Wadati y formas de onda. La solicitud se asigna al analista del evento; si no tiene
 usuario activo, no se puede crear hasta asignarlo. El PDF incluye el evento,
 el cruce y el antecedente, pero omite la prioridad y su motivo. Si el evento local tiene una fila en
 `atribucion_<fuente>.csv`, el informe muestra la **Referencia Eventquery**
@@ -1616,13 +1616,14 @@ aunque el evento no aparezca en el listado de indicios.
 
 ### Revisión desde el índice de Paneles y otras tablas
 
-El botón **Solicitar revisión** también está disponible en:
+El botón de revisión está disponible en:
 
-- el listado de eventos del índice de Paneles;
-- el panel **Evento seleccionado**;
-- las tablas **No publicados**, **No actualizados** y **Repetidos**;
-- la lista **Sin cruce** del detalle del trabajo;
-- el detalle de cualquier evento, aunque no tenga indicios locales.
+- el listado de eventos del índice de Paneles, como **Revisión**;
+- las tablas **No publicados**, **No actualizados** y **Repetidos**, como
+  **Revisión**;
+- el panel **Evento seleccionado**, la lista **Sin cruce** del detalle del
+  trabajo y el detalle de cualquier evento, con el texto completo
+  **Solicitar revisión**.
 
 La app elige el formulario según el origen:
 

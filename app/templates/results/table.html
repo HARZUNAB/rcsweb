@@ -312,8 +312,10 @@
                    href="{{ url_detalle(fila.get('_fila')) }}">Ver</a>
                 {% if puede('revisiones.crear') and clave in ('no_publicados', 'no_actualizados', 'repetidos') and (not fila.get('revision_info') or fila.get('revision_info').estado == 'cerrada') %}
                 <a class="btn btn-sm btn-outline-secondary ms-1"
+                   title="Solicitar revisión"
+                   aria-label="Solicitar revisión"
                    href="{{ url_revisar(fila.get('_fila')) }}">
-                  Solicitar revisión
+                  Revisión
                 </a>
                 {% endif %}
               </td>

@@ -437,8 +437,10 @@
               {% endif %}
               {% if evento.revision_url and (not evento.revision_info or evento.revision_info.estado == 'cerrada') %}
               <a class="btn btn-sm btn-outline-secondary"
+                 title="Solicitar revisión"
+                 aria-label="Solicitar revisión"
                  href="{{ evento.revision_url }}">
-                Solicitar revisión
+                Revisión
               </a>
               {% endif %}
             </td>

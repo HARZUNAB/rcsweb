@@ -110,6 +110,16 @@ def test_tabla_no_publicados_muestra_estado_revision(client, login):
     assert "mdur" in html
 
 
+def test_tabla_resultados_usa_boton_revision_compacto(client, login):
+    job = _job_con_tabla(login)
+    html = client.get(
+        f"/jobs/{job.id}/resultados/no-publicados?fuente=seisan"
+    ).get_data(as_text=True)
+    assert "title=\"Solicitar revisión\"" in html
+    assert re.search(r">\s*Revisión\s*</a>", html)
+    assert f"/jobs/{job.id}/resultados/no_publicados/seisan/0/revisar" in html
+
+
 def test_detalle_no_publicado_envia_a_ver_revision(client, login):
     job = _job_con_tabla(login)
     workspace = ruta_workspace(job.id)

@@ -1148,9 +1148,11 @@
             evento.revision_info.estado === "cerrada")
         ) {
           acciones.push(
-            '<a class="btn btn-sm btn-outline-secondary ms-1" href="' +
+            '<a class="btn btn-sm btn-outline-secondary ms-1" ' +
+              'title="Solicitar revisión" ' +
+              'aria-label="Solicitar revisión" href="' +
               esc(urlConFiltros(evento.revision_url, evento)) +
-              '">Solicitar revisión</a>'
+              '">Revisión</a>'
           );
         }
         const accion = acciones.join("");
