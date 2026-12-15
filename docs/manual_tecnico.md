@@ -3206,7 +3206,9 @@ vistas previas ni enlaces de vuelta, por lo que el aviso aparece una sola vez. `
 fuente, excluyendo las de analista para usuarios restringidos.
 `catalog_export._opciones_filtro()` lee la fuente completa con `leer_csv()` y
 publica `datos["opciones_analista"]` y `datos["opciones_tipo_mag"]`; el
-formulario los muestra como desplegables con **Todos** por defecto. El motor de
+formulario los muestra como desplegables con **Todos** por defecto. El resultado
+queda cacheado por firma del archivo y por si se ocultan los campos de analista,
+para no recorrer el catálogo completo en cada combinación de filtros. El motor de
 `_pasa_filtro()` acepta fechas ISO con `..`, `>=`, `<=`, `>` y `<`; una fecha
 final sin hora se interpreta como el final del día.
 
@@ -3215,6 +3217,13 @@ parámetros, y los PNG quedan cacheados en el workspace. Las URLs de mapas
 incluyen `v=<VERSION_MAPAS>`, los PNG de catálogo se envían con `max_age=0` y
 `catalogo_mapas.js` usa `cache: "no-store"` para que el navegador no muestre una
 imagen anterior.
+
+`preparar_catalogo()` acepta `incluir_txt`; la vista del catálogo y los mapas no
+generan el TXT completo, que se calcula solo para la descarga, la vista previa
+TXT y el ZIP. `_datos_catalogo()` también recibe `incluir_origenes`: la anotación
+**Solución alternativa** por fila se agrega solo a CSV/ZIP, mientras la página
+usa únicamente el resumen y reutiliza la misma lectura de `origins.leer()` para
+calcularlo, evitando leer dos veces el JSONL de orígenes.
 
 Para estos mapas se pasa `sospechosos=False`, `leyenda_items` y se ordenan los
 eventos con `_orden_para_mapa()`: los no percibidos se dibujan primero y los
@@ -3245,8 +3254,10 @@ de magnitud y referencia geográfica cuando existe; nunca incluye al analista.
 
 `catalog_export.txt_catalogo()` genera `catalogo.txt` sin encabezado, con una
 línea por evento y ocho campos separados por tabulación: fecha y hora,
-latitud, longitud, profundidad, magnitud, tipo, percibido y referencia. La
-fecha se normaliza a `AAAA-MM-DD HH:MM:SS`, las coordenadas usan 3 decimales y
+latitud, longitud, profundidad, magnitud, tipo, percibido y referencia. Se
+calcula bajo demanda al abrir la vista previa TXT, descargar el archivo o
+generar el ZIP. La fecha se normaliza a `AAAA-MM-DD HH:MM:SS`, las coordenadas
+usan 3 decimales y
 la profundidad y magnitud 1 decimal. Los datos ausentes se escriben como `--`;
 el percibido no se estima. Si la fuente no trae referencia, se calcula con
 `_referencia_localidad()` usando `localidades.csv` del workspace o, como

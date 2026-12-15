@@ -2827,7 +2827,13 @@ def _texto_filtros_catalogo(q: str, filtros: dict[str, str]) -> str:
     return "Filtros aplicados: " + " · ".join(partes)
 
 
-def _datos_catalogo(job: Job, opcion: str) -> tuple[str, str, dict, dict]:
+def _datos_catalogo(
+    job: Job,
+    opcion: str,
+    *,
+    incluir_txt: bool = False,
+    incluir_origenes: bool = False,
+) -> tuple[str, str, dict, dict]:
     if usuario_restringido(current_user) and not codigos_usuario(current_user):
         abort(403)
     opciones = _opciones("catalogos", job)
@@ -2853,18 +2859,22 @@ def _datos_catalogo(job: Job, opcion: str) -> tuple[str, str, dict, dict]:
         sort=sort,
         direccion=direccion,
         ocultar_analista=usuario_restringido(current_user),
+        incluir_txt=incluir_txt,
     )
     if canonical.ruta_origenes(workspace, opcion).is_file():
         comparaciones = origins.leer(workspace, opcion)
         etiqueta = "Solución alternativa"
-        for fila in datos["filas"]:
-            item = origins.para_fila(
-                comparaciones, str(fila.get("_evento") or "")
-            )
-            fila[etiqueta] = item["etiqueta"] if item else "—"
-        if etiqueta not in datos["campos"]:
-            datos["campos"].append(etiqueta)
-        datos["origenes_resumen"] = origins.resumen(workspace, opcion)
+        if incluir_origenes:
+            for fila in datos["filas"]:
+                item = origins.para_fila(
+                    comparaciones, str(fila.get("_evento") or "")
+                )
+                fila[etiqueta] = item["etiqueta"] if item else "—"
+            if etiqueta not in datos["campos"]:
+                datos["campos"].append(etiqueta)
+        datos["origenes_resumen"] = origins.resumen(
+            workspace, opcion, comparaciones=comparaciones
+        )
     else:
         etiqueta = "Solución alternativa"
         if etiqueta in datos["campos"]:
@@ -3031,7 +3041,9 @@ def catalogo(job_id: str, opcion: str):
 @permiso_requerido("catalogos.ver")
 def catalogo_csv(job_id: str, opcion: str):
     job = _job(job_id)
-    _archivo, titulo, datos, _extra = _datos_catalogo(job, opcion)
+    _archivo, titulo, datos, _extra = _datos_catalogo(
+        job, opcion, incluir_origenes=True
+    )
     datos_csv = catalog_export.csv_catalogo(datos)
     nombre = f"catalogo_{opcion}_{job.inicio14[:8]}_{job.fin14[:8]}.csv"
     registrar(
@@ -3054,7 +3066,9 @@ def catalogo_csv(job_id: str, opcion: str):
 @permiso_requerido("catalogos.ver")
 def catalogo_txt(job_id: str, opcion: str):
     job = _job(job_id)
-    _archivo, _titulo, datos, _extra = _datos_catalogo(job, opcion)
+    _archivo, _titulo, datos, _extra = _datos_catalogo(
+        job, opcion, incluir_txt=True
+    )
     nombre = f"catalogo_{opcion}_{job.inicio14[:8]}_{job.fin14[:8]}.txt"
     registrar(
         "download",
@@ -3110,7 +3124,12 @@ def catalogo_ver(job_id: str, opcion: str, formato: str):
     if formato not in ("csv", "txt", "zip"):
         abort(404)
     job = _job(job_id)
-    _archivo, titulo, datos, extra = _datos_catalogo(job, opcion)
+    _archivo, titulo, datos, extra = _datos_catalogo(
+        job,
+        opcion,
+        incluir_txt=formato in ("txt", "zip"),
+        incluir_origenes=formato in ("csv", "zip"),
+    )
     params = _params_catalogo(job.id, opcion)
     contexto = {
         "job": job,
@@ -3739,7 +3758,9 @@ def _opciones_zip() -> tuple[bool, str, bool]:
 @permiso_requerido("catalogos.ver")
 def catalogo_zip(job_id: str, opcion: str):
     job = _job(job_id)
-    _archivo, titulo, datos, extra = _datos_catalogo(job, opcion)
+    _archivo, titulo, datos, extra = _datos_catalogo(
+        job, opcion, incluir_txt=True, incluir_origenes=True
+    )
     incluir_plantas, variante, sin_leyenda = _opciones_zip()
     zoom = _zoom_solicitado()
     buffer = BytesIO()

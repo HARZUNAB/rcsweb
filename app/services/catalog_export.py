@@ -27,6 +27,8 @@ MARGEN_LOCAL_PLANTA = 0.5
 _CACHE: dict[tuple, dict] = {}
 _CACHE_LOCK = threading.Lock()
 _CACHE_MAXIMO = 16
+_CACHE_OPCIONES: dict[tuple, tuple[list[str], list[str]]] = {}
+_CACHE_OPCIONES_LOCK = threading.Lock()
 
 CAMPOS_CATALOGO = (
     ("Fecha_Hora", "Fecha y hora"),
@@ -88,6 +90,21 @@ def _opciones_filtro(
     )
     if not ruta.is_file() or not ruta.is_relative_to(raiz):
         return [], []
+    try:
+        estado = ruta.stat()
+        clave = (
+            str(ruta),
+            estado.st_mtime_ns,
+            estado.st_size,
+            ocultar_analista,
+        )
+    except OSError:
+        clave = None
+    if clave is not None:
+        with _CACHE_OPCIONES_LOCK:
+            guardado = _CACHE_OPCIONES.get(clave)
+            if guardado is not None:
+                return list(guardado[0]), list(guardado[1])
     ocultas = set(campos_analista()) if ocultar_analista else set()
     columnas, filas = leer_csv(ruta)
     disponibles = set(columnas)
@@ -99,14 +116,23 @@ def _opciones_filtro(
     analistas = set()
     tipos = set()
     for fila in filas:
-        for clave in claves_analista:
-            valor = str(fila.get(clave, "")).strip()
+        for clave_analista in claves_analista:
+            valor = str(fila.get(clave_analista, "")).strip()
             if valor:
                 analistas.add(valor)
         tipo = str(fila.get("Tipo_mag.", "")).strip()
         if tipo:
             tipos.add(tipo)
-    return sorted(analistas), sorted(tipos)
+    resultado = (sorted(analistas), sorted(tipos))
+    if clave is not None:
+        with _CACHE_OPCIONES_LOCK:
+            if len(_CACHE_OPCIONES) >= _CACHE_MAXIMO:
+                _CACHE_OPCIONES.clear()
+            _CACHE_OPCIONES[clave] = (
+                list(resultado[0]),
+                list(resultado[1]),
+            )
+    return resultado
 
 
 def _texto_txt(valor) -> str:
@@ -339,6 +365,7 @@ def preparar_catalogo(
     sort: str = "",
     direccion: str = "asc",
     ocultar_analista: bool = False,
+    incluir_txt: bool = True,
 ) -> dict:
     """CSV sanitizado, eventos y perfiles del catálogo filtrado (con caché)."""
     clave = _clave_cache(
@@ -350,6 +377,7 @@ def preparar_catalogo(
         sort=sort,
         direccion=direccion,
         ocultar_analista=ocultar_analista,
+        incluir_txt=incluir_txt,
     )
     with _CACHE_LOCK:
         guardado = _CACHE.get(clave)
@@ -364,6 +392,7 @@ def preparar_catalogo(
         sort=sort,
         direccion=direccion,
         ocultar_analista=ocultar_analista,
+        incluir_txt=incluir_txt,
     )
     with _CACHE_LOCK:
         if len(_CACHE) >= _CACHE_MAXIMO:
@@ -382,6 +411,7 @@ def _clave_cache(
     sort: str,
     direccion: str,
     ocultar_analista: bool,
+    incluir_txt: bool,
 ) -> tuple:
     ruta = workspace / archivo
     try:
@@ -398,6 +428,7 @@ def _clave_cache(
         sort,
         direccion,
         ocultar_analista,
+        incluir_txt,
     )
 
 
@@ -405,6 +436,8 @@ def limpiar_cache() -> None:
     """Vacía la caché de catálogos preparados (útil en pruebas)."""
     with _CACHE_LOCK:
         _CACHE.clear()
+    with _CACHE_OPCIONES_LOCK:
+        _CACHE_OPCIONES.clear()
 
 
 def _clasificaciones_panel(workspace: Path, opcion: str) -> dict[str, dict]:
@@ -441,6 +474,7 @@ def _preparar_catalogo(
     sort: str = "",
     direccion: str = "asc",
     ocultar_analista: bool = False,
+    incluir_txt: bool = True,
 ) -> dict:
     ocultas = campos_analista() if ocultar_analista else None
     filtros_limpios = {
@@ -538,7 +572,7 @@ def _preparar_catalogo(
         ),
         "opciones_analista": opciones_analista,
         "opciones_tipo_mag": opciones_tipo_mag,
-        "txt": txt_catalogo(filas, workspace),
+        "txt": txt_catalogo(filas, workspace) if incluir_txt else "",
         "filas": salida,
         "eventos": eventos,
         "perfiles": perfiles,

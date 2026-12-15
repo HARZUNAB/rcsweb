@@ -176,9 +176,11 @@ def leer(
 def resumen(
     workspace: Path,
     source_id: str = "seiscomp",
+    comparaciones: dict[str, dict] | None = None,
 ) -> dict:
     """Conteos para el trabajo y los paneles."""
-    comparaciones = leer(workspace, source_id)
+    if comparaciones is None:
+        comparaciones = leer(workspace, source_id)
     con_mejor = [
         item
         for item in comparaciones.values()

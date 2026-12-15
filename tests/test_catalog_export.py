@@ -548,6 +548,47 @@ def test_preparar_catalogo_usa_cache_por_archivo(monkeypatch, tmp_path):
     assert len(llamadas) == 1
 
 
+def test_preparar_catalogo_genera_txt_solo_al_pedirlo(monkeypatch, tmp_path):
+    columnas = ["Fecha_Hora", "Latitud", "Longitud", "Prof.", "Mag.", "Tipo_mag."]
+    filas = [
+        {
+            "Fecha_Hora": "2026-10-01 00:00:00",
+            "Latitud": "-30.0",
+            "Longitud": "-71.0",
+            "Prof.": "10.0",
+            "Mag.": "3.0",
+            "Tipo_mag.": "ML",
+            "_fila": 0,
+        }
+    ]
+    monkeypatch.setattr(
+        catalog_export, "leer_todo", lambda *args, **kwargs: (columnas, filas)
+    )
+    monkeypatch.setattr(
+        catalog_export.plots, "eventos_catalogo", lambda *args: []
+    )
+    monkeypatch.setattr(
+        catalog_export.panels, "categorizar_territorio", lambda _e: None
+    )
+    monkeypatch.setattr(
+        catalog_export, "txt_catalogo", lambda *args: "TEXTO"
+    )
+    monkeypatch.setattr(
+        catalog_export, "_opciones_filtro", lambda *args: ([], [])
+    )
+    catalog_export.limpiar_cache()
+
+    sin_txt = catalog_export.preparar_catalogo(
+        tmp_path, "catalogo.csv", "seisan", incluir_txt=False
+    )
+    con_txt = catalog_export.preparar_catalogo(
+        tmp_path, "catalogo.csv", "seisan", incluir_txt=True
+    )
+
+    assert sin_txt["txt"] == ""
+    assert con_txt["txt"] == "TEXTO"
+
+
 def test_mapa_otros_incluye_contexto_chileno(monkeypatch, tmp_path):
     llamadas = []
 
