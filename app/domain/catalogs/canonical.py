@@ -25,6 +25,7 @@ from .schema import (
     ArriboCanonico,
     EstacionSinArribosCanonica,
     EventoCanonico,
+    FaseOrigenCanonica,
     OrigenCanonico,
     TensorMomentoCanonico,
 )
@@ -34,6 +35,7 @@ EXTENSIONES = {
     "estaciones_sin_arribos": "estaciones_sin_arribos.jsonl",
     "tensores": "tensores.jsonl",
     "origenes": "origenes.jsonl",
+    "origenes_fases": "origenes_fases.jsonl",
 }
 META = "meta.json"
 
@@ -107,6 +109,10 @@ def ruta_tensores(workspace: Path, source_id: str) -> Path:
 
 def ruta_origenes(workspace: Path, source_id: str) -> Path:
     return _ruta(workspace, source_id, EXTENSIONES["origenes"])
+
+
+def ruta_origenes_fases(workspace: Path, source_id: str) -> Path:
+    return _ruta(workspace, source_id, EXTENSIONES["origenes_fases"])
 
 
 def ruta_meta(workspace: Path, source_id: str) -> Path:
@@ -657,6 +663,15 @@ def leer_canonico(workspace: Path, source_id: str) -> list[dict]:
     return _lineas_jsonl(ruta_canonica(workspace, source_id))
 
 
+def leer_canonico_eventos(
+    workspace: Path, source_id: str, event_ids
+) -> list[dict]:
+    """Eventos canónicos solo para los identificadores indicados."""
+    return _lineas_jsonl_eventos(
+        ruta_canonica(workspace, source_id), event_ids
+    )
+
+
 def leer_arribos(workspace: Path, source_id: str) -> list[dict]:
     return _lineas_jsonl(ruta_arribos(workspace, source_id))
 
@@ -689,6 +704,28 @@ def leer_tensores(workspace: Path, source_id: str) -> list[dict]:
 
 def leer_origenes(workspace: Path, source_id: str) -> list[dict]:
     return _lineas_jsonl(ruta_origenes(workspace, source_id))
+
+
+def leer_origenes_eventos(
+    workspace: Path, source_id: str, event_ids
+) -> list[dict]:
+    """Orígenes solo de los eventos indicados."""
+    return _lineas_jsonl_eventos(
+        ruta_origenes(workspace, source_id), event_ids
+    )
+
+
+def leer_origenes_fases(workspace: Path, source_id: str) -> list[dict]:
+    return _lineas_jsonl(ruta_origenes_fases(workspace, source_id))
+
+
+def leer_origenes_fases_eventos(
+    workspace: Path, source_id: str, event_ids
+) -> list[dict]:
+    """Fases usadas por origen solo de los eventos indicados."""
+    return _lineas_jsonl_eventos(
+        ruta_origenes_fases(workspace, source_id), event_ids
+    )
 
 
 def escribir_registros(ruta: Path, registros: list[dict]) -> None:
@@ -960,6 +997,29 @@ def _extension_tensores(
     return registros
 
 
+def _extension_origenes_fases(
+    filas: list[dict], source_id: str, por_evento, por_origen
+) -> list[dict]:
+    registros = []
+    for fila in filas:
+        event_id = _resolver_evento(fila, por_evento, por_origen)
+        registros.append(
+            FaseOrigenCanonica(
+                source_id=source_id,
+                event_id=event_id,
+                origin_id=_texto(fila.get("id_origen"))
+                or _texto(fila.get("origin_id")),
+                network=_texto(fila.get("red")),
+                station=_texto(fila.get("estacion")),
+                location=_texto(fila.get("loc")),
+                channel=_texto(fila.get("cha")),
+                phase=_texto(fila.get("fase")),
+                pick_status=_texto(fila.get("modo_pick")),
+            ).__dict__
+        )
+    return registros
+
+
 def _extension_origenes(
     filas: list[dict], source_id: str, por_evento, por_origen
 ) -> list[dict]:
@@ -1060,6 +1120,10 @@ def escribir_extensiones(
             )
         elif clave == "origenes":
             registros = _extension_origenes(
+                filas, source_id, por_evento, por_origen
+            )
+        elif clave == "origenes_fases":
+            registros = _extension_origenes_fases(
                 filas, source_id, por_evento, por_origen
             )
         else:

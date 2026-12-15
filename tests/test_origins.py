@@ -262,3 +262,47 @@ def test_extension_canonica_de_origenes(tmp_path: Path):
     assert origenes[0]["is_preferred"] is True
     assert origenes[0]["used_phase_count"] == 10
     assert origenes[0]["magnitude_type"] == "MLv"
+
+
+def test_extension_canonica_de_fases_por_origen(tmp_path: Path):
+    source = "seiscomp"
+    canonical.escribir_registros(
+        canonical.ruta_canonica(tmp_path, source),
+        [
+            {
+                "source_id": source,
+                "event_id": "seiscomp:000001",
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 30.0,
+                "magnitude": 4.5,
+                "source_event_id": "csn_sc62026abc",
+                "origin_id": "Origin/1",
+                "raw_index": 0,
+            }
+        ],
+    )
+    ruta = tmp_path / "datos" / "origenes_fases.csv"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(
+        "id_evento,id_origen,red,estacion,loc,cha,fase,modo_pick\n"
+        "csn_sc62026abc,Origin/1,C1,MG04,00,HHZ,P,manual\n"
+        "csn_sc62026abc,Origin/2,C1,MG04,00,HHN,S,automatic\n",
+        encoding="utf-8",
+    )
+    canonical.escribir_extensiones(
+        tmp_path,
+        source,
+        "local_export",
+        {"origenes_fases": ruta},
+    )
+    fases = canonical.leer_origenes_fases(tmp_path, source)
+    assert len(fases) == 2
+    assert fases[0]["event_id"] == "seiscomp:000001"
+    assert fases[0]["phase"] == "P"
+    assert fases[0]["pick_status"] == "manual"
+    filtradas = canonical.leer_origenes_fases_eventos(
+        tmp_path, source, ["seiscomp:000001"]
+    )
+    assert len(filtradas) == 2

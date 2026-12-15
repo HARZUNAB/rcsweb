@@ -339,3 +339,128 @@ def test_catalogo_csv_incluye_la_columna_de_origen(client, login):
     texto = respuesta.get_data(as_text=True)
     assert "Solución alternativa" in texto
     assert "Sí (+4 fases)" in texto
+
+
+def _agregar_fases_origenes(workspace):
+    canonical.escribir_registros(
+        canonical.ruta_origenes_fases(workspace, "seiscomp"),
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "origin_id": "Origin/preferida",
+                "network": "C1",
+                "station": "MG04",
+                "location": "00",
+                "channel": "HHZ",
+                "phase": "P",
+                "pick_status": "manual",
+            },
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "origin_id": "Origin/preferida",
+                "network": "C1",
+                "station": "MG04",
+                "location": "00",
+                "channel": "HHN",
+                "phase": "S",
+                "pick_status": "automatic",
+            },
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "origin_id": "Origin/alternativa",
+                "network": "C1",
+                "station": "MG04",
+                "location": "00",
+                "channel": "HHZ",
+                "phase": "P",
+                "pick_status": "manual",
+            },
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "origin_id": "Origin/alternativa",
+                "network": "C1",
+                "station": "MG04",
+                "location": "00",
+                "channel": "HHN",
+                "phase": "S",
+                "pick_status": "manual",
+            },
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "origin_id": "Origin/alternativa",
+                "network": "C1",
+                "station": "MG02",
+                "location": "00",
+                "channel": "HHZ",
+                "phase": "P",
+                "pick_status": "automatic",
+            },
+        ],
+    )
+
+
+def test_endpoint_fases_origen_alternativo(client, login):
+    job = _job_con_origenes(login)
+    workspace = ruta_workspace(job.id)
+    _agregar_fases_origenes(workspace)
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/indicios/origenes/seiscomp:000000/fases",
+        query_string={"fuente": "seiscomp"},
+    )
+    assert respuesta.status_code == 200
+    datos = respuesta.get_json()
+    assert datos["disponible"] is True
+    assert datos["preferida"]["resumen_fases"]["manuales"] == 1
+    assert datos["preferida"]["resumen_fases"]["automaticas"] == 1
+    assert datos["mejor_alternativa"]["resumen_fases"]["manuales"] == 2
+    assert datos["mejor_alternativa"]["resumen_fases"]["automaticas"] == 1
+    assert datos["mejor_alternativa"]["resumen_fases"]["por_fase"]["S"]["manuales"] == 1
+    tabla = {
+        fila["estacion"]: fila for fila in datos["tabla_mejor"]
+    }
+    assert tabla["C1.MG04.00"]["preferida"]["P"] == ["manual"]
+    assert tabla["C1.MG04.00"]["alternativa"]["S"] == ["manual"]
+    assert tabla["C1.MG02.00"]["alternativa"]["P"] == ["automatic"]
+
+
+def test_endpoint_fases_origen_invalido(client, login):
+    job = _job_con_origenes(login)
+    respuesta = client.get(
+        f"/jobs/{job.id}/indicios/origenes/seiscomp:999999/fases",
+        query_string={"fuente": "seiscomp"},
+    )
+    assert respuesta.status_code == 404
+
+
+def test_revision_filtra_soluciones_alternativas_por_estado_de_cruce(
+    client, login, monkeypatch
+):
+    monkeypatch.setattr(
+        "app.blueprints.results.indicios.estado_cruce_eventquery",
+        lambda *args, **kwargs: True,
+    )
+    job = _job_con_origenes(login)
+    base = f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
+    con = client.get(base + "&cruce=con_cruce").get_data(as_text=True)
+    sin = client.get(base + "&cruce=sin_cruce").get_data(as_text=True)
+    assert "Alt. +4 fases" in con
+    assert "Alt. +4 fases" not in sin
+    assert "Con cruce (1)" in con
+
+
+def test_detalle_muestra_fases_p_s_por_estacion(client, login):
+    job = _job_con_origenes(login)
+    _agregar_fases_origenes(ruta_workspace(job.id))
+    html = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/0"
+    ).get_data(as_text=True)
+    assert "Fases usadas P/S por estación" in html
+    assert "C1.MG04.00" in html
+    assert "Manual" in html
+    assert "Automático" in html

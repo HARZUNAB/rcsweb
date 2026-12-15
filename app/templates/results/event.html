@@ -482,6 +482,89 @@
       La magnitud de cada origen es la reportada por {{ etiqueta_fuente }}. Su confiabilidad
       debe evaluarla el analista asignado a la revisión.
     </div>
+
+    {% if origen_fases_evento and origen_fases_evento.disponible %}
+    {% set preferida_fases = origen_fases_evento.preferida %}
+    {% set alternativa_fases = origen_fases_evento.mejor_alternativa %}
+    {% if preferida_fases and alternativa_fases %}
+    <div class="mt-4" id="soluciones-fases">
+      <h3 class="h6 text-uppercase text-secondary mb-2">
+        Fases usadas P/S por estación
+      </h3>
+      <div class="row g-2 mb-2 small">
+        <div class="col-md-6">
+          <div class="border rounded p-2 h-100">
+            <div class="fw-semibold">Solución preferida</div>
+            <div class="text-secondary mb-1">{{ preferida_fases.origin_id }}</div>
+            {% set rp = preferida_fases.resumen_fases or {} %}
+            {% set pp = (rp.por_fase or {}).get('P', {}) %}
+            {% set sp = (rp.por_fase or {}).get('S', {}) %}
+            <div>Total: <strong>{{ rp.total or 0 }}</strong> · manuales
+              <strong>{{ rp.manuales or 0 }}</strong> · automáticas
+              <strong>{{ rp.automaticas or 0 }}</strong></div>
+            <div>P: {{ pp.total or 0 }} ({{ pp.manuales or 0 }} manuales /
+              {{ pp.automaticas or 0 }} automáticas) · S: {{ sp.total or 0 }}
+              ({{ sp.manuales or 0 }} manuales /
+              {{ sp.automaticas or 0 }} automáticas)</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="border rounded p-2 h-100">
+            <div class="fw-semibold">Solución alternativa</div>
+            <div class="text-secondary mb-1">{{ alternativa_fases.origin_id }}</div>
+            {% set ra = alternativa_fases.resumen_fases or {} %}
+            {% set pa = (ra.por_fase or {}).get('P', {}) %}
+            {% set sa = (ra.por_fase or {}).get('S', {}) %}
+            <div>Total: <strong>{{ ra.total or 0 }}</strong> · manuales
+              <strong>{{ ra.manuales or 0 }}</strong> · automáticas
+              <strong>{{ ra.automaticas or 0 }}</strong></div>
+            <div>P: {{ pa.total or 0 }} ({{ pa.manuales or 0 }} manuales /
+              {{ pa.automaticas or 0 }} automáticas) · S: {{ sa.total or 0 }}
+              ({{ sa.manuales or 0 }} manuales /
+              {{ sa.automaticas or 0 }} automáticas)</div>
+          </div>
+        </div>
+      </div>
+      <div class="table-responsive border rounded">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Estación</th>
+              <th class="text-center">Preferida P</th>
+              <th class="text-center">Preferida S</th>
+              <th class="text-center">Alternativa P</th>
+              <th class="text-center">Alternativa S</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for fila_fase in origen_fases_evento.tabla_mejor %}
+            <tr>
+              <td class="small fw-semibold">{{ fila_fase.estacion }}</td>
+              {% for rol, codigo in [('preferida', 'P'), ('preferida', 'S'), ('alternativa', 'P'), ('alternativa', 'S')] %}
+              {% set modos = fila_fase[rol][codigo] %}
+              {% set destacar = rol == 'alternativa' and 'manual' in modos and 'manual' not in fila_fase.preferida[codigo] %}
+              <td class="text-center{% if destacar %} table-warning fw-semibold{% endif %}">
+                {% for modo in modos %}
+                <span class="badge {% if modo == 'manual' %}text-bg-danger{% elif modo == 'automatic' %}text-bg-secondary{% else %}text-bg-light text-dark{% endif %} me-1">
+                  {{ 'Manual' if modo == 'manual' else ('Automático' if modo == 'automatic' else 'Sin dato') }}
+                </span>
+                {% else %}
+                <span class="text-secondary">—</span>
+                {% endfor %}
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+    {% elif origen_fases_evento %}
+    <div class="alert alert-secondary small mt-3 mb-0">
+      El detalle de fases P/S por estación no está disponible para este trabajo.
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endif %}

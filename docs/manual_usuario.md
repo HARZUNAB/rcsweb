@@ -1269,6 +1269,12 @@ La selección para revisión se conserva entre páginas y la solicitud incluye
 todos los eventos marcados aunque estén en otra página. La barra horizontal
 superior y la cabecera quedan fijas al recorrer la página.
 
+El filtro **Cruce / pub.** permite elegir **Todas**, **Con cruce**,
+**Sin cruce** o **Sin evaluar** y se combina con el alcance, la búsqueda, el
+analista y la paginación. En **Soluciones alternativas** se muestra además el
+conteo por estado de cruce con enlaces directos; así se identifican los eventos
+que tienen alternativa pero no aparecen en **Con cruce**.
+
 Sobre la tabla hay un interruptor **Mostrar miniaturas de perfil y planta**.
 Cada fila también permite abrir solo sus miniaturas con **Ver miniaturas**.
 Se cargan al activarlas, no al abrir la página. Es el mismo componente que usan
@@ -1529,6 +1535,14 @@ automática. El botón **Marcar para revisión** deja el evento seleccionado en 
 listado y cierra el modal. El revisor puede seleccionarlos y solicitar revisión
 con el motivo **Solución disponible con más datos**; el informe incluye la
 comparación entre la solución preferida y la alternativa.
+
+El modal también muestra, cuando el trabajo tiene el detalle de fases, una
+comparación por estación de las fases usadas **P** y **S**, indicando si cada
+pick es **manual** o **automático** y resaltando las fases manuales que solo
+están en la alternativa. La misma comparación aparece en la tarjeta
+**Soluciones del evento** del detalle del evento. La información está disponible
+aunque se apliquen filtros en Revisión, incluido **Con cruce** para la fuente
+local, porque la comparación depende del evento y no del filtro activo.
 
 La prioridad es **Informativa** por defecto. Pasa a **Media** si la alternativa
 tiene **4 o más fases usadas más** que la preferida.

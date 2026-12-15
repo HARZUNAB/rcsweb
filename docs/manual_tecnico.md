@@ -847,6 +847,25 @@ canónico preferido y no reemplaza la solución; la extensión sirve para inform
 y para solicitar revisión. El criterio y la prioridad están en
 `app/services/origins.py` (`UMBRAL_DIFERENCIA_MEDIA = 4`).
 
+Para comparar fases por estación se exporta además la extensión compacta
+`origenes_fases.jsonl` (desde `seiscomp_<inicio>_<fin>_origenes_fases.csv`). La
+consulta `CONSULTA_FASES_ORIGENES_SQL` se ejecuta solo para los eventos que
+tienen una alternativa con más fases y extrae las llegadas con
+`a.m_timeUsed = true`, estación, fase (`P`/`S`), y `p.m_evaluationmode`
+(manual/automático). El adaptador la convierte en `origenes_fases.jsonl`
+(`FaseOrigenCanonica`) y `canonical.leer_origenes_fases_eventos()` la lee por
+evento con el índice JSONL. No se amplía `arribos.jsonl` ni se cargan todas las
+fases en el listado principal.
+
+El endpoint `results.origen_alternativo_fases`
+(`/jobs/<job>/indicios/origenes/<evento>/fases?fuente=...`) devuelve preferida,
+alternativas y `tabla_mejor` con los modos P/S por estación; lo consume
+`origenes_alternativos.js` bajo demanda al abrir el modal. El detalle del evento
+usa el mismo servicio y renderiza la comparación en **Soluciones del evento**.
+En Revisión, el parámetro `cruce` (`con_cruce`, `sin_cruce`, `sin_evaluar`)
+filtra por `cruce_eventquery` y `conteos_cruce`/`url_cruce()` alimentan los
+contadores de la pestaña de alternativas.
+
 En Revisión, `app/static/js/origenes_alternativos.js` abre el modal de
 comparación desde el enlace **Alt. +N fases**. El botón **Marcar para revisión**
 marca la casilla del evento y dispara el evento `change` que ya usa

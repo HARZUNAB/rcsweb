@@ -23,6 +23,7 @@ class Adaptador(Base):
         {
             "eventos",
             "origenes",
+            "origenes_fases",
             "magnitudes",
             "arribos",
             "inventario",
@@ -50,6 +51,7 @@ class Adaptador(Base):
             "arribos": f"{base}_fases.csv",
             "estaciones_sin_arribos": f"{base}_no_picadas.csv",
             "origenes": f"{base}_origenes.csv",
+            "origenes_fases": f"{base}_origenes_fases.csv",
         }
 
     def archivo_no_publicados(self, source_id: str) -> str:

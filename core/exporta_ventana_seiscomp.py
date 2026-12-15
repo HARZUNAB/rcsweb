@@ -431,6 +431,20 @@ CABECERA_ORIGENES = [
     "base_datos",
 ]
 
+# Fases usadas por los orígenes de eventos con una alternativa mejor. Es una
+# extensión compacta para comparar P/S por estación sin volcar todos los
+# arribos de todos los orígenes.
+CABECERA_ORIGENES_FASES = [
+    "id_evento",
+    "id_origen",
+    "red",
+    "estacion",
+    "loc",
+    "cha",
+    "fase",
+    "modo_pick",
+]
+
 CONSULTA_FASES_SQL = """
 SELECT
     TRIM(po_e.m_publicid::text)          AS id_evento,
@@ -746,6 +760,32 @@ WHERE o_pref.m_time_value >= %s
   AND o_pref.m_time_value <= %s
   AND (%s::text IS NULL OR o_pref.m_evaluationstatus = %s::text)
 ORDER BY o_pref.m_time_value, e._oid, o.m_time_value
+"""
+
+# Fases usadas de todos los orígenes de los eventos candidatos (los que tienen
+# una alternativa con más fases que la preferida). Solo las columnas necesarias
+# para separar P/S por estación y distinguir picks manuales de automáticos.
+CONSULTA_FASES_ORIGENES_SQL = """
+SELECT
+    TRIM(po_e.m_publicid::text)          AS id_evento,
+    TRIM(po_o.m_publicid::text)          AS id_origen,
+    p.m_waveformID_networkCode           AS red,
+    p.m_waveformID_stationCode           AS estacion,
+    p.m_waveformID_locationCode          AS loc,
+    p.m_waveformID_channelCode           AS cha,
+    a.m_phase_code                       AS fase,
+    p.m_evaluationmode                   AS modo_pick
+FROM event e
+INNER JOIN publicobject po_e ON po_e._oid = e._oid
+INNER JOIN originreference r ON r._parent_oid = e._oid
+INNER JOIN publicobject po_o ON po_o.m_publicid = r.m_originid
+INNER JOIN origin o ON o._oid = po_o._oid
+INNER JOIN arrival a ON a._parent_oid = o._oid
+INNER JOIN publicobject po_p ON po_p.m_publicid = a.m_pickID
+INNER JOIN pick p ON p._oid = po_p._oid
+WHERE po_e.m_publicid::text = ANY(%s)
+  AND a.m_timeUsed = TRUE
+ORDER BY id_evento, id_origen, red, estacion, loc, cha, fase
 """
 
 # Valor por defecto de waveform_status mientras no se consulte una fuente de
@@ -1110,6 +1150,12 @@ def _ruta_origenes(salida_eventos):
     """Deriva el nombre del CSV de todos los orígenes desde el de eventos."""
     base, extension = os.path.splitext(salida_eventos)
     return "%s_origenes%s" % (base, extension or ".csv")
+
+
+def _ruta_origenes_fases(salida_eventos):
+    """Deriva el CSV compacto de fases usadas por origen desde el de eventos."""
+    base, extension = os.path.splitext(salida_eventos)
+    return "%s_origenes_fases%s" % (base, extension or ".csv")
 
 
 def _ruta_completo(salida_eventos):
@@ -1766,9 +1812,77 @@ def _consultar_eventos_de_base(base, inicio, fin, solo_confirmados):
     return filas, cobertura, estimadas
 
 
+def _eventos_con_alternativa_mejor(filas):
+    """IDs de eventos que tienen un origen alternativo con más fases usadas."""
+    por_evento = {}
+    for fila in filas:
+        event_id = str(fila.get("id_evento") or "").strip()
+        if event_id:
+            por_evento.setdefault(event_id, []).append(fila)
+    candidatos = []
+    for event_id, origenes in por_evento.items():
+        preferida = next(
+            (
+                origen
+                for origen in origenes
+                if str(origen.get("es_preferida", "")).strip().lower()
+                in ("true", "t", "1", "yes", "si", "sí")
+            ),
+            None,
+        )
+        if preferida is None:
+            continue
+        try:
+            fases_preferida = int(float(preferida.get("fases_usadas") or 0))
+        except (TypeError, ValueError):
+            fases_preferida = 0
+        hay_mejor = False
+        for origen in origenes:
+            if origen is preferida:
+                continue
+            try:
+                fases = int(float(origen.get("fases_usadas") or 0))
+            except (TypeError, ValueError):
+                fases = 0
+            if fases > fases_preferida:
+                hay_mejor = True
+                break
+        if hay_mejor:
+            candidatos.append(event_id)
+    return sorted(candidatos)
+
+
+def _escribir_fases_origenes_de_base(base, id_eventos, ruta_fases_origenes):
+    """Escribe las fases usadas de todos los orígenes de los eventos dados."""
+    if not id_eventos:
+        return 0
+    config = configuracion(base)
+    conn = conectar(config)
+    try:
+        cursor = crear_cursor(conn)
+        cursor.execute("SET TIME ZONE 'UTC'")
+        cursor.execute(CONSULTA_FASES_ORIGENES_SQL, (list(id_eventos),))
+        filas = [dict(fila) for fila in cursor.fetchall()]
+    finally:
+        conn.close()
+    if filas:
+        _verificar_columnas(
+            filas,
+            CABECERA_ORIGENES_FASES,
+            "El SELECT de fases por origen",
+        )
+        _escribir_csv(
+            ruta_fases_origenes,
+            filas,
+            CABECERA_ORIGENES_FASES,
+            append=True,
+        )
+    return len(filas)
+
+
 def _escribir_origenes_de_base(
     base, inicio, fin, solo_confirmados, dueno, ruta_origenes,
-    progreso=None,
+    progreso=None, ruta_origenes_fases=None,
 ):
     """Escribe los orígenes de los eventos que le tocan a una base.
 
@@ -1797,9 +1911,15 @@ def _escribir_origenes_de_base(
     if filas:
         _verificar_columnas(filas, CABECERA_ORIGENES, "El SELECT de orígenes")
         _escribir_csv(ruta_origenes, filas, CABECERA_ORIGENES, append=True)
+    total_fases_origenes = 0
+    if ruta_origenes_fases is not None and filas:
+        candidatos = _eventos_con_alternativa_mejor(filas)
+        total_fases_origenes = _escribir_fases_origenes_de_base(
+            base, candidatos, ruta_origenes_fases
+        )
     if progreso is not None:
         progreso(base, len(filas))
-    return len(filas)
+    return len(filas), total_fases_origenes
 
 
 def _consultar_inventario_de_base(base, inicio, fin):
@@ -2165,6 +2285,7 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
     salida_fases = _ruta_fases(salida)
     salida_no_picadas = _ruta_no_picadas(salida)
     salida_origenes = _ruta_origenes(salida)
+    salida_origenes_fases = _ruta_origenes_fases(salida)
     marca = _ruta_completo(salida)
 
     # El reuso exige que el radio coincida: si se pide uno distinto del que
@@ -2176,6 +2297,7 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
     if reusar and os.path.isfile(salida) and os.path.isfile(salida_fases) \
             and os.path.isfile(salida_no_picadas) \
             and os.path.isfile(salida_origenes) \
+            and os.path.isfile(salida_origenes_fases) \
             and os.path.isfile(marca) \
             and radio_marca is not None \
             and abs(radio_marca - round(radio_km)) < 0.5:
@@ -2189,10 +2311,12 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
             "ruta_fases": os.path.abspath(salida_fases),
             "ruta_no_picadas": os.path.abspath(salida_no_picadas),
             "ruta_origenes": os.path.abspath(salida_origenes),
+            "ruta_origenes_fases": os.path.abspath(salida_origenes_fases),
             "eventos": None,
             "fases": None,
             "no_picadas": None,
             "origenes": None,
+            "origenes_fases": None,
             "reusado": True,
         }
     if reusar and os.path.isfile(marca) and radio_marca is not None \
@@ -2272,12 +2396,25 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
     # sin arribos. Se escriben antes de las fases para dejar el archivo listo
     # aunque la consulta de fases sea la que más tarde.
     _escribir_csv(salida_origenes, [], CABECERA_ORIGENES)
+    _escribir_csv(
+        salida_origenes_fases, [], CABECERA_ORIGENES_FASES
+    )
     total_origenes = 0
+    total_origenes_fases = 0
     for nombre in bases:
-        total_origenes += _escribir_origenes_de_base(
-            nombre, inicio, fin, solo_confirmados, dueno, salida_origenes
+        total_base, fases_base = _escribir_origenes_de_base(
+            nombre,
+            inicio,
+            fin,
+            solo_confirmados,
+            dueno,
+            salida_origenes,
+            ruta_origenes_fases=salida_origenes_fases,
         )
-    print("      %d orígenes." % total_origenes)
+        total_origenes += total_base
+        total_origenes_fases += fases_base
+    print("      %d orígenes (%d fases usadas por origen)."
+          % (total_origenes, total_origenes_fases))
     prog.avance(0.55)
 
     # Las fases van por lotes. Lo único que se retiene es el resumen por evento.
@@ -2429,7 +2566,9 @@ def exportar_ventana(inicio, fin, salida=None, base=None,
         "ruta_no_picadas": os.path.abspath(salida_no_picadas),
         "no_picadas": total_no_picadas,
         "ruta_origenes": os.path.abspath(salida_origenes),
+        "ruta_origenes_fases": os.path.abspath(salida_origenes_fases),
         "origenes": total_origenes,
+        "origenes_fases": total_origenes_fases,
         "descartadas_sin_stream": total_descartadas,
         "radio_km": radio_km,
         "resumen_fases": resumen,

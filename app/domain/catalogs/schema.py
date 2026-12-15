@@ -14,6 +14,7 @@ SCHEMA_VERSION = "1.4"
 CAPACIDADES = {
     "eventos",
     "origenes",
+    "origenes_fases",
     "magnitudes",
     "arribos",
     "inventario",
@@ -251,6 +252,28 @@ class OrigenCanonico:
     magnitude_author: str = ""
     magnitudes: str = ""
     raw: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class FaseOrigenCanonica:
+    """Fase usada por un origen alternativo o preferido.
+
+    Guarda solo lo necesario para comparar ``P``/``S`` por estación y saber si
+    el pick fue manual o automático; no duplica los arribos completos.
+    """
+
+    source_id: str
+    event_id: str
+    origin_id: str
+    network: str = ""
+    station: str = ""
+    location: str = ""
+    channel: str = ""
+    phase: str = ""
+    pick_status: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)

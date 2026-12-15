@@ -1498,6 +1498,9 @@ def indicios_eventos(job_id: str):
     filtro_senal = request.args.get("senal", "").strip()
     if filtro_senal not in FILTROS_SENAL:
         filtro_senal = ""
+    cruce_filtro = request.args.get("cruce", "").strip()
+    if cruce_filtro not in ("", "con_cruce", "sin_cruce", "sin_evaluar"):
+        cruce_filtro = ""
 
     if alcance == "prioritarios":
         filas = [
@@ -1527,6 +1530,20 @@ def indicios_eventos(job_id: str):
             fila
             for fila in filas
             if _coincide_senal(fila, filtro_senal)
+        ]
+
+    def _estado_cruce(fila: dict) -> str:
+        valor = str(fila.get("cruce_eventquery") or "").strip()
+        if valor in ("con_cruce", "sin_cruce"):
+            return valor
+        return "sin_evaluar"
+
+    conteos_cruce = {"con_cruce": 0, "sin_cruce": 0, "sin_evaluar": 0}
+    for fila in filas:
+        conteos_cruce[_estado_cruce(fila)] += 1
+    if cruce_filtro:
+        filas = [
+            fila for fila in filas if _estado_cruce(fila) == cruce_filtro
         ]
     if sort:
         _ordenar_revision_columna(filas, sort, direccion)
@@ -1618,6 +1635,20 @@ def indicios_eventos(job_id: str):
             **argumentos,
         )
 
+    def url_cruce(valor: str) -> str:
+        argumentos = request.args.to_dict(flat=True)
+        argumentos.pop("pagina", None)
+        if valor:
+            argumentos["cruce"] = valor
+        else:
+            argumentos.pop("cruce", None)
+        return url_for(
+            "results.indicios_eventos",
+            job_id=job.id,
+            _anchor="revision-listado",
+            **argumentos,
+        )
+
     volver = request.full_path.rstrip("?")
     archivo_catalogo = _archivo_tabla("catalogos", fuente, job) if fuente else None
     catalogo_disponible = bool(
@@ -1693,9 +1724,37 @@ def indicios_eventos(job_id: str):
         q=q,
         filtro_senal=filtro_senal,
         filtros_senal=FILTROS_SENAL,
+        cruce_filtro=cruce_filtro,
+        conteos_cruce=conteos_cruce,
+        url_cruce=url_cruce,
         corrida_actual=corrida_actual,
         volver=volver,
     )
+
+
+@results_bp.get("/jobs/<job_id>/indicios/origenes/<path:evento>/fases")
+@login_required
+@permiso_requerido("resultados.ver")
+def origen_alternativo_fases(job_id: str, evento: str):
+    """Fases usadas P/S por estación para comparar origen preferido y alternativas."""
+    job = _job(job_id)
+    fuente = request.args.get("fuente", "").strip()
+    if fuente not in _fuentes_job(job):
+        abort(404)
+    workspace = ruta_workspace(job.id)
+    eventos = canonical.leer_canonico_eventos(
+        workspace, fuente, [evento]
+    )
+    if not eventos:
+        abort(404)
+    if usuario_restringido(current_user) and not evento_visible(
+        eventos[0], current_user
+    ):
+        abort(404)
+    detalle = origins.detalle_fases_origenes(workspace, fuente, evento)
+    if detalle is None:
+        abort(404)
+    return jsonify(detalle)
 
 
 @results_bp.post("/jobs/<job_id>/indicios/senal")
@@ -4388,6 +4447,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
             job.id, [source_id], current_user.id
         ).get((source_id, evento_canonico.get("event_id")))
     origen_evento = None
+    origen_fases_evento = None
     if source_id and evento_canonico.get("event_id"):
         try:
             comparaciones_origenes = origins.leer(
@@ -4397,8 +4457,15 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
                 comparaciones_origenes,
                 str(evento_canonico.get("event_id") or ""),
             )
+            if origen_evento and origen_evento.get("n_alternativas"):
+                origen_fases_evento = origins.detalle_fases_origenes(
+                    ruta_workspace(job.id),
+                    source_id,
+                    str(evento_canonico.get("event_id") or ""),
+                )
         except Exception:  # noqa: BLE001 - la extensión es opcional
             origen_evento = None
+            origen_fases_evento = None
     if (
         revision_solicitud is None
         and tabla == "catalogos"
@@ -4573,6 +4640,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         respaldo_local=respaldo_local,
         indicios_evento=indicios_evento,
         origen_evento=origen_evento,
+        origen_fases_evento=origen_fases_evento,
         revision_solicitud=revision_solicitud,
         revision_visible=revision_visible,
         coincidencias_otras_fuentes=coincidencias_otras_fuentes,
