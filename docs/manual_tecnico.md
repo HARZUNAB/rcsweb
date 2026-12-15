@@ -3911,9 +3911,14 @@ Los formularios `panels.revision_publicacion` y `panels.revision_local` aceptan
 Revisión también: `results.solicitar_revision` acepta `accion=bandeja`, valida
 la selección como siempre y agrega cada fila de indicios a la bandeja con
 `assigned_to_id` y `kind="solucion"`, devolviendo `{"estado": "bandeja"}`.
-`revision_seleccion.js` envía esa acción, limpia la selección local y redirige
-a `panels.bandeja`. Sin `accion`, el endpoint también crea un borrador; ya no
-envía correo ni elige notificación en este paso.
+`revision_seleccion.js` envía esa acción, limpia la selección local y abre el
+modal de la bandeja con `panels.bandeja_fragmento`; al cerrar ese modal
+recarga el listado para mostrar **En bandeja**, deshabilitar la casilla y
+reflejar el estado real sin repetir la solicitud. `bandeja_modal.js` acepta un
+callback `alCerrar` en `RCSBandeja.abrir(url, opciones)` que se ejecuta una
+sola vez en `hidden.bs.modal`; el enlace **Ver bandeja** no pasa callback. Sin
+`accion`, el endpoint también crea un borrador; ya no envía correo ni elige
+notificación en este paso.
 
 Rutas de la bandeja:
 

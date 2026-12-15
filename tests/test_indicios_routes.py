@@ -1493,6 +1493,25 @@ def test_solicitar_revision_agrega_a_la_bandeja(
         assert items[0]["assigned_to_id"] == analista.id
         assert items[0]["kind"] == "solucion"
 
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=todos"
+    ).get_data(as_text=True)
+    assert "En bandeja" in html
+    assert "Tu bandeja" in html
+    assert 'data-sort-value="en_bandeja"' in html
+    assert re.search(
+        r'class="form-check-input seleccion-revision"(?:(?!>).)*disabled',
+        html,
+        re.S,
+    )
+
+    detalle = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/0"
+    ).get_data(as_text=True)
+    assert "Este evento está en una bandeja de revisión" in detalle
+    assert "Tu bandeja" in detalle
+    assert "Solicitar revisión" not in detalle
+
 
 def test_editar_borrador_regenera_docx_y_cambia_responsable(
     app, client, login, monkeypatch

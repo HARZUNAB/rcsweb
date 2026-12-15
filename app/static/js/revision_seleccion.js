@@ -437,7 +437,11 @@
             detalles = {};
             guardar();
             if (window.RCSBandeja && urlBandejaFragmento) {
-              window.RCSBandeja.abrir(urlBandejaFragmento);
+              window.RCSBandeja.abrir(urlBandejaFragmento, {
+                alCerrar: function () {
+                  window.location.reload();
+                },
+              });
             } else if (urlBandeja) {
               window.location.href = urlBandeja;
             } else {

@@ -1351,7 +1351,10 @@ Administradores y supervisores ven todos. La revisión se solicita desde
    analistas de la fuente sin usuario deshabilitan las casillas.
 2. Marque los eventos con las casillas y pulse **Agregar a la bandeja**. Los
    eventos se acumulan; se pueden sumar más desde Paneles. El máximo por
-   solicitud se configura con `RCS_INFORME_MAX_EVENTOS` (50 por defecto).
+   solicitud se configura con `RCS_INFORME_MAX_EVENTOS` (50 por defecto). Al
+   cerrar la ventana de la bandeja, el listado se actualiza y muestra el evento
+   como **En bandeja**; su casilla queda deshabilitada para no volver a
+   solicitarlo.
 3. Abra **Ver bandeja**, revise los eventos y escriba una nota por evento.
    Al pulsar **Generar borradores** se crea **un borrador con PDF por
    responsable**, con todos sus eventos. La nota de cada evento se incluye

@@ -9,6 +9,7 @@
   var cuerpo = document.getElementById("bandeja-modal-body");
   var modal = window.bootstrap.Modal.getOrCreateInstance(elemento);
   var cargando = false;
+  var alCerrar = null;
 
   function mostrarError(mensaje) {
     if (!cuerpo) {
@@ -20,10 +21,14 @@
       "</div>";
   }
 
-  function abrir(url) {
+  function abrir(url, opciones) {
     if (!url || !cuerpo || cargando) {
       return;
     }
+    alCerrar =
+      opciones && typeof opciones.alCerrar === "function"
+        ? opciones.alCerrar
+        : null;
     cargando = true;
     cuerpo.innerHTML =
       '<div class="text-center text-secondary py-4">' +
@@ -59,6 +64,14 @@
     evento.preventDefault();
     var url = enlace.getAttribute("data-url") || enlace.getAttribute("href");
     abrir(url);
+  });
+
+  elemento.addEventListener("hidden.bs.modal", function () {
+    var callback = alCerrar;
+    alCerrar = null;
+    if (typeof callback === "function") {
+      callback();
+    }
   });
 
   window.RCSBandeja = { abrir: abrir, cerrar: function () { modal.hide(); } };
