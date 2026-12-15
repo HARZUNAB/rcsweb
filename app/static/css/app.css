@@ -962,3 +962,111 @@ footer {
 .acciones-lista .btn {
   width: 100%;
 }
+
+/* Modal de soluciones alternativas: comparación compacta por grupos. */
+.modal-origenes .modal-dialog.modal-xl {
+  max-width: min(1400px, calc(100vw - 2rem));
+}
+
+.modal-origenes .modal-body {
+  padding: 1rem 1.25rem;
+}
+
+.modal-origenes-resumen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+}
+
+.resumen-solucion {
+  min-width: 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.resumen-solucion.preferida {
+  border-left: 4px solid var(--bs-primary);
+}
+
+.resumen-solucion.alternativa {
+  border-left: 4px solid #ffc107;
+}
+
+.resumen-solucion-titulo {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6c757d;
+}
+
+.tabla-origenes {
+  font-size: 0.78rem;
+  table-layout: auto;
+}
+
+.tabla-origenes th {
+  white-space: nowrap;
+}
+
+.tabla-origenes td {
+  padding: 0.4rem 0.45rem;
+  vertical-align: middle;
+}
+
+.tabla-origenes .origen-id {
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.tabla-origenes tr.fila-preferida > * {
+  background-color: #eef4fa;
+}
+
+.tabla-origenes tr.fila-alternativa-mejor > * {
+  background-color: #fff8e1;
+}
+
+.tabla-origenes tbody tr:hover > * {
+  background-color: var(--fila-hover) !important;
+}
+
+.origenes-fases-seccion {
+  padding: 0.85rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.tabla-fases-estaciones {
+  font-size: 0.78rem;
+}
+
+.tabla-fases-estaciones th {
+  white-space: nowrap;
+}
+
+.tabla-fases-estaciones td {
+  padding: 0.35rem 0.45rem;
+  vertical-align: middle;
+}
+
+.tabla-fases-estaciones th:first-child,
+.tabla-fases-estaciones td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  box-shadow: 4px 0 4px -4px rgba(0, 0, 0, 0.12);
+}
+
+.tabla-fases-estaciones thead th:first-child {
+  z-index: 2;
+  background: #eef4fa;
+}

@@ -1528,11 +1528,12 @@ El catálogo agrega la columna **Solución alternativa**, con `Sí (+N fases)` o
 `—`. En **Revisión de eventos** hay una pestaña **Soluciones alternativas** con
 los eventos que tienen una alternativa con más fases. En la columna
 **Inconsist. fase** aparece **Alt. +N fases**; al pulsarlo se abre un
-modal con la comparación completa: origen, preferida, fecha y hora,
-latitud, longitud, profundidad, fases usadas, estaciones, RMS, azgap,
-magnitud, tipo, estado, modo manual/automático, agencia y operador. La misma
-localización numérica aparece en **Soluciones del evento** y en el resumen del
-informe de revisión.
+modal con la comparación completa, organizada en un resumen superior de
+preferida/mejor alternativa y una tabla compacta por grupos: solución (origen,
+preferida y modo), localización (fecha y hora, coordenadas y profundidad),
+fases y estaciones, ajuste (RMS y azgap), magnitud y procedencia (estado,
+agencia y operador). La misma localización numérica aparece en
+**Soluciones del evento** y en el resumen del informe de revisión.
 El botón es **rojo** si la alternativa con más fases es manual y **ámbar** si es
 automática. El botón **Marcar para revisión** deja el evento seleccionado en el
 listado y cierra el modal. El revisor puede seleccionarlos y solicitar revisión

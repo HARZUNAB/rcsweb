@@ -867,8 +867,12 @@ filtra por `cruce_eventquery` y `conteos_cruce`/`url_cruce()` alimentan los
 contadores de la pestaña de alternativas.
 
 En Revisión, `app/static/js/origenes_alternativos.js` abre el modal de
-comparación desde el enlace **Alt. +N fases** y pinta por origen la fecha/hora,
-latitud, longitud y profundidad junto con las métricas de la solución. La ficha
+comparación desde el enlace **Alt. +N fases**. El modal usa
+`.modal-origenes-resumen` para las tarjetas de preferida/mejor alternativa y
+`.tabla-origenes` para una tabla agrupada de 8 columnas con localización
+(fecha/hora, coordenadas y profundidad combinadas), fases/estaciones, RMS,
+azgap, magnitud y procedencia; `.origenes-fases-seccion` agrupa la comparación
+P/S por estación con `.tabla-fases-estaciones`. La ficha
 del evento muestra las mismas columnas y `review_report._resumen()` incorpora
 esa localización a las líneas de solución preferida y alternativa. Los datos
 salen de `event_time`, `latitude`, `longitude` y `depth_km` de

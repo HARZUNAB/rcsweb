@@ -1064,11 +1064,11 @@
 </div>
 {% endif %}
 
-<div class="modal fade" id="modal-origenes-alternativos" tabindex="-1"
+<div class="modal fade modal-origenes" id="modal-origenes-alternativos" tabindex="-1"
      aria-labelledby="modal-origenes-titulo" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
-      <div class="modal-header">
+      <div class="modal-header align-items-start">
         <div>
           <h2 class="modal-title h5" id="modal-origenes-titulo">
             Soluciones del evento
@@ -1079,32 +1079,31 @@
                 aria-label="Cerrar"></button>
       </div>
       <div class="modal-body">
-        <div class="alert alert-warning border small" role="status">
+        <div id="modal-origenes-resumen" class="modal-origenes-resumen"></div>
+        <div class="alert alert-warning border small mt-3 mb-3" role="status">
           La aplicación no reemplaza la solución preferida. Solo informa si otra
           solución del mismo evento usó más fases. La magnitud es la reportada
           por {{ etiqueta_fuente }}; su confiabilidad la evalúa el analista.
         </div>
-        <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0">
-            <thead>
+        <div class="table-responsive border rounded">
+          <table class="table table-sm align-middle mb-0 tabla-origenes">
+            <thead class="table-light">
               <tr>
-                <th>Origen</th>
-                <th>Preferida</th>
-                <th class="col-fecha">Fecha y hora</th>
-                <th class="text-end">Latitud</th>
-                <th class="text-end">Longitud</th>
-                <th class="text-end">Prof. (km)</th>
+                <th rowspan="2">Solución</th>
+                <th rowspan="2"
+                    title="Fecha y hora · Latitud · Longitud · Prof. (km)">
+                  Localización
+                </th>
+                <th colspan="2" class="text-center">Fases y estaciones</th>
+                <th colspan="2" class="text-center">Ajuste</th>
+                <th rowspan="2">Magnitud</th>
+                <th rowspan="2">Procedencia</th>
+              </tr>
+              <tr>
                 <th class="text-end">Fases</th>
-                <th class="text-end">Estaciones</th>
-                <th class="text-end">Asoc.</th>
+                <th class="text-end">Est.</th>
                 <th class="text-end">RMS</th>
                 <th class="text-end">Azgap</th>
-                <th class="text-end">Mag.</th>
-                <th>Tipo mag.</th>
-                <th class="text-end">Est. mag.</th>
-                <th>Estado</th>
-                <th>Modo</th>
-                <th>Agencia / operador</th>
               </tr>
             </thead>
             <tbody id="modal-origenes-filas"></tbody>

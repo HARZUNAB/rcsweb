@@ -14,6 +14,7 @@
   const botonMarcar = document.getElementById("btn-marcar-origenes");
   const cajaError = document.getElementById("modal-origenes-error");
   const fasesEl = document.getElementById("modal-origenes-fases");
+  const resumenEl = document.getElementById("modal-origenes-resumen");
   let filaActual = "";
   let detalleFases = null;
   let cargaFasesId = 0;
@@ -182,7 +183,8 @@
       return a.localeCompare(b, "es", { numeric: true });
     });
     const tabla = document.createElement("table");
-    tabla.className = "table table-sm align-middle mb-0";
+    tabla.className =
+      "table table-sm align-middle mb-0 tabla-fases-estaciones";
     tabla.innerHTML =
       '<thead><tr><th>Estación</th>' +
       '<th class="text-center">Preferida P</th>' +
@@ -262,6 +264,8 @@
         return item.origin_id === mejorId;
       }) ||
       alternativas[0];
+    const seccion = document.createElement("div");
+    seccion.className = "origenes-fases-seccion";
     const cabecera = document.createElement("div");
     cabecera.className =
       "d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2";
@@ -291,7 +295,7 @@
       });
       cabecera.appendChild(selector);
     }
-    fasesEl.appendChild(cabecera);
+    seccion.appendChild(cabecera);
     const resumen = document.createElement("div");
     resumen.className = "row g-2 mb-2";
     resumen.innerHTML =
@@ -300,13 +304,14 @@
       '</div><div class="col-md-6">' +
       resumenOrigenHtml(seleccionada, "Solución alternativa") +
       "</div>";
-    fasesEl.appendChild(resumen);
+    seccion.appendChild(resumen);
     const contenedor = document.createElement("div");
     contenedor.className = "table-responsive border rounded";
     contenedor.appendChild(
       construirTablaFases(detalleFases.preferida, seleccionada)
     );
-    fasesEl.appendChild(contenedor);
+    seccion.appendChild(contenedor);
+    fasesEl.appendChild(seccion);
   }
 
   function cargarDetalleFases(enlace) {
@@ -349,51 +354,230 @@
       });
   }
 
+  function crearBadge(textoBadge, clase) {
+    const badge = document.createElement("span");
+    badge.className = "badge " + clase;
+    badge.textContent = textoBadge;
+    return badge;
+  }
+
+  function crearTarjetaResumen(titulo, origen, clase, extra) {
+    const caja = document.createElement("div");
+    caja.className = "resumen-solucion " + clase;
+    const rotulo = document.createElement("div");
+    rotulo.className = "resumen-solucion-titulo";
+    rotulo.textContent = titulo;
+    caja.appendChild(rotulo);
+    if (!origen) {
+      const vacio = document.createElement("div");
+      vacio.className = "small text-secondary";
+      vacio.textContent = "Sin datos";
+      caja.appendChild(vacio);
+      return caja;
+    }
+    const identificador = document.createElement("div");
+    identificador.className = "origen-id mt-1";
+    identificador.textContent = texto(origen.origin_id);
+    identificador.title = texto(origen.origin_id);
+    caja.appendChild(identificador);
+    const metricas = document.createElement("div");
+    metricas.className = "small mt-1";
+    metricas.textContent =
+      (origen.used_phase_count !== undefined &&
+      origen.used_phase_count !== null
+        ? origen.used_phase_count + " fases"
+        : "—") +
+      " · " +
+      (origen.used_station_count !== undefined &&
+      origen.used_station_count !== null
+        ? origen.used_station_count + " estaciones"
+        : "—") +
+      " · " +
+      (normalizarModo(origen.evaluation_mode) === "manual"
+        ? "manual"
+        : normalizarModo(origen.evaluation_mode) === "automatic"
+          ? "automático"
+          : "modo sin dato");
+    caja.appendChild(metricas);
+    const fecha = document.createElement("div");
+    fecha.className = "small text-secondary";
+    fecha.textContent = texto(origen.event_time);
+    caja.appendChild(fecha);
+    if (extra) {
+      const diferencia = document.createElement("div");
+      diferencia.className = "small fw-semibold mt-1";
+      diferencia.textContent = extra;
+      caja.appendChild(diferencia);
+    }
+    return caja;
+  }
+
+  function renderResumenModal(datos) {
+    if (!resumenEl) {
+      return;
+    }
+    resumenEl.replaceChildren();
+    const preferida = datos.preferida || null;
+    const mejor = datos.mejor_alternativa || null;
+    const delta =
+      datos.delta_fases !== undefined && datos.delta_fases !== null
+        ? "+" + datos.delta_fases + " fases"
+        : "";
+    const deltaEst =
+      datos.delta_estaciones !== undefined && datos.delta_estaciones !== null
+        ? "+" + datos.delta_estaciones + " estaciones"
+        : "";
+    const extra = [delta, deltaEst].filter(Boolean).join(" · ");
+    resumenEl.appendChild(
+      crearTarjetaResumen("Solución preferida", preferida, "preferida", "")
+    );
+    resumenEl.appendChild(
+      crearTarjetaResumen("Mejor alternativa", mejor, "alternativa", extra)
+    );
+  }
+
   function agregarFila(item, esMejor) {
     const tr = document.createElement("tr");
-    if (item.is_preferred) {
-      tr.classList.add("table-primary");
-    } else if (esMejor) {
-      tr.classList.add("table-warning");
-    }
-    tr.appendChild(celda(item.origin_id, "small"));
-    tr.appendChild(celda(item.is_preferred ? "Sí" : "No"));
-    tr.appendChild(celdaFecha(item.event_time));
-    tr.appendChild(celdaNumero(item.latitude, 3));
-    tr.appendChild(celdaNumero(item.longitude, 3));
-    tr.appendChild(celdaNumero(item.depth_km, 1));
-    tr.appendChild(celdaNumero(item.used_phase_count));
-    tr.appendChild(celdaNumero(item.used_station_count));
-    tr.appendChild(celdaNumero(item.associated_phase_count));
-    tr.appendChild(celdaNumero(item.rms, 2));
-    tr.appendChild(celdaNumero(item.azimuthal_gap, 1));
-    tr.appendChild(celdaNumero(item.magnitude, 1));
-    tr.appendChild(celda(item.magnitude_type));
-    tr.appendChild(celdaNumero(item.magnitude_station_count));
+    tr.className =
+      "tabla-origenes-fila" +
+      (item.is_preferred
+        ? " fila-preferida"
+        : esMejor
+          ? " fila-alternativa-mejor"
+          : "");
 
-    const estado = document.createElement("td");
+    const tdSolucion = document.createElement("td");
+    const identificador = document.createElement("div");
+    identificador.className = "origen-id";
+    identificador.textContent = texto(item.origin_id);
+    identificador.title = texto(item.origin_id);
+    tdSolucion.appendChild(identificador);
+    const etiquetas = document.createElement("div");
+    etiquetas.className = "d-flex flex-wrap gap-1 mt-1";
+    etiquetas.appendChild(
+      crearBadge(
+        item.is_preferred ? "Preferida" : "Alternativa",
+        item.is_preferred
+          ? "text-bg-primary"
+          : esMejor
+            ? "text-bg-warning text-dark"
+            : "text-bg-light text-dark"
+      )
+    );
+    const modo = normalizarModo(item.evaluation_mode);
+    if (modo !== "sin_dato") {
+      etiquetas.appendChild(
+        crearBadge(
+          modo === "manual" ? "Manual" : "Automático",
+          modo === "manual" ? "text-bg-danger" : "text-bg-secondary"
+        )
+      );
+    }
+    tdSolucion.appendChild(etiquetas);
+    tr.appendChild(tdSolucion);
+
+    const tdLocalizacion = document.createElement("td");
+    tdLocalizacion.className = "small text-nowrap";
+    const fecha = document.createElement("div");
+    fecha.textContent = texto(item.event_time);
+    tdLocalizacion.appendChild(fecha);
+    const coordenadas = document.createElement("div");
+    coordenadas.className = "text-secondary";
+    const geo = [];
+    if (item.latitude !== null && item.latitude !== undefined) {
+      geo.push(
+        numero(item.latitude, 3) +
+          (item.longitude !== null && item.longitude !== undefined
+            ? ", " + numero(item.longitude, 3)
+            : "")
+      );
+    } else if (item.longitude !== null && item.longitude !== undefined) {
+      geo.push(numero(item.longitude, 3));
+    }
+    if (item.depth_km !== null && item.depth_km !== undefined) {
+      geo.push("prof. " + numero(item.depth_km, 1) + " km");
+    }
+    coordenadas.textContent = geo.length ? geo.join(" · ") : "—";
+    tdLocalizacion.appendChild(coordenadas);
+    tr.appendChild(tdLocalizacion);
+
+    const tdFases = document.createElement("td");
+    tdFases.className = "text-end text-nowrap";
+    const fases = document.createElement("div");
+    fases.textContent = texto(item.used_phase_count);
+    tdFases.appendChild(fases);
+    const asociadas = document.createElement("div");
+    asociadas.className = "small text-secondary";
+    asociadas.textContent = "asoc. " + texto(item.associated_phase_count);
+    tdFases.appendChild(asociadas);
+    if (item.resumen_fases) {
+      const modos = document.createElement("div");
+      modos.className = "small text-secondary";
+      modos.textContent =
+        "M " +
+        Number(item.resumen_fases.manuales || 0) +
+        " / A " +
+        Number(item.resumen_fases.automaticas || 0);
+      tdFases.appendChild(modos);
+    }
+    tr.appendChild(tdFases);
+
+    const tdEstaciones = document.createElement("td");
+    tdEstaciones.className = "text-end text-nowrap";
+    tdEstaciones.textContent = texto(item.used_station_count);
+    tr.appendChild(tdEstaciones);
+
+    const tdRms = document.createElement("td");
+    tdRms.className = "text-end text-nowrap";
+    tdRms.textContent = numero(item.rms, 2);
+    tr.appendChild(tdRms);
+
+    const tdAzgap = document.createElement("td");
+    tdAzgap.className = "text-end text-nowrap";
+    tdAzgap.textContent =
+      item.azimuthal_gap === null || item.azimuthal_gap === undefined
+        ? "—"
+        : numero(item.azimuthal_gap, 1) + "°";
+    tr.appendChild(tdAzgap);
+
+    const tdMagnitud = document.createElement("td");
+    tdMagnitud.className = "text-nowrap small";
+    if (item.magnitudes) {
+      tdMagnitud.title = item.magnitudes;
+    }
+    const magnitud = document.createElement("div");
+    const valorMagnitud =
+      item.magnitude === null || item.magnitude === undefined
+        ? "—"
+        : numero(item.magnitude, 1);
+    magnitud.textContent =
+      valorMagnitud +
+      (item.magnitude_type ? " " + item.magnitude_type : "");
+    tdMagnitud.appendChild(magnitud);
+    const estacionesMag = document.createElement("div");
+    estacionesMag.className = "text-secondary";
+    estacionesMag.textContent =
+      item.magnitude_station_count !== null &&
+      item.magnitude_station_count !== undefined
+        ? texto(item.magnitude_station_count) + " est."
+        : "—";
+    tdMagnitud.appendChild(estacionesMag);
+    tr.appendChild(tdMagnitud);
+
+    const tdProcedencia = document.createElement("td");
+    tdProcedencia.className = "small";
+    const estado = document.createElement("div");
     estado.textContent = texto(
       item.magnitude_status || item.evaluation_status
     );
-    if (item.magnitudes) {
-      const detalle = document.createElement("div");
-      detalle.className = "small text-secondary";
-      detalle.textContent = item.magnitudes;
-      estado.appendChild(detalle);
-    }
-    tr.appendChild(estado);
+    tdProcedencia.appendChild(estado);
+    const agencia = document.createElement("div");
+    agencia.className = "text-secondary";
+    agencia.textContent =
+      texto(item.agency) + (item.operator ? " · " + item.operator : "");
+    tdProcedencia.appendChild(agencia);
+    tr.appendChild(tdProcedencia);
 
-    tr.appendChild(celda(item.evaluation_mode));
-    const agencia = document.createElement("td");
-    agencia.className = "small";
-    agencia.textContent = texto(item.agency);
-    if (item.operator) {
-      const operador = document.createElement("span");
-      operador.className = "text-secondary";
-      operador.textContent = " · " + item.operator;
-      agencia.appendChild(operador);
-    }
-    tr.appendChild(agencia);
     filas.appendChild(tr);
   }
 
@@ -408,6 +592,7 @@
       return;
     }
     filas.replaceChildren();
+    renderResumenModal(datos);
     mostrarError("");
     filaActual = String(enlace.dataset.fila || "");
 
@@ -491,6 +676,9 @@
     if (fasesEl) {
       fasesEl.replaceChildren();
       fasesEl.classList.add("d-none");
+    }
+    if (resumenEl) {
+      resumenEl.replaceChildren();
     }
     detalleFases = null;
     cargaFasesId += 1;
