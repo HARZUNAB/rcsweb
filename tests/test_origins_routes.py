@@ -204,6 +204,8 @@ def test_revision_muestra_pestana_y_fila_de_origen_alternativo(
     assert "Latitud" in html
     assert "Longitud" in html
     assert "Prof. (km)" in html
+    assert "mapas_origenes.js" in html
+    assert 'id="modal-origenes-mapas"' in html
     assert "#soluciones-evento" in html
     assert "btn-origen-alternativo" in html
     assert "btn-warning" in html
@@ -351,6 +353,9 @@ def test_detalle_muestra_soluciones_del_evento(client, login):
     assert "-30.200" in html
     assert "-71.300" in html
     assert "25.5" in html
+    assert "Comparación visual en planta y perfil" in html
+    assert "soluciones-mapas-datos" in html
+    assert "mapas_origenes.js" in html
 
 
 def test_catalogo_csv_incluye_la_columna_de_origen(client, login):
@@ -450,6 +455,44 @@ def test_endpoint_fases_origen_alternativo(client, login):
     assert tabla["C1.MG04.00"]["preferida"]["P"] == ["manual"]
     assert tabla["C1.MG04.00"]["alternativa"]["S"] == ["manual"]
     assert tabla["C1.MG02.00"]["alternativa"]["P"] == ["automatic"]
+
+
+def test_endpoint_fases_origen_incluye_mapa_perfil(
+    client, login, monkeypatch
+):
+    job = _job_con_origenes(login)
+    workspace = ruta_workspace(job.id)
+    _agregar_fases_origenes(workspace)
+    monkeypatch.setattr(
+        "app.services.plots.perfil_para_evento",
+        lambda *args, **kwargs: {"id": "P001"},
+    )
+    monkeypatch.setattr(
+        "app.services.plots.proyectar_en_perfil",
+        lambda lon, lat, perfil: (2.5, 40.0),
+    )
+    monkeypatch.setattr(
+        "app.services.panels.perfiles_grafico",
+        lambda ids: {
+            ids[0]: {
+                "topo_p": [0, 40],
+                "topo_alt": [0, 1000],
+                "slab_p": [0, 40],
+                "slab_depth": [10, 30],
+            }
+        },
+    )
+
+    respuesta = client.get(
+        f"/jobs/{job.id}/indicios/origenes/seiscomp:000000/fases",
+        query_string={"fuente": "seiscomp"},
+    )
+    assert respuesta.status_code == 200
+    datos = respuesta.get_json()
+    assert datos["perfil_mapa"]["id"] == "P001"
+    assert datos["preferida"]["along_km"] == 40.0
+    assert datos["preferida"]["perp_km"] == 2.5
+    assert datos["mejor_alternativa"]["along_km"] == 40.0
 
 
 def test_endpoint_fases_origen_invalido(client, login):

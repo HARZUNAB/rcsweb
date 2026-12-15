@@ -859,9 +859,14 @@ fases en el listado principal.
 
 El endpoint `results.origen_alternativo_fases`
 (`/jobs/<job>/indicios/origenes/<evento>/fases?fuente=...`) devuelve preferida,
-alternativas y `tabla_mejor` con los modos P/S por estación; lo consume
-`origenes_alternativos.js` bajo demanda al abrir el modal. El detalle del evento
-usa el mismo servicio y renderiza la comparación en **Soluciones del evento**.
+alternativas, `tabla_mejor` con los modos P/S por estación y `perfil_mapa`. Para
+los mapas reutiliza `plots.perfil_para_evento()`, `plots.proyectar_en_perfil()`
+y `panels.perfiles_grafico()`, agregando `along_km`/`perp_km` a cada origen. El
+componente compartido `app/static/js/mapas_origenes.js` dibuja con Plotly
+(scattergeo para planta y scatter para perfil) la preferida y la alternativa,
+con zoom/pan nativos; lo usan el modal de `origenes_alternativos.js` y la
+tarjeta **Soluciones del evento** del detalle. El detalle del evento usa el
+mismo servicio y renderiza la comparación en **Soluciones del evento**.
 En Revisión, el parámetro `cruce` (`con_cruce`, `sin_cruce`, `sin_evaluar`)
 filtra por `cruce_eventquery` y `conteos_cruce`/`url_cruce()` alimentan los
 contadores de la pestaña de alternativas.

@@ -14,6 +14,7 @@
   const botonMarcar = document.getElementById("btn-marcar-origenes");
   const cajaError = document.getElementById("modal-origenes-error");
   const fasesEl = document.getElementById("modal-origenes-fases");
+  const mapasEl = document.getElementById("modal-origenes-mapas");
   const resumenEl = document.getElementById("modal-origenes-resumen");
   let filaActual = "";
   let detalleFases = null;
@@ -230,6 +231,18 @@
     return tabla;
   }
 
+  function renderMapasModal(origenId) {
+    if (
+      !mapasEl ||
+      !detalleFases ||
+      !window.RCSMapasOrigenes
+    ) {
+      return;
+    }
+    mapasEl.classList.remove("d-none");
+    window.RCSMapasOrigenes.render(mapasEl, detalleFases, origenId || "");
+  }
+
   function renderDetalleFases(origenId) {
     if (!fasesEl) {
       return;
@@ -238,6 +251,7 @@
     if (!detalleFases) {
       return;
     }
+    renderMapasModal(origenId);
     if (!detalleFases.disponible) {
       const alerta = document.createElement("div");
       alerta.className = "alert alert-secondary small mb-0";
@@ -321,6 +335,12 @@
     detalleFases = null;
     cargaFasesId += 1;
     const cargaId = cargaFasesId;
+    if (mapasEl) {
+      if (window.RCSMapasOrigenes) {
+        window.RCSMapasOrigenes.limpiar(mapasEl);
+      }
+      mapasEl.classList.add("d-none");
+    }
     fasesEl.classList.remove("d-none");
     fasesEl.innerHTML =
       '<div class="small text-secondary">Cargando fases usadas por estación…</div>';
@@ -679,6 +699,12 @@
     }
     if (resumenEl) {
       resumenEl.replaceChildren();
+    }
+    if (mapasEl) {
+      if (window.RCSMapasOrigenes) {
+        window.RCSMapasOrigenes.limpiar(mapasEl);
+      }
+      mapasEl.classList.add("d-none");
     }
     detalleFases = null;
     cargaFasesId += 1;

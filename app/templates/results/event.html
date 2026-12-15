@@ -497,6 +497,19 @@
       debe evaluarla el analista asignado a la revisión.
     </div>
 
+    {% if origen_fases_evento %}
+    <div class="mt-4" id="soluciones-mapas">
+      <h3 class="h6 text-uppercase text-secondary mb-2">
+        Comparación visual en planta y perfil
+      </h3>
+      <div class="mapas-origenes-contenedor"
+           data-mapas-origenes
+           data-datos-id="soluciones-mapas-datos"
+           data-plotly-src="{{ url_for('static', filename='vendor/plotly/plotly.min.js') }}"></div>
+    </div>
+    <script type="application/json" id="soluciones-mapas-datos">{{ origen_fases_evento|tojson }}</script>
+    {% endif %}
+
     {% if origen_fases_evento and origen_fases_evento.disponible %}
     {% set preferida_fases = origen_fases_evento.preferida %}
     {% set alternativa_fases = origen_fases_evento.mejor_alternativa %}
@@ -1145,6 +1158,9 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/tabla_orden.js') }}"></script>
+{% if origen_fases_evento %}
+<script src="{{ url_for('static', filename='js/mapas_origenes.js') }}"></script>
+{% endif %}
 {% if revision_estaciones or respaldo_local %}
 <script src="{{ url_for('static', filename='js/estaciones.js') }}"></script>
 {% endif %}

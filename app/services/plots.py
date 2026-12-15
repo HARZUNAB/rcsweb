@@ -227,6 +227,34 @@ def proyectar_en_perfil(lon, lat, perfil):
     return ap.distancia_al_perfil(lon, lat, perfil)
 
 
+def perfil_para_evento(lat, lon, prof=None):
+    """Perfil de subducción asignado a un evento, reutilizando el core."""
+    try:
+        perfiles = _perfiles()
+        if not perfiles or lat is None or lon is None:
+            return None
+        _preparar_core()
+        import asigna_perfiles as ap  # type: ignore
+
+        datos = ap.asignar_perfil_evento(
+            float(lon),
+            float(lat),
+            None if prof is None or str(prof).strip() == "" else float(prof),
+            perfiles,
+        )
+        perfil_id = str((datos or {}).get("perfil") or "")
+        return next(
+            (
+                perfil
+                for perfil in perfiles
+                if str(perfil.get("id") or "") == perfil_id
+            ),
+            None,
+        )
+    except Exception:
+        return None
+
+
 def altitud_en_perfil(perfil, along_km) -> float:
     """Altitud topográfica en km para una posición del perfil."""
     if perfil is None or along_km is None:

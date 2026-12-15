@@ -327,12 +327,28 @@ def resumen_fases(fases: list[dict]) -> dict:
     return resumen
 
 
-def _enriquecer_origen(origen: dict | None, fases: list[dict]) -> dict | None:
+def _enriquecer_origen(
+    origen: dict | None, fases: list[dict], perfil=None
+) -> dict | None:
     if origen is None:
         return None
     copia = dict(origen)
     copia["fases"] = [dict(fase) for fase in fases]
     copia["resumen_fases"] = resumen_fases(copia["fases"])
+    lat = _flotante(origen.get("latitude"))
+    lon = _flotante(origen.get("longitude"))
+    if perfil is not None and lat is not None and lon is not None:
+        try:
+            from . import plots
+
+            proyeccion = plots.proyectar_en_perfil(lon, lat, perfil)
+            if proyeccion:
+                perp, along = proyeccion
+                copia["perfil_id"] = str(perfil.get("id") or "")
+                copia["perp_km"] = round(float(perp), 3)
+                copia["along_km"] = round(float(along), 3)
+        except Exception:
+            pass
     return copia
 
 
@@ -382,10 +398,32 @@ def detalle_fases_origenes(
                 "modo": _modo_normalizado(fila.get("pick_status")),
             }
         )
+
+    perfil = None
+    perfil_mapa = None
+    try:
+        from . import panels, plots
+
+        pref = comparacion.get("preferida") or {}
+        perfil = plots.perfil_para_evento(
+            pref.get("latitude"),
+            pref.get("longitude"),
+            pref.get("depth_km"),
+        )
+        if perfil is not None:
+            perfil_id = str(perfil.get("id") or "")
+            serie = panels.perfiles_grafico([perfil_id]).get(perfil_id)
+            if serie:
+                perfil_mapa = {"id": perfil_id, **serie}
+    except Exception:
+        perfil = None
+        perfil_mapa = None
+
     alternativas = [
         _enriquecer_origen(
             alternativa,
             por_origen.get(str(alternativa.get("origin_id") or ""), []),
+            perfil=perfil,
         )
         for alternativa in comparacion.get("alternativas") or []
     ]
@@ -393,6 +431,7 @@ def detalle_fases_origenes(
     mejor_enriquecida = _enriquecer_origen(
         mejor,
         por_origen.get(str((mejor or {}).get("origin_id") or ""), []),
+        perfil=perfil,
     )
     preferida = _enriquecer_origen(
         comparacion.get("preferida"),
@@ -400,6 +439,7 @@ def detalle_fases_origenes(
             str((comparacion.get("preferida") or {}).get("origin_id") or ""),
             [],
         ),
+        perfil=perfil,
     )
     return {
         "event_id": event_id,
@@ -415,6 +455,7 @@ def detalle_fases_origenes(
         "tabla_mejor": tabla_fases_estaciones(
             preferida, mejor_enriquecida
         ),
+        "perfil_mapa": perfil_mapa,
     }
 
 

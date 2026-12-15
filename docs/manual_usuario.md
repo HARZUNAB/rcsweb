@@ -1540,13 +1540,17 @@ listado y cierra el modal. El revisor puede seleccionarlos y solicitar revisión
 con el motivo **Solución disponible con más datos**; el informe incluye la
 comparación entre la solución preferida y la alternativa.
 
-El modal también muestra, cuando el trabajo tiene el detalle de fases, una
-comparación por estación de las fases usadas **P** y **S**, indicando si cada
-pick es **manual** o **automático** y resaltando las fases manuales que solo
-están en la alternativa. La misma comparación aparece en la tarjeta
-**Soluciones del evento** del detalle del evento. La información está disponible
-aunque se apliquen filtros en Revisión, incluido **Con cruce** para la fuente
-local, porque la comparación depende del evento y no del filtro activo.
+El modal también muestra dos mapas interactivos, **Planta** y **Perfil**, con
+la solución preferida y la alternativa de más fases (o la alternativa elegida en
+el selector). Se puede hacer zoom con la rueda del mouse o los controles de
+Plotly, arrastrar para mover y doble clic para restablecer. Los mismos mapas
+aparecen en la tarjeta **Soluciones del evento** del detalle del evento.
+Cuando el trabajo tiene el detalle de fases, se muestra además la comparación
+por estación de las fases usadas **P** y **S**, indicando si cada pick es
+**manual** o **automático** y resaltando las fases manuales que solo están en
+la alternativa. La información está disponible aunque se apliquen filtros en
+Revisión, incluido **Con cruce** para la fuente local, porque la comparación
+depende del evento y no del filtro activo.
 
 La prioridad es **Informativa** por defecto. Pasa a **Media** si la alternativa
 tiene **4 o más fases usadas más** que la preferida.
