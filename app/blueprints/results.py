@@ -2457,10 +2457,15 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
     )
     puede_ver_revisiones = tiene_permiso(current_user, "revisiones.ver")
     revisiones = {}
+    revisiones_evento = {}
     if puede_ver_revisiones and fuente_mapa:
         estados = review.estados_eventos(
             job.id, [fuente_mapa], current_user.id
         )
+        revisiones_evento = {
+            (fuente, evento): info
+            for (fuente, evento), info in estados.items()
+        }
         for info in estados.values():
             clave = _clave_revision_evento(
                 info.get("event_time"),
@@ -2470,7 +2475,14 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
             if clave is not None:
                 revisiones[clave] = info
     for fila in tabla_datos["filas"]:
-        if revisiones:
+        info_revision = None
+        fuente_fila = str(fila.get("_fuente") or "")
+        evento_fila = str(fila.get("_evento") or "")
+        if fuente_fila and evento_fila:
+            info_revision = revisiones_evento.get(
+                (fuente_fila, evento_fila)
+            )
+        if info_revision is None and revisiones:
             fecha = next(
                 (
                     fila.get(clave)
@@ -2505,9 +2517,10 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
                 ),
                 "",
             )
-            fila["revision_info"] = revisiones.get(
+            info_revision = revisiones.get(
                 _clave_revision_evento(fecha, lat, lon)
             )
+        fila["revision_info"] = info_revision
         if claves_mapa:
             lat = fila.get(claves_mapa[0])
             lon = fila.get(claves_mapa[1])

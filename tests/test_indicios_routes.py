@@ -636,6 +636,88 @@ def test_solicitar_revision_rechaza_conflicto_y_permite_cerrada(
     assert respuesta.get_json()["report_id"]
 
 
+def test_listado_local_reconoce_bandeja_de_su_contraparte(
+    app, client, login, monkeypatch
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    analista = User(username="mdur", role="analista", analyst_code="mdur")
+    analista.set_password("secret")
+    db.session.add(analista)
+    db.session.commit()
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000000",
+                "source_event_id": "",
+                "raw_index": 0,
+                "event_time": "2026-10-28 15:23:36",
+                "latitude": -52.857,
+                "longitude": -71.570,
+                "depth_km": 10.0,
+                "magnitude": 3.0,
+                "magnitude_type": "MLv",
+                "analyst": "",
+            }
+        ],
+    )
+    (workspace / "datos" / "atribucion_seiscomp.csv").write_text(
+        "n_fila_eventquery,fecha_eventquery,lat_eventquery,"
+        "lon_eventquery,prof_eventquery,mag_eventquery,"
+        "tipo_mag_eventquery,fecha_local,lat_local,lon_local,"
+        "prof_local,mag_local,tipo_mag_local,analista,dt_seg,"
+        "dlat,dlon,dist_km,n_candidatos,fuente\n"
+        "0,2026-10-28 15:23:36,-52.857,-71.570,10.0,3.0,MLv,"
+        "2026-10-28 15:23:36,-52.857,-71.570,10.0,3.0,MLv,"
+        "mdur,0.0,0.0,0.0,0.0,1,seiscomp\n",
+        encoding="utf-8",
+    )
+    fake = _BandejaFakeRedis()
+    monkeypatch.setattr(review_drafts, "_redis", lambda: fake)
+    review_drafts.agregar(
+        job.id,
+        admin.id,
+        {
+            "fila": {
+                "fuente": "eventquery",
+                "evento": "eventquery:000000",
+                "fecha_hora": "2026-10-28 15:23:36",
+                "latitud": -52.857,
+                "longitud": -71.570,
+            },
+            "assigned_to_id": analista.id,
+            "kind": "publicacion",
+        },
+    )
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=todos"
+    ).get_data(as_text=True)
+
+    assert "En bandeja" in html
+    assert "Tu bandeja" in html
+    assert 'data-sort-value="en_bandeja"' in html
+    assert re.search(
+        r'class="form-check-input seleccion-revision"(?:(?!>).)*disabled',
+        html,
+        re.S,
+    )
+    respuesta = client.post(
+        f"/jobs/{job.id}/indicios/revision",
+        data={
+            "fuente": "seiscomp",
+            "eventos": ["0"],
+            "accion": "bandeja",
+        },
+    )
+    assert respuesta.status_code == 409
+    assert "bandeja" in respuesta.get_json()["error"]
+
+
 def test_listado_muestra_borrador_y_bandeja_ajena(
     app, client, login, monkeypatch
 ):

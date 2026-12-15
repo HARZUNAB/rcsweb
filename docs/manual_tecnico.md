@@ -3877,11 +3877,25 @@ solicitud y una segunda línea con `creada_por → asignada` o
 Paneles. Los grupos de Paneles agregan la columna **Solicitud** en el
 listado y en su detalle.
 
+`estados_eventos()` también construye un mapa simétrico de equivalencias por
+trabajo entre la fuente de referencia y las fuentes locales. Reutiliza
+`referencias.soluciones_por_referencia()`, los candidatos guardados en
+`fila.cruce.candidato` de solicitudes/bandejas y, si existe el artefacto,
+`indicios.leer_detalle_cruce()` para candidatos ampliados o sin cruce estricto.
+Propaga cada estado a las claves equivalentes respetando la prioridad
+solicitud activa > bandeja > solicitud cerrada y copia los metadatos del evento
+destino (`event_time`, coordenadas, `fila_catalogo`, `source_event_id`). Las
+tablas de Resultados buscan primero por `(fuente, evento)` y mantienen la
+búsqueda por fecha/coordenadas como respaldo. El estado propagado conserva
+`fuente_original`/`evento_original` y marca `equivalente = True`.
+
 `review.conflictos(..., incluir_bandeja=True)` bloquea agregar a bandeja o crear
 una solicitud cuando el evento ya está en la bandeja propia, en la de otro
-usuario, en borrador, notificada o en proceso. Al enviar una bandeja se excluye
-la bandeja propia (`excluir_bandeja_user_id`) para no bloquear los eventos que
-se están enviando. Una solicitud cerrada no bloquea una revisión nueva.
+usuario, en borrador, notificada o en proceso, tanto por la clave exacta como
+por una contraparte equivalente entre referencia y solución local. Al enviar una
+bandeja se excluye la bandeja propia (`excluir_bandeja_user_id`) para no
+bloquear los eventos que se están enviando. Una solicitud cerrada no bloquea una
+revisión nueva.
 
 ##### Bandeja temporal de revisión
 

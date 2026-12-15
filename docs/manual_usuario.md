@@ -1389,9 +1389,12 @@ en Revisión, Paneles, No publicados, No actualizados, Repetidos y Catálogos.
 Muestra **En bandeja**, **Enviando**, **Borrador**, **Notificada**, **En
 proceso** o **Cerrada**, con una segunda línea que indica quién la creó, a quién
 está asignada o en qué bandeja está. Cuando el evento está en una bandeja ajena se muestra
-**Bandeja de &lt;usuario&gt;**. Mientras la revisión está activa, el evento no se
-puede volver a seleccionar ni solicitar. Si está cerrada, se puede volver a
-incluir en una solicitud nueva.
+**Bandeja de &lt;usuario&gt;**. Si un evento publicado de la fuente de
+referencia y su solución local están relacionados por atribución o cruce,
+ambos comparten el mismo estado: si uno ya está en bandeja o en una solicitud,
+el otro también lo muestra y no se puede volver a agregar por separado.
+Mientras la revisión está activa, el evento no se puede volver a seleccionar ni
+solicitar. Si está cerrada, se puede volver a incluir en una solicitud nueva.
 
 La columna **Prioridad** es distinta de **Solicitud**: en Paneles muestra la
 prioridad local del evento y, en **No actualizados**, la prioridad de la

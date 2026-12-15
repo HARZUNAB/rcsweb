@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
+from app.domain.catalogs import canonical
 from app.extensions import db
 from app.models import (
     Job,
@@ -15,6 +16,7 @@ from app.models import (
     utcnow,
 )
 from app.services import review, review_drafts
+from app.services.workspace import crear_workspace
 
 
 class FakeRedis:
@@ -65,10 +67,19 @@ def _usuarios():
     return admin, otro
 
 
-def _solicitud(job, admin, analista, evento, estado):
+def _solicitud(
+    job,
+    admin,
+    analista,
+    evento,
+    estado,
+    *,
+    source_id="seiscomp",
+    fila=None,
+):
     solicitud = ReviewRequest(
         job_id=job.id,
-        source_id="seiscomp",
+        source_id=source_id,
         created_by_id=admin.id,
         assigned_to_id=analista.id,
         status=estado,
@@ -80,13 +91,14 @@ def _solicitud(job, admin, analista, evento, estado):
     db.session.add(
         ReviewRequestEvent(
             request_id=solicitud.id,
-            source_id="seiscomp",
+            source_id=source_id,
             event_id=evento,
             source_event_id=evento,
             fila_catalogo=0,
             event_time="2026-10-01 00:00:00",
             latitude=-30.0,
             longitude=-71.0,
+            fila=fila,
         )
     )
     db.session.commit()
@@ -94,27 +106,91 @@ def _solicitud(job, admin, analista, evento, estado):
 
 
 def _bandeja(
-    monkeypatch, job, usuario, evento, estado="pendiente", fake=None
+    monkeypatch,
+    job,
+    usuario,
+    evento,
+    estado="pendiente",
+    fake=None,
+    *,
+    fuente="seiscomp",
+    fila_extra=None,
 ):
     fake = fake or FakeRedis()
     monkeypatch.setattr(review_drafts, "_redis", lambda: fake)
+    fila = {
+        "fuente": fuente,
+        "evento": evento,
+        "fecha_hora": "2026-10-02 00:00:00",
+        "latitud": -31.0,
+        "longitud": -72.0,
+    }
+    if fila_extra:
+        fila.update(fila_extra)
     review_drafts.agregar(
         job.id,
         usuario.id,
         {
-            "fila": {
-                "fuente": "seiscomp",
-                "evento": evento,
-                "fecha_hora": "2026-10-02 00:00:00",
-                "latitud": -31.0,
-                "longitud": -72.0,
-            },
+            "fila": fila,
             "assigned_to_id": usuario.id,
             "kind": "solucion",
             "estado": estado,
         },
     )
     return fake
+
+
+def _preparar_atribucion(job: Job) -> None:
+    workspace = crear_workspace(job.id)
+    datos = workspace / "datos"
+    datos.mkdir(parents=True, exist_ok=True)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000293",
+                "source_event_id": "",
+                "raw_index": 293,
+                "event_time": "2026-12-09 00:27:48",
+                "latitude": -18.0,
+                "longitude": -69.06,
+                "depth_km": 85.0,
+                "magnitude": 2.8,
+                "magnitude_type": "MLv",
+                "analyst": "",
+            }
+        ],
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"),
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000718",
+                "source_event_id": "csn_sc62026ybalw",
+                "raw_index": 718,
+                "event_time": "2026-12-09 00:27:48",
+                "latitude": -17.996,
+                "longitude": -69.064,
+                "depth_km": 85.0,
+                "magnitude": 2.8,
+                "magnitude_type": "MLv",
+                "analyst": "Jere",
+            }
+        ],
+    )
+    (datos / "atribucion_seiscomp.csv").write_text(
+        "n_fila_eventquery,fecha_eventquery,lat_eventquery,"
+        "lon_eventquery,prof_eventquery,mag_eventquery,"
+        "tipo_mag_eventquery,fecha_local,lat_local,lon_local,"
+        "prof_local,mag_local,tipo_mag_local,analista,dt_seg,"
+        "dlat,dlon,dist_km,n_candidatos,fuente\n"
+        "293,2026-12-09 00:27:48,-18.0,-69.06,85.0,2.8,MLv,"
+        "2026-12-09 00:27:48,-17.996,-69.064,85.0,2.8,MLv,"
+        "Jere,0.0,0.004,0.004,0.614,1,seiscomp\n",
+        encoding="utf-8",
+    )
 
 
 def test_estados_eventos_combina_solicitudes_y_bandejas(app, monkeypatch):
@@ -249,3 +325,194 @@ def test_estados_lee_bandejas_de_otros_usuarios(app, monkeypatch):
         "otro"
     )
     assert estados[("seiscomp", "seiscomp:000002")]["propia"] is True
+
+
+def test_estado_bandeja_referencia_se_propaga_al_evento_local(
+    app, monkeypatch
+):
+    job = _job()
+    admin, _otro = _usuarios()
+    _preparar_atribucion(job)
+    _bandeja(
+        monkeypatch,
+        job,
+        admin,
+        "eventquery:000293",
+        fuente="eventquery",
+    )
+
+    estados = review.estados_eventos(job.id, ["seiscomp"], admin.id)
+
+    local = estados[("seiscomp", "seiscomp:000718")]
+    assert local["estado"] == "en_bandeja"
+    assert local["propia"] is True
+    assert local["equivalente"] is True
+    assert local["fuente"] == "seiscomp"
+    assert local["fuente_original"] == "eventquery"
+    assert local["evento_original"] == "eventquery:000293"
+    assert local["fila_catalogo"] == 718
+    assert local["event_time"] == "2026-12-09 00:27:48"
+
+
+def test_estado_bandeja_local_se_propaga_a_la_referencia(
+    app, monkeypatch
+):
+    job = _job()
+    admin, _otro = _usuarios()
+    _preparar_atribucion(job)
+    _bandeja(
+        monkeypatch,
+        job,
+        admin,
+        "seiscomp:000718",
+        fuente="seiscomp",
+    )
+
+    estados = review.estados_eventos(job.id, ["eventquery"], admin.id)
+
+    referencia = estados[("eventquery", "eventquery:000293")]
+    assert referencia["estado"] == "en_bandeja"
+    assert referencia["propia"] is True
+    assert referencia["equivalente"] is True
+    assert referencia["fuente"] == "eventquery"
+    assert referencia["fuente_original"] == "seiscomp"
+    assert referencia["evento_original"] == "seiscomp:000718"
+
+
+def test_estado_solicitud_activa_se_propaga_entre_fuentes(app):
+    job = _job()
+    admin, otro = _usuarios()
+    _preparar_atribucion(job)
+    _solicitud(
+        job,
+        admin,
+        otro,
+        "eventquery:000293",
+        "notificada",
+        source_id="eventquery",
+    )
+
+    estados = review.estados_eventos(job.id, ["seiscomp"], admin.id)
+
+    local = estados[("seiscomp", "seiscomp:000718")]
+    assert local["estado"] == "notificada"
+    assert local["activa"] is True
+    assert local["equivalente"] is True
+    assert local["fuente_original"] == "eventquery"
+
+
+def test_conflictos_detecta_contraparte_referencia_en_bandeja(
+    app, monkeypatch
+):
+    job = _job()
+    admin, _otro = _usuarios()
+    _preparar_atribucion(job)
+    _bandeja(
+        monkeypatch,
+        job,
+        admin,
+        "eventquery:000293",
+        fuente="eventquery",
+    )
+
+    conflictos = review.conflictos(
+        job.id,
+        "seiscomp",
+        ["seiscomp:000718"],
+        incluir_bandeja=True,
+        user_id=admin.id,
+    )
+
+    assert len(conflictos) == 1
+    assert conflictos[0]["evento"] == "seiscomp:000718"
+    assert conflictos[0]["origen"] == "bandeja"
+    assert conflictos[0]["equivalente"] is True
+    assert conflictos[0]["propia"] is True
+    assert conflictos[0]["evento_revision"] == "eventquery:000293"
+
+
+def test_conflictos_detecta_contraparte_local_en_bandeja(
+    app, monkeypatch
+):
+    job = _job()
+    admin, _otro = _usuarios()
+    _preparar_atribucion(job)
+    _bandeja(
+        monkeypatch,
+        job,
+        admin,
+        "seiscomp:000718",
+        fuente="seiscomp",
+    )
+
+    conflictos = review.conflictos(
+        job.id,
+        "eventquery",
+        ["eventquery:000293"],
+        incluir_bandeja=True,
+        user_id=admin.id,
+    )
+
+    assert len(conflictos) == 1
+    assert conflictos[0]["evento"] == "eventquery:000293"
+    assert conflictos[0]["origen"] == "bandeja"
+    assert conflictos[0]["equivalente"] is True
+    assert conflictos[0]["evento_revision"] == "seiscomp:000718"
+
+
+def test_conflictos_detecta_solicitud_activa_de_contraparte(app):
+    job = _job()
+    admin, otro = _usuarios()
+    _preparar_atribucion(job)
+    _solicitud(
+        job,
+        admin,
+        otro,
+        "eventquery:000293",
+        "notificada",
+        source_id="eventquery",
+    )
+
+    conflictos = review.conflictos(
+        job.id, "seiscomp", ["seiscomp:000718"]
+    )
+
+    assert len(conflictos) == 1
+    assert conflictos[0]["evento"] == "seiscomp:000718"
+    assert conflictos[0]["origen"] == "solicitud"
+    assert conflictos[0]["evento_revision"] == "eventquery:000293"
+    assert conflictos[0]["equivalente"] is True
+
+
+def test_conflictos_usa_candidato_guardado_sin_atribucion(
+    app, monkeypatch
+):
+    job = _job()
+    admin, _otro = _usuarios()
+    _bandeja(
+        monkeypatch,
+        job,
+        admin,
+        "eventquery:000293",
+        fuente="eventquery",
+        fila_extra={
+            "cruce": {
+                "candidato": {
+                    "fuente": "seiscomp",
+                    "evento_local": "seiscomp:000718",
+                }
+            }
+        },
+    )
+
+    conflictos = review.conflictos(
+        job.id,
+        "seiscomp",
+        ["seiscomp:000718"],
+        incluir_bandeja=True,
+        user_id=admin.id,
+    )
+
+    assert len(conflictos) == 1
+    assert conflictos[0]["origen"] == "bandeja"
+    assert conflictos[0]["equivalente"] is True

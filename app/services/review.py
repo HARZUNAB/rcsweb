@@ -7,11 +7,14 @@ from datetime import datetime
 from flask import current_app
 from sqlalchemy.orm import joinedload, selectinload
 
+from ..domain.catalogs import canonical
+from ..domain.catalogs import manifest as fuentes_manifest
 from ..extensions import db
 from ..models import ReviewRequest, ReviewRequestEvent, User
 from ..security import tiene_permiso, tiene_rol
-from . import review_drafts
+from . import indicios, referencias, review_drafts
 from .analysts import usuarios_analistas_activos
+from .workspace import ruta_workspace
 
 ESTADOS_ACTIVOS = ("borrador", "notificada", "en_proceso")
 
@@ -182,6 +185,184 @@ def _info_solicitud(solicitud: ReviewRequest) -> dict:
     }
 
 
+def _texto(valor) -> str:
+    return "" if valor is None else str(valor).strip()
+
+
+def _mapa_equivalencias(
+    job_id: str,
+    snapshots=(),
+) -> tuple[
+    dict[tuple[str, str], set[tuple[str, str]]],
+    dict[tuple[str, str], dict],
+]:
+    """Eventos equivalentes entre la referencia y las fuentes locales.
+
+    Reutiliza la atribución de Eventquery y, además, los candidatos guardados
+    en los snapshots de solicitudes y bandejas. Las claves son siempre
+    ``(fuente, evento)`` y el mapa es simétrico.
+    """
+    workspace = ruta_workspace(job_id)
+    padre: dict[tuple[str, str], tuple[str, str]] = {}
+
+    def buscar(clave: tuple[str, str]) -> tuple[str, str]:
+        padre.setdefault(clave, clave)
+        raiz = clave
+        while padre[raiz] != raiz:
+            raiz = padre[raiz]
+        actual = clave
+        while padre[actual] != actual:
+            siguiente = padre[actual]
+            padre[actual] = raiz
+            actual = siguiente
+        return raiz
+
+    def unir(a: tuple[str, str], b: tuple[str, str]) -> None:
+        if not a[0] or not a[1] or not b[0] or not b[1] or a == b:
+            return
+        raiz_a = buscar(a)
+        raiz_b = buscar(b)
+        if raiz_a != raiz_b:
+            padre[raiz_b] = raiz_a
+
+    canonicos: dict[str, list[dict]] = {}
+    try:
+        referencia = fuentes_manifest.referencia()
+        canonicos[referencia.id] = canonical.leer_canonico(
+            workspace, referencia.id
+        )
+        soluciones = referencias.soluciones_por_referencia(
+            workspace, canonicos
+        )
+        por_fila_referencia = {
+            str(evento.get("raw_index")): _texto(evento.get("event_id"))
+            for evento in canonicos[referencia.id]
+            if evento.get("raw_index") not in (None, "")
+            and _texto(evento.get("event_id"))
+        }
+        for fila, lista in soluciones.items():
+            evento_ref = por_fila_referencia.get(str(fila))
+            if not evento_ref:
+                continue
+            clave_ref = (referencia.id, evento_ref)
+            for item in lista:
+                fuente = _texto(item.get("fuente"))
+                evento_local = _texto(item.get("evento_local"))
+                if fuente and evento_local:
+                    unir(clave_ref, (fuente, evento_local))
+    except Exception:  # noqa: BLE001 - la relación es opcional
+        pass
+
+    try:
+        referencia = fuentes_manifest.referencia()
+        if indicios.ruta_cruce_eventquery(workspace).is_file():
+            datos = indicios.leer_detalle_cruce(workspace)
+            for item in (datos.get("sin_cruce") or {}).get("eventos") or []:
+                evento_ref = _texto(item.get("evento"))
+                if not evento_ref:
+                    continue
+                for campo in ("candidato", "candidato_ampliado"):
+                    candidato = item.get(campo) or {}
+                    fuente = _texto(candidato.get("fuente"))
+                    evento_local = _texto(candidato.get("evento_local"))
+                    if fuente and evento_local:
+                        unir(
+                            (referencia.id, evento_ref),
+                            (fuente, evento_local),
+                        )
+    except Exception:  # noqa: BLE001 - el cruce es opcional
+        pass
+
+    for clave, fila in snapshots or ():
+        if (
+            not clave
+            or not clave[0]
+            or not clave[1]
+            or not isinstance(fila, dict)
+        ):
+            continue
+        cruce = fila.get("cruce")
+        if not isinstance(cruce, dict):
+            continue
+        candidato = cruce.get("candidato")
+        if not isinstance(candidato, dict):
+            continue
+        otra_fuente = _texto(candidato.get("fuente"))
+        otro_evento = _texto(candidato.get("evento_local"))
+        if otra_fuente and otro_evento:
+            unir(clave, (otra_fuente, otro_evento))
+
+    for fuente_id in sorted({clave[0] for clave in padre}):
+        if not fuente_id or fuente_id in canonicos:
+            continue
+        if fuentes_manifest.por_id(fuente_id) is None:
+            continue
+        try:
+            canonicos[fuente_id] = canonical.leer_canonico(
+                workspace, fuente_id
+            )
+        except Exception:  # noqa: BLE001
+            canonicos[fuente_id] = []
+
+    metadatos: dict[tuple[str, str], dict] = {}
+    for fuente_id, eventos in canonicos.items():
+        for evento in eventos:
+            event_id = _texto(evento.get("event_id"))
+            if not event_id:
+                continue
+            metadatos[(fuente_id, event_id)] = {
+                "event_time": evento.get("event_time") or "",
+                "latitude": evento.get("latitude"),
+                "longitude": evento.get("longitude"),
+                "fila_catalogo": evento.get("raw_index"),
+                "source_event_id": evento.get("source_event_id") or "",
+            }
+
+    agrupados: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    for clave in list(padre):
+        agrupados.setdefault(buscar(clave), set()).add(clave)
+    equivalencias: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    for grupo in agrupados.values():
+        if len(grupo) < 2:
+            continue
+        for clave in grupo:
+            equivalencias[clave] = grupo
+    return equivalencias, metadatos
+
+
+def _propagar_equivalencias(
+    mapa: dict[tuple[str, str], dict],
+    equivalencias: dict[tuple[str, str], set[tuple[str, str]]],
+    metadatos: dict[tuple[str, str], dict],
+) -> None:
+    """Comparte el estado entre un evento y sus contrapartes."""
+    for origen, info in list(mapa.items()):
+        grupo = equivalencias.get(origen)
+        if not grupo:
+            continue
+        for destino in grupo:
+            if destino == origen:
+                continue
+            meta = metadatos.get(destino) or {}
+            copia = {
+                **info,
+                "fuente": destino[0],
+                "fila_catalogo": meta.get("fila_catalogo"),
+                "event_time": meta.get("event_time", ""),
+                "latitude": meta.get("latitude"),
+                "longitude": meta.get("longitude"),
+                "source_event_id": meta.get("source_event_id", ""),
+                "equivalente": True,
+                "fuente_original": origen[0],
+                "evento_original": origen[1],
+            }
+            actual = mapa.get(destino)
+            if actual is None or _prioridad_info(copia) > _prioridad_info(
+                actual
+            ):
+                mapa[destino] = copia
+
+
 def estados_eventos(
     job_id: str,
     source_ids: list[str] | None = None,
@@ -191,11 +372,13 @@ def estados_eventos(
     """Estado de revisión por ``(fuente, evento)`` para todo el trabajo.
 
     Combina las solicitudes de revisión con las bandejas Redis de todos los
-    usuarios. Las solicitudes activas tienen prioridad sobre las bandejas y
-    estas sobre las solicitudes cerradas.
+    usuarios y propaga cada estado a las contrapartes relacionadas entre la
+    fuente de referencia y las fuentes locales. Las solicitudes activas tienen
+    prioridad sobre las bandejas y estas sobre las solicitudes cerradas.
     """
     permitidas = set(source_ids or [])
     mapa: dict[tuple[str, str], dict] = {}
+    snapshots: list[tuple[tuple[str, str], dict | None]] = []
 
     solicitudes = (
         db.session.execute(
@@ -217,8 +400,11 @@ def estados_eventos(
     for solicitud in solicitudes:
         info = _info_solicitud(solicitud)
         for evento in solicitud.events:
-            if permitidas and evento.source_id not in permitidas:
-                continue
+            clave_evento = (
+                evento.source_id or solicitud.source_id,
+                evento.event_id,
+            )
+            snapshots.append((clave_evento, evento.fila))
             clave = (evento.source_id, evento.event_id)
             actual = mapa.get(clave)
             info_evento = {
@@ -252,8 +438,6 @@ def estados_eventos(
             ).scalars()
         }
         for propietario_id, items in bandejas.items():
-            if propietario_id == excluir_bandeja_user_id:
-                continue
             propietario = usuarios.get(propietario_id)
             nombre = (
                 propietario.username if propietario is not None else ""
@@ -262,9 +446,11 @@ def estados_eventos(
                 fila = item.get("fila") or {}
                 fuente = str(fila.get("fuente") or "").strip()
                 evento = str(fila.get("evento") or "").strip()
-                if not fuente or not evento:
+                if fuente and evento:
+                    snapshots.append(((fuente, evento), fila))
+                if propietario_id == excluir_bandeja_user_id:
                     continue
-                if permitidas and fuente not in permitidas:
+                if not fuente or not evento:
                     continue
                 asignado_id = item.get("assigned_to_id")
                 asignado = (
@@ -315,6 +501,15 @@ def estados_eventos(
                     actual
                 ):
                     mapa[clave] = info
+    if mapa:
+        equivalencias, metadatos = _mapa_equivalencias(job_id, snapshots)
+        _propagar_equivalencias(mapa, equivalencias, metadatos)
+    if permitidas:
+        mapa = {
+            clave: info
+            for clave, info in mapa.items()
+            if clave[0] in permitidas
+        }
     return mapa
 
 
@@ -344,7 +539,12 @@ def conflictos(
     user_id: int | None = None,
     excluir_bandeja_user_id: int | None = None,
 ) -> list[dict]:
-    """Solicitudes activas que ya contienen alguno de los eventos."""
+    """Solicitudes activas o bandejas que ya contienen alguno de los eventos.
+
+    También considera contrapartes equivalentes entre la fuente de referencia
+    y las fuentes locales para no volver a solicitar el mismo evento sísmico
+    desde otra fuente.
+    """
     if not event_ids:
         return []
     filas = db.session.execute(
@@ -355,42 +555,84 @@ def conflictos(
         )
         .where(
             ReviewRequest.job_id == job_id,
-            ReviewRequest.source_id == source_id,
             ReviewRequest.status.in_(ESTADOS_ACTIVOS),
-            ReviewRequestEvent.source_id == source_id,
-            ReviewRequestEvent.event_id.in_(event_ids),
         )
-        .order_by(ReviewRequest.notified_at.desc())
+        .order_by(
+            ReviewRequest.notified_at.desc(),
+            ReviewRequest.id.desc(),
+        )
     ).all()
+    snapshots = [
+        (
+            (
+                evento.source_id or solicitud.source_id,
+                evento.event_id,
+            ),
+            evento.fila,
+        )
+        for evento, solicitud in filas
+    ]
+    try:
+        bandejas = review_drafts.listar_bandejas(job_id)
+    except review_drafts.BandejaError:
+        bandejas = {}
+    for items in bandejas.values():
+        for item in items:
+            fila = item.get("fila") or {}
+            fuente = _texto(fila.get("fuente"))
+            evento = _texto(fila.get("evento"))
+            if fuente and evento:
+                snapshots.append(((fuente, evento), fila))
+    equivalencias, _ = _mapa_equivalencias(job_id, snapshots)
+    claves_solicitadas: dict[tuple[str, str], set[str]] = {}
+    for event_id in event_ids:
+        clave = (source_id, event_id)
+        for equivalente in equivalencias.get(clave) or {clave}:
+            claves_solicitadas.setdefault(equivalente, set()).add(
+                event_id
+            )
     conflictos: list[dict] = []
     vistos: set[str] = set()
     for evento, solicitud in filas:
-        if evento.event_id in vistos:
-            continue
-        vistos.add(evento.event_id)
-        conflictos.append(
-            {
-                "evento": evento.event_id,
-                "solicitud_id": solicitud.id,
-                "estado": solicitud.status,
-                "etiqueta": ETIQUETAS_ESTADO.get(
-                    solicitud.status, solicitud.status
-                ),
-                "creada_por": (
-                    solicitud.created_by.username
-                    if solicitud.created_by is not None
-                    else ""
-                ),
-                "asignada": (
-                    solicitud.assigned_to.username
-                    if solicitud.assigned_to is not None
-                    else ""
-                ),
-                "origen": "solicitud",
-                "propia": False,
-                "bandeja_usuario": "",
-            }
+        solicitados = claves_solicitadas.get(
+            (evento.source_id, evento.event_id)
         )
+        if not solicitados:
+            continue
+        for event_id in sorted(solicitados):
+            if event_id in vistos:
+                continue
+            vistos.add(event_id)
+            conflictos.append(
+                {
+                    "evento": event_id,
+                    "fuente": evento.source_id,
+                    "evento_revision": evento.event_id,
+                    "equivalente": (
+                        evento.source_id,
+                        evento.event_id,
+                    )
+                    != (source_id, event_id),
+                    "solicitud_id": solicitud.id,
+                    "estado": solicitud.status,
+                    "etiqueta": ETIQUETAS_ESTADO.get(
+                        solicitud.status, solicitud.status
+                    ),
+                    "creada_por": (
+                        solicitud.created_by.username
+                        if solicitud.created_by is not None
+                        else ""
+                    ),
+                    "asignada": (
+                        solicitud.assigned_to.username
+                        if solicitud.assigned_to is not None
+                        else ""
+                    ),
+                    "origen": "solicitud",
+                    "propia": False,
+                    "bandeja_usuario": "",
+                }
+            )
     if incluir_bandeja:
         estados = estados_eventos(
             job_id,
@@ -411,6 +653,9 @@ def conflictos(
             conflictos.append(
                 {
                     "evento": event_id,
+                    "fuente": source_id,
+                    "evento_revision": info.get("evento_original", ""),
+                    "equivalente": bool(info.get("equivalente")),
                     "solicitud_id": None,
                     "estado": info.get("estado"),
                     "etiqueta": info.get("etiqueta"),
