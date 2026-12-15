@@ -969,6 +969,16 @@
                 </a>
                 {% endif %}
               </div>
+              {% elif fila.estado_origenes == 'solo_preferida' %}
+              <div class="small text-secondary"
+                   title="El evento solo tiene la solución preferida; no hay soluciones alternativas para comparar.">
+                Sin alternativas
+              </div>
+              {% elif fila.estado_origenes == 'sin_datos' %}
+              <div class="small text-secondary"
+                   title="No hay orígenes extraídos para este evento o fuente; no se pueden comparar soluciones.">
+                Sin datos de orígenes
+              </div>
               {% endif %}
             </td>
           </tr>

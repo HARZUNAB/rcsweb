@@ -1538,8 +1538,11 @@ El botón es **rojo** si la alternativa con más fases es manual y **ámbar** si
 automática. Si el evento tiene soluciones alternativas pero ninguna supera a la
 preferida en fases, en su lugar aparece el botón neutro **Comparar soluciones**,
 que abre el mismo modal comparativo sin marcarlo como alerta ni cambiar la
-prioridad. El botón **Marcar para revisión** deja el evento seleccionado en el
-listado y cierra el modal. El revisor puede seleccionarlos y solicitar revisión
+prioridad. Cuando el evento solo tiene la solución preferida, la misma celda
+muestra **Sin alternativas** con la explicación de que no hay otras soluciones
+para comparar. Si el trabajo o la fuente no tiene orígenes extraídos para el
+evento, muestra **Sin datos de orígenes**. El botón **Marcar para revisión**
+deja el evento seleccionado en el listado y cierra el modal. El revisor puede seleccionarlos y solicitar revisión
 con el motivo **Solución disponible con más datos**; el informe incluye la
 comparación entre la solución preferida y la alternativa.
 

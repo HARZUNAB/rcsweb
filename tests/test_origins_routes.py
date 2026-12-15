@@ -21,6 +21,7 @@ def _job_con_origenes(
     alias_fuente: str = "SeisComp",
     fases_preferida: int = 10,
     fases_alternativa: int = 14,
+    con_alternativa: bool = True,
 ) -> Job:
     login()
     job = Job(
@@ -119,26 +120,27 @@ def _job_con_origenes(
             }
         ],
     )
-    canonical.escribir_registros(
-        canonical.ruta_origenes(workspace, "seiscomp"),
-        [
-            {
-                "source_id": "seiscomp",
-                "event_id": "seiscomp:000000",
-                "origin_id": "Origin/preferida",
-                "is_preferred": True,
-                "event_time": "2026-10-01 00:00:00",
-                "latitude": -30.0,
-                "longitude": -71.0,
-                "depth_km": 30.0,
-                "used_phase_count": fases_preferida,
-                "used_station_count": 8,
-                "magnitude": 4.5,
-                "magnitude_type": "MLv",
-                "magnitude_station_count": 7,
-                "evaluation_status": "confirmed",
-                "evaluation_mode": "manual",
-            },
+    origenes = [
+        {
+            "source_id": "seiscomp",
+            "event_id": "seiscomp:000000",
+            "origin_id": "Origin/preferida",
+            "is_preferred": True,
+            "event_time": "2026-10-01 00:00:00",
+            "latitude": -30.0,
+            "longitude": -71.0,
+            "depth_km": 30.0,
+            "used_phase_count": fases_preferida,
+            "used_station_count": 8,
+            "magnitude": 4.5,
+            "magnitude_type": "MLv",
+            "magnitude_station_count": 7,
+            "evaluation_status": "confirmed",
+            "evaluation_mode": "manual",
+        }
+    ]
+    if con_alternativa:
+        origenes.append(
             {
                 "source_id": "seiscomp",
                 "event_id": "seiscomp:000000",
@@ -155,8 +157,10 @@ def _job_con_origenes(
                 "magnitude_station_count": 7,
                 "evaluation_status": "",
                 "evaluation_mode": modo_alternativa,
-            },
-        ],
+            }
+        )
+    canonical.escribir_registros(
+        canonical.ruta_origenes(workspace, "seiscomp"), origenes
     )
     ruta_resumen = indicios.ruta_resumen(workspace)
     ruta_resumen.parent.mkdir(parents=True, exist_ok=True)
@@ -212,6 +216,8 @@ def test_revision_muestra_pestana_y_fila_de_origen_alternativo(
     assert "btn-origen-alternativo" in html
     assert "btn-warning" in html
     assert "btn-danger" not in html
+    assert "Sin alternativas" not in html
+    assert "Sin datos de orígenes" not in html
 
 
 def test_revision_muestra_comparar_soluciones_si_preferida_gana(
@@ -231,11 +237,48 @@ def test_revision_muestra_comparar_soluciones_si_preferida_gana(
     assert "Comparar soluciones" in html
     assert "btn-outline-secondary js-origenes-alternativos" in html
     assert "Alt. +4 fases" not in html
+    assert "Sin alternativas" not in html
+    assert "Sin datos de orígenes" not in html
 
     solo_mejores = client.get(
         f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
     ).get_data(as_text=True)
     assert "Comparar soluciones" not in solo_mejores
+
+
+def test_revision_muestra_sin_alternativas_si_solo_hay_preferida(
+    client, login
+):
+    job = _job_con_origenes(login, con_alternativa=False)
+    workspace = ruta_workspace(job.id)
+    (workspace / "resultados" / "revision_picks_seiscomp.csv").write_text(
+        "evento,sin_picar_n,no_usadas_n\nseiscomp:000000,2,0\n",
+        encoding="utf-8",
+    )
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=todos"
+    ).get_data(as_text=True)
+    assert "Sin alternativas" in html
+    assert "El evento solo tiene la solución preferida" in html
+    assert "js-origenes-alternativos" not in html
+    assert "Sin datos de orígenes" not in html
+
+
+def test_revision_muestra_sin_datos_de_origenes(client, login):
+    job = _job_con_origenes(login)
+    workspace = ruta_workspace(job.id)
+    canonical.ruta_origenes(workspace, "seiscomp").unlink()
+    (workspace / "resultados" / "revision_picks_seiscomp.csv").write_text(
+        "evento,sin_picar_n,no_usadas_n\nseiscomp:000000,2,0\n",
+        encoding="utf-8",
+    )
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=todos"
+    ).get_data(as_text=True)
+    assert "Sin datos de orígenes" in html
+    assert "No hay orígenes extraídos para este evento o fuente" in html
+    assert "Sin alternativas" not in html
+    assert "js-origenes-alternativos" not in html
 
 
 def test_revision_marca_en_rojo_una_alternativa_manual(client, login):

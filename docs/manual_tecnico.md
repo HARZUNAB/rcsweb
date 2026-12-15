@@ -852,6 +852,13 @@ alternativa tenga más fases; esas filas no se agregan como nuevos indicios ni
 cambian la prioridad, y la plantilla muestra **Comparar soluciones** en lugar de
 **Alt. +N fases**. La pestaña `Soluciones alternativas` y el conteo de alerta
 siguen considerando solo `tiene_alternativa_mejor`.
+En `_filas_revision()` cada fila recibe `estado_origenes`: `con_alternativas`
+cuando tiene `origen_alternativo`, `solo_preferida` cuando el evento existe en
+`origenes.jsonl` sin alternativas, y `sin_datos` cuando no hay orígenes para el
+evento o la fuente. La plantilla usa esos estados para mostrar en la columna
+**Inconsist. fase** los textos breves **Sin alternativas** o **Sin datos de
+orígenes** con un tooltip explicativo, sin afectar prioridades, filtros ni
+exportaciones.
 
 Para comparar fases por estación se exporta además la extensión compacta
 `origenes_fases.jsonl` (desde `seiscomp_<inicio>_<fin>_origenes_fases.csv`). La

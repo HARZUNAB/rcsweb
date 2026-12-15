@@ -1224,6 +1224,17 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
                     )
 
     for fila in filas:
+        comparacion = comparaciones_origenes.get(
+            str(fila.get("evento") or "")
+        )
+        if fila.get("origen_alternativo"):
+            fila["estado_origenes"] = "con_alternativas"
+        elif comparacion and not comparacion.get("n_alternativas"):
+            fila["estado_origenes"] = "solo_preferida"
+        else:
+            fila["estado_origenes"] = "sin_datos"
+
+    for fila in filas:
         if fila.get("motivo") == origins.MOTIVO:
             fila["solo_picks"] = False
             fila["prioridad_base"] = fila.get("prioridad") or "Informativa"
