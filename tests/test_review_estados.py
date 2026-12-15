@@ -401,6 +401,73 @@ def test_estado_solicitud_activa_se_propaga_entre_fuentes(app):
     assert local["fuente_original"] == "eventquery"
 
 
+def test_estado_solicitud_antigua_usa_fuente_del_snapshot(app):
+    job = _job()
+    admin, otro = _usuarios()
+    _preparar_atribucion(job)
+    _solicitud(
+        job,
+        admin,
+        otro,
+        "eventquery:000293",
+        "en_proceso",
+        source_id="seiscomp",
+        fila={
+            "fuente": "eventquery",
+            "evento": "eventquery:000293",
+        },
+    )
+
+    estados = review.estados_eventos(job.id, ["seiscomp"], admin.id)
+
+    local = estados[("seiscomp", "seiscomp:000718")]
+    assert local["estado"] == "en_proceso"
+    assert local["etiqueta"] == "En proceso"
+    assert local["activa"] is True
+    assert local["equivalente"] is True
+
+
+def test_crear_solicitud_guarda_fuente_por_evento(app):
+    job = _job()
+    admin, otro = _usuarios()
+    solicitud = review.crear_solicitud(
+        job_id=job.id,
+        source_id="seiscomp",
+        created_by_id=admin.id,
+        assigned_to_id=otro.id,
+        note="",
+        notified_at=utcnow(),
+        eventos=[
+            {
+                "evento": "seiscomp:000718",
+                "fila": {
+                    "fuente": "seiscomp",
+                    "evento": "seiscomp:000718",
+                },
+            },
+            {
+                "evento": "eventquery:000293",
+                "fila": {
+                    "fuente": "eventquery",
+                    "evento": "eventquery:000293",
+                },
+            },
+        ],
+        report_path="revisiones/prueba.pdf",
+        report_name="prueba.pdf",
+        report_format="pdf",
+    )
+    db.session.commit()
+
+    fuentes = {
+        evento.event_id: evento.source_id for evento in solicitud.events
+    }
+    assert fuentes == {
+        "seiscomp:000718": "seiscomp",
+        "eventquery:000293": "eventquery",
+    }
+
+
 def test_conflictos_detecta_contraparte_referencia_en_bandeja(
     app, monkeypatch
 ):

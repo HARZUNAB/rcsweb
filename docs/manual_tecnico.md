@@ -3900,6 +3900,15 @@ bandeja se excluye la bandeja propia (`excluir_bandeja_user_id`) para no
 bloquear los eventos que se están enviando. Una solicitud cerrada no bloquea una
 revisión nueva.
 
+`review.crear_solicitud()` guarda en cada `ReviewRequestEvent` la fuente de su
+propio snapshot (`fila.fuente`) en vez de reutilizar siempre la fuente de la
+solicitud completa. Para solicitudes antiguas o creadas desde bandejas mixtas,
+`estados_eventos()` y `conflictos()` usan `_claves_evento_solicitud()` para
+priorizar `fila.fuente`/`fila.evento` y mantener también la clave de las columnas
+como respaldo. Así un evento aceptado sigue mostrando **En proceso** en
+Revisión, Paneles, Resultados y el detalle aunque su `ReviewRequestEvent`
+histórico tenga la fuente de la solicitud completa.
+
 ##### Bandeja temporal de revisión
 
 `app/services/review_drafts.py` guarda en Redis

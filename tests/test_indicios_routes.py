@@ -718,6 +718,92 @@ def test_listado_local_reconoce_bandeja_de_su_contraparte(
     assert "bandeja" in respuesta.get_json()["error"]
 
 
+def test_listado_local_muestra_en_proceso_al_aceptar_referencia(
+    app, client, login, monkeypatch
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    jere = User(username="Jere", role="analista", analyst_code="Jere")
+    jere.set_password("secret")
+    db.session.add(jere)
+    db.session.commit()
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000000",
+                "source_event_id": "",
+                "raw_index": 0,
+                "event_time": "2026-10-28 15:23:36",
+                "latitude": -52.857,
+                "longitude": -71.570,
+                "depth_km": 10.0,
+                "magnitude": 3.0,
+                "magnitude_type": "MLv",
+                "analyst": "",
+            }
+        ],
+    )
+    (workspace / "datos" / "atribucion_seiscomp.csv").write_text(
+        "n_fila_eventquery,fecha_eventquery,lat_eventquery,"
+        "lon_eventquery,prof_eventquery,mag_eventquery,"
+        "tipo_mag_eventquery,fecha_local,lat_local,lon_local,"
+        "prof_local,mag_local,tipo_mag_local,analista,dt_seg,"
+        "dlat,dlon,dist_km,n_candidatos,fuente\n"
+        "0,2026-10-28 15:23:36,-52.857,-71.570,10.0,3.0,MLv,"
+        "2026-10-28 15:23:36,-52.857,-71.570,10.0,3.0,MLv,"
+        "mdur,0.0,0.0,0.0,0.0,1,seiscomp\n",
+        encoding="utf-8",
+    )
+    solicitud = ReviewRequest(
+        job_id=job.id,
+        source_id="eventquery",
+        created_by_id=admin.id,
+        assigned_to_id=jere.id,
+        status="notificada",
+        notified_at=utcnow(),
+        report_format="pdf",
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    db.session.add(
+        ReviewRequestEvent(
+            request_id=solicitud.id,
+            source_id="eventquery",
+            event_id="eventquery:000000",
+            source_event_id="",
+            fila_catalogo=0,
+            event_time="2026-10-28 15:23:36",
+            latitude=-52.857,
+            longitude=-71.570,
+            fila={
+                "fuente": "eventquery",
+                "evento": "eventquery:000000",
+            },
+        )
+    )
+    db.session.commit()
+    client.post("/logout")
+    client.post(
+        "/login",
+        data={"username": "Jere", "password": "secret"},
+    )
+    respuesta = client.post(f"/revisiones/{solicitud.id}/aceptar")
+    assert respuesta.status_code == 302
+    db.session.refresh(solicitud)
+    assert solicitud.status == "en_proceso"
+
+    client.post("/logout")
+    login()
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=todos"
+    ).get_data(as_text=True)
+    assert "En proceso" in html
+    assert 'data-sort-value="en_proceso"' in html
+
+
 def test_listado_muestra_borrador_y_bandeja_ajena(
     app, client, login, monkeypatch
 ):

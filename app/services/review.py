@@ -189,6 +189,34 @@ def _texto(valor) -> str:
     return "" if valor is None else str(valor).strip()
 
 
+def _claves_evento_solicitud(
+    evento: ReviewRequestEvent,
+    solicitud: ReviewRequest,
+) -> tuple[tuple[str, str], ...]:
+    """Claves de un evento de solicitud, priorizando el snapshot guardado.
+
+    Las solicitudes antiguas o creadas desde una bandeja mixta pueden tener
+    ``ReviewRequestEvent.source_id`` con la fuente de la solicitud completa.
+    El snapshot ``fila.fuente``/``fila.evento`` conserva la clave real.
+    """
+    fila = evento.fila if isinstance(evento.fila, dict) else {}
+    fuente_db = _texto(evento.source_id) or _texto(solicitud.source_id)
+    evento_db = _texto(evento.event_id)
+    fuente_fila = _texto(fila.get("fuente"))
+    evento_fila = _texto(fila.get("evento"))
+    if fuente_fila and evento_fila:
+        principal = (fuente_fila, evento_fila)
+    else:
+        principal = (fuente_db, evento_db)
+    claves: list[tuple[str, str]] = []
+    if principal[0] and principal[1]:
+        claves.append(principal)
+    respaldo = (fuente_db, evento_db)
+    if respaldo[0] and respaldo[1] and respaldo not in claves:
+        claves.append(respaldo)
+    return tuple(claves)
+
+
 def _mapa_equivalencias(
     job_id: str,
     snapshots=(),
@@ -400,26 +428,24 @@ def estados_eventos(
     for solicitud in solicitudes:
         info = _info_solicitud(solicitud)
         for evento in solicitud.events:
-            clave_evento = (
-                evento.source_id or solicitud.source_id,
-                evento.event_id,
-            )
-            snapshots.append((clave_evento, evento.fila))
-            clave = (evento.source_id, evento.event_id)
-            actual = mapa.get(clave)
-            info_evento = {
-                **info,
-                "fuente": evento.source_id,
-                "fila_catalogo": evento.fila_catalogo,
-                "event_time": evento.event_time,
-                "latitude": evento.latitude,
-                "longitude": evento.longitude,
-                "source_event_id": evento.source_event_id,
-            }
-            if actual is None or _prioridad_info(
-                info_evento
-            ) > _prioridad_info(actual):
-                mapa[clave] = info_evento
+            claves_evento = _claves_evento_solicitud(evento, solicitud)
+            for clave_evento in claves_evento:
+                snapshots.append((clave_evento, evento.fila))
+            for clave in claves_evento:
+                actual = mapa.get(clave)
+                info_evento = {
+                    **info,
+                    "fuente": clave[0],
+                    "fila_catalogo": evento.fila_catalogo,
+                    "event_time": evento.event_time,
+                    "latitude": evento.latitude,
+                    "longitude": evento.longitude,
+                    "source_event_id": evento.source_event_id,
+                }
+                if actual is None or _prioridad_info(
+                    info_evento
+                ) > _prioridad_info(actual):
+                    mapa[clave] = info_evento
 
     try:
         bandejas = review_drafts.listar_bandejas(job_id)
@@ -562,16 +588,10 @@ def conflictos(
             ReviewRequest.id.desc(),
         )
     ).all()
-    snapshots = [
-        (
-            (
-                evento.source_id or solicitud.source_id,
-                evento.event_id,
-            ),
-            evento.fila,
-        )
-        for evento, solicitud in filas
-    ]
+    snapshots = []
+    for evento, solicitud in filas:
+        for clave_evento in _claves_evento_solicitud(evento, solicitud):
+            snapshots.append((clave_evento, evento.fila))
     try:
         bandejas = review_drafts.listar_bandejas(job_id)
     except review_drafts.BandejaError:
@@ -594,11 +614,15 @@ def conflictos(
     conflictos: list[dict] = []
     vistos: set[str] = set()
     for evento, solicitud in filas:
-        solicitados = claves_solicitadas.get(
-            (evento.source_id, evento.event_id)
-        )
+        claves_evento = _claves_evento_solicitud(evento, solicitud)
+        solicitados: set[str] = set()
+        for clave_evento in claves_evento:
+            solicitados.update(claves_solicitadas.get(clave_evento) or ())
         if not solicitados:
             continue
+        fuente_revision, evento_revision = (
+            claves_evento[0] if claves_evento else ("", evento.event_id)
+        )
         for event_id in sorted(solicitados):
             if event_id in vistos:
                 continue
@@ -606,11 +630,11 @@ def conflictos(
             conflictos.append(
                 {
                     "evento": event_id,
-                    "fuente": evento.source_id,
-                    "evento_revision": evento.event_id,
+                    "fuente": fuente_revision,
+                    "evento_revision": evento_revision,
                     "equivalente": (
-                        evento.source_id,
-                        evento.event_id,
+                        fuente_revision,
+                        evento_revision,
                     )
                     != (source_id, event_id),
                     "solicitud_id": solicitud.id,
@@ -790,11 +814,25 @@ def crear_solicitud(
     db.session.add(solicitud)
     db.session.flush()
     for evento in eventos:
+        fila = evento.get("fila")
+        if not isinstance(fila, dict):
+            fila = {}
+        fuente_evento = (
+            _texto(fila.get("fuente"))
+            or _texto(evento.get("fuente"))
+            or _texto(evento.get("source_id"))
+            or source_id
+        )
+        event_id = (
+            _texto(evento.get("evento"))
+            or _texto(evento.get("event_id"))
+            or _texto(fila.get("evento"))
+        )
         db.session.add(
             ReviewRequestEvent(
                 request_id=solicitud.id,
-                source_id=source_id,
-                event_id=evento["evento"],
+                source_id=fuente_evento,
+                event_id=event_id,
                 source_event_id=evento.get("id_evento_fuente", ""),
                 fila_catalogo=evento.get("fila_catalogo"),
                 event_time=evento.get("fecha_hora", ""),
