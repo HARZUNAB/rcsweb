@@ -762,6 +762,8 @@ def cerrar(request_id: int):
                 "danger",
             )
             return redirect(_volver(solicitud))
+        if url and not marcado:
+            marcado = True
         if not marcado:
             url = ""
         if marcado and not despublicado and not _url_actualizada_valida(url):

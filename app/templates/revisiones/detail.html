@@ -388,7 +388,7 @@
           <tr>
             <td>
               {{ evento.event_id }}
-              {% if evento.parameters_changed or evento.unpublished or evento.observation %}
+              {% if evento.parameters_changed or evento.unpublished or evento.updated_url or evento.observation %}
               <div class="small">
                 {% if evento.parameters_changed %}
                 <span class="text-warning">Parámetros actualizados</span>
@@ -563,8 +563,7 @@
                 <input class="form-control form-control-sm" type="url"
                        name="url_{{ evento.id }}"
                        id="url_{{ evento.id }}"
-                       maxlength="1000" placeholder="https://..."
-                       disabled>
+                       maxlength="1000" placeholder="https://...">
               </td>
               <td>
                 <input class="form-control form-control-sm" type="text"

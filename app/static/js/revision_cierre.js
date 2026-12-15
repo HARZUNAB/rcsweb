@@ -15,14 +15,16 @@
     function sincronizar() {
       const requiereUrl =
         casilla.checked && !(despublicado && despublicado.checked);
-      url.disabled = !requiereUrl;
       url.required = requiereUrl;
-      if (!requiereUrl) {
-        url.value = "";
-      }
     }
 
     casilla.addEventListener("change", sincronizar);
+    url.addEventListener("input", function () {
+      if (url.value.trim() && !casilla.checked) {
+        casilla.checked = true;
+        sincronizar();
+      }
+    });
     if (despublicado) {
       despublicado.addEventListener("change", sincronizar);
     }

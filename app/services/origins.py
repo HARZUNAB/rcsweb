@@ -75,7 +75,11 @@ def _datos(origen: dict | None) -> dict | None:
     }
 
 
-def comparar(origenes: list[dict]) -> dict[str, dict]:
+def comparar(
+    origenes: list[dict],
+    *,
+    fases_por_origen: dict[tuple[str, str], dict] | None = None,
+) -> dict[str, dict]:
     """Agrupa por evento y compara la preferida con la mejor alternativa."""
     por_evento: dict[str, list[dict]] = defaultdict(list)
     for origen in origenes:
@@ -83,6 +87,7 @@ def comparar(origenes: list[dict]) -> dict[str, dict]:
         if event_id:
             por_evento[event_id].append(origen)
 
+    conteos = fases_por_origen or {}
     resultado: dict[str, dict] = {}
     for event_id, lista in por_evento.items():
         preferidas = [
@@ -111,29 +116,105 @@ def comparar(origenes: list[dict]) -> dict[str, dict]:
             else 0
         )
         tiene_mejor = bool(preferida and mejor and delta_fases > 0)
+
+        def conteo_modos(origen: dict | None) -> dict | None:
+            if origen is None:
+                return None
+            clave = (event_id, str(origen.get("origin_id") or ""))
+            datos = conteos.get(clave)
+            if datos and _entero(datos.get("total")):
+                return {
+                    "manual": _entero(datos.get("manual")),
+                    "automatic": _entero(datos.get("automatic")),
+                    "sin_dato": _entero(datos.get("sin_dato")),
+                    "total": _entero(datos.get("total")),
+                }
+            return None
+
+        conteo_pref = conteo_modos(preferida)
+        conteo_mejor = conteo_modos(mejor)
+        detalle_modos = bool(conteo_pref and conteo_mejor)
+        if detalle_modos:
+            delta_fases_manuales = (
+                conteo_mejor["manual"] - conteo_pref["manual"]
+            )
+            delta_fases_automaticas = (
+                conteo_mejor["automatic"] - conteo_pref["automatic"]
+            )
+        else:
+            delta_fases_manuales = None
+            delta_fases_automaticas = None
+
         mejor_modo = (
             str((mejor or {}).get("evaluation_mode") or "").strip().lower()
         )
-        mejor_manual = bool(tiene_mejor and mejor_modo == "manual")
+        if not tiene_mejor:
+            clasificacion_mejor = ""
+        elif detalle_modos:
+            if delta_fases_manuales > 0:
+                clasificacion_mejor = "manual"
+            elif (
+                mejor_modo == "manual"
+                and delta_fases_automaticas is not None
+                and delta_fases_automaticas > 0
+            ):
+                clasificacion_mejor = "mixta"
+            else:
+                clasificacion_mejor = "automatica"
+        elif mejor_modo == "manual":
+            clasificacion_mejor = "manual"
+        else:
+            clasificacion_mejor = "automatica"
+        mejor_manual = clasificacion_mejor == "manual"
+        mejor_mixta = clasificacion_mejor == "mixta"
+
+        def es_alternativa_manual_relevante(origen: dict) -> bool:
+            if _entero(origen.get("used_phase_count")) <= fase_preferida:
+                return False
+            modo = (
+                str(origen.get("evaluation_mode") or "").strip().lower()
+            )
+            if modo != "manual":
+                return False
+            if conteo_pref:
+                cuenta = conteo_modos(origen)
+                if cuenta is not None:
+                    return cuenta["manual"] > conteo_pref["manual"]
+            return True
+
         manuales_mejores = [
             origen
             for origen in alternativas
-            if _entero(origen.get("used_phase_count")) > fase_preferida
-            and str(origen.get("evaluation_mode") or "").strip().lower()
-            == "manual"
+            if es_alternativa_manual_relevante(origen)
         ]
         hay_alternativa_manual = bool(manuales_mejores)
         if not tiene_mejor:
             texto_alerta = ""
-        elif mejor_manual:
+        elif clasificacion_mejor == "manual":
+            if detalle_modos:
+                texto_alerta = (
+                    "La alternativa aporta más fases manuales "
+                    f"(+{delta_fases} fases)."
+                )
+            else:
+                texto_alerta = (
+                    "La alternativa con más fases es manual "
+                    f"(+{delta_fases} fases)."
+                )
+        elif clasificacion_mejor == "mixta":
             texto_alerta = (
-                "La alternativa con más fases es manual "
-                f"(+{delta_fases} fases)."
+                "La solución alternativa es manual, pero las fases "
+                f"adicionales son automáticas (+{delta_fases} fases)."
             )
         elif hay_alternativa_manual:
             texto_alerta = (
-                "La mejor alternativa es automática; también hay una "
-                "solución manual con más fases."
+                "La mejor alternativa no aporta más fases manuales; "
+                "también hay una solución manual con más fases."
+            )
+        elif detalle_modos:
+            texto_alerta = (
+                "Las fases adicionales de la alternativa son automáticas "
+                f"(+{delta_fases} fases)."
             )
         else:
             texto_alerta = (
@@ -150,7 +231,12 @@ def comparar(origenes: list[dict]) -> dict[str, dict]:
             "delta_fases": delta_fases,
             "delta_estaciones": delta_estaciones,
             "tiene_alternativa_mejor": tiene_mejor,
+            "clasificacion_mejor": clasificacion_mejor,
             "mejor_es_manual": mejor_manual,
+            "mejor_es_mixta": mejor_mixta,
+            "mejor_es_automatica": clasificacion_mejor == "automatica",
+            "delta_fases_manuales": delta_fases_manuales,
+            "delta_fases_automaticas": delta_fases_automaticas,
             "hay_alternativa_manual": hay_alternativa_manual,
             "n_alternativas_manuales": len(manuales_mejores),
             "texto_alerta": texto_alerta,
@@ -170,7 +256,26 @@ def leer(
     source_id: str = "seiscomp",
 ) -> dict[str, dict]:
     """Lee la extensión de orígenes y devuelve el índice por evento."""
-    return comparar(canonical.leer_origenes(workspace, source_id))
+    origenes = canonical.leer_origenes(workspace, source_id)
+    comparaciones = comparar(origenes)
+    if not comparaciones:
+        return comparaciones
+    if not canonical.ruta_origenes_fases(workspace, source_id).is_file():
+        return comparaciones
+    events_con_mejor = sorted(
+        event_id
+        for event_id, item in comparaciones.items()
+        if item.get("tiene_alternativa_mejor")
+    )
+    if not events_con_mejor:
+        return comparaciones
+    filas = canonical.leer_origenes_fases_eventos(
+        workspace, source_id, events_con_mejor
+    )
+    conteos = _conteos_fases_por_origen(filas)
+    if not conteos:
+        return comparaciones
+    return comparar(origenes, fases_por_origen=conteos)
 
 
 def resumen(
@@ -309,6 +414,37 @@ def _fase_normalizada(valor) -> str:
     return "OTRA" if texto else ""
 
 
+def _conteos_fases_por_origen(
+    filas: list[dict],
+) -> dict[tuple[str, str], dict]:
+    """Conteos de fases usadas por modo para cada (evento, origen)."""
+    conteos = defaultdict(
+        lambda: {
+            "total": 0,
+            "manual": 0,
+            "automatic": 0,
+            "sin_dato": 0,
+        }
+    )
+    for fila in filas or []:
+        event_id = str(fila.get("event_id") or "").strip()
+        origin_id = str(fila.get("origin_id") or "").strip()
+        if not event_id or not origin_id:
+            continue
+        modo = _modo_normalizado(
+            fila.get("pick_status") or fila.get("modo")
+        )
+        cuenta = conteos[(event_id, origin_id)]
+        cuenta["total"] += 1
+        if modo == "manual":
+            cuenta["manual"] += 1
+        elif modo == "automatic":
+            cuenta["automatic"] += 1
+        else:
+            cuenta["sin_dato"] += 1
+    return dict(conteos)
+
+
 def resumen_fases(fases: list[dict]) -> dict:
     """Conteos de fases usadas por modo y por código P/S."""
     resumen = {
@@ -384,9 +520,6 @@ def detalle_fases_origenes(
     )
     if not origenes:
         return None
-    comparacion = comparar(origenes).get(event_id)
-    if not comparacion:
-        return None
     ruta_fases = canonical.ruta_origenes_fases(workspace, source_id)
     disponible = ruta_fases.is_file()
     filas_fases = (
@@ -396,6 +529,12 @@ def detalle_fases_origenes(
         if disponible
         else []
     )
+    comparacion = comparar(
+        origenes,
+        fases_por_origen=_conteos_fases_por_origen(filas_fases),
+    ).get(event_id)
+    if not comparacion:
+        return None
     por_origen: dict[str, list[dict]] = defaultdict(list)
     for fila in filas_fases:
         if str(fila.get("event_id") or "") != event_id:

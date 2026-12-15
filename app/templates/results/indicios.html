@@ -178,12 +178,12 @@
 </div>
 
 {% if info_fuente.origenes_alternativos %}
-<div class="small text-secondary mb-2">
-  En <strong>Alt. +N fases</strong>,
-  <span class="text-danger fw-semibold">rojo</span> indica que la
-  alternativa con más fases es manual;
-  <span class="text-warning-emphasis fw-semibold">ámbar</span>, que es
-  automática. Haga clic para comparar todas las soluciones.
+<div class="small text-secondary mb-2 leyenda-origenes"
+     title="Rojo: la alternativa aporta más fases manuales. Celeste: solución manual con fases adicionales automáticas. Ámbar: solución automática.">
+  <span class="fw-semibold">Alt. +N fases:</span>
+  <span class="punto punto-manual" aria-hidden="true"></span>más fases manuales ·
+  <span class="punto punto-mixta" aria-hidden="true"></span>manual con extras automáticas ·
+  <span class="punto punto-automatica" aria-hidden="true"></span>automática
 </div>
 {% endif %}
 
@@ -942,7 +942,7 @@
               {% if fila.origen_alternativo %}
               <div class="small">
                 {% if fila.origen_alternativo.tiene_alternativa_mejor %}
-                <a class="btn btn-sm btn-origen-alternativo {% if fila.origen_alternativo.mejor_es_manual %}btn-danger{% else %}btn-warning text-dark{% endif %} js-origenes-alternativos"
+                <a class="btn btn-sm btn-origen-alternativo {% if fila.origen_alternativo.clasificacion_mejor == 'manual' %}btn-danger{% elif fila.origen_alternativo.clasificacion_mejor == 'mixta' %}btn-info text-dark{% else %}btn-warning text-dark{% endif %} js-origenes-alternativos"
                    href="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"
                    data-origenes='{{ fila.origen_alternativo|tojson }}'
                    data-fila="{{ fila.fila_catalogo }}"

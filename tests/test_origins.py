@@ -108,6 +108,125 @@ def test_manual_con_menos_fases_no_cuenta():
     assert item["texto_alerta"] == ""
 
 
+def test_fase_extra_automatica_clasifica_como_mixta():
+    fases = {
+        ("seiscomp:000001", "Origin/1"): {
+            "total": 16,
+            "manual": 16,
+            "automatic": 0,
+            "sin_dato": 0,
+        },
+        ("seiscomp:000001", "Origin/2"): {
+            "total": 17,
+            "manual": 16,
+            "automatic": 1,
+            "sin_dato": 0,
+        },
+    }
+    item = origins.comparar(
+        [
+            _origen(preferred=True, fases=16, modo="manual"),
+            _origen(
+                origin_id="Origin/2",
+                fases=17,
+                modo="manual",
+            ),
+        ],
+        fases_por_origen=fases,
+    )["seiscomp:000001"]
+    assert item["tiene_alternativa_mejor"] is True
+    assert item["clasificacion_mejor"] == "mixta"
+    assert item["mejor_es_manual"] is False
+    assert item["mejor_es_mixta"] is True
+    assert item["delta_fases_manuales"] == 0
+    assert item["delta_fases_automaticas"] == 1
+    assert item["hay_alternativa_manual"] is False
+    assert "manual" in item["texto_alerta"]
+    assert "automáticas" in item["texto_alerta"]
+
+
+def test_fase_extra_manual_clasifica_como_manual():
+    fases = {
+        ("seiscomp:000001", "Origin/1"): {
+            "total": 16,
+            "manual": 16,
+            "automatic": 0,
+            "sin_dato": 0,
+        },
+        ("seiscomp:000001", "Origin/2"): {
+            "total": 17,
+            "manual": 17,
+            "automatic": 0,
+            "sin_dato": 0,
+        },
+    }
+    item = origins.comparar(
+        [
+            _origen(preferred=True, fases=16, modo="manual"),
+            _origen(
+                origin_id="Origin/2",
+                fases=17,
+                modo="manual",
+            ),
+        ],
+        fases_por_origen=fases,
+    )["seiscomp:000001"]
+    assert item["clasificacion_mejor"] == "manual"
+    assert item["mejor_es_manual"] is True
+    assert item["delta_fases_manuales"] == 1
+    assert "fases manuales" in item["texto_alerta"]
+
+
+def test_leer_usa_fases_para_clasificar_alternativa(tmp_path: Path):
+    canonical.escribir_registros(
+        canonical.ruta_origenes(tmp_path, "seiscomp"),
+        [
+            _origen(preferred=True, fases=16, modo="manual"),
+            _origen(
+                origin_id="Origin/2",
+                fases=17,
+                modo="manual",
+            ),
+        ],
+    )
+    fases = [
+        {
+            "source_id": "seiscomp",
+            "event_id": "seiscomp:000001",
+            "origin_id": "Origin/1",
+            "network": "C1",
+            "station": f"P{i:02d}",
+            "location": "",
+            "channel": "HHZ",
+            "phase": "P",
+            "pick_status": "manual",
+        }
+        for i in range(16)
+    ] + [
+        {
+            "source_id": "seiscomp",
+            "event_id": "seiscomp:000001",
+            "origin_id": "Origin/2",
+            "network": "C1",
+            "station": f"P{i:02d}",
+            "location": "",
+            "channel": "HHZ",
+            "phase": "P",
+            "pick_status": (
+                "automatic" if i == 16 else "manual"
+            ),
+        }
+        for i in range(17)
+    ]
+    canonical.escribir_registros(
+        canonical.ruta_origenes_fases(tmp_path, "seiscomp"),
+        fases,
+    )
+    item = origins.leer(tmp_path, "seiscomp")["seiscomp:000001"]
+    assert item["clasificacion_mejor"] == "mixta"
+    assert item["mejor_es_manual"] is False
+
+
 def test_prioridad_media_con_cuatro_fases_mas():
     resultado = origins.comparar(
         [

@@ -561,8 +561,8 @@ TERMINOS = {
         "titulo": "URL actualizada del evento",
         "texto": (
             "Enlace que se registra por evento cuando sus parámetros cambiaron "
-            "durante la revisión. Es obligatorio si se marca que el evento "
-            "cambió y sigue publicado."
+            "durante la revisión. Se puede escribir directamente; si se "
+            "ingresa una URL, el evento se marca como actualizado."
         ),
     },
     "evento_despublicado": {

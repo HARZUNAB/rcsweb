@@ -1086,6 +1086,9 @@ def test_cierre_con_evidencia_y_url_por_evento(app, client):
     assert "Evidencia (opcional)" in detalle
     assert f"cambio_{eventos[0].id}" in detalle
     assert f"url_{eventos[0].id}" in detalle
+    assert not re.search(
+        rf'id="url_{eventos[0].id}"[^>]*disabled', detalle
+    )
     assert "Formatos y tamaño permitido" in detalle
 
     respuesta = client.post(
@@ -1206,6 +1209,36 @@ def test_cierre_exige_url_valida_y_evidencia_opcional(app, client):
     db.session.refresh(evento)
     assert evento.parameters_changed is True
     assert evento.updated_url == "https://example.org/evento"
+
+
+def test_cierre_guarda_url_sin_marcar_cambio(app, client):
+    solicitud, eventos, analista, otro = _solicitud_en_proceso(
+        app, eventos=1
+    )
+    client.post("/logout")
+    client.post("/login", data={"username": "mdur", "password": "secret"})
+    evento = eventos[0]
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/cerrar",
+        data={
+            "antecedentes": "Se actualizó la URL del evento.",
+            f"url_{evento.id}": "https://example.org/evento/actualizado",
+        },
+    )
+    assert respuesta.status_code == 302
+    db.session.refresh(solicitud)
+    db.session.refresh(evento)
+    assert solicitud.status == "cerrada"
+    assert evento.parameters_changed is True
+    assert (
+        evento.updated_url
+        == "https://example.org/evento/actualizado"
+    )
+    detalle = client.get(
+        f"/revisiones/{solicitud.id}"
+    ).get_data(as_text=True)
+    assert "https://example.org/evento/actualizado" in detalle
 
 
 def test_cierre_permite_evento_despublicado_sin_url(app, client):

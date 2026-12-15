@@ -291,6 +291,60 @@ def test_revision_marca_en_rojo_una_alternativa_manual(client, login):
     assert "La alternativa con más fases es manual" in html
 
 
+def test_revision_marca_como_mixta_si_extras_son_automaticas(
+    client, login
+):
+    job = _job_con_origenes(login, modo_alternativa="manual")
+    workspace = ruta_workspace(job.id)
+    filas = []
+    for indice in range(10):
+        filas.append(
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "origin_id": "Origin/preferida",
+                "network": "C1",
+                "station": f"P{indice:02d}",
+                "location": "",
+                "channel": "HHZ",
+                "phase": "P",
+                "pick_status": "manual",
+            }
+        )
+    for indice in range(14):
+        filas.append(
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000000",
+                "origin_id": "Origin/alternativa",
+                "network": "C1",
+                "station": f"P{indice:02d}",
+                "location": "",
+                "channel": "HHZ",
+                "phase": "P",
+                "pick_status": (
+                    "automatic" if indice >= 10 else "manual"
+                ),
+            }
+        )
+    canonical.escribir_registros(
+        canonical.ruta_origenes_fases(workspace, "seiscomp"),
+        filas,
+    )
+
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
+    ).get_data(as_text=True)
+    assert "btn-origen-alternativo" in html
+    assert "btn-info text-dark" in html
+    assert "btn-danger" not in html
+    assert "manual con extras automáticas" in html
+    assert (
+        "La solución alternativa es manual, pero las fases adicionales "
+        "son automáticas" in html
+    )
+
+
 def test_revision_y_detalle_usan_alias_dinamicos(client, login):
     job = _job_con_origenes(
         login,

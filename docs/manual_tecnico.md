@@ -903,8 +903,17 @@ marca la casilla del evento y dispara el evento `change` que ya usa
 `revision_seleccion.js`, para respetar el analista, el máximo de eventos y los
 eventos que ya están en una solicitud activa. Si la casilla está deshabilitada,
 el modal explica el motivo. El botón usa la clase
-`.btn-origen-alternativo` (`font-size: 0.78rem`) y cambia a `btn-danger` cuando
-`mejor_es_manual` es verdadero; en caso contrario usa `btn-warning`.
+`.btn-origen-alternativo` (`font-size: 0.78rem`) y usa `btn-danger` cuando
+`clasificacion_mejor` es `manual`, `btn-info text-dark` cuando es `mixta` y
+`btn-warning text-dark` cuando es `automatica`. La clasificación se obtiene de
+los conteos por modo de `origenes_fases.jsonl` cargados por `origins.leer()`
+solo para eventos con alternativa mejor: `manual` si `delta_fases_manuales > 0`;
+`mixta` si no hay más manuales pero el origen alternativo es manual y
+`delta_fases_automaticas > 0`; en otro caso `automatica`. Sin detalle por fase
+se mantiene el respaldo por `evaluation_mode`. `texto_alerta`,
+`delta_fases_manuales` y `delta_fases_automaticas` acompañan la clasificación.
+La leyenda `.leyenda-origenes` de `indicios.html` muestra tres puntos de color
+pequeños y discretos sobre el listado.
 
 #### Referencia de minas
 
@@ -2355,6 +2364,10 @@ El cierre exige `closing_note`; la evidencia es opcional.
 - La descarga usa `GET /revisiones/<id>/evidencia` con `revisiones.ver`.
 - Cada `review_request_events` guarda `parameters_changed`, `unpublished`,
   `updated_url` y `observation`.
+- El campo URL no se deshabilita en la interfaz y `revision_cierre.js` solo
+  ajusta `required`; al escribir una URL se marca automáticamente **¿Cambió?**.
+  En el backend, si llega una URL no vacía sin `cambio_<id>`, se guarda y se
+  marca `parameters_changed = True` en lugar de descartarla.
 - Si el evento se marca como cambiado **y no** despublicado, la URL es
   obligatoria, debe ser `http://` o `https://` y admite hasta 1000 caracteres.
 - Si el evento se marca como despublicado, la URL no se exige. Puede quedar

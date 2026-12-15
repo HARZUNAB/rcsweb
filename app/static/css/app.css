@@ -952,6 +952,32 @@ footer {
   border-radius: 0.25rem;
 }
 
+.leyenda-origenes {
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color);
+}
+
+.leyenda-origenes .punto {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  margin: 0 0.25rem 0 0.4rem;
+  vertical-align: middle;
+}
+
+.leyenda-origenes .punto-manual {
+  background-color: var(--bs-danger);
+}
+
+.leyenda-origenes .punto-mixta {
+  background-color: var(--bs-info);
+}
+
+.leyenda-origenes .punto-automatica {
+  background-color: var(--bs-warning);
+}
+
 /* Acciones de los listados: botones apilados y del mismo ancho. */
 .acciones-lista {
   display: inline-grid;

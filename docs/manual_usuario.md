@@ -1484,9 +1484,10 @@ En el cierre, por cada evento de la solicitud:
   (magnitud, posición, profundidad, etc.).
 - **¿Se despublicó?**: marque la casilla si el evento dejó de estar publicado.
   Puede ocurrir después de un cambio de parámetros o de forma independiente.
-- **URL actualizada**: solo se exige si marcó **¿Cambió?** y **no** marcó
-  **¿Se despublicó?**. Debe comenzar con `http://` o `https://`. Si el evento
-  se despublicó, no se pide URL.
+- **URL actualizada**: puede escribirla directamente como evidencia del
+  evento actualizado. Si ingresa una URL, el evento se marca automáticamente
+  como actualizado. Es obligatoria si el evento sigue publicado; si se
+  despublicó, no se exige. Debe comenzar con `http://` o `https://`.
 - **Observación del evento**: opcional, hasta 1000 caracteres. Sirve para
   explicar la despublicación o el cambio.
 - **Evidencia**: archivo opcional. Formatos permitidos: PDF, PNG, JPG/JPEG,
@@ -1541,9 +1542,14 @@ preferida y modo), localización (fecha y hora, coordenadas y profundidad),
 fases y estaciones, ajuste (RMS y azgap), magnitud y procedencia (estado,
 agencia y operador). La misma localización numérica aparece en
 **Soluciones del evento** y en el resumen del informe de revisión.
-El botón es **rojo** si la alternativa con más fases es manual y **ámbar** si es
-automática. Si el evento tiene soluciones alternativas pero ninguna supera a la
-preferida en fases, en su lugar aparece el botón neutro **Comparar soluciones**,
+El color del botón **Alt. +N fases** distingue tres casos, explicados en una
+leyenda breve sobre el listado: **rojo** si la alternativa aporta más fases
+manuales; **celeste** si la solución alternativa es manual pero las fases
+adicionales son automáticas; y **ámbar** si la solución alternativa es
+automática. Si el trabajo no tiene detalle de modos por fase, se usa el modo
+global del origen como respaldo. Si el evento tiene soluciones alternativas
+pero ninguna supera a la preferida en fases, en su lugar aparece el botón
+neutro **Comparar soluciones**,
 que abre el mismo modal comparativo sin marcarlo como alerta ni cambiar la
 prioridad. Cuando el evento solo tiene la solución preferida, la misma celda
 muestra **Sin alternativas** con la explicación de que no hay otras soluciones
