@@ -11,7 +11,14 @@ from urllib.parse import parse_qs, urlparse
 
 from app.domain.catalogs import canonical
 from app.extensions import db
-from app.models import Job, User, nuevo_uuid
+from app.models import (
+    Job,
+    ReviewRequest,
+    ReviewRequestEvent,
+    User,
+    nuevo_uuid,
+    utcnow,
+)
 from app.services import indicios, minas, panels, picks_coverage, plots, review_drafts
 from app.services.workspace import crear_workspace, ruta_workspace
 
@@ -1309,6 +1316,54 @@ def test_indice_paneles_muestra_estado_en_bandeja(
     assert info["propia"] is True
     assert "Solicitud" in html
     assert "Bandeja (1)" in html
+
+
+def test_indice_paneles_serializa_fechas_de_solicitud(client, login, monkeypatch):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    login()
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
+    evento = next(
+        item for item in datos["eventos"] if item.get("evento_id")
+    )
+    admin = User.query.filter_by(username="tester").first()
+    solicitud = ReviewRequest(
+        job_id=job.id,
+        source_id=evento["fuente"],
+        created_by_id=admin.id,
+        assigned_to_id=admin.id,
+        status="notificada",
+        notified_at=utcnow(),
+        report_format="pdf",
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    db.session.add(
+        ReviewRequestEvent(
+            request_id=solicitud.id,
+            source_id=evento["fuente"],
+            event_id=evento["evento_id"],
+            source_event_id=evento.get("id_evento_fuente", ""),
+            fila_catalogo=evento.get("fila_catalogo"),
+            event_time=evento.get("fecha", ""),
+            latitude=evento.get("lat"),
+            longitude=evento.get("lon"),
+        )
+    )
+    db.session.commit()
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    )
+    assert html.status_code == 200
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
+    info = next(
+        item["revision_info"]
+        for item in datos["eventos"]
+        if item.get("evento_id") == evento["evento_id"]
+    )
+    assert info["estado"] == "notificada"
+    assert isinstance(info["notificada"], str)
 
 
 def test_indice_paneles_grupos_reflejan_filtros(client, login, monkeypatch):

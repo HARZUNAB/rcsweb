@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import json
 from collections.abc import Callable
+from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import quote, urlencode
@@ -2123,9 +2124,20 @@ def _compactar_datos_panel(datos_vista: dict) -> dict:
     return compacto
 
 
+def _serializar_json_panel(valor):
+    if isinstance(valor, (datetime, date)):
+        return valor.isoformat()
+    raise TypeError(
+        f"Object of type {type(valor).__name__} is not JSON serializable"
+    )
+
+
 def _respuesta_json_panel(payload: dict) -> Response:
     cuerpo = json.dumps(
-        payload, ensure_ascii=False, separators=(",", ":")
+        payload,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        default=_serializar_json_panel,
     ).encode("utf-8")
     cabeceras = {"Cache-Control": "no-store"}
     if "gzip" in request.headers.get("Accept-Encoding", "").lower():
