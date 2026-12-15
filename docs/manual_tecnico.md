@@ -878,8 +878,12 @@ y `panels.perfiles_grafico()`, agregando `along_km`/`perp_km` a cada origen. El
 componente compartido `app/static/js/mapas_origenes.js` dibuja con Plotly
 (scattergeo para planta y scatter para perfil) la preferida y la alternativa,
 con zoom/pan nativos; lo usan el modal de `origenes_alternativos.js` y la
-tarjeta **Soluciones del evento** del detalle. El detalle del evento usa el
-mismo servicio y renderiza la comparación en **Soluciones del evento**.
+tarjeta **Soluciones del evento** del detalle. El encuadre inicial de planta
+usa los mismos mínimos que `mapa_detalle.js`: `SPAN_MIN_LAT_PLOTLY = 5.0`,
+`SPAN_MIN_LON = 8.0` y `FACTOR_SPAN = 1.2`, de modo que los pares cercanos
+mantienen contexto regional y los separados reciben un margen proporcional.
+El detalle del evento usa el mismo servicio y renderiza la comparación en
+**Soluciones del evento**.
 En Revisión, el parámetro `cruce` (`con_cruce`, `sin_cruce`, `sin_evaluar`)
 filtra por `cruce_eventquery` y `conteos_cruce`/`url_cruce()` alimentan los
 contadores de la pestaña de alternativas.
@@ -1788,10 +1792,14 @@ resumen compacto de `metricas` por estación (`cc_max`, `lag_s`, `sta_lta_max`,
 `s_sta_lta_max`, `s_p_observado_s`, `s_p_esperado_s`, `componente`, `motivo` y
 `banda`). `senal_picks.js` inicializa un popover de Bootstrap con la clase
 `rcs-senal-popover` que muestra una tabla ordenada por distancia:
-**Distancia · Estación · Origen · Bandas · Evidencia · Estado**. Cada estación
-queda en una fila y el origen distingue **Sin picar**, **Picada no usada** y
-la **Referencia usada**. Si no hay detalle nuevo, mantiene el respaldo de
-`senal_estaciones`. El detalle del evento reutiliza
+**Distancia · Estación · Origen · Bandas · Evidencia · Estado**. El popover
+mantiene `sanitize: true` pero extiende el `allowList` de Bootstrap con las
+etiquetas de tabla (`table`, `thead`, `tbody`, `tr`, `th`, `td`) y `title`;
+sin eso el sanitizador elimina la tabla y deja solo los encabezados de
+referencia y verificación P+S. Cada estación queda en una fila y el origen
+distingue **Sin picar**, **Picada no usada** y la **Referencia usada**. Si no
+hay detalle nuevo, mantiene el respaldo de `senal_estaciones`. El detalle del
+evento reutiliza
 `picks_signal.filas_senal`, que entrega la misma clasificación en el bloque
 desplegable **Ver estaciones con señal**.
 

@@ -271,10 +271,33 @@
     );
   }
 
+  function listaPermitidaSenal() {
+    // Bootstrap no incluye etiquetas de tabla en su allowlist por defecto y
+    // elimina la tabla del popover al sanitizar. Se habilitan solo las
+    // etiquetas y atributos que genera este archivo.
+    var popover = window.bootstrap && window.bootstrap.Popover;
+    var base =
+      (popover && popover.Default && popover.Default.allowList) || {};
+    var comodin = (base["*"] || []).slice();
+    if (comodin.indexOf("title") === -1) {
+      comodin.push("title");
+    }
+    return Object.assign({}, base, {
+      "*": comodin,
+      table: [],
+      thead: [],
+      tbody: [],
+      tr: [],
+      th: [],
+      td: ["title"],
+    });
+  }
+
   function inicializarPopovers(alcance) {
     if (!window.bootstrap || !window.bootstrap.Popover) {
       return;
     }
+    var allowList = listaPermitidaSenal();
     (alcance || document)
       .querySelectorAll(".js-senal-detalle")
       .forEach(function (elemento) {
@@ -287,6 +310,7 @@
           container: "body",
           html: true,
           sanitize: true,
+          allowList: allowList,
           customClass: "rcs-senal-popover",
           content: contenidoSenal(elemento),
         });

@@ -1098,9 +1098,10 @@ La celda **Sin aportar** cambia según el resultado:
 - **señal pendiente:** todavía no se analizaron las formas de onda;
 - **N P+S:** hay N estaciones con señal clara confirmada por P vertical y S
   horizontal coherentes en al menos dos bandas. Al hacer clic en **N P+S** se
-  abre un globo con una tabla ordenada por distancia: estación, origen, bandas,
-  evidencia (`CC`, `STA/LTA`, `lag` y `S-P`) y estado. En el detalle del evento,
-  el bloque **Ver estaciones con señal** muestra la misma información. La
+  abre un globo con la tabla completa de estaciones ordenada por distancia:
+  estación, origen, bandas, evidencia (`CC`, `STA/LTA`, `lag` y `S-P`) y estado.
+  En el detalle del evento, el bloque **Ver estaciones con señal** muestra la
+  misma información. La
   distancia se completa desde las estaciones canónicas del evento, aunque el
   resultado sea antiguo y no tenga el detalle guardado;
 - **N solo P:** se detectó P, pero no una S consistente con la distancia. No
@@ -1548,9 +1549,12 @@ comparación entre la solución preferida y la alternativa.
 
 El modal también muestra dos mapas interactivos, **Planta** y **Perfil**, con
 la solución preferida y la alternativa de más fases (o la alternativa elegida en
-el selector). Se puede hacer zoom con la rueda del mouse o los controles de
-Plotly, arrastrar para mover y doble clic para restablecer. Los mismos mapas
-aparecen en la tarjeta **Soluciones del evento** del detalle del evento.
+el selector). El mapa de planta parte con un encuadre regional amplio (al menos
+5° de latitud por 8° de longitud) para ubicar las soluciones aunque estén muy
+cercanas, y ajusta el margen cuando están más separadas. Se puede hacer zoom con
+la rueda del mouse o los controles de Plotly, arrastrar para mover y doble clic
+para restablecer. Los mismos mapas aparecen en la tarjeta **Soluciones del
+evento** del detalle del evento.
 Cuando el trabajo tiene el detalle de fases, se muestra además la comparación
 por estación de las fases usadas **P** y **S**, indicando si cada pick es
 **manual** o **automático** y resaltando las fases manuales que solo están en

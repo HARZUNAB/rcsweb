@@ -4,6 +4,11 @@
 (function () {
   "use strict";
 
+  // Encuadre inicial con contexto regional, alineado con mapa_detalle.js.
+  const SPAN_MIN_LAT_PLOTLY = 5.0;
+  const SPAN_MIN_LON = 8.0;
+  const FACTOR_SPAN = 1.2;
+
   let promesaPlotly = null;
 
   function cargarPlotly() {
@@ -205,8 +210,14 @@
     const latMax = Math.max.apply(null, lats);
     const lonMin = Math.min.apply(null, lons);
     const lonMax = Math.max.apply(null, lons);
-    const latSpan = Math.max((latMax - latMin) * 3.0, 0.25);
-    const lonSpan = Math.max((lonMax - lonMin) * 3.0, 0.35);
+    const latSpan = Math.max(
+      (latMax - latMin) * FACTOR_SPAN,
+      SPAN_MIN_LAT_PLOTLY
+    );
+    const lonSpan = Math.max(
+      (lonMax - lonMin) * FACTOR_SPAN,
+      SPAN_MIN_LON
+    );
     const latCentro = (latMin + latMax) / 2;
     const lonCentro = (lonMin + lonMax) / 2;
     return {
