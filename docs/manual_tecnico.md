@@ -867,7 +867,12 @@ filtra por `cruce_eventquery` y `conteos_cruce`/`url_cruce()` alimentan los
 contadores de la pestaña de alternativas.
 
 En Revisión, `app/static/js/origenes_alternativos.js` abre el modal de
-comparación desde el enlace **Alt. +N fases**. El botón **Marcar para revisión**
+comparación desde el enlace **Alt. +N fases** y pinta por origen la fecha/hora,
+latitud, longitud y profundidad junto con las métricas de la solución. La ficha
+del evento muestra las mismas columnas y `review_report._resumen()` incorpora
+esa localización a las líneas de solución preferida y alternativa. Los datos
+salen de `event_time`, `latitude`, `longitude` y `depth_km` de
+`origenes.jsonl`. El botón **Marcar para revisión**
 marca la casilla del evento y dispara el evento `change` que ya usa
 `revision_seleccion.js`, para respetar el analista, el máximo de eventos y los
 eventos que ya están en una solicitud activa. Si la casilla está deshabilitada,

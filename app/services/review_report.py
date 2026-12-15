@@ -251,12 +251,20 @@ def _resumen(evento: dict) -> list[tuple[str, str]]:
                 (
                     "Solución preferida",
                     f"{_texto(preferida.get('origin_id'))} · "
+                    f"{_texto(preferida.get('event_time'))} · "
+                    f"{_numero(preferida.get('latitude'), 3)}, "
+                    f"{_numero(preferida.get('longitude'), 3)} · "
+                    f"prof. {_numero(preferida.get('depth_km'), 1)} km · "
                     f"{preferida.get('used_phase_count', 0)} fases · "
                     f"{preferida.get('used_station_count', 0)} estaciones",
                 ),
                 (
                     "Solución alternativa",
                     f"{_texto(alternativa.get('origin_id'))} · "
+                    f"{_texto(alternativa.get('event_time'))} · "
+                    f"{_numero(alternativa.get('latitude'), 3)}, "
+                    f"{_numero(alternativa.get('longitude'), 3)} · "
+                    f"prof. {_numero(alternativa.get('depth_km'), 1)} km · "
                     f"{alternativa.get('used_phase_count', 0)} fases · "
                     f"{alternativa.get('used_station_count', 0)} estaciones",
                 ),

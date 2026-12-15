@@ -46,9 +46,16 @@
 
   function celdaNumero(valor, decimales) {
     const td = document.createElement("td");
-    td.className = "text-end";
+    td.className = "text-end text-nowrap";
     td.textContent =
       decimales === undefined ? texto(valor) : numero(valor, decimales);
+    return td;
+  }
+
+  function celdaFecha(valor) {
+    const td = document.createElement("td");
+    td.className = "small text-nowrap col-fecha";
+    td.textContent = texto(valor);
     return td;
   }
 
@@ -351,6 +358,10 @@
     }
     tr.appendChild(celda(item.origin_id, "small"));
     tr.appendChild(celda(item.is_preferred ? "Sí" : "No"));
+    tr.appendChild(celdaFecha(item.event_time));
+    tr.appendChild(celdaNumero(item.latitude, 3));
+    tr.appendChild(celdaNumero(item.longitude, 3));
+    tr.appendChild(celdaNumero(item.depth_km, 1));
     tr.appendChild(celdaNumero(item.used_phase_count));
     tr.appendChild(celdaNumero(item.used_station_count));
     tr.appendChild(celdaNumero(item.associated_phase_count));

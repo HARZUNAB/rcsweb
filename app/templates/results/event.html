@@ -423,6 +423,10 @@
           <tr>
             <th>Origen</th>
             <th>Preferida</th>
+            <th class="col-fecha">Fecha y hora</th>
+            <th class="text-end">Latitud</th>
+            <th class="text-end">Longitud</th>
+            <th class="text-end">Prof. (km)</th>
             <th class="text-end">Fases usadas</th>
             <th class="text-end">Estaciones</th>
             <th class="text-end">Fases asoc.</th>
@@ -448,6 +452,16 @@
           <tr class="{% if item.is_preferred %}table-primary{% elif item.origin_id == origen_evento.mejor_alternativa.origin_id and origen_evento.tiene_alternativa_mejor %}table-warning{% endif %}">
             <td class="small">{{ item.origin_id }}</td>
             <td>{% if item.is_preferred %}<strong>Sí</strong>{% else %}No{% endif %}</td>
+            <td class="small text-nowrap col-fecha">{{ item.event_time or '—' }}</td>
+            <td class="text-end text-nowrap">
+              {% if item.latitude is not none %}{{ "%.3f"|format(item.latitude|float) }}{% else %}—{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              {% if item.longitude is not none %}{{ "%.3f"|format(item.longitude|float) }}{% else %}—{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              {% if item.depth_km is not none %}{{ "%.1f"|format(item.depth_km|float) }}{% else %}—{% endif %}
+            </td>
             <td class="text-end">{{ item.used_phase_count }}</td>
             <td class="text-end">{{ item.used_station_count }}</td>
             <td class="text-end">{{ item.associated_phase_count }}</td>

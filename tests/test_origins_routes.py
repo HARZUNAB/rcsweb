@@ -125,6 +125,10 @@ def _job_con_origenes(
                 "event_id": "seiscomp:000000",
                 "origin_id": "Origin/preferida",
                 "is_preferred": True,
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 30.0,
                 "used_phase_count": 10,
                 "used_station_count": 8,
                 "magnitude": 4.5,
@@ -138,6 +142,10 @@ def _job_con_origenes(
                 "event_id": "seiscomp:000000",
                 "origin_id": "Origin/alternativa",
                 "is_preferred": False,
+                "event_time": "2026-10-01 00:00:05",
+                "latitude": -30.2,
+                "longitude": -71.3,
+                "depth_km": 25.5,
                 "used_phase_count": 14,
                 "used_station_count": 11,
                 "magnitude": 4.4,
@@ -192,6 +200,10 @@ def test_revision_muestra_pestana_y_fila_de_origen_alternativo(
     assert "btn-marcar-origenes" in html
     assert "Marcar para revisión" in html
     assert "data-origenes=" in html
+    assert "Fecha y hora" in html
+    assert "Latitud" in html
+    assert "Longitud" in html
+    assert "Prof. (km)" in html
     assert "#soluciones-evento" in html
     assert "btn-origen-alternativo" in html
     assert "btn-warning" in html
@@ -314,7 +326,14 @@ def test_atributo_de_origenes_es_json_valido(client, login):
     assert coincidencia is not None
     datos = json.loads(coincidencia.group(1))
     assert datos["preferida"]["origin_id"] == "Origin/preferida"
+    assert datos["preferida"]["latitude"] == -30.0
+    assert datos["preferida"]["longitude"] == -71.0
+    assert datos["preferida"]["depth_km"] == 30.0
     assert datos["mejor_alternativa"]["origin_id"] == "Origin/alternativa"
+    assert datos["mejor_alternativa"]["event_time"] == "2026-10-01 00:00:05"
+    assert datos["mejor_alternativa"]["latitude"] == -30.2
+    assert datos["mejor_alternativa"]["longitude"] == -71.3
+    assert datos["mejor_alternativa"]["depth_km"] == 25.5
     assert datos["alternativas"][0]["origin_id"] == "Origin/alternativa"
 
 
@@ -328,6 +347,10 @@ def test_detalle_muestra_soluciones_del_evento(client, login):
     assert "Soluciones del evento" in html
     assert "Origin/alternativa" in html
     assert "Solución alternativa con más datos" in html
+    assert "2026-10-01 00:00:05" in html
+    assert "-30.200" in html
+    assert "-71.300" in html
+    assert "25.5" in html
 
 
 def test_catalogo_csv_incluye_la_columna_de_origen(client, login):

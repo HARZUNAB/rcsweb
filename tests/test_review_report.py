@@ -73,11 +73,19 @@ def test_resumen_incluye_solucion_alternativa():
         "delta_estaciones": 3,
         "preferida": {
             "origin_id": "Origin/preferida",
+            "event_time": "2026-10-01 00:00:00",
+            "latitude": -30.0,
+            "longitude": -71.0,
+            "depth_km": 30.0,
             "used_phase_count": 10,
             "used_station_count": 8,
         },
         "mejor_alternativa": {
             "origin_id": "Origin/alternativa",
+            "event_time": "2026-10-01 00:00:05",
+            "latitude": -30.2,
+            "longitude": -71.3,
+            "depth_km": 25.5,
             "used_phase_count": 14,
             "used_station_count": 11,
             "magnitude": 4.4,
@@ -88,6 +96,10 @@ def test_resumen_incluye_solucion_alternativa():
     datos = dict(review_report._resumen(evento))
     assert datos["Motivo"] == "Solución disponible con más datos"
     assert "Origin/alternativa" in datos["Solución alternativa"]
+    assert "2026-10-01 00:00:05" in datos["Solución alternativa"]
+    assert "-30.200, -71.300" in datos["Solución alternativa"]
+    assert "25.5 km" in datos["Solución alternativa"]
+    assert "2026-10-01 00:00:00" in datos["Solución preferida"]
     assert datos["Diferencia"] == "+4 fases · +3 estaciones"
 
 
