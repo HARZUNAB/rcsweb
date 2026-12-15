@@ -19,6 +19,8 @@ def _job_con_origenes(
     modo_alternativa: str = "automatic",
     alias_referencia: str = "Eventquery",
     alias_fuente: str = "SeisComp",
+    fases_preferida: int = 10,
+    fases_alternativa: int = 14,
 ) -> Job:
     login()
     job = Job(
@@ -129,7 +131,7 @@ def _job_con_origenes(
                 "latitude": -30.0,
                 "longitude": -71.0,
                 "depth_km": 30.0,
-                "used_phase_count": 10,
+                "used_phase_count": fases_preferida,
                 "used_station_count": 8,
                 "magnitude": 4.5,
                 "magnitude_type": "MLv",
@@ -146,7 +148,7 @@ def _job_con_origenes(
                 "latitude": -30.2,
                 "longitude": -71.3,
                 "depth_km": 25.5,
-                "used_phase_count": 14,
+                "used_phase_count": fases_alternativa,
                 "used_station_count": 11,
                 "magnitude": 4.4,
                 "magnitude_type": "MLv",
@@ -210,6 +212,30 @@ def test_revision_muestra_pestana_y_fila_de_origen_alternativo(
     assert "btn-origen-alternativo" in html
     assert "btn-warning" in html
     assert "btn-danger" not in html
+
+
+def test_revision_muestra_comparar_soluciones_si_preferida_gana(
+    client, login
+):
+    job = _job_con_origenes(
+        login, fases_preferida=14, fases_alternativa=10
+    )
+    workspace = ruta_workspace(job.id)
+    (workspace / "resultados" / "revision_picks_seiscomp.csv").write_text(
+        "evento,sin_picar_n,no_usadas_n\nseiscomp:000000,2,0\n",
+        encoding="utf-8",
+    )
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=todos"
+    ).get_data(as_text=True)
+    assert "Comparar soluciones" in html
+    assert "btn-outline-secondary js-origenes-alternativos" in html
+    assert "Alt. +4 fases" not in html
+
+    solo_mejores = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=origenes"
+    ).get_data(as_text=True)
+    assert "Comparar soluciones" not in solo_mejores
 
 
 def test_revision_marca_en_rojo_una_alternativa_manual(client, login):

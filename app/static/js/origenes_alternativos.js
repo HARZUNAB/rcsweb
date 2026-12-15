@@ -439,20 +439,30 @@
     resumenEl.replaceChildren();
     const preferida = datos.preferida || null;
     const mejor = datos.mejor_alternativa || null;
-    const delta =
-      datos.delta_fases !== undefined && datos.delta_fases !== null
-        ? "+" + datos.delta_fases + " fases"
+    const esMejor = Boolean(datos.tiene_alternativa_mejor);
+    const deltaFases = Number(datos.delta_fases || 0);
+    const deltaEst = Number(datos.delta_estaciones || 0);
+    const delta = esMejor
+      ? "+" + deltaFases + " fases"
+      : deltaFases
+        ? deltaFases + " fases"
         : "";
-    const deltaEst =
-      datos.delta_estaciones !== undefined && datos.delta_estaciones !== null
-        ? "+" + datos.delta_estaciones + " estaciones"
+    const deltaEstaciones = esMejor
+      ? "+" + deltaEst + " estaciones"
+      : deltaEst
+        ? deltaEst + " estaciones"
         : "";
-    const extra = [delta, deltaEst].filter(Boolean).join(" · ");
+    const extra = [delta, deltaEstaciones].filter(Boolean).join(" · ");
     resumenEl.appendChild(
       crearTarjetaResumen("Solución preferida", preferida, "preferida", "")
     );
     resumenEl.appendChild(
-      crearTarjetaResumen("Mejor alternativa", mejor, "alternativa", extra)
+      crearTarjetaResumen(
+        esMejor ? "Mejor alternativa" : "Solución alternativa",
+        mejor,
+        "alternativa",
+        extra
+      )
     );
   }
 

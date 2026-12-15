@@ -225,16 +225,32 @@ def para_fila(
 def filas_para_revision(
     comparaciones: dict[str, dict],
     eventos: list[dict],
+    *,
+    incluir_todas: bool = False,
 ) -> list[dict]:
-    """Una fila por evento con alternativa mejor, con datos para la revisión."""
+    """Filas de eventos con orígenes alternativos para Revisión.
+
+    Por defecto solo devuelve las alternativas que tienen más fases que la
+    preferida. Con ``incluir_todas=True`` también devuelve las demás para
+    enriquecer filas que ya existen por otro indicio; el llamador decide si
+    las agrega como filas nuevas.
+    """
     filas = []
     for evento in eventos:
         event_id = str(evento.get("event_id") or "")
         item = comparaciones.get(event_id)
-        if not item or not item.get("tiene_alternativa_mejor"):
+        if not item:
+            continue
+        tiene_mejor = bool(item.get("tiene_alternativa_mejor"))
+        if not incluir_todas and not tiene_mejor:
+            continue
+        if not (item.get("alternativas") or []):
             continue
         preferida = item.get("preferida") or {}
         mejor = item.get("mejor_alternativa") or {}
+        texto_motivo = (
+            TEXTO_MOTIVO if tiene_mejor else "Soluciones alternativas disponibles"
+        )
         filas.append(
             {
                 "evento": event_id,
@@ -251,8 +267,8 @@ def filas_para_revision(
                 "analista": evento.get("analyst") or "",
                 "prioridad": item.get("prioridad") or "Informativa",
                 "motivo": MOTIVO,
-                "motivo_prioridad": TEXTO_MOTIVO,
-                "texto_motivo": TEXTO_MOTIVO,
+                "motivo_prioridad": TEXTO_MOTIVO if tiene_mejor else texto_motivo,
+                "texto_motivo": texto_motivo,
                 "fuerza": "",
                 "patron": "",
                 "contexto": "",

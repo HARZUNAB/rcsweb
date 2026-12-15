@@ -1535,7 +1535,10 @@ fases y estaciones, ajuste (RMS y azgap), magnitud y procedencia (estado,
 agencia y operador). La misma localización numérica aparece en
 **Soluciones del evento** y en el resumen del informe de revisión.
 El botón es **rojo** si la alternativa con más fases es manual y **ámbar** si es
-automática. El botón **Marcar para revisión** deja el evento seleccionado en el
+automática. Si el evento tiene soluciones alternativas pero ninguna supera a la
+preferida en fases, en su lugar aparece el botón neutro **Comparar soluciones**,
+que abre el mismo modal comparativo sin marcarlo como alerta ni cambiar la
+prioridad. El botón **Marcar para revisión** deja el evento seleccionado en el
 listado y cierra el modal. El revisor puede seleccionarlos y solicitar revisión
 con el motivo **Solución disponible con más datos**; el informe incluye la
 comparación entre la solución preferida y la alternativa.

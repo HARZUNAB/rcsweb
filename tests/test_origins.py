@@ -171,6 +171,34 @@ def test_filas_para_revision_usan_datos_del_evento():
     )
 
 
+def test_filas_para_revision_incluye_alternativas_sin_mejora():
+    evento = {
+        "event_id": "seiscomp:000001",
+        "source_event_id": "csn_sc62026abc",
+        "raw_index": 7,
+        "event_time": "2026-10-01 00:00:00",
+        "latitude": -30.0,
+        "longitude": -71.0,
+        "depth_km": 30.0,
+        "magnitude": 4.5,
+        "magnitude_type": "MLv",
+        "analyst": "analista",
+    }
+    comparaciones = origins.comparar(
+        [
+            _origen(preferred=True, fases=14),
+            _origen(origin_id="Origin/2", fases=10),
+        ]
+    )
+    assert origins.filas_para_revision(comparaciones, [evento]) == []
+    filas = origins.filas_para_revision(
+        comparaciones, [evento], incluir_todas=True
+    )
+    assert len(filas) == 1
+    assert filas[0]["origen_alternativo"]["tiene_alternativa_mejor"] is False
+    assert filas[0]["texto_motivo"] == "Soluciones alternativas disponibles"
+
+
 def test_extension_canonica_de_origenes(tmp_path: Path):
     source = "seiscomp"
     canonical.escribir_registros(

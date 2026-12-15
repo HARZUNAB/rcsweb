@@ -846,6 +846,12 @@ cuelgan de `magnitude._parent_oid = origin._oid`. La app sigue usando el evento
 canónico preferido y no reemplaza la solución; la extensión sirve para informar
 y para solicitar revisión. El criterio y la prioridad están en
 `app/services/origins.py` (`UMBRAL_DIFERENCIA_MEDIA = 4`).
+`filas_para_revision(..., incluir_todas=True)` también enriquece filas que ya
+existen en Revisión por otros indicios con `origen_alternativo` aunque ninguna
+alternativa tenga más fases; esas filas no se agregan como nuevos indicios ni
+cambian la prioridad, y la plantilla muestra **Comparar soluciones** en lugar de
+**Alt. +N fases**. La pestaña `Soluciones alternativas` y el conteo de alerta
+siguen considerando solo `tiene_alternativa_mejor`.
 
 Para comparar fases por estación se exporta además la extensión compacta
 `origenes_fases.jsonl` (desde `seiscomp_<inicio>_<fin>_origenes_fases.csv`). La

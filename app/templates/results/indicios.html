@@ -941,6 +941,7 @@
               {% endif %}
               {% if fila.origen_alternativo %}
               <div class="small">
+                {% if fila.origen_alternativo.tiene_alternativa_mejor %}
                 <a class="btn btn-sm btn-origen-alternativo {% if fila.origen_alternativo.mejor_es_manual %}btn-danger{% else %}btn-warning text-dark{% endif %} js-origenes-alternativos"
                    href="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"
                    data-origenes='{{ fila.origen_alternativo|tojson }}'
@@ -953,6 +954,20 @@
                    title="{{ fila.origen_alternativo.texto_alerta or fila.texto_origen_alternativo or 'Solución disponible con más datos' }}">
                   Alt. +{{ fila.delta_fases }} fases
                 </a>
+                {% else %}
+                <a class="btn btn-sm btn-origen-alternativo btn-outline-secondary js-origenes-alternativos"
+                   href="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"
+                   data-origenes='{{ fila.origen_alternativo|tojson }}'
+                   data-fila="{{ fila.fila_catalogo }}"
+                   data-evento="{{ fila.id_evento_fuente or fila.evento }}"
+                   data-evento-clave="{{ fila.evento }}"
+                   data-fuente="{{ fuente }}"
+                   data-url-fases="{{ url_for('results.origen_alternativo_fases', job_id=job.id, evento=fila.evento, fuente=fuente) }}"
+                   data-url="{{ fila.url_detalle|replace('#indicios-fases', '#soluciones-evento') }}"
+                   title="Comparar soluciones alternativas disponibles">
+                  Comparar soluciones
+                </a>
+                {% endif %}
               </div>
               {% endif %}
             </td>
@@ -1081,9 +1096,10 @@
       <div class="modal-body">
         <div id="modal-origenes-resumen" class="modal-origenes-resumen"></div>
         <div class="alert alert-warning border small mt-3 mb-3" role="status">
-          La aplicación no reemplaza la solución preferida. Solo informa si otra
-          solución del mismo evento usó más fases. La magnitud es la reportada
-          por {{ etiqueta_fuente }}; su confiabilidad la evalúa el analista.
+          La aplicación no reemplaza la solución preferida. Compara las
+          soluciones del mismo evento e informa si otra usó más fases. La
+          magnitud es la reportada por {{ etiqueta_fuente }}; su confiabilidad
+          la evalúa el analista.
         </div>
         <div class="table-responsive border rounded">
           <table class="table table-sm align-middle mb-0 tabla-origenes">

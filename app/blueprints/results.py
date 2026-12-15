@@ -1146,7 +1146,7 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
     if comparaciones_origenes:
         eventos_origenes = canonical.leer_canonico(workspace, fuente)
         candidates = origins.filas_para_revision(
-            comparaciones_origenes, eventos_origenes
+            comparaciones_origenes, eventos_origenes, incluir_todas=True
         )
         eventos_por_id = {
             str(evento.get("event_id") or ""): evento
@@ -1194,7 +1194,14 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
         }
         for candidate in candidates:
             fila = existentes.get(candidate["evento"])
+            es_mejor = bool(
+                (candidate.get("origen_alternativo") or {}).get(
+                    "tiene_alternativa_mejor"
+                )
+            )
             if fila is None:
+                if not es_mejor:
+                    continue
                 filas.append(candidate)
                 existentes[candidate["evento"]] = candidate
                 continue
@@ -1204,16 +1211,17 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             fila["n_origenes"] = candidate.get("n_origenes", 0)
             fila["n_alternativas"] = candidate.get("n_alternativas", 0)
             fila["texto_origen_alternativo"] = candidate.get("texto_motivo")
-            if candidate.get("cruce_eventquery"):
-                fila["cruce_eventquery"] = candidate["cruce_eventquery"]
-            if candidate.get("sospechoso"):
-                fila["sospechoso"] = candidate["sospechoso"]
-                fila["sospechoso_residuo_km"] = candidate.get(
-                    "sospechoso_residuo_km"
-                )
-                fila["sospechoso_perp_km"] = candidate.get(
-                    "sospechoso_perp_km"
-                )
+            if es_mejor:
+                if candidate.get("cruce_eventquery"):
+                    fila["cruce_eventquery"] = candidate["cruce_eventquery"]
+                if candidate.get("sospechoso"):
+                    fila["sospechoso"] = candidate["sospechoso"]
+                    fila["sospechoso_residuo_km"] = candidate.get(
+                        "sospechoso_residuo_km"
+                    )
+                    fila["sospechoso_perp_km"] = candidate.get(
+                        "sospechoso_perp_km"
+                    )
 
     for fila in filas:
         if fila.get("motivo") == origins.MOTIVO:
@@ -1423,7 +1431,11 @@ def indicios_eventos(job_id: str):
         filas = [fila for fila in filas if _coincide_busqueda(fila, q)]
 
     origenes_alternativos = sum(
-        1 for fila in filas if fila.get("origen_alternativo")
+        1
+        for fila in filas
+        if (fila.get("origen_alternativo") or {}).get(
+            "tiene_alternativa_mejor"
+        )
     )
 
     estados_evento = (
@@ -1515,7 +1527,13 @@ def indicios_eventos(job_id: str):
     elif alcance == "picks":
         filas = [fila for fila in filas if fila.get("picks_total")]
     elif alcance == "origenes":
-        filas = [fila for fila in filas if fila.get("origen_alternativo")]
+        filas = [
+            fila
+            for fila in filas
+            if (fila.get("origen_alternativo") or {}).get(
+                "tiene_alternativa_mejor"
+            )
+        ]
 
     _ordenar_revision(filas, orden)
     filas_alcance = list(filas)
