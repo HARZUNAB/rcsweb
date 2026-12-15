@@ -1273,6 +1273,9 @@ def test_indice_paneles_muestra_estado_en_bandeja(
         f"/jobs/{job.id}/paneles",
         query_string={"dataset": "observaciones"},
     ).get_data(as_text=True)
+    assert "Bandeja (0)" in html
+    assert "data-bandeja-modal" in html
+    assert f"/jobs/{job.id}/paneles/bandeja/fragmento" in html
     datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
     evento = next(
         item for item in datos["eventos"] if item.get("evento_id")
@@ -1305,6 +1308,7 @@ def test_indice_paneles_muestra_estado_en_bandeja(
     assert info["estado"] == "en_bandeja"
     assert info["propia"] is True
     assert "Solicitud" in html
+    assert "Bandeja (1)" in html
 
 
 def test_indice_paneles_grupos_reflejan_filtros(client, login, monkeypatch):

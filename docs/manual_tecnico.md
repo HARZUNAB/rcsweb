@@ -3744,8 +3744,12 @@ planta y el perfil no desaparezcan al recorrer muchos perfiles.
 La bandeja se abre en un modal Bootstrap cargado bajo demanda desde
 `panels.bandeja_fragmento`, que renderiza
 `app/templates/panels/_bandeja_contenido.html`. El enlace sin JavaScript sigue
-apuntando a `panels.bandeja`, que reutiliza el mismo parcial. Las acciones de
-la bandeja conservan `volver` y cierran el modal al regresar al origen.
+apuntando a `panels.bandeja`, que reutiliza el mismo parcial. `panels.index()`
+calcula `bandeja_total` con `review_drafts.listar()` cuando el usuario tiene
+`revisiones.crear` y lo muestra como **Bandeja (N)** en el encabezado, con
+`data-bandeja-modal` y `volver_etiqueta='Volver a Paneles'`; el grupo conserva
+su propio enlace **Bandeja (N)**. Las acciones de la bandeja conservan `volver`
+y cierran el modal al regresar al origen.
 
 ### Revisión de publicación desde Paneles
 

@@ -16,9 +16,20 @@
       agrupan por territorio.
     </p>
   </div>
-  <a class="btn btn-outline-secondary" href="{{ url_for('jobs.detalle', job_id=job.id) }}">
-    Volver al trabajo
-  </a>
+  <div class="d-flex flex-wrap gap-2">
+    {% if puede_crear_revision %}
+    {% set volver_paneles = request.full_path.rstrip('?') %}
+    <a class="btn btn-outline-secondary"
+       data-bandeja-modal
+       data-url="{{ url_for('panels.bandeja_fragmento', job_id=job.id, volver=volver_paneles, volver_etiqueta='Volver a Paneles') }}"
+       href="{{ url_for('panels.bandeja', job_id=job.id, volver=volver_paneles, volver_etiqueta='Volver a Paneles') }}">
+      Bandeja ({{ bandeja_total or 0 }})
+    </a>
+    {% endif %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('jobs.detalle', job_id=job.id) }}">
+      Volver al trabajo
+    </a>
+  </div>
 </div>
 
 {{ ayuda_panel("¿Qué significan estos términos?", [

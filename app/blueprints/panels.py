@@ -2312,6 +2312,15 @@ def index(job_id: str):
         parametros_datos["cruce"] = "1"
     if ctx["solo_sospechosos"]:
         parametros_datos["sospechosos"] = "1"
+    puede_crear_revision = tiene_permiso(current_user, "revisiones.crear")
+    bandeja_total = 0
+    if puede_crear_revision:
+        try:
+            bandeja_total = len(
+                review_drafts.listar(job.id, current_user.id)
+            )
+        except review_drafts.BandejaError:
+            bandeja_total = 0
 
     return render_template(
         "panels/index.html",
@@ -2348,6 +2357,8 @@ def index(job_id: str):
         grupo_inicial=grupo_inicial,
         ident_inicial=ident_inicial,
         puede_analizar_senal=puede_analizar_senal,
+        puede_crear_revision=puede_crear_revision,
+        bandeja_total=bandeja_total,
         puede_ver_revisiones=tiene_permiso(
             current_user, "revisiones.ver"
         ),

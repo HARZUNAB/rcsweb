@@ -1782,8 +1782,8 @@ Si un evento local y uno de Eventquery quedan con el mismo responsable, van
 juntos en un borrador mixto. La bandeja no vuelve a atribuir los eventos al
 enviar: usa el responsable guardado al agregarlos.
 
-El enlace **Bandeja (N)** está en el encabezado de cada grupo de Paneles y
-**Ver bandeja** en el listado de Revisión. La bandeja se abre en una ventana
+El enlace **Bandeja (N)** está en el encabezado del índice de Paneles y de cada
+grupo, y **Ver bandeja** en el listado de Revisión. La bandeja se abre en una ventana
 modal amplia que se puede cerrar con la **X**, con `Esc` o haciendo clic fuera;
 así no se pierde el contexto del listado. Si el navegador no ejecuta
 JavaScript, el enlace abre la página completa de respaldo. El botón de regreso
