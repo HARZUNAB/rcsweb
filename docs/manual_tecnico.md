@@ -2217,6 +2217,33 @@ supervisores ven todas las solicitudes y los analistas solo las asignadas.
 `revisiones.eliminar` es exclusivo de administradores: ni supervisores ni
 analistas lo reciben.
 
+##### Estadísticas de revisión
+
+`GET /revisiones/estadisticas` está disponible solo para usuarios con rol
+`supervisor`, comprobado con `tiene_rol(current_user, "supervisor")`. Un
+usuario compuesto accede si incluye `supervisor`; un `admin` solo no accede
+aunque `tiene_permiso()` lo considere global. El botón **Estadísticas** de
+`revisiones/index.html` se muestra con `puede_estadisticas`.
+
+El cálculo vive en `app/services/review_stats.py`. Consulta `ReviewRequest` con
+`selectinload(events)` y `joinedload(created_by, assigned_to)`, aplica los
+filtros de fecha (`notified_at`), trabajo, analista, creador, fuente, tipo,
+estado y agrupación (`mes`/`semana`), y calcula en Python:
+
+- resumen por estado, tasas de aceptación y cierre;
+- tiempos de aceptación (`accepted_at - notified_at`), resolución
+  (`closed_at - accepted_at`) y ciclo total (`closed_at - notified_at`), con
+  promedio, mediana y P90;
+- carga por analista y creador, y solicitudes por trabajo;
+- motivos de `ReviewRequestEvent.motive`, tipos, prioridades e indicadores
+  secundarios de `fila.tipos_indicio`;
+- resultados (`parameters_changed`, `unpublished`, URL y observación);
+- tendencia temporal de notificadas, aceptadas, cerradas y eventos.
+
+La plantilla `app/templates/revisiones/estadisticas.html` presenta el resumen,
+las tablas y los filtros. `opciones_filtros()` arma los selectores con las
+solicitudes visibles. No requiere migraciones ni cambios en los modelos.
+
 La eliminación usa `POST /revisiones/<id>/eliminar` con `revisiones.eliminar`.
 El detalle calcula `puede_eliminar` y solo entonces muestra el botón y el modal
 de confirmación. El modal advierte cuando el estado no es **Cerrada**. La ruta

@@ -1459,6 +1459,27 @@ El panel **¿Qué significan los estados y las etiquetas?** explica estos tipos
 junto con los estados **Borrador**, **Notificada**, **En proceso** y
 **Cerrada**.
 
+### Estadísticas de revisión
+
+Los usuarios con rol **Supervisor** ven el botón **Estadísticas** en el
+encabezado de Revisiones. También accede quien tenga un rol compuesto que
+incluya Supervisor, por ejemplo **Supervisor + Analista**. El rol Administrador
+por sí solo no tiene acceso a esta sección; se mantiene enfocado en la gestión
+de usuarios y la administración general.
+
+El panel muestra:
+
+- solicitudes y eventos por estado, tipo, fuente, trabajo, analista asignado y
+  creador;
+- tiempos de aceptación, resolución y ciclo total: promedio, mediana y P90,
+  indicando la cantidad de muestras;
+- motivos de los eventos y prioridades;
+- eventos actualizados, despublicados, con URL o con observación;
+- tendencia por mes o semana.
+
+Se puede filtrar por rango de fechas, trabajo, analista, creador, fuente, tipo
+y estado. Los borradores sin enviar no participan en los tiempos de respuesta.
+
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus
 eventos, el informe PDF/DOCX y la evidencia adjunta. Es una acción definitiva:

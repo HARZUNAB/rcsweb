@@ -32,7 +32,13 @@ from ..security import (
     tiene_permiso,
     tiene_rol,
 )
-from ..services import formatting, notifications, review, review_reports
+from ..services import (
+    formatting,
+    notifications,
+    review,
+    review_reports,
+    review_stats,
+)
 from ..services.analysts import usuarios_analistas_activos
 from ..services.audit import registrar
 from ..services.minas import mina_cercana
@@ -245,6 +251,40 @@ def index():
         badges_estado=ESTADOS_BADGE,
         alcance_total=ver_todas,
         notificables=notificables,
+        puede_estadisticas=tiene_rol(current_user, "supervisor"),
+    )
+
+
+@revisiones_bp.get("/estadisticas")
+@login_required
+@permiso_requerido("revisiones.ver")
+def estadisticas():
+    """Panel de indicadores históricos de solicitudes de revisión."""
+    if not tiene_rol(current_user, "supervisor"):
+        abort(403)
+    datos = review_stats.estadisticas(
+        usuario=current_user,
+        desde=request.args.get("desde", ""),
+        hasta=request.args.get("hasta", ""),
+        job_id=request.args.get("trabajo", ""),
+        analista_id=review_stats.entero_o_none(
+            request.args.get("analista")
+        ),
+        creador_id=review_stats.entero_o_none(
+            request.args.get("creador")
+        ),
+        fuente=request.args.get("fuente", ""),
+        kind=request.args.get("tipo", ""),
+        estado=request.args.get("estado", ""),
+        agrupacion=request.args.get("agrupacion", "mes"),
+    )
+    opciones = review_stats.opciones_filtros(current_user)
+    return render_template(
+        "revisiones/estadisticas.html",
+        datos=datos,
+        filtros=datos["filtros"],
+        opciones=opciones,
+        formato_duracion=review_stats.formatear_duracion,
     )
 
 

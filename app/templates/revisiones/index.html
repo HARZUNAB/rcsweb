@@ -12,6 +12,12 @@
       de cada solicitud.
     </p>
   </div>
+  {% if puede_estadisticas %}
+  <a class="btn btn-outline-primary"
+     href="{{ url_for('revisiones.estadisticas') }}">
+    Estadísticas
+  </a>
+  {% endif %}
 </div>
 
 {{ ayuda_panel("¿Qué significan los estados y las etiquetas?", [
