@@ -1491,6 +1491,14 @@ compuestos como Supervisor + Analista; un administrador sin rol Supervisor no
 accede a él. La auditoría técnica y el historial de usuarios, en cambio, quedan
 reservados para administradores.
 
+Junto a **Estadísticas** e **Historial**, el supervisor dispone del botón
+**Seguimiento**. Ese panel resume el resultado posterior de las solicitudes:
+casos y episodios, confirmados, discrepancias, pendientes, tasa de
+confirmación, tiempo hasta la verificación y reincidencia por fuente, analista
+original, revisor y motivo del evento. También lista los casos reincidentes y
+la tendencia por mes o semana, con filtros de fecha, fuente, analista, revisor,
+estado y agrupación.
+
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus
 eventos, el informe PDF/DOCX y la evidencia adjunta. Es una acción definitiva:

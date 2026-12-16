@@ -944,6 +944,22 @@ solicitud. Un episodio confirmado o con discrepancia deja de figurar como
 pendiente; los ambiguos o no verificables permanecen pendientes para un trabajo
 posterior.
 
+El panel histórico está en `GET /revisiones/seguimiento`
+(`app/services/quality_stats.py`), disponible solo con rol `supervisor`. Filtra
+por rango de fechas, fuente, analista original, revisor, estado del episodio y
+agrupación temporal. Muestra:
+
+- resumen de casos, episodios, confirmados, discrepancias, pendientes,
+  observaciones, tasa de confirmación y tasa de discrepancia;
+- tiempo hasta verificación desde el cierre de la solicitud hasta la creación
+  del trabajo que verifica (promedio, mediana y P90);
+- distribuciones por estado del episodio, estado observado y resultado de
+  verificación;
+- tablas agrupadas por fuente, analista original, revisor y motivo del evento,
+  incluyendo casos reincidentes y tasas de confirmación;
+- listado de casos con más de un episodio, con sus solicitudes y estado;
+- tendencia por mes o semana.
+
 La migración `d7a1c4e9b2f6` crea `user_history` y
 `review_request_history` y copia el historial existente desde `audit_log`
 (acciones `user.*` y `revision.*` con entidad `review:<id>`), conservando

@@ -41,6 +41,7 @@ from ..security import (
 from ..services import (
     formatting,
     notifications,
+    quality_stats,
     quality_tracking,
     review,
     review_reports,
@@ -261,6 +262,7 @@ def index():
         notificables=notificables,
         puede_estadisticas=tiene_rol(current_user, "supervisor"),
         puede_historial=tiene_rol(current_user, "supervisor"),
+        puede_seguimiento=tiene_rol(current_user, "supervisor"),
     )
 
 
@@ -293,6 +295,31 @@ def estadisticas():
         datos=datos,
         filtros=datos["filtros"],
         opciones=opciones,
+        formato_duracion=review_stats.formatear_duracion,
+    )
+
+
+@revisiones_bp.get("/seguimiento")
+@login_required
+@permiso_requerido("revisiones.ver")
+def seguimiento():
+    """Panel histórico de seguimiento de calidad, solo para supervisores."""
+    if not tiene_rol(current_user, "supervisor"):
+        abort(403)
+    datos = quality_stats.estadisticas(
+        desde=request.args.get("desde", ""),
+        hasta=request.args.get("hasta", ""),
+        fuente=request.args.get("fuente", ""),
+        analista=request.args.get("analista", ""),
+        revisor=request.args.get("revisor", ""),
+        estado=request.args.get("estado", ""),
+        agrupacion=request.args.get("agrupacion", "mes"),
+    )
+    return render_template(
+        "revisiones/seguimiento.html",
+        datos=datos,
+        filtros=datos["filtros"],
+        opciones=quality_stats.opciones_filtros(),
         formato_duracion=review_stats.formatear_duracion,
     )
 

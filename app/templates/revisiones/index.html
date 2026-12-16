@@ -12,12 +12,18 @@
       de cada solicitud.
     </p>
   </div>
-  {% if puede_estadisticas or puede_historial %}
+  {% if puede_estadisticas or puede_historial or puede_seguimiento %}
   <div class="d-flex flex-wrap gap-2">
     {% if puede_estadisticas %}
     <a class="btn btn-outline-primary"
        href="{{ url_for('revisiones.estadisticas') }}">
       Estadísticas
+    </a>
+    {% endif %}
+    {% if puede_seguimiento %}
+    <a class="btn btn-outline-primary"
+       href="{{ url_for('revisiones.seguimiento') }}">
+      Seguimiento
     </a>
     {% endif %}
     {% if puede_historial %}

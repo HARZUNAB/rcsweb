@@ -131,6 +131,15 @@ def snapshot_review_event(evento: ReviewRequestEvent) -> dict:
         "fila_catalogo": _primer_valor(
             evento.fila_catalogo, fila.get("fila_catalogo")
         ),
+        "motive": _texto(
+            _primer_valor(fila.get("motivo"), evento.motive)
+        ),
+        "priority": _texto(
+            _primer_valor(fila.get("prioridad"), evento.priority)
+        ),
+        "pattern": _texto(fila.get("patron")),
+        "tipos_indicio": _texto(fila.get("tipos_indicio")),
+        "kind": _texto(fila.get("kind")),
         "cruce": _resumen_cruce(fila),
     }
 
