@@ -567,7 +567,7 @@ def _catalogos():
         [
             "PK id · FK job_id → jobs",
             "kind · format · role",
-            "capabilities (JSON)",
+            "capabilities (tabla hija)",
         ],
     )
 

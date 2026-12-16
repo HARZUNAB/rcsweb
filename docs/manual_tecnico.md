@@ -156,10 +156,10 @@ Los diagramas se regeneran con:
 
 | Grupo | Tablas | Función |
 |---|---|---|
-| Seguridad | `users`, `user_roles`, `audit_log` | Cuentas, roles y registro de acciones |
-| Solicitudes | `catalog_requests`, `catalog_request_files` | Pedidos de catálogos y archivos asociados |
-| Trabajos | `jobs`, `job_files`, `job_sources`, `job_steps`, `job_artifacts` | Ejecución, insumos, fuentes, pasos y descargas |
-| Revisión | `event_review_requests`, `review_requests`, `review_request_events` | Solicitudes de revisión: histórico por evento y flujo vigente con varios eventos y PDF |
+| Seguridad | `users`, `user_roles`, `user_analyst_aliases`, `audit_log` | Cuentas, roles, alias de analista y registro de acciones |
+| Solicitudes | `catalog_requests`, `catalog_request_files`, `catalog_request_sources` | Pedidos de catálogos, archivos asociados y fuentes directas |
+| Trabajos | `jobs`, `job_files`, `job_sources`, `job_source_capabilities`, `job_steps`, `job_artifacts` | Ejecución, insumos, fuentes, capacidades, pasos y descargas |
+| Revisión | `event_review_requests`, `review_requests`, `review_request_cc_recipients`, `review_request_events`, `review_request_event_waveforms` | Solicitudes de revisión: histórico por evento, flujo vigente, copias y disponibilidad de ondas |
 | Catálogo canónico reservado | `catalog_events`, `stations`, `arrivals`, `waveform_availability` | Esquema futuro; en esta versión los eventos, arribos y estaciones se guardan en archivos JSONL del workspace |
 | Señal de picks | `picks_signal_results`, `picks_signal_runs`, `picks_signal_run_items` | Resultados persistentes y corridas del análisis de señal |
 | Migraciones | `alembic_version` | Revisión aplicada por Alembic |
@@ -175,13 +175,16 @@ supervisores.
 |---|---|---|---|
 | `catalog_requests.requested_by_id` | `users` | N:1 | `SET NULL` |
 | `user_roles.user_id` | `users` | N:1 | `CASCADE` |
+| `user_analyst_aliases.user_id` | `users` | N:1 | `CASCADE` |
 | `jobs.created_by_id` | `users` | N:1 | `SET NULL` |
 | `audit_log.user_id` | `users` | N:1 | `SET NULL` |
 | `catalog_request_files.request_id` | `catalog_requests` | N:1 | `CASCADE` |
+| `catalog_request_sources.request_id` | `catalog_requests` | N:1 | `CASCADE` |
 | `jobs.catalog_request_id` | `catalog_requests` | N:1 | `SET NULL` |
 | `job_sources.catalog_file_id` | `catalog_request_files` | N:1 | `SET NULL` |
 | `job_files.job_id` | `jobs` | N:1 | `CASCADE` |
 | `job_sources.job_id` | `jobs` | N:1 | `CASCADE` |
+| `job_source_capabilities.job_source_id` | `job_sources` | N:1 | `CASCADE` |
 | `job_steps.job_id` | `jobs` | N:1 | `CASCADE` |
 | `job_artifacts.job_id` | `jobs` | N:1 | `CASCADE` |
 | `event_review_requests.job_id` | `jobs` | N:1 | `CASCADE` |
@@ -189,7 +192,9 @@ supervisores.
 | `review_requests.job_id` | `jobs` | N:1 | `CASCADE` |
 | `review_requests.created_by_id` | `users` | N:1 | `SET NULL` |
 | `review_requests.assigned_to_id` | `users` | N:1 | `SET NULL` |
+| `review_request_cc_recipients.request_id` | `review_requests` | N:1 | `CASCADE` |
 | `review_request_events.request_id` | `review_requests` | N:1 | `CASCADE` |
+| `review_request_event_waveforms.event_id` | `review_request_events` | 1:1 | `CASCADE` |
 | `catalog_events.job_id` | `jobs` | N:1 | `CASCADE` |
 | `stations.job_id` | `jobs` | N:1 | `CASCADE` |
 | `arrivals.job_id` | `jobs` | N:1 | `CASCADE` |
@@ -222,7 +227,6 @@ lógicas del catálogo canónico.
 | `password_hash` | String(255) | No | — | Hash de la contraseña |
 | `role` | String(32) | No | — | Rol principal/legado; la autorización usa `user_roles` |
 | `analyst_code` | String(80) | Sí | — | Código corto de analista |
-| `analyst_aliases` | Text | Sí | — | Alias separados por coma o punto y coma |
 | `active` | Boolean | No | — | Cuenta habilitada |
 | `created_at` | DateTime(tz) | No | — | Fecha de creación |
 
@@ -237,6 +241,22 @@ permisos son la unión de todos.
 | `role` | String(32) | No | PK, IDX | `admin`, `supervisor`, `analista`, `observador` o `catalogos` |
 
 Restricción: `PRIMARY KEY (user_id, role)`.
+
+##### `user_analyst_aliases`
+
+Alias atómicos de analista de cada usuario. La propiedad Python
+`User.analyst_aliases` mantiene la API de texto separado por comas o punto y
+coma: devuelve los alias unidos con `, ` y, al asignarla, reemplaza las filas
+reutilizando las que ya comparten clave natural.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `user_id` | Integer | No | FK → `users.id`, IDX | Usuario |
+| `alias` | String(255) | No | UNIQUE (`user_id`, `alias`) | Alias atómico |
+| `orden` | Integer | No | — | Orden de presentación |
+
+Restricción: `UNIQUE (user_id, alias)`.
 
 ##### `audit_log`
 
@@ -261,7 +281,6 @@ Restricción: `PRIMARY KEY (user_id, role)`.
 | `progress` | Integer | No | — | Porcentaje de avance |
 | `current_step` | String(80) | Sí | — | Paso actual |
 | `primary_source` | String(32) | Sí | — | Fuente principal |
-| `direct_sources` | JSON | Sí | — | Fuentes directas sin archivo, como Central |
 | `station_radius_km` | Integer | Sí | — | Radio de estaciones |
 | `requested_by_id` | Integer | Sí | FK → `users.id` | Usuario solicitante |
 | `server` | String(255) | Sí | — | Servidor SSH |
@@ -288,6 +307,23 @@ Restricción: `PRIMARY KEY (user_id, role)`.
 | `size` | Integer | No | — | Tamaño en bytes |
 | `sha256` | String(64) | Sí | IDX | Huella del archivo |
 | `message` | Text | Sí | — | Mensaje de error o validación |
+
+##### `catalog_request_sources`
+
+Fuentes directas sin archivo asociadas a una solicitud, como Central. La
+propiedad Python `CatalogRequest.direct_sources` expone y asigna la lista de
+diccionarios `{id, alias, format}` compatible con la API anterior.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `request_id` | String(36) | No | FK → `catalog_requests.id`, IDX | Solicitud asociada |
+| `source_id` | String(64) | No | UNIQUE (`request_id`, `source_id`) | Identificador de la fuente |
+| `alias` | String(80) | No | — | Nombre visible |
+| `formato` | String(32) | No | — | Formato de la fuente |
+| `orden` | Integer | No | — | Orden de presentación |
+
+Restricción: `UNIQUE (request_id, source_id)`.
 
 ##### `jobs`
 
@@ -334,8 +370,22 @@ Restricción: `PRIMARY KEY (user_id, role)`.
 | `priority` | Integer | No | — | Prioridad de la fuente |
 | `status` | String(20) | No | — | `ok` o `error` |
 | `message` | Text | Sí | — | Detalle del error |
-| `capabilities` | JSON | Sí | — | Capacidades declaradas |
 | `catalog_file_id` | Integer | Sí | FK → `catalog_request_files.id` | Archivo de origen |
+
+##### `job_source_capabilities`
+
+Capacidades atómicas declaradas por una fuente del trabajo. La propiedad
+Python `JobSource.capabilities` devuelve una lista o `None` y acepta listas,
+diccionarios o texto al asignarse.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `job_source_id` | Integer | No | FK → `job_sources.id`, IDX | Fuente del trabajo |
+| `capability` | String(64) | No | UNIQUE (`job_source_id`, `capability`) | Capacidad declarada |
+| `orden` | Integer | No | — | Orden de presentación |
+
+Restricción: `UNIQUE (job_source_id, capability)`.
 
 ##### `job_steps`
 
@@ -410,6 +460,22 @@ informe generado.
 | `evidence_uploaded_at` | DateTime(tz) | Sí | — | Fecha de carga de la evidencia |
 | `created_at` | DateTime(tz) | No | — | Fecha de creación |
 
+##### `review_request_cc_recipients`
+
+Destinatarios individuales en copia de una solicitud de revisión. La propiedad
+Python `ReviewRequest.email_cc` mantiene la API de texto separado por comas o
+punto y coma, deduplicando por correo sin distinguir mayúsculas y reutilizando
+las filas existentes al actualizar.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `request_id` | Integer | No | FK → `review_requests.id`, IDX | Solicitud asociada |
+| `email` | String(255) | No | UNIQUE (`request_id`, `email`) | Correo en copia |
+| `orden` | Integer | No | — | Orden de presentación |
+
+Restricción: `UNIQUE (request_id, email)`.
+
 ##### `review_request_events`
 
 Eventos incluidos en cada solicitud, con la foto de los datos usados en el
@@ -438,6 +504,21 @@ informe.
 | `observation` | Text | Sí | — | Observación del analista para el evento |
 
 Restricción: `UNIQUE (request_id, source_id, event_id)`.
+
+##### `review_request_event_waveforms`
+
+Resumen 1:1 de disponibilidad de formas de onda consultado al crear el evento
+de la solicitud. La propiedad Python `ReviewRequestEvent.ondas` devuelve el
+diccionario `{consultadas, disponibles, sin_datos, consultado_en}` o `None` y
+actualiza la fila existente.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `event_id` | Integer | No | PK, FK → `review_request_events.id` | Evento de la solicitud |
+| `disponibles` | Integer | No | — | Ondas disponibles sin usar |
+| `consultadas` | Integer | No | — | Ondas consultadas |
+| `sin_datos` | Integer | No | — | Consultas sin datos |
+| `consultado_en` | String(64) | No | — | Marca de la última consulta |
 
 ##### `alembic_version`
 
@@ -612,16 +693,21 @@ Restricción: `UNIQUE (job_id, source_id, event_id)`.
 |---|---|
 | `users` | `UNIQUE (username)` |
 | `user_roles` | `PK (user_id, role)`, `IDX (role)` |
+| `user_analyst_aliases` | `UNIQUE (user_id, alias)`, `IDX (user_id)` |
 | `catalog_requests` | `IDX (status)`, `IDX (created_at)` |
 | `catalog_request_files` | `IDX (request_id)`, `IDX (sha256)` |
+| `catalog_request_sources` | `UNIQUE (request_id, source_id)`, `IDX (request_id)` |
 | `jobs` | `IDX (status)`, `IDX (created_at)` |
 | `job_files` | `IDX (job_id)`, `IDX (sha256)` |
 | `job_sources` | `UNIQUE (job_id, kind)`, `IDX (job_id)` |
+| `job_source_capabilities` | `UNIQUE (job_source_id, capability)`, `IDX (job_source_id)` |
 | `job_steps` | `IDX (job_id)` |
 | `job_artifacts` | `IDX (job_id)` |
 | `event_review_requests` | `UNIQUE (job_id, source_id, event_id)`, `IDX (job_id)`, `IDX (source_id)`, `IDX (event_id)`, `IDX (created_at)` |
 | `review_requests` | `IDX (job_id)`, `IDX (source_id)`, `IDX (created_by_id)`, `IDX (assigned_to_id)`, `IDX (status)`, `IDX (notified_at)` |
+| `review_request_cc_recipients` | `UNIQUE (request_id, email)`, `IDX (request_id)` |
 | `review_request_events` | `UNIQUE (request_id, source_id, event_id)`, `IDX (request_id)`, `IDX (source_id)`, `IDX (event_id)` |
+| `review_request_event_waveforms` | `PK (event_id)` |
 | `audit_log` | `IDX (action)`, `IDX (created_at)` |
 | `catalog_events` | `UNIQUE (job_id, source_id, event_id)`, `IDX (job_id, source_id, event_id)` |
 | `stations` | `IDX (job_id, source_id)` |
@@ -649,8 +735,29 @@ Restricción: `UNIQUE (job_id, source_id, event_id)`.
 | `8f2b6c1d4a7e` | Solicitudes de revisión de eventos con indicios |
 | `a4d2f7c9b1e0` | Revisiones con varios eventos, PDF y estados |
 | `d9f3a2c7b8e1` | Multirrol de usuarios |
+| `c7e2a4f9b6d1` | Correo de usuario y evidencia de revisión |
+| `e1a5c8d2f7b3` | Despublicado y observación por evento de revisión |
+| `f2b6d9c4a1e7` | Antecedente de formas de onda por evento de revisión |
+| `b3d7e9f1c2a4` | Tipo de solicitud de revisión |
+| `d4a7c2e9f1b8` | Notificación omitida en solicitudes de revisión |
 | `a7c4e9b1d2f6` | Resultados persistentes de señal de cobertura de picks |
 | `b8e1f3c5d7a9` | Corridas persistentes de señal de cobertura de picks |
+| `a7c9e1f4b2d8` | Copias y adjunto en la notificación de revisión |
+| `b6f1c8d2a4e7` | Snapshot del evento en solicitudes de revisión |
+| `c3f7a9d1e8b2` | Normalización de columnas multivaluadas y JSON estructurados |
+
+La migración `c3f7a9d1e8b2` crea las cinco tablas hijas
+(`user_analyst_aliases`, `catalog_request_sources`,
+`job_source_capabilities`, `review_request_cc_recipients` y
+`review_request_event_waveforms`), copia los valores de las columnas legadas
+(`users.analyst_aliases`, `catalog_requests.direct_sources`,
+`job_sources.capabilities`, `review_requests.email_cc` y
+`review_request_events.ondas`) y luego elimina esas columnas. El `downgrade`
+reconstruye las columnas legadas desde las tablas hijas y elimina las tablas
+nuevas. Las propiedades Python de los modelos (`User.analyst_aliases`,
+`CatalogRequest.direct_sources`, `JobSource.capabilities`,
+`ReviewRequest.email_cc` y `ReviewRequestEvent.ondas`) conservan la API
+anterior para servicios, plantillas y pruebas.
 
 Para consultar o aplicar migraciones:
 
@@ -1103,9 +1210,9 @@ No se usan credenciales de `aprende` en tiempo de ejecución.
 En **Nuevo trabajo**, Central se preselecciona como fuente directa. Si la
 conexión no está configurada, aparece sin seleccionar y se muestra el aviso de
 rango no disponible. La solicitud guarda las fuentes directas en
-`catalog_requests.direct_sources` y, cuando termina la descarga, crea el
-`JobSource` de Central sin `JobFile`. Central también puede incluirse en la
-alternativa **Subir catálogos**.
+`catalog_request_sources` (expuestas como `CatalogRequest.direct_sources`) y,
+cuando termina la descarga, crea el `JobSource` de Central sin `JobFile`.
+Central también puede incluirse en la alternativa **Subir catálogos**.
 
 Permisos:
 
@@ -2873,8 +2980,10 @@ de **Revisión de estaciones** muestra el resumen y un enlace con
 
 Al crear la solicitud, `solicitar_revision` agrega `fila["ondas"]` con ese
 resumen. El valor viaja en el estado del informe, se imprime en `_resumen` como
-**Formas de onda** y se guarda en `review_request_events.ondas` (JSON, migración
-`f2b6d9c4a1e7`). La columna es un snapshot: volver a consultar el evento no
+**Formas de onda** y se guarda en la tabla hija
+`review_request_event_waveforms` (expuesta como `ReviewRequestEvent.ondas`;
+migración `f2b6d9c4a1e7`, normalizada en `c3f7a9d1e8b2`). El valor es un
+snapshot: volver a consultar el evento no
 cambia lo que muestra una solicitud ya creada. La línea solo se imprime si
 `consultadas > 0`; la cifra corresponde a lo consultado, no al inventario total.
 
@@ -3208,7 +3317,8 @@ restablecer la clave.
 #### Restricción por código de analista
 
 El rol `analista` se filtra por `users.analyst_code` y
-`users.analyst_aliases`. `app/services/analysts.py` normaliza mayúsculas,
+`user_analyst_aliases` (expuesta como `User.analyst_aliases`).
+`app/services/analysts.py` normaliza mayúsculas,
 acentos, espacios y puntuación, y compara por igualdad o por prefijo de al menos
 tres caracteres. Si un nombre coincide con dos usuarios, no se muestra y se
 registra una advertencia.

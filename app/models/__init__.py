@@ -6,6 +6,7 @@ En la etapa 1 los resultados del pipeline siguen viviendo en CSV/JSON dentro de
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import UTC, datetime
 
@@ -36,6 +37,13 @@ def nuevo_uuid() -> str:
     return str(uuid.uuid4())
 
 
+def _entero_ondas(valor) -> int:
+    try:
+        return int(valor or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 class User(UserMixin, db.Model):
     __tablename__ = "users"
 
@@ -45,7 +53,6 @@ class User(UserMixin, db.Model):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(32), default="analista")
     analyst_code: Mapped[str | None] = mapped_column(String(80))
-    analyst_aliases: Mapped[str | None] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -56,6 +63,44 @@ class User(UserMixin, db.Model):
         lazy="selectin",
         order_by="UserRole.role",
     )
+    alias_rows = relationship(
+        "UserAnalystAlias",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="UserAnalystAlias.orden",
+    )
+
+    @property
+    def analyst_aliases(self) -> str | None:
+        valores = [fila.alias for fila in self.alias_rows if fila.alias]
+        return ", ".join(valores) if valores else None
+
+    @analyst_aliases.setter
+    def analyst_aliases(self, valor) -> None:
+        if valor is None:
+            self.alias_rows = []
+            return
+        if isinstance(valor, str):
+            partes = re.split(r"[;,]", valor)
+        else:
+            partes = list(valor)
+        vistos: set[str] = set()
+        existentes = {
+            fila.alias: fila for fila in list(self.alias_rows)
+        }
+        filas = []
+        for parte in partes:
+            limpio = str(parte or "").strip()
+            if not limpio or limpio in vistos:
+                continue
+            vistos.add(limpio)
+            fila = existentes.pop(limpio, None)
+            if fila is None:
+                fila = UserAnalystAlias(alias=limpio)
+            fila.orden = len(filas)
+            filas.append(fila)
+        self.alias_rows[:] = filas
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
@@ -88,6 +133,28 @@ class UserRole(db.Model):
     user = relationship("User", back_populates="roles")
 
 
+class UserAnalystAlias(db.Model):
+    """Alias atómicos de analista asociados a un usuario."""
+
+    __tablename__ = "user_analyst_aliases"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "alias",
+            name="uq_user_analyst_aliases_user_alias",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    alias: Mapped[str] = mapped_column(String(255))
+    orden: Mapped[int] = mapped_column(Integer, default=0)
+
+    user = relationship("User", back_populates="alias_rows")
+
+
 @login_manager.user_loader
 def load_user(user_id: str) -> User | None:
     return db.session.get(User, int(user_id))
@@ -106,7 +173,6 @@ class CatalogRequest(db.Model):
     progress: Mapped[int] = mapped_column(Integer, default=0)
     current_step: Mapped[str | None] = mapped_column(String(80))
     primary_source: Mapped[str | None] = mapped_column(String(32))
-    direct_sources: Mapped[list | None] = mapped_column(JSON)
     station_radius_km: Mapped[int | None] = mapped_column(Integer)
     requested_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     server: Mapped[str | None] = mapped_column(String(255))
@@ -125,6 +191,59 @@ class CatalogRequest(db.Model):
         back_populates="request",
         cascade="all, delete-orphan",
     )
+    source_rows = relationship(
+        "CatalogRequestSource",
+        back_populates="request",
+        cascade="all, delete-orphan",
+        order_by="CatalogRequestSource.orden",
+    )
+
+    @property
+    def direct_sources(self) -> list[dict] | None:
+        filas = [
+            {
+                "id": fila.source_id,
+                "alias": fila.alias,
+                "format": fila.formato,
+            }
+            for fila in self.source_rows
+            if fila.source_id
+        ]
+        return filas or None
+
+    @direct_sources.setter
+    def direct_sources(self, items) -> None:
+        filas = []
+        vistos: set[str] = set()
+        existentes = {
+            fila.source_id: fila for fila in list(self.source_rows)
+        }
+        for item in items or []:
+            if isinstance(item, str):
+                source_id = item.strip()
+                alias = ""
+                formato = ""
+            elif isinstance(item, dict):
+                source_id = str(
+                    item.get("id") or item.get("source_id") or ""
+                ).strip()
+                alias = str(item.get("alias") or "").strip()
+                formato = str(
+                    item.get("format") or item.get("formato") or ""
+                ).strip()
+            else:
+                continue
+            if not source_id or source_id in vistos:
+                continue
+            vistos.add(source_id)
+            fila = existentes.pop(source_id, None)
+            if fila is None:
+                fila = CatalogRequestSource(source_id=source_id)
+            fila.alias = alias
+            fila.formato = formato
+            fila.orden = len(filas)
+            filas.append(fila)
+        self.source_rows[:] = filas
 
     @property
     def inicio14(self) -> str:
@@ -157,6 +276,30 @@ class CatalogRequestFile(db.Model):
     message: Mapped[str | None] = mapped_column(Text)
 
     request = relationship("CatalogRequest", back_populates="files")
+
+
+class CatalogRequestSource(db.Model):
+    """Fuente directa solicitada sin archivo (por ejemplo, base central)."""
+
+    __tablename__ = "catalog_request_sources"
+    __table_args__ = (
+        UniqueConstraint(
+            "request_id",
+            "source_id",
+            name="uq_catalog_request_sources_request_source",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    request_id: Mapped[str] = mapped_column(
+        ForeignKey("catalog_requests.id", ondelete="CASCADE"), index=True
+    )
+    source_id: Mapped[str] = mapped_column(String(64))
+    alias: Mapped[str] = mapped_column(String(80), default="")
+    formato: Mapped[str] = mapped_column(String(32), default="")
+    orden: Mapped[int] = mapped_column(Integer, default=0)
+
+    request = relationship("CatalogRequest", back_populates="source_rows")
 
 
 class Job(db.Model):
@@ -245,13 +388,56 @@ class JobSource(db.Model):
     priority: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(20), default="ok")
     message: Mapped[str | None] = mapped_column(Text)
-    capabilities: Mapped[dict | None] = mapped_column(JSON)
     catalog_file_id: Mapped[int | None] = mapped_column(
         ForeignKey("catalog_request_files.id", ondelete="SET NULL")
     )
 
     job = relationship("Job", back_populates="sources")
     catalog_file = relationship("CatalogRequestFile")
+    capability_rows = relationship(
+        "JobSourceCapability",
+        back_populates="job_source",
+        cascade="all, delete-orphan",
+        order_by="JobSourceCapability.orden",
+    )
+
+    @property
+    def capabilities(self) -> list[str] | None:
+        valores = [
+            fila.capability
+            for fila in self.capability_rows
+            if fila.capability
+        ]
+        return valores or None
+
+    @capabilities.setter
+    def capabilities(self, valor) -> None:
+        if valor is None:
+            self.capability_rows = []
+            return
+        if isinstance(valor, dict):
+            partes = list(valor.keys())
+        elif isinstance(valor, str):
+            partes = [valor]
+        else:
+            partes = list(valor)
+        vistos: set[str] = set()
+        existentes = {
+            fila.capability: fila
+            for fila in list(self.capability_rows)
+        }
+        filas = []
+        for parte in partes:
+            limpio = str(parte or "").strip()
+            if not limpio or limpio in vistos:
+                continue
+            vistos.add(limpio)
+            fila = existentes.pop(limpio, None)
+            if fila is None:
+                fila = JobSourceCapability(capability=limpio)
+            fila.orden = len(filas)
+            filas.append(fila)
+        self.capability_rows[:] = filas
 
     @property
     def format_efectivo(self) -> str:
@@ -264,6 +450,28 @@ class JobSource(db.Model):
     @property
     def capacidades(self) -> set[str]:
         return set(self.capabilities or ())
+
+
+class JobSourceCapability(db.Model):
+    """Capacidad atómica declarada para una fuente del trabajo."""
+
+    __tablename__ = "job_source_capabilities"
+    __table_args__ = (
+        UniqueConstraint(
+            "job_source_id",
+            "capability",
+            name="uq_job_source_capabilities_source_capability",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_source_id: Mapped[int] = mapped_column(
+        ForeignKey("job_sources.id", ondelete="CASCADE"), index=True
+    )
+    capability: Mapped[str] = mapped_column(String(64))
+    orden: Mapped[int] = mapped_column(Integer, default=0)
+
+    job_source = relationship("JobSource", back_populates="capability_rows")
 
 
 class CatalogEvent(db.Model):
@@ -616,7 +824,6 @@ class ReviewRequest(db.Model):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closing_note: Mapped[str | None] = mapped_column(Text)
     email_to: Mapped[str | None] = mapped_column(String(255))
-    email_cc: Mapped[str | None] = mapped_column(Text)
     email_attach_report: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False
     )
@@ -644,6 +851,71 @@ class ReviewRequest(db.Model):
         back_populates="request",
         cascade="all, delete-orphan",
         order_by="ReviewRequestEvent.id",
+    )
+    cc_rows = relationship(
+        "ReviewRequestCCRecipient",
+        back_populates="request",
+        cascade="all, delete-orphan",
+        order_by="ReviewRequestCCRecipient.orden",
+    )
+
+    @property
+    def email_cc(self) -> str | None:
+        valores = [
+            fila.email for fila in self.cc_rows if fila.email
+        ]
+        return ", ".join(valores) if valores else None
+
+    @email_cc.setter
+    def email_cc(self, valor) -> None:
+        if isinstance(valor, str):
+            partes = re.split(r"[;,]", valor)
+        elif valor:
+            partes = list(valor)
+        else:
+            partes = []
+        vistos: set[str] = set()
+        existentes = {
+            fila.email.casefold(): fila for fila in list(self.cc_rows)
+        }
+        filas = []
+        for parte in partes:
+            limpio = str(parte or "").strip()
+            clave = limpio.casefold()
+            if not limpio or clave in vistos:
+                continue
+            vistos.add(clave)
+            fila = existentes.pop(clave, None)
+            if fila is None:
+                fila = ReviewRequestCCRecipient(email=limpio)
+            else:
+                fila.email = limpio
+            fila.orden = len(filas)
+            filas.append(fila)
+        self.cc_rows[:] = filas
+
+
+class ReviewRequestCCRecipient(db.Model):
+    """Destinatario individual en copia de una solicitud de revisión."""
+
+    __tablename__ = "review_request_cc_recipients"
+    __table_args__ = (
+        UniqueConstraint(
+            "request_id",
+            "email",
+            name="uq_review_request_cc_recipients_request_email",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    request_id: Mapped[int] = mapped_column(
+        ForeignKey("review_requests.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(255))
+    orden: Mapped[int] = mapped_column(Integer, default=0)
+
+    request = relationship(
+        "ReviewRequest", back_populates="cc_rows"
     )
 
 
@@ -681,10 +953,60 @@ class ReviewRequestEvent(db.Model):
     unpublished: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_url: Mapped[str | None] = mapped_column(String(1000))
     observation: Mapped[str | None] = mapped_column(Text)
-    ondas: Mapped[dict | None] = mapped_column(JSON)
     fila: Mapped[dict | None] = mapped_column(JSON)
 
     request = relationship("ReviewRequest", back_populates="events")
+    waveform = relationship(
+        "ReviewRequestEventWaveform",
+        back_populates="event",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+
+    @property
+    def ondas(self) -> dict | None:
+        fila = self.waveform
+        if fila is None:
+            return None
+        return {
+            "consultadas": fila.consultadas,
+            "disponibles": fila.disponibles,
+            "sin_datos": fila.sin_datos,
+            "consultado_en": fila.consultado_en or "",
+        }
+
+    @ondas.setter
+    def ondas(self, valor) -> None:
+        if not isinstance(valor, dict) or not valor:
+            self.waveform = None
+            return
+        fila = self.waveform
+        if fila is None:
+            fila = ReviewRequestEventWaveform()
+        fila.disponibles = _entero_ondas(valor.get("disponibles"))
+        fila.consultadas = _entero_ondas(valor.get("consultadas"))
+        fila.sin_datos = _entero_ondas(valor.get("sin_datos"))
+        fila.consultado_en = str(valor.get("consultado_en") or "")
+        self.waveform = fila
+
+
+class ReviewRequestEventWaveform(db.Model):
+    """Resumen atómico de disponibilidad de formas de onda del evento."""
+
+    __tablename__ = "review_request_event_waveforms"
+
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("review_request_events.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    disponibles: Mapped[int] = mapped_column(Integer, default=0)
+    consultadas: Mapped[int] = mapped_column(Integer, default=0)
+    sin_datos: Mapped[int] = mapped_column(Integer, default=0)
+    consultado_en: Mapped[str] = mapped_column(String(64), default="")
+
+    event = relationship(
+        "ReviewRequestEvent", back_populates="waveform"
+    )
 
 
 class AuditLog(db.Model):
