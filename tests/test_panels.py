@@ -817,6 +817,10 @@ def test_eventquery_muestra_senales_de_sus_soluciones_locales(
     assert "señal pendiente" in grupo
     assert 'data-senal-evento="seisan:000001"' in grupo
     assert 'data-senal-fuente="seisan"' in grupo
+    assert "celda-sin-aportar" in grupo
+    assert "js-soluciones-detalle" in grupo
+    assert "data-soluciones=" in grupo
+    assert "js/soluciones_panel.js" in grupo
 
 
 def test_paneles_avisa_si_falta_calidad(client, login, monkeypatch):

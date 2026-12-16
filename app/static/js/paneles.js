@@ -897,70 +897,52 @@
     );
   }
 
-  function senalSolucionHtml(solucion) {
-    if (!solucion.picks_total) {
-      return '<span class="text-secondary">sin cobertura de picks</span>';
-    }
-    let html =
-      '<div class="text-nowrap"><span class="badge ' +
-      (solucion.picks_prioridad === "Alta"
-        ? "text-bg-danger"
-        : solucion.picks_prioridad === "Media"
-          ? "text-bg-warning text-dark"
-          : "text-bg-secondary") +
-      '" title="' +
-      esc(solucion.picks_estaciones) +
-      '">' +
-      esc(solucion.picks_sin_picar) +
-      " + " +
-      esc(solucion.picks_no_usadas) +
-      "</span>";
-    if (solucion.picks_min_distancia) {
-      html +=
-        '<span class="small text-secondary ms-1">' +
-        esc(solucion.picks_min_distancia) +
-        " km</span>";
-    }
-    html += '</div><div class="small">';
-    const estado = solucion.picks_senal_estado || "pendiente";
-    const eventoId = solucion.senal_evento_id || solucion.evento_id || "";
-    const fuente = solucion.senal_fuente || solucion.fuente || "";
+  function etiquetaEventoLocal(solucion) {
+    const evento = String(solucion.evento_local || "");
+    const partes = evento.split(":");
+    const corto = partes.length > 1 ? partes[partes.length - 1] : evento;
+    const fuente = solucion.fuente_etiqueta || solucion.fuente || "";
+    return (fuente ? fuente + "·" : "") + corto;
+  }
+
+  function estadoSenalHtml(solucion, eventoId, fuente, estado) {
+    let html = "";
     if (estado === "pendiente") {
-      html += '<span class="text-secondary">señal pendiente</span>';
       if (puedeAnalizarSenal && eventoId) {
         html +=
           ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline"' +
-          ' data-senal-evento="' +
+          ' title="señal pendiente" data-senal-evento="' +
           esc(eventoId) +
           '" data-senal-fuente="' +
           esc(fuente) +
-          '">Analizar</button>';
+          '">⏳ Analizar</button>';
+      } else {
+        html +=
+          ' <span class="text-secondary" title="señal pendiente">⏳ pendiente</span>';
       }
     } else if (estado === "analizado") {
       const debilesN = Number(solucion.picks_senal_debiles_n || 0);
       const soloPN = Number(solucion.picks_senal_solo_p_n || 0);
-      if (
-        Number(solucion.picks_senal_n) > 0 ||
-        debilesN > 0 ||
-        soloPN > 0
-      ) {
-        const senalN = Number(solucion.picks_senal_n || 0);
-        let etiquetaSenal = "";
+      const soloSN = Number(solucion.picks_senal_solo_s_n || 0);
+      const senalN = Number(solucion.picks_senal_n || 0);
+      if (senalN > 0 || debilesN > 0 || soloPN > 0 || soloSN > 0) {
+        const etiquetaSenal = [];
         if (senalN > 0) {
-          etiquetaSenal = senalN + " con señal";
+          etiquetaSenal.push(senalN + " P+S");
         }
         if (soloPN > 0) {
-          etiquetaSenal +=
-            (etiquetaSenal ? " + " : "") + soloPN + " solo P";
+          etiquetaSenal.push("+" + soloPN + " P");
+        }
+        if (soloSN > 0) {
+          etiquetaSenal.push("+" + soloSN + " S");
         }
         if (debilesN > 0) {
-          etiquetaSenal +=
-            (etiquetaSenal ? " + " : "") +
-            debilesN +
-            (debilesN === 1 ? " débil" : " débiles");
+          etiquetaSenal.push(
+            "+" + debilesN + (debilesN === 1 ? " débil" : " débiles")
+          );
         }
         html +=
-          '<button type="button" class="btn btn-link btn-sm p-0 align-baseline ' +
+          ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline ' +
           (senalN > 0 ? "text-success" : "text-warning") +
           ' js-senal-detalle"' +
           ' data-senal-estaciones="' +
@@ -970,15 +952,15 @@
           '" data-senal-detalle="' +
           esc(JSON.stringify(solucion.picks_senal_detalle || {})) +
           '" title="Ver estaciones, bandas, distancia y evidencia de la señal">' +
-          esc(etiquetaSenal) +
+          esc(etiquetaSenal.join(" ")) +
           ' <span aria-hidden="true">ⓘ</span></button>';
       } else {
-        html += '<span class="text-secondary">sin señal clara</span>';
+        html += ' <span class="text-secondary">sin señal clara</span>';
       }
     } else if (estado === "sin_datos") {
-      html += '<span class="text-secondary">sin datos</span>';
+      html += ' <span class="text-secondary">sin datos</span>';
     } else if (estado === "sin_candidatas") {
-      html += '<span class="text-secondary">sin candidatas</span>';
+      html += ' <span class="text-secondary">sin candidatas</span>';
     }
     if (
       puedeAnalizarSenal &&
@@ -987,42 +969,119 @@
     ) {
       html +=
         ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline"' +
+        ' title="Reanalizar" aria-label="Reanalizar"' +
         ' data-senal-evento="' +
         esc(eventoId) +
         '" data-senal-fuente="' +
         esc(fuente) +
         '" data-senal-forzar="1">Reanalizar</button>';
     }
-    return html + "</div>";
+    return html;
+  }
+
+  function senalSolucionHtml(solucion, etiqueta) {
+    if (!solucion.picks_total) {
+      return '<span class="text-secondary text-nowrap">sin cobertura de picks</span>';
+    }
+    let html =
+      '<span class="d-inline-flex align-items-center gap-1 text-nowrap small lh-sm celda-sin-aportar"' +
+      ' title="Solución local cruzada">';
+    if (etiqueta) {
+      html +=
+        '<span class="text-secondary text-truncate celda-solucion-etiqueta"' +
+        ' title="Solución local cruzada · ' +
+        esc(etiqueta) +
+        '">' +
+        esc(etiqueta) +
+        "</span>";
+    }
+    html +=
+      '<span class="badge ' +
+      (solucion.picks_prioridad === "Alta"
+        ? "text-bg-danger"
+        : solucion.picks_prioridad === "Media"
+          ? "text-bg-warning text-dark"
+          : "text-bg-secondary") +
+      '" title="' +
+      esc(solucion.picks_estaciones) +
+      " · " +
+      esc(solucion.picks_sin_picar) +
+      " sin picar + " +
+      esc(solucion.picks_no_usadas) +
+      ' no usadas">' +
+      esc(solucion.picks_sin_picar) +
+      " + " +
+      esc(solucion.picks_no_usadas) +
+      "</span>";
+    if (solucion.picks_min_distancia) {
+      html +=
+        '<span class="text-secondary">' +
+        esc(solucion.picks_min_distancia) +
+        " km</span>";
+    }
+    const estado = solucion.picks_senal_estado || "pendiente";
+    const eventoId = solucion.senal_evento_id || solucion.evento_id || "";
+    const fuente = solucion.senal_fuente || solucion.fuente || "";
+    html += estadoSenalHtml(solucion, eventoId, fuente, estado);
+    return html + "</span>";
   }
 
   function celdaSenal(evento) {
     if (evento.soluciones_senal && evento.soluciones_senal.length) {
-      let html =
-        '<td><div class="small text-secondary mb-1">' +
-        "Solución local cruzada</div>";
-      evento.soluciones_senal.forEach(function (solucion) {
-        html +=
-          '<div class="mb-2"><div class="small">' +
-          esc(solucion.fuente_etiqueta || solucion.fuente) +
-          " · " +
-          esc(solucion.evento_local) +
-          "</div>" +
-          senalSolucionHtml(solucion) +
-          "</div>";
+      const soluciones = evento.soluciones_senal;
+      const principal = soluciones[0];
+      const resumenOtras = [];
+      soluciones.slice(1).forEach(function (solucion) {
+        const estadoSecundaria =
+          solucion.picks_senal_estado || "pendiente";
+        if (estadoSecundaria === "pendiente") {
+          resumenOtras.push("1 con señal pendiente");
+        } else if (
+          estadoSecundaria === "analizado" &&
+          Number(solucion.picks_senal_n || 0) > 0
+        ) {
+          resumenOtras.push(
+            "1 con " + Number(solucion.picks_senal_n) + " P+S"
+          );
+        }
       });
-      return html + "</td>";
+      let html =
+        '<td class="celda-sin-aportar-td"><div class="d-inline-flex align-items-center gap-1 text-nowrap"' +
+        ' title="Solución local cruzada · ' +
+        soluciones.length +
+        " solución" +
+        (soluciones.length === 1 ? "" : "es") +
+        ' local' +
+        (soluciones.length === 1 ? "" : "es") +
+        '">';
+      html += senalSolucionHtml(principal, etiquetaEventoLocal(principal));
+      if (soluciones.length > 1) {
+        html +=
+          ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline js-soluciones-detalle"' +
+          ' data-soluciones="' +
+          esc(JSON.stringify(soluciones)) +
+          '" title="Ver todas las soluciones locales' +
+          (resumenOtras.length ? " · " + esc(resumenOtras.join(" · ")) : "") +
+          '">+' +
+          (soluciones.length - 1) +
+          "</button>";
+      }
+      return html + "</div></td>";
     }
     if (evento.es_referencia) {
       return (
-        '<td><span class="text-secondary">' +
+        '<td><span class="text-secondary text-nowrap">' +
         "Sin solución local con arribos</span></td>"
       );
     }
     if (!evento.picks_total) {
       return '<td><span class="text-secondary">—</span></td>';
     }
-    return '<td>' + senalSolucionHtml(evento) + "</td>";
+    return (
+      '<td class="celda-sin-aportar-td"><div class="text-nowrap" title="Solución local cruzada">' +
+      senalSolucionHtml(evento) +
+      "</div></td>"
+    );
   }
 
   function celdaWadati(evento) {

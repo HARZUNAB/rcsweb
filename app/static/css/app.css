@@ -944,6 +944,29 @@ footer {
   white-space: nowrap;
 }
 
+/* Celdas compactas de estaciones sin aportar en Paneles y Revisión. */
+.celda-sin-aportar-td {
+  vertical-align: middle;
+}
+
+.celda-sin-aportar {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.celda-solucion-etiqueta {
+  display: inline-block;
+  max-width: 9.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.celda-sin-aportar .badge,
+.celda-sin-aportar .btn-link {
+  line-height: 1.15;
+}
+
 /* Botón compacto de soluciones alternativas en Revisión. */
 .btn-origen-alternativo {
   padding: 0.1rem 0.35rem;

@@ -11,28 +11,34 @@
   'no_actualizado': 'No actualizado',
   'repetido': 'Repetido',
 } %}
-{% macro senal_solucion(sol) %}
+{% macro senal_solucion(sol, etiqueta='') %}
 {% set evento_senal = sol.senal_evento_id or sol.evento_id %}
 {% set fuente_senal = sol.senal_fuente or sol.fuente %}
+{% set estado_senal = sol.picks_senal_estado or 'pendiente' %}
 {% if sol.picks_total %}
-<div class="text-nowrap">
+<span class="d-inline-flex align-items-center gap-1 text-nowrap small lh-sm celda-sin-aportar"
+      title="Solución local cruzada">
+  {% if etiqueta %}
+  <span class="text-secondary text-truncate celda-solucion-etiqueta"
+        title="Solución local cruzada · {{ etiqueta }}">{{ etiqueta }}</span>
+  {% endif %}
   <span class="badge {% if sol.picks_prioridad == 'Alta' %}text-bg-danger{% elif sol.picks_prioridad == 'Media' %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}"
-        title="{{ sol.picks_estaciones }}">
+        title="{{ sol.picks_estaciones }} · {{ sol.picks_sin_picar }} sin picar + {{ sol.picks_no_usadas }} no usadas">
     {{ sol.picks_sin_picar }} + {{ sol.picks_no_usadas }}
   </span>
   {% if sol.picks_min_distancia %}
-  <span class="small text-secondary ms-1">{{ sol.picks_min_distancia }} km</span>
+  <span class="text-secondary">{{ sol.picks_min_distancia }} km</span>
   {% endif %}
-</div>
-<div class="small">
-  {% if sol.picks_senal_estado == 'pendiente' %}
-  <span class="text-secondary">señal pendiente</span>
-  {% if puede_analizar_senal and evento_senal %}
-  <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
-          data-senal-evento="{{ evento_senal }}"
-          data-senal-fuente="{{ fuente_senal }}">Analizar</button>
-  {% endif %}
-  {% elif sol.picks_senal_estado == 'analizado' %}
+  {% if estado_senal == 'pendiente' %}
+    {% if puede_analizar_senal and evento_senal %}
+    <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+            title="señal pendiente"
+            data-senal-evento="{{ evento_senal }}"
+            data-senal-fuente="{{ fuente_senal }}">⏳ Analizar</button>
+    {% else %}
+    <span class="text-secondary" title="señal pendiente">⏳ pendiente</span>
+    {% endif %}
+  {% elif estado_senal == 'analizado' %}
     {% if sol.picks_senal_n or sol.picks_senal_debiles_n or sol.picks_senal_solo_p_n or sol.picks_senal_solo_s_n %}
     <button type="button"
             class="btn btn-link btn-sm p-0 align-baseline {{ 'text-success' if sol.picks_senal_n else 'text-warning' }} js-senal-detalle"
@@ -40,40 +46,30 @@
             data-senal-distancias='{{ sol.picks_distancias|tojson }}'
             data-senal-detalle='{{ (sol.picks_senal_detalle or {})|tojson }}'
             title="Ver estaciones, bandas, distancia y evidencia de la señal">
-      {% if sol.picks_senal_n %}
-      {{ sol.picks_senal_n }} P+S
-      {% endif %}
-      {% if sol.picks_senal_solo_p_n %}
-      {% if sol.picks_senal_n %}+{% endif %}
-      {{ sol.picks_senal_solo_p_n }} solo P
-      {% endif %}
-      {% if sol.picks_senal_solo_s_n %}
-      {% if sol.picks_senal_n or sol.picks_senal_solo_p_n %}+{% endif %}
-      {{ sol.picks_senal_solo_s_n }} solo S
-      {% endif %}
-      {% if sol.picks_senal_debiles_n %}
-      {% if sol.picks_senal_n or sol.picks_senal_solo_p_n or sol.picks_senal_solo_s_n %}+{% endif %}
-      {{ sol.picks_senal_debiles_n }} débil{{ '' if sol.picks_senal_debiles_n == 1 else 'es' }}
-      {% endif %}
+      {% if sol.picks_senal_n %}{{ sol.picks_senal_n }} P+S{% endif %}
+      {% if sol.picks_senal_solo_p_n %}{% if sol.picks_senal_n %}+{% endif %}{{ sol.picks_senal_solo_p_n }} P{% endif %}
+      {% if sol.picks_senal_solo_s_n %}{% if sol.picks_senal_n or sol.picks_senal_solo_p_n %}+{% endif %}{{ sol.picks_senal_solo_s_n }} S{% endif %}
+      {% if sol.picks_senal_debiles_n %}{% if sol.picks_senal_n or sol.picks_senal_solo_p_n or sol.picks_senal_solo_s_n %}+{% endif %}{{ sol.picks_senal_debiles_n }} débil{{ '' if sol.picks_senal_debiles_n == 1 else 'es' }}{% endif %}
       <span aria-hidden="true">ⓘ</span>
     </button>
     {% else %}
     <span class="text-secondary">sin señal clara</span>
     {% endif %}
-  {% elif sol.picks_senal_estado == 'sin_datos' %}
+  {% elif estado_senal == 'sin_datos' %}
   <span class="text-secondary">sin datos</span>
-  {% elif sol.picks_senal_estado == 'sin_candidatas' %}
+  {% elif estado_senal == 'sin_candidatas' %}
   <span class="text-secondary">sin candidatas</span>
   {% endif %}
-  {% if puede_analizar_senal and evento_senal and sol.picks_senal_estado in ('analizado', 'sin_datos') %}
+  {% if puede_analizar_senal and evento_senal and estado_senal in ('analizado', 'sin_datos') %}
   <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+          title="Reanalizar" aria-label="Reanalizar"
           data-senal-evento="{{ evento_senal }}"
           data-senal-fuente="{{ fuente_senal }}"
-          data-senal-forzar="1">Reanalizar</button>
+          data-senal-forzar="1">↻</button>
   {% endif %}
-</div>
+</span>
 {% else %}
-<span class="text-secondary">sin cobertura de picks</span>
+<span class="text-secondary text-nowrap">sin cobertura de picks</span>
 {% endif %}
 {% endmacro %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
@@ -401,22 +397,36 @@
               /
               {{ evento.n_disponibles if evento.n_disponibles not in (none, '') else '—' }}
             </td>
-            <td>
+            <td class="celda-sin-aportar-td">
               {% if evento.soluciones_senal %}
-              <div class="small text-secondary mb-1">Solución local cruzada</div>
-              {% for solucion in evento.soluciones_senal %}
-              <div class="mb-2">
-                <div class="small">
-                  {{ solucion.fuente_etiqueta or solucion.fuente }} ·
-                  {{ solucion.evento_local }}
-                </div>
-                {{ senal_solucion(solucion) }}
-              </div>
+              {% set soluciones = evento.soluciones_senal %}
+              {% set principal = soluciones[0] %}
+              {% set evento_local = principal.evento_local or '' %}
+              {% set etiqueta_local = (principal.fuente_etiqueta or principal.fuente or '') ~ '·' ~ (evento_local.split(':')[-1] if ':' in evento_local else evento_local) %}
+              {% set resumen_otras = namespace(texto='') %}
+              {% for sol in soluciones[1:] %}
+                {% if sol.picks_senal_estado == 'pendiente' %}
+                  {% set resumen_otras.texto = resumen_otras.texto ~ (' · ' if resumen_otras.texto else '') ~ '1 con señal pendiente' %}
+                {% elif sol.picks_senal_estado == 'analizado' and sol.picks_senal_n %}
+                  {% set resumen_otras.texto = resumen_otras.texto ~ (' · ' if resumen_otras.texto else '') ~ ('1 con ' ~ sol.picks_senal_n ~ ' P+S') %}
+                {% endif %}
               {% endfor %}
+              <div class="d-inline-flex align-items-center gap-1 text-nowrap"
+                   title="Solución local cruzada · {{ soluciones|length }} solución{{ '' if soluciones|length == 1 else 'es' }} local{{ '' if soluciones|length == 1 else 'es' }}">
+                {{ senal_solucion(principal, etiqueta_local) }}
+                {% if soluciones|length > 1 %}
+                <button type="button"
+                        class="btn btn-link btn-sm p-0 align-baseline js-soluciones-detalle"
+                        data-soluciones='{{ soluciones|tojson }}'
+                        title="Ver todas las soluciones locales{% if resumen_otras.texto %} · {{ resumen_otras.texto }}{% endif %}">+{{ soluciones|length - 1 }}</button>
+                {% endif %}
+              </div>
               {% elif evento.es_referencia %}
-              <span class="text-secondary">Sin solución local con arribos</span>
+              <span class="text-secondary text-nowrap">Sin solución local con arribos</span>
               {% elif evento.picks_total %}
-              {{ senal_solucion(evento) }}
+              <div class="text-nowrap" title="Solución local cruzada">
+                {{ senal_solucion(evento) }}
+              </div>
               {% else %}
               <span class="text-secondary">—</span>
               {% endif %}
@@ -585,4 +595,5 @@
 {% endif %}
 <script src="{{ url_for('static', filename='js/senal_picks.js') }}"></script>
 <script src="{{ url_for('static', filename='js/paneles_senal.js') }}"></script>
+<script src="{{ url_for('static', filename='js/soluciones_panel.js') }}"></script>
 {% endblock %}

@@ -783,26 +783,26 @@
             </td>
             <td class="text-end text-nowrap col-secundaria" data-sort-value="{{ fila.n_disponibles or '' }}">{{ fila.n_disponibles if fila.n_disponibles not in (none, '') else '—' }}</td>
             <td class="text-end text-nowrap" data-sort-value="{{ fila.n_usadas }}">{{ fila.n_usadas if fila.n_usadas not in (none, '') else '—' }}</td>
-            <td class="text-end text-nowrap" data-sort-value="{{ fila.picks_total or 0 }}">
+            <td class="text-end text-nowrap celda-sin-aportar-td" data-sort-value="{{ fila.picks_total or 0 }}">
               {% if fila.picks_total %}
-              <div class="text-nowrap">
+              {% set estado_senal = fila.picks_senal_estado or 'pendiente' %}
+              <span class="d-inline-flex align-items-center gap-1 text-nowrap small lh-sm celda-sin-aportar"
+                    title="Estaciones cercanas sin aportar y estado de señal">
                 <span class="badge {% if fila.picks_prioridad == 'Alta' %}text-bg-danger{% elif fila.picks_prioridad == 'Media' %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}"
-                      title="{{ fila.picks_estaciones }}">
+                      title="{{ fila.picks_estaciones }} · {{ fila.picks_sin_picar }} sin picar + {{ fila.picks_no_usadas }} no usadas">
                   {{ fila.picks_sin_picar }} + {{ fila.picks_no_usadas }}
                 </span>
                 {% if fila.picks_min_distancia %}
-                <span class="small text-secondary ms-1">{{ fila.picks_min_distancia }} km</span>
+                <span class="text-secondary">{{ fila.picks_min_distancia }} km</span>
                 {% endif %}
                 {% if fila.picks_fases_no_usadas %}
-                <span class="small text-secondary ms-1"
+                <span class="text-secondary"
                       title="Fases no usadas de estaciones que sí aportaron; no suman al indicador.">
-                  +{{ fila.picks_fases_no_usadas }} fase
+                  +{{ fila.picks_fases_no_usadas }} f
                 </span>
                 {% endif %}
-              </div>
-              <div class="small">
-                {% if fila.picks_senal_estado == 'pendiente' %}
-                <span class="text-secondary">señal pendiente</span>
+                {% if estado_senal == 'pendiente' %}
+                <span class="text-secondary" title="señal pendiente">⏳{% if not (alcance == 'picks' and puede_analizar_senal) %} pendiente{% endif %}</span>
                 {% if alcance == 'picks' and puede_analizar_senal %}
                 <form class="senal-picks-form d-inline m-0" method="post"
                       action="{{ url_for('results.analizar_senal_picks', job_id=job.id) }}">
@@ -814,7 +814,7 @@
                   </button>
                 </form>
                 {% endif %}
-                {% elif fila.picks_senal_estado == 'analizado' %}
+                {% elif estado_senal == 'analizado' %}
                   {% if fila.picks_senal_n or fila.picks_senal_debiles_n or fila.picks_senal_solo_p_n or fila.picks_senal_solo_s_n %}
                   <button type="button"
                           class="btn btn-link btn-sm p-0 align-baseline {{ 'text-success' if fila.picks_senal_n else 'text-warning' }} js-senal-detalle"
@@ -822,32 +822,21 @@
                           data-senal-distancias='{{ fila.picks_distancias|tojson }}'
                           data-senal-detalle='{{ (fila.picks_senal_detalle or {})|tojson }}'
                           title="Ver estaciones, bandas, distancia y evidencia de la señal">
-                    {% if fila.picks_senal_n %}
-                    {{ fila.picks_senal_n }} P+S
-                    {% endif %}
-                    {% if fila.picks_senal_solo_p_n %}
-                    {% if fila.picks_senal_n %}+{% endif %}
-                    {{ fila.picks_senal_solo_p_n }} solo P
-                    {% endif %}
-                    {% if fila.picks_senal_solo_s_n %}
-                    {% if fila.picks_senal_n or fila.picks_senal_solo_p_n %}+{% endif %}
-                    {{ fila.picks_senal_solo_s_n }} solo S
-                    {% endif %}
-                    {% if fila.picks_senal_debiles_n %}
-                    {% if fila.picks_senal_n or fila.picks_senal_solo_p_n or fila.picks_senal_solo_s_n %}+{% endif %}
-                    {{ fila.picks_senal_debiles_n }} débil{{ '' if fila.picks_senal_debiles_n == 1 else 'es' }}
-                    {% endif %}
+                    {% if fila.picks_senal_n %}{{ fila.picks_senal_n }} P+S{% endif %}
+                    {% if fila.picks_senal_solo_p_n %}{% if fila.picks_senal_n %}+{% endif %}{{ fila.picks_senal_solo_p_n }} P{% endif %}
+                    {% if fila.picks_senal_solo_s_n %}{% if fila.picks_senal_n or fila.picks_senal_solo_p_n %}+{% endif %}{{ fila.picks_senal_solo_s_n }} S{% endif %}
+                    {% if fila.picks_senal_debiles_n %}{% if fila.picks_senal_n or fila.picks_senal_solo_p_n or fila.picks_senal_solo_s_n %}+{% endif %}{{ fila.picks_senal_debiles_n }} débil{{ '' if fila.picks_senal_debiles_n == 1 else 'es' }}{% endif %}
                     <span aria-hidden="true">ⓘ</span>
                   </button>
                   {% else %}
                   <span class="text-secondary">sin señal clara</span>
                   {% endif %}
-                {% elif fila.picks_senal_estado == 'sin_datos' %}
+                {% elif estado_senal == 'sin_datos' %}
                 <span class="text-secondary">sin datos</span>
-                {% elif fila.picks_senal_estado == 'sin_candidatas' %}
+                {% elif estado_senal == 'sin_candidatas' %}
                 <span class="text-secondary">sin candidatas</span>
                 {% endif %}
-                {% if alcance == 'picks' and puede_analizar_senal and fila.picks_senal_estado in ('analizado', 'sin_datos') %}
+                {% if alcance == 'picks' and puede_analizar_senal and estado_senal in ('analizado', 'sin_datos') %}
                 <form class="senal-picks-form d-inline m-0" method="post"
                       action="{{ url_for('results.analizar_senal_picks', job_id=job.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -859,7 +848,7 @@
                   </button>
                 </form>
                 {% endif %}
-              </div>
+              </span>
               {% else %}
               —
               {% endif %}
