@@ -159,6 +159,7 @@ Los diagramas se regeneran con:
 |---|---|---|
 | Seguridad | `users`, `user_roles`, `user_analyst_aliases`, `audit_log` | Cuentas, roles, alias de analista y registro técnico de acciones |
 | Trazabilidad | `user_history`, `review_request_history` | Historial de negocio de cuentas y solicitudes de revisión |
+| Seguimiento de calidad | `event_cases`, `event_case_episodes`, `event_case_observations` | Casos persistentes por evento revisado, sus episodios de solicitud y verificaciones posteriores |
 | Solicitudes | `catalog_requests`, `catalog_request_files`, `catalog_request_sources` | Pedidos de catálogos, archivos asociados y fuentes directas |
 | Trabajos | `jobs`, `job_files`, `job_sources`, `job_source_capabilities`, `job_steps`, `job_artifacts` | Ejecución, insumos, fuentes, capacidades, pasos y descargas |
 | Revisión | `event_review_requests`, `review_requests`, `review_request_cc_recipients`, `review_request_events`, `review_request_event_waveforms` | Solicitudes de revisión: histórico por evento, flujo vigente, copias y disponibilidad de ondas |
@@ -200,6 +201,11 @@ supervisores.
 | `review_request_cc_recipients.request_id` | `review_requests` | N:1 | `CASCADE` |
 | `review_request_events.request_id` | `review_requests` | N:1 | `CASCADE` |
 | `review_request_event_waveforms.event_id` | `review_request_events` | 1:1 | `CASCADE` |
+| `event_case_episodes.case_id` | `event_cases` | N:1 | `CASCADE` |
+| `event_case_episodes.created_by_id` | `users` | N:1 | `SET NULL` |
+| `event_case_episodes.assigned_to_id` | `users` | N:1 | `SET NULL` |
+| `event_case_observations.case_id` | `event_cases` | N:1 | `CASCADE` |
+| `event_case_observations.episode_id` | `event_case_episodes` | N:1 | `CASCADE` |
 | `catalog_events.job_id` | `jobs` | N:1 | `CASCADE` |
 | `stations.job_id` | `jobs` | N:1 | `CASCADE` |
 | `arrivals.job_id` | `jobs` | N:1 | `CASCADE` |
@@ -314,6 +320,98 @@ que el historial permanece después de eliminar la solicitud.
 | `actor_username` | String(80) | Sí | — | Nombre del actor al momento del evento |
 | `meta` | JSON | Sí | — | Detalle de la acción, como destinatarios o cambios de cierre |
 | `created_at` | DateTime(tz) | No | IDX | Fecha del evento |
+
+##### `event_cases`
+
+Caso persistente de un evento revisado a través de distintos trabajos. Guarda
+la identidad estable disponible: fuente local + `source_event_id` cuando existe,
+o una huella del snapshot publicado como respaldo para eventos sin contraparte
+local.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `source_id` | String(64) | No | IDX | Fuente original de la solicitud |
+| `local_source_id` | String(64) | Sí | IDX | Fuente local relacionada |
+| `local_source_event_id` | String(128) | Sí | IDX, UNIQUE parcial | `source_event_id` local estable |
+| `fingerprint` | String(64) | Sí | IDX | Huella del snapshot publicado de respaldo |
+| `event_time` | String(32) | No | — | Fecha y hora del snapshot inicial |
+| `latitude` | Float | Sí | — | Latitud del snapshot inicial |
+| `longitude` | Float | Sí | — | Longitud del snapshot inicial |
+| `depth_km` | Float | Sí | — | Profundidad del snapshot inicial |
+| `magnitude` | Float | Sí | — | Magnitud del snapshot inicial |
+| `original_analyst` | String(80) | No | — | Analista original del catálogo |
+| `snapshot` | JSON | Sí | — | Snapshot normalizado del evento |
+| `status` | String(24) | No | — | Estado general del caso |
+| `created_at` | DateTime(tz) | No | — | Creación |
+| `updated_at` | DateTime(tz) | No | — | Última actualización |
+
+Restricción: `UNIQUE (local_source_id, local_source_event_id)`.
+
+##### `event_case_episodes`
+
+Episodio de revisión de un caso, asociado a una solicitud histórica. Conserva
+`request_id` y `request_event_id` como referencias estables aunque la solicitud
+o sus eventos se eliminen.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `case_id` | Integer | No | FK → `event_cases.id`, IDX | Caso |
+| `request_id` | Integer | No | IDX | Solicitud de revisión |
+| `request_event_id` | Integer | No | UNIQUE (`request_id`, `request_event_id`) | Evento de la solicitud |
+| `job_id` | String(36) | Sí | IDX | Trabajo origen |
+| `source_id` | String(64) | No | — | Fuente revisada |
+| `event_time` | String(32) | No | — | Fecha y hora del evento |
+| `latitude` | Float | Sí | — | Latitud |
+| `longitude` | Float | Sí | — | Longitud |
+| `depth_km` | Float | Sí | — | Profundidad |
+| `magnitude` | Float | Sí | — | Magnitud |
+| `analyst` | String(80) | No | — | Analista original |
+| `created_by_id` | Integer | Sí | FK → `users.id`, IDX | Usuario solicitante |
+| `created_by_username` | String(80) | Sí | — | Nombre del solicitante |
+| `assigned_to_id` | Integer | Sí | FK → `users.id`, IDX | Analista asignado |
+| `assigned_to_username` | String(80) | Sí | — | Nombre del analista asignado |
+| `request_status` | String(20) | Sí | — | Estado de la solicitud |
+| `episode_status` | String(24) | No | — | Estado del episodio: `abierto`, `pendiente_verificacion`, `confirmado`, `discrepancia` o `no_verificable` |
+| `reported_outcome` | String(24) | Sí | — | Resultado informado: `actualizado`, `despublicado`, `sin_cambios` u `otro` |
+| `reported_parameters_changed` | Boolean | No | — | Campo informado de cambios de parámetros |
+| `reported_unpublished` | Boolean | No | — | Campo informado de despublicación |
+| `reported_updated_url` | String(1000) | Sí | — | URL actualizada informada |
+| `reported_observation` | Text | Sí | — | Observación del revisor |
+| `request_closing_note` | Text | Sí | — | Antecedentes de cierre de la solicitud |
+| `snapshot` | JSON | Sí | — | Snapshot del evento al abrir el episodio |
+| `opened_at` | DateTime(tz) | Sí | — | Fecha de apertura de la solicitud |
+| `notified_at` | DateTime(tz) | Sí | — | Fecha de notificación |
+| `closed_at` | DateTime(tz) | Sí | — | Fecha de cierre |
+| `created_at` | DateTime(tz) | No | — | Creación |
+| `updated_at` | DateTime(tz) | No | — | Última actualización |
+
+Restricción: `UNIQUE (request_id, request_event_id)`.
+
+##### `event_case_observations`
+
+Resultado de verificar un caso contra un trabajo posterior. Guarda el snapshot
+anterior, el observado, los cambios y la evidencia de emparejamiento.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `case_id` | Integer | No | FK → `event_cases.id`, IDX | Caso |
+| `episode_id` | Integer | No | FK → `event_case_episodes.id`, IDX | Episodio verificado |
+| `job_id` | String(36) | No | IDX | Trabajo que verifica |
+| `verification_job_created_at` | DateTime(tz) | Sí | — | Fecha de creación del trabajo que verifica |
+| `matched_method` | String(32) | Sí | — | Método de emparejamiento usado |
+| `observed_status` | String(24) | No | — | Estado observado en el catálogo nuevo |
+| `verification_status` | String(24) | No | — | Resultado de contrastar lo observado con lo informado |
+| `before_snapshot` | JSON | Sí | — | Snapshot anterior del evento |
+| `observed_snapshot` | JSON | Sí | — | Snapshot observado en el trabajo nuevo |
+| `changes` | JSON | Sí | — | Diferencias detectadas |
+| `evidence` | JSON | Sí | — | Evidencia del emparejamiento y cobertura |
+| `observed_at` | DateTime(tz) | No | — | Fecha de la observación |
+| `created_at` | DateTime(tz) | No | — | Creación |
+
+Restricción: `UNIQUE (episode_id, job_id)`.
 
 ##### `catalog_requests`
 
@@ -742,6 +840,9 @@ Restricción: `UNIQUE (job_id, source_id, event_id)`.
 | `user_analyst_aliases` | `UNIQUE (user_id, alias)`, `IDX (user_id)` |
 | `user_history` | `IDX (user_id)`, `IDX (action)`, `IDX (actor_id)`, `IDX (created_at)` |
 | `review_request_history` | `IDX (request_id)`, `IDX (action)`, `IDX (actor_id)`, `IDX (created_at)` |
+| `event_cases` | `UNIQUE (local_source_id, local_source_event_id)`, `IDX (source_id)`, `IDX (local_source_id)`, `IDX (local_source_event_id)`, `IDX (fingerprint)` |
+| `event_case_episodes` | `UNIQUE (request_id, request_event_id)`, `IDX (case_id)`, `IDX (request_id)`, `IDX (job_id)`, `IDX (created_by_id)`, `IDX (assigned_to_id)` |
+| `event_case_observations` | `UNIQUE (episode_id, job_id)`, `IDX (case_id)`, `IDX (episode_id)`, `IDX (job_id)` |
 | `catalog_requests` | `IDX (status)`, `IDX (created_at)` |
 | `catalog_request_files` | `IDX (request_id)`, `IDX (sha256)` |
 | `catalog_request_sources` | `UNIQUE (request_id, source_id)`, `IDX (request_id)` |
@@ -794,6 +895,23 @@ Restricción: `UNIQUE (job_id, source_id, event_id)`.
 | `b6f1c8d2a4e7` | Snapshot del evento en solicitudes de revisión |
 | `c3f7a9d1e8b2` | Normalización de columnas multivaluadas y JSON estructurados |
 | `d7a1c4e9b2f6` | Historial de trazabilidad de usuarios y solicitudes de revisión |
+| `f1b6d8a3c9e4` | Seguimiento de calidad: casos, episodios y observaciones |
+
+La migración `f1b6d8a3c9e4` crea las tablas `event_cases`,
+`event_case_episodes` y `event_case_observations` para el seguimiento continuo
+de eventos revisados. Su `downgrade` elimina esas tres tablas sin alterar las
+solicitudes ni el historial existente. Los casos de solicitudes ya creadas se
+pueden completar con:
+
+```bash
+flask --app app backfill-quality-cases
+flask --app app backfill-quality-cases --job <job_id>
+```
+
+El servicio `app/services/quality_tracking.py` resuelve la identidad local por
+`source_id` + `source_event_id` (o por el candidato local guardado en el
+snapshot de publicación), usa una huella del snapshot como respaldo y crea o
+actualiza los episodios al registrar una solicitud o cerrarla.
 
 La migración `d7a1c4e9b2f6` crea `user_history` y
 `review_request_history` y copia el historial existente desde `audit_log`
@@ -3266,6 +3384,7 @@ sus archivos y su workspace.
 | Auditoría técnica | `audit_log` | — |
 | Historial de usuarios | `user_history` | — |
 | Historial de solicitudes de revisión | `review_request_history` | — |
+| Seguimiento de calidad | `event_cases`, `event_case_episodes`, `event_case_observations` | — |
 
 La copia de seguridad debe incluir la base y el workspace: la base sin los
 archivos no permite reproducir un trabajo.

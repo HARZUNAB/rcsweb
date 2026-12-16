@@ -16,7 +16,7 @@ from ..domain.catalogs import canonical
 from ..extensions import db
 from ..models import Job, ReviewRequest, User
 from ..security import tiene_permiso, tiene_rol
-from . import indicios, plots, review, review_drafts
+from . import indicios, plots, quality_tracking, review, review_drafts
 from .audit import registrar
 from .detail import leer_filas
 from .results import cargar_indice
@@ -385,6 +385,14 @@ def ejecutar(report_id: str) -> dict:
             meta=meta_creacion,
             actor_id=estado.get("user_id"),
         )
+        try:
+            quality_tracking.registrar_episodio_solicitud(solicitud)
+        except Exception:  # noqa: BLE001 - el seguimiento no bloquea el alta
+            db.session.rollback()
+            log.exception(
+                "No se pudo registrar el seguimiento de la solicitud %s",
+                solicitud.id,
+            )
         if bandeja and bandeja_job is not None and bandeja_user is not None:
             try:
                 review_drafts.quitar_enviados(

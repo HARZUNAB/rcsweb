@@ -41,6 +41,7 @@ from ..security import (
 from ..services import (
     formatting,
     notifications,
+    quality_tracking,
     review,
     review_reports,
     review_stats,
@@ -1067,5 +1068,13 @@ def cerrar(request_id: int):
         status=solicitud.status,
         meta=meta_cierre,
     )
+    try:
+        quality_tracking.actualizar_respuesta_solicitud(solicitud)
+    except Exception:  # noqa: BLE001 - no bloquea el cierre
+        db.session.rollback()
+        current_app.logger.exception(
+            "No se pudo actualizar el seguimiento de la solicitud %s",
+            solicitud.id,
+        )
     flash("Solicitud cerrada con los antecedentes registrados.", "success")
     return redirect(_volver(solicitud))

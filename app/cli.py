@@ -37,6 +37,7 @@ def register_cli(app: Flask) -> None:
     app.cli.add_command(set_analyst_code)
     app.cli.add_command(reset_password)
     app.cli.add_command(list_users)
+    app.cli.add_command(backfill_quality_cases)
     app.cli.add_command(delete_job)
     app.cli.add_command(generar_calidad)
     app.cli.add_command(reconcile_requests)
@@ -247,6 +248,26 @@ def list_users() -> None:
             f"{user.username}\t"
             f"{etiquetas_usuario(user)}\t{estado}"
         )
+
+
+@click.command("backfill-quality-cases")
+@click.option(
+    "--job",
+    "job_id",
+    default="",
+    help="Limita el backfill a un trabajo.",
+)
+@with_appcontext
+def backfill_quality_cases(job_id: str) -> None:
+    """Crea casos y episodios para solicitudes históricas."""
+    from .services.quality_tracking import backfill_casos
+
+    resultado = backfill_casos(job_id=job_id or None)
+    click.echo(
+        f"{resultado['solicitudes']} solicitudes procesadas: "
+        f"{resultado['creados']} episodios creados, "
+        f"{resultado['actualizados']} actualizados."
+    )
 
 
 @click.command("delete-job")

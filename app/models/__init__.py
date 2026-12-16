@@ -1075,3 +1075,170 @@ class ReviewRequestHistory(db.Model):
     )
 
     actor = relationship("User", foreign_keys=[actor_id])
+
+
+class EventCase(db.Model):
+    """Caso persistente de un evento revisado a través de distintos trabajos."""
+
+    __tablename__ = "event_cases"
+    __table_args__ = (
+        UniqueConstraint(
+            "local_source_id",
+            "local_source_event_id",
+            name="uq_event_cases_local_identity",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(64), index=True)
+    local_source_id: Mapped[str | None] = mapped_column(
+        String(64), index=True
+    )
+    local_source_event_id: Mapped[str | None] = mapped_column(
+        String(128), index=True
+    )
+    fingerprint: Mapped[str | None] = mapped_column(String(64), index=True)
+    event_time: Mapped[str] = mapped_column(String(32), default="")
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    depth_km: Mapped[float | None] = mapped_column(Float)
+    magnitude: Mapped[float | None] = mapped_column(Float)
+    original_analyst: Mapped[str] = mapped_column(String(80), default="")
+    snapshot: Mapped[dict | None] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(24), default="abierto")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    episodes = relationship(
+        "EventCaseEpisode",
+        back_populates="case",
+        cascade="all, delete-orphan",
+        order_by="EventCaseEpisode.id",
+    )
+    observations = relationship(
+        "EventCaseObservation",
+        back_populates="case",
+        cascade="all, delete-orphan",
+        order_by="EventCaseObservation.id",
+    )
+
+
+class EventCaseEpisode(db.Model):
+    """Episodio de revisión de un caso, asociado a una solicitud histórica."""
+
+    __tablename__ = "event_case_episodes"
+    __table_args__ = (
+        UniqueConstraint(
+            "request_id",
+            "request_event_id",
+            name="uq_event_case_episodes_request_event",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_id: Mapped[int] = mapped_column(
+        ForeignKey("event_cases.id", ondelete="CASCADE"), index=True
+    )
+    request_id: Mapped[int] = mapped_column(Integer, index=True)
+    request_event_id: Mapped[int] = mapped_column(Integer)
+    job_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    source_id: Mapped[str] = mapped_column(String(64))
+    event_time: Mapped[str] = mapped_column(String(32), default="")
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    depth_km: Mapped[float | None] = mapped_column(Float)
+    magnitude: Mapped[float | None] = mapped_column(Float)
+    analyst: Mapped[str] = mapped_column(String(80), default="")
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    created_by_username: Mapped[str | None] = mapped_column(String(80))
+    assigned_to_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    assigned_to_username: Mapped[str | None] = mapped_column(String(80))
+    request_status: Mapped[str | None] = mapped_column(String(20))
+    episode_status: Mapped[str] = mapped_column(
+        String(24), default="abierto"
+    )
+    reported_outcome: Mapped[str | None] = mapped_column(String(24))
+    reported_parameters_changed: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    reported_unpublished: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    reported_updated_url: Mapped[str | None] = mapped_column(String(1000))
+    reported_observation: Mapped[str | None] = mapped_column(Text)
+    request_closing_note: Mapped[str | None] = mapped_column(Text)
+    snapshot: Mapped[dict | None] = mapped_column(JSON)
+    opened_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    notified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    closed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    case = relationship("EventCase", back_populates="episodes")
+    created_by = relationship("User", foreign_keys=[created_by_id])
+    assigned_to = relationship("User", foreign_keys=[assigned_to_id])
+    observations = relationship(
+        "EventCaseObservation",
+        back_populates="episode",
+        cascade="all, delete-orphan",
+        order_by="EventCaseObservation.id",
+    )
+
+
+class EventCaseObservation(db.Model):
+    """Resultado de verificar un caso contra un trabajo posterior."""
+
+    __tablename__ = "event_case_observations"
+    __table_args__ = (
+        UniqueConstraint(
+            "episode_id",
+            "job_id",
+            name="uq_event_case_observations_episode_job",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_id: Mapped[int] = mapped_column(
+        ForeignKey("event_cases.id", ondelete="CASCADE"), index=True
+    )
+    episode_id: Mapped[int] = mapped_column(
+        ForeignKey("event_case_episodes.id", ondelete="CASCADE"), index=True
+    )
+    job_id: Mapped[str] = mapped_column(String(36), index=True)
+    verification_job_created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    matched_method: Mapped[str | None] = mapped_column(String(32))
+    observed_status: Mapped[str] = mapped_column(String(24))
+    verification_status: Mapped[str] = mapped_column(String(24))
+    before_snapshot: Mapped[dict | None] = mapped_column(JSON)
+    observed_snapshot: Mapped[dict | None] = mapped_column(JSON)
+    changes: Mapped[dict | None] = mapped_column(JSON)
+    evidence: Mapped[dict | None] = mapped_column(JSON)
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+    case = relationship("EventCase", back_populates="observations")
+    episode = relationship("EventCaseEpisode", back_populates="observations")

@@ -1,0 +1,433 @@
+"""Pruebas del seguimiento de calidad: casos y episodios."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+from app.domain.catalogs import canonical
+from app.extensions import db
+from app.models import (
+    EventCase,
+    EventCaseEpisode,
+    Job,
+    ReviewRequest,
+    ReviewRequestEvent,
+    User,
+    nuevo_uuid,
+    utcnow,
+)
+from app.services import quality_tracking
+from app.services.workspace import crear_workspace
+
+
+def _trabajo(admin: User) -> Job:
+    job = Job(
+        id=nuevo_uuid(),
+        status="done",
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 15, 23, 59, 59, tzinfo=UTC),
+        created_by_id=admin.id,
+    )
+    db.session.add(job)
+    db.session.commit()
+    crear_workspace(job.id)
+    return job
+
+
+def _local_seiscomp(job: Job) -> None:
+    workspace = crear_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"),
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000718",
+                "source_event_id": "csn_sc62026ybalw",
+                "event_time": "2026-12-09 00:27:48",
+                "latitude": -17.996,
+                "longitude": -69.064,
+                "depth_km": 85.0,
+                "magnitude": 2.8,
+                "magnitude_type": "MLv",
+                "analyst": "Jere",
+                "raw_index": 718,
+                "raw": {},
+            }
+        ],
+    )
+
+
+def _analista(username: str = "gjerez") -> User:
+    usuario = User(
+        username=username,
+        role="analista",
+        analyst_code=username[:12],
+        email=f"{username}@example.org",
+    )
+    usuario.set_password("secret")
+    db.session.add(usuario)
+    db.session.commit()
+    return usuario
+
+
+def _solicitud(
+    job: Job,
+    admin: User,
+    asignado: User,
+    eventos: list[dict],
+    *,
+    status: str = "borrador",
+    closing_note: str | None = None,
+    closed_at: datetime | None = None,
+) -> ReviewRequest:
+    solicitud = ReviewRequest(
+        job_id=job.id,
+        source_id=eventos[0].get("source_id", "eventquery"),
+        created_by_id=admin.id,
+        assigned_to_id=asignado.id,
+        status=status,
+        kind="solucion",
+        notified_at=utcnow(),
+        closed_at=closed_at,
+        closing_note=closing_note,
+        report_format="pdf",
+        email_skipped=True,
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    for datos in eventos:
+        fila = datos.get("fila") or {}
+        db.session.add(
+            ReviewRequestEvent(
+                request_id=solicitud.id,
+                source_id=datos.get("source_id", "eventquery"),
+                event_id=datos["event_id"],
+                source_event_id=datos.get("source_event_id", ""),
+                fila_catalogo=datos.get("fila_catalogo"),
+                event_time=datos.get("event_time", ""),
+                latitude=datos.get("latitude"),
+                longitude=datos.get("longitude"),
+                depth_km=datos.get("depth_km"),
+                magnitude=datos.get("magnitude"),
+                magnitude_type=datos.get("magnitude_type", ""),
+                analyst=datos.get("analyst", ""),
+                parameters_changed=datos.get("parameters_changed", False),
+                unpublished=datos.get("unpublished", False),
+                updated_url=datos.get("updated_url"),
+                observation=datos.get("observation"),
+                fila=fila,
+            )
+        )
+    db.session.commit()
+    return solicitud
+
+
+def _evento_publicacion(
+    *,
+    event_id: str = "eventquery:000293",
+    con_candidato: bool = True,
+    event_time: str = "2026-12-09 00:27:48",
+    latitude: float = -18.0,
+    longitude: float = -69.06,
+) -> dict:
+    fila = {
+        "fuente": "eventquery",
+        "evento": event_id,
+        "fecha_hora": event_time,
+        "latitud": latitude,
+        "longitud": longitude,
+        "profundidad_km": 85.0,
+        "magnitud": 2.8,
+        "magnitud_tipo": "MLv",
+        "analista": "Jere",
+    }
+    if con_candidato:
+        fila["cruce"] = {
+            "candidato": {
+                "fuente": "seiscomp",
+                "evento_local": "seiscomp:000718",
+                "analista": "Jere",
+            }
+        }
+    return {
+        "source_id": "eventquery",
+        "event_id": event_id,
+        "fila_catalogo": 293,
+        "event_time": event_time,
+        "latitude": latitude,
+        "longitude": longitude,
+        "depth_km": 85.0,
+        "magnitude": 2.8,
+        "magnitude_type": "MLv",
+        "analyst": "Jere",
+        "fila": fila,
+    }
+
+
+def test_crea_caso_con_identidad_local_desde_publicacion(app):
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    job = _trabajo(admin)
+    _local_seiscomp(job)
+    solicitud = _solicitud(
+        job, admin, asignado, [_evento_publicacion()]
+    )
+
+    resultado = quality_tracking.registrar_episodio_solicitud(solicitud)
+    assert resultado == {"creados": 1, "actualizados": 0}
+
+    caso = db.session.execute(db.select(EventCase)).scalar_one()
+    episodio = db.session.execute(
+        db.select(EventCaseEpisode)
+    ).scalar_one()
+    assert caso.source_id == "eventquery"
+    assert caso.local_source_id == "seiscomp"
+    assert caso.local_source_event_id == "csn_sc62026ybalw"
+    assert caso.event_time == "2026-12-09 00:27:48"
+    assert caso.latitude == -18.0
+    assert caso.longitude == -69.06
+    assert caso.original_analyst == "Jere"
+    assert len(caso.fingerprint or "") == 64
+    assert caso.status == "abierto"
+    assert episodio.case_id == caso.id
+    assert episodio.request_id == solicitud.id
+    assert episodio.created_by_username == "tester"
+    assert episodio.assigned_to_username == "gjerez"
+    assert episodio.request_status == "borrador"
+    assert episodio.episode_status == "abierto"
+    assert episodio.snapshot["event_id"] == "eventquery:000293"
+    assert episodio.snapshot["cruce"]["candidato"]["evento_local"] == (
+        "seiscomp:000718"
+    )
+
+    resultado = quality_tracking.registrar_episodio_solicitud(solicitud)
+    assert resultado == {"creados": 0, "actualizados": 1}
+    assert len(db.session.execute(db.select(EventCase)).scalars().all()) == 1
+    assert (
+        len(db.session.execute(db.select(EventCaseEpisode)).scalars().all())
+        == 1
+    )
+
+
+def test_actualiza_respuesta_al_cerrar_solicitud(app):
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    job = _trabajo(admin)
+    _local_seiscomp(job)
+    solicitud = _solicitud(
+        job, admin, asignado, [_evento_publicacion()]
+    )
+    quality_tracking.registrar_episodio_solicitud(solicitud)
+
+    evento = solicitud.events[0]
+    evento.parameters_changed = False
+    evento.unpublished = False
+    evento.observation = "Evento reprocesado y actualizado en publica"
+    solicitud.status = "cerrada"
+    solicitud.closed_at = utcnow()
+    solicitud.closing_note = "Actualizado en publica"
+    db.session.commit()
+
+    resultado = quality_tracking.actualizar_respuesta_solicitud(solicitud)
+    assert resultado == {"actualizados": 1}
+    db.session.expire_all()
+    episodio = db.session.execute(
+        db.select(EventCaseEpisode)
+    ).scalar_one()
+    caso = db.session.execute(db.select(EventCase)).scalar_one()
+    assert episodio.request_status == "cerrada"
+    assert episodio.episode_status == "pendiente_verificacion"
+    assert episodio.reported_outcome == "actualizado"
+    assert episodio.reported_observation == (
+        "Evento reprocesado y actualizado en publica"
+    )
+    assert episodio.request_closing_note == "Actualizado en publica"
+    assert episodio.closed_at is not None
+    assert caso.status == "pendiente_verificacion"
+
+
+def test_infiere_resultado_informado_desde_campos_y_observacion():
+    def evento(**datos):
+        base = {
+            "parameters_changed": False,
+            "unpublished": False,
+            "observation": "",
+        }
+        base.update(datos)
+        return SimpleNamespace(**base)
+
+    assert (
+        quality_tracking._inferir_resultado_informado(
+            evento(unpublished=True)
+        )
+        == "despublicado"
+    )
+    assert (
+        quality_tracking._inferir_resultado_informado(
+            evento(parameters_changed=True)
+        )
+        == "actualizado"
+    )
+    assert (
+        quality_tracking._inferir_resultado_informado(
+            evento(observation="Evento despublicado en Publica")
+        )
+        == "despublicado"
+    )
+    assert (
+        quality_tracking._inferir_resultado_informado(
+            evento(observation="Sin cambios en el catálogo")
+        )
+        == "sin_cambios"
+    )
+    assert (
+        quality_tracking._inferir_resultado_informado(
+            evento(observation="Revisado por el analista")
+        )
+        == "otro"
+    )
+
+
+def test_evento_local_y_fallback_publicado_sin_contraparte(app):
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    job = _trabajo(admin)
+    local = _solicitud(
+        job,
+        admin,
+        asignado,
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000718",
+                "source_event_id": "csn_sc62026ybalw",
+                "fila_catalogo": 718,
+                "event_time": "2026-12-09 00:27:48",
+                "latitude": -17.996,
+                "longitude": -69.064,
+                "depth_km": 85.0,
+                "magnitude": 2.8,
+                "magnitude_type": "MLv",
+                "analyst": "Jere",
+                "fila": {},
+            }
+        ],
+    )
+    quality_tracking.registrar_episodio_solicitud(local)
+    caso_local = db.session.execute(
+        db.select(EventCase).where(
+            EventCase.source_id == "seiscomp"
+        )
+    ).scalar_one()
+    assert caso_local.local_source_id == "seiscomp"
+    assert caso_local.local_source_event_id == "csn_sc62026ybalw"
+
+    publicado = _evento_publicacion(
+        event_id="eventquery:000453", con_candidato=False
+    )
+    sin_local = _solicitud(job, admin, asignado, [publicado])
+    quality_tracking.registrar_episodio_solicitud(sin_local)
+    caso_publicado = db.session.execute(
+        db.select(EventCase).where(
+            EventCase.source_id == "eventquery"
+        )
+    ).scalar_one()
+    assert caso_publicado.local_source_id is None
+    assert caso_publicado.local_source_event_id is None
+    assert caso_publicado.fingerprint
+
+    reintento = _evento_publicacion(
+        event_id="eventquery:000500", con_candidato=False
+    )
+    segunda = _solicitud(job, admin, asignado, [reintento])
+    resultado = quality_tracking.registrar_episodio_solicitud(segunda)
+    assert resultado == {"creados": 1, "actualizados": 0}
+    casos_publicados = (
+        db.session.execute(
+            db.select(EventCase).where(
+                EventCase.source_id == "eventquery"
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(casos_publicados) == 1
+    episodios = (
+        db.session.execute(
+            db.select(EventCaseEpisode).where(
+                EventCaseEpisode.case_id == caso_publicado.id
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(episodios) == 2
+
+
+def test_backfill_historico_y_cli(app):
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    job = _trabajo(admin)
+    _local_seiscomp(job)
+    _solicitud(job, admin, asignado, [_evento_publicacion()])
+    _solicitud(
+        job,
+        admin,
+        asignado,
+        [
+            {
+                **_evento_publicacion(
+                    event_id="eventquery:000352",
+                    con_candidato=False,
+                    event_time="2026-12-10 11:46:25",
+                    latitude=-20.81,
+                    longitude=-68.46,
+                ),
+                "observation": "Evento reprocesado y despublicado en publica",
+            }
+        ],
+        status="cerrada",
+        closing_note="Despublicado",
+        closed_at=utcnow(),
+    )
+
+    runner = app.test_cli_runner()
+    resultado = runner.invoke(args=["backfill-quality-cases"])
+    assert resultado.exit_code == 0, resultado.output
+    assert "2 solicitudes procesadas" in resultado.output
+    assert "2 episodios creados" in resultado.output
+    assert (
+        len(db.session.execute(db.select(EventCase)).scalars().all()) == 2
+    )
+    assert (
+        len(
+            db.session.execute(
+                db.select(EventCaseEpisode)
+            )
+            .scalars()
+            .all()
+        )
+        == 2
+    )
+
+    segunda = quality_tracking.backfill_casos()
+    assert segunda["creados"] == 0
+    assert segunda["actualizados"] == 2
+    assert (
+        len(
+            db.session.execute(
+                db.select(EventCaseEpisode)
+            )
+            .scalars()
+            .all()
+        )
+        == 2
+    )
+
+    filtrado = quality_tracking.backfill_casos(job_id=nuevo_uuid())
+    assert filtrado == {
+        "solicitudes": 0,
+        "creados": 0,
+        "actualizados": 0,
+    }
