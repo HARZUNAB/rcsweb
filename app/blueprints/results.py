@@ -1110,6 +1110,98 @@ def _ordenar_revision_columna(
     )
 
 
+CAMPOS_CALIDAD_FASE = (
+    "patron",
+    "contexto",
+    "extremo",
+    "fuerza",
+    "azimutal_gap",
+    "max_residual_usado",
+    "residual_mediana",
+    "n_outliers",
+    "n_fuera_de_orden",
+    "n_fuera_de_orden_debiles",
+    "n_picks_antes_origen",
+    "residual_temporal",
+    "residual_fuentes",
+    "explicacion_sospechoso",
+    "wadati_n",
+    "wadati_vp_vs",
+    "wadati_r2",
+    "wadati_dispersion",
+    "wadati_calidad",
+)
+
+
+def _indice_calidad(workspace, fuente: str) -> dict[str, dict]:
+    """Calidad de todos los eventos evaluados, indexada por evento."""
+    if not fuente:
+        return {}
+    indice: dict[str, dict] = {}
+    for fila in indicios.leer_calidad(workspace, fuente):
+        evento = str(fila.get("evento") or "").strip()
+        if evento:
+            indice[evento] = fila
+    return indice
+
+
+def _fusionar_calidad(fila: dict, calidad: dict | None) -> bool:
+    """Completa una fila de revisión con la evaluación de fases disponible."""
+    if not calidad:
+        return False
+    for campo in (
+        "n_disponibles",
+        "inventario_disponible",
+        "n_usadas",
+    ):
+        valor = calidad.get(campo)
+        if valor in (None, ""):
+            continue
+        actual = fila.get(campo)
+        if actual in (None, "") or fila.get("motivo") == "picks":
+            fila[campo] = valor
+    for campo in CAMPOS_CALIDAD_FASE:
+        valor = calidad.get(campo)
+        if valor not in (None, "") and fila.get(campo) in (None, ""):
+            fila[campo] = valor
+    if calidad.get("cruce_eventquery") and not fila.get("cruce_eventquery"):
+        fila["cruce_eventquery"] = calidad["cruce_eventquery"]
+    if calidad.get("tipos_indicio") and not fila.get("tipos_indicio"):
+        fila["tipos_indicio"] = calidad["tipos_indicio"]
+    if calidad.get("resumen") and not fila.get("resumen"):
+        fila["resumen"] = calidad["resumen"]
+    if calidad.get("fila_catalogo") and fila.get("fila_catalogo") in (
+        None,
+        "",
+    ):
+        fila["fila_catalogo"] = calidad["fila_catalogo"]
+    try:
+        n_usadas = int(float(calidad.get("n_usadas") or 0))
+    except (TypeError, ValueError):
+        n_usadas = 0
+    fila["_calidad_fase"] = n_usadas > 0
+    return True
+
+
+def _aplicar_clasificacion(
+    fila: dict,
+    workspace,
+    fuente: str,
+    clasificaciones: dict[str, dict],
+) -> None:
+    clasificacion = clasificaciones.get(str(fila.get("fila_catalogo")))
+    if clasificacion is None and not clasificaciones:
+        clasificacion = _clasificacion_sospechoso(
+            workspace, fuente, fila.get("fila_catalogo")
+        )
+    if clasificacion:
+        fila["sospechoso"] = (
+            "Sí" if clasificacion.get("sospechoso") else "No"
+        )
+        fila["sospechoso_residuo_km"] = clasificacion.get("residuo_km")
+        fila["sospechoso_perp_km"] = clasificacion.get("perp_km")
+
+
 def _filas_revision(workspace, fuente, usuario) -> list[dict]:
     """Filas de revisión: fase, solución, prioridad y visibilidad."""
     filas = indicios.leer_indicios(workspace, fuente) if fuente else []
@@ -1120,17 +1212,7 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
         if (evento.get("origen") or {}).get("tabla") == "catalogos"
     }
     for fila in filas:
-        clasificacion = clasificaciones.get(str(fila.get("fila_catalogo")))
-        if clasificacion is None and not clasificaciones:
-            clasificacion = _clasificacion_sospechoso(
-                workspace, fuente, fila.get("fila_catalogo")
-            )
-        if clasificacion:
-            fila["sospechoso"] = (
-                "Sí" if clasificacion.get("sospechoso") else "No"
-            )
-            fila["sospechoso_residuo_km"] = clasificacion.get("residuo_km")
-            fila["sospechoso_perp_km"] = clasificacion.get("perp_km")
+        _aplicar_clasificacion(fila, workspace, fuente, clasificaciones)
         fila["motivo"] = "ambas" if fila.get("sospechoso") == "Sí" else "fase"
 
     filas.extend(
@@ -1211,17 +1293,29 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             fila["n_origenes"] = candidate.get("n_origenes", 0)
             fila["n_alternativas"] = candidate.get("n_alternativas", 0)
             fila["texto_origen_alternativo"] = candidate.get("texto_motivo")
-            if es_mejor:
-                if candidate.get("cruce_eventquery"):
-                    fila["cruce_eventquery"] = candidate["cruce_eventquery"]
-                if candidate.get("sospechoso"):
-                    fila["sospechoso"] = candidate["sospechoso"]
-                    fila["sospechoso_residuo_km"] = candidate.get(
-                        "sospechoso_residuo_km"
-                    )
-                    fila["sospechoso_perp_km"] = candidate.get(
-                        "sospechoso_perp_km"
-                    )
+            if candidate.get("cruce_eventquery") and (
+                es_mejor or not fila.get("cruce_eventquery")
+            ):
+                fila["cruce_eventquery"] = candidate["cruce_eventquery"]
+            if candidate.get("sospechoso") and (
+                es_mejor
+                or fila.get("sospechoso") in (None, "", "Desconocido")
+            ):
+                fila["sospechoso"] = candidate["sospechoso"]
+                fila["sospechoso_residuo_km"] = candidate.get(
+                    "sospechoso_residuo_km"
+                )
+                fila["sospechoso_perp_km"] = candidate.get(
+                    "sospechoso_perp_km"
+                )
+
+    calidad_por_evento = _indice_calidad(workspace, fuente)
+    for fila in filas:
+        _fusionar_calidad(
+            fila,
+            calidad_por_evento.get(str(fila.get("evento") or "")),
+        )
+        _aplicar_clasificacion(fila, workspace, fuente, clasificaciones)
 
     for fila in filas:
         comparacion = comparaciones_origenes.get(
@@ -1255,10 +1349,11 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             fila["_fecha_orden"] = _fecha_orden(fila.get("fecha_hora"))
             fila["ratio_sin_aportar"] = 0.0
             continue
-        solo_picks = (
+        prioridad_solo_picks = (
             fila.get("motivo") == "picks"
             and not fila.get("origen_alternativo")
         )
+        solo_picks = prioridad_solo_picks and not fila.get("_calidad_fase")
         fila["solo_picks"] = solo_picks
         con_cruce = _estado_cruce_desde_texto(
             fila.get("cruce_eventquery")
@@ -1275,7 +1370,7 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             fila["prioridad_orden"] = picks_orden
             fila["motivo_prioridad"] = (
                 "Solo cobertura de picks"
-                if solo_picks
+                if prioridad_solo_picks
                 else "Cobertura de picks"
             )
         else:
@@ -1314,7 +1409,7 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
         }.get(str(fila.get("wadati_calidad") or "").lower(), 0)
         fila["revision_prioritaria"] = (
             "Sí"
-            if prioridad in ("Alta", "Media") and not solo_picks
+            if prioridad in ("Alta", "Media") and not prioridad_solo_picks
             else "No"
         )
         total_picks = int(fila.get("picks_total") or 0)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from datetime import UTC, datetime
 
 from app.extensions import db
@@ -450,6 +451,145 @@ def test_evento_con_fase_y_picks_sigue_en_revision_prioritaria(app):
     assert filas[0]["motivo"] == "ambas"
     assert filas[0]["solo_picks"] is False
     assert filas[0]["revision_prioritaria"] == "Sí"
+
+
+def test_filas_revision_completa_calidad_en_filas_de_picks(
+    app, monkeypatch
+):
+    from app.blueprints import results as results_bp
+
+    job = _job()
+    _reporte(job)
+    ruta = indicios.ruta_calidad(ruta_workspace(job.id), "seiscomp")
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    fila = {campo: "" for campo in indicios.CAMPOS_EVENTO}
+    fila.update(
+        {
+            "evento": "seiscomp:000001",
+            "fila_catalogo": "0",
+            "fecha_hora": "2026-01-01 00:00:00",
+            "cruce_eventquery": "con_cruce",
+            "sospechoso": "Desconocido",
+            "patron": "sin_patron",
+            "contexto": "débil",
+            "n_disponibles": "101",
+            "n_usadas": "7",
+            "max_residual_usado": "0.54",
+            "wadati_n": "3",
+            "wadati_vp_vs": "1.71",
+            "wadati_r2": "1.00",
+            "wadati_calidad": "preliminar",
+        }
+    )
+    with ruta.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.DictWriter(
+            archivo, fieldnames=indicios.CAMPOS_EVENTO
+        )
+        escritor.writeheader()
+        escritor.writerow(fila)
+
+    panel = {
+        "eventos": [
+            {
+                "origen": {
+                    "tabla": "catalogos",
+                    "opcion": "seiscomp",
+                    "fila": 0,
+                },
+                "sospechoso": False,
+                "residuo_km": 8.2,
+                "perp_km": 3.1,
+            }
+        ]
+    }
+    monkeypatch.setattr(
+        results_bp, "_panel_catalogo", lambda *_args: panel
+    )
+
+    usuario = User(username="tester", role="admin")
+    filas = results_bp._filas_revision(
+        ruta_workspace(job.id), "seiscomp", usuario
+    )
+
+    assert len(filas) == 1
+    fila = filas[0]
+    assert fila["solo_picks"] is False
+    assert fila["cruce_eventquery"] == "con_cruce"
+    assert fila["sospechoso"] == "No"
+    assert fila["patron"] == "sin_patron"
+    assert fila["contexto"] == "débil"
+    assert fila["max_residual_usado"] == "0.54"
+    assert fila["n_disponibles"] == "101"
+    assert fila["n_usadas"] == "7"
+    assert fila["wadati_calidad"] == "preliminar"
+
+
+def test_listado_revision_muestra_calidad_de_fila_picks(
+    app, client, login, monkeypatch
+):
+    from app.blueprints import results as results_bp
+
+    job = _job()
+    _reporte(job)
+    ruta = indicios.ruta_calidad(ruta_workspace(job.id), "seiscomp")
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    fila = {campo: "" for campo in indicios.CAMPOS_EVENTO}
+    fila.update(
+        {
+            "evento": "seiscomp:000001",
+            "fila_catalogo": "0",
+            "fecha_hora": "2026-01-01 00:00:00",
+            "cruce_eventquery": "sin_cruce",
+            "sospechoso": "Desconocido",
+            "patron": "sin_patron",
+            "contexto": "débil",
+            "n_disponibles": "80",
+            "n_usadas": "6",
+            "max_residual_usado": "1.09",
+            "wadati_n": "6",
+            "wadati_vp_vs": "1.77",
+            "wadati_r2": "0.99",
+            "wadati_calidad": "dudoso",
+        }
+    )
+    with ruta.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.DictWriter(
+            archivo, fieldnames=indicios.CAMPOS_EVENTO
+        )
+        escritor.writeheader()
+        escritor.writerow(fila)
+
+    monkeypatch.setattr(
+        results_bp,
+        "_panel_catalogo",
+        lambda *_args: {
+            "eventos": [
+                {
+                    "origen": {
+                        "tabla": "catalogos",
+                        "opcion": "seiscomp",
+                        "fila": 0,
+                    },
+                    "sospechoso": False,
+                    "residuo_km": 4.0,
+                    "perp_km": 1.0,
+                }
+            ]
+        },
+    )
+    login()
+    html = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={"fuente": "seiscomp", "alcance": "todos"},
+    ).get_data(as_text=True)
+    listado = html.split('id="revision-listado"', 1)[1]
+    assert "No evaluado (solo picks)" not in listado
+    assert not re.search(r">\s*No evaluable\s*<", listado)
+    assert not re.search(r">\s*Sin evaluar\s*<", listado)
+    assert re.search(r">\s*Sin cruce\s*<", listado)
+    assert re.search(r">\s*Normal\s*<", listado)
+    assert "1.09" in listado
+    assert "Dudoso" in listado
 
 
 def test_filas_revision_usa_clasificacion_del_panel(app, monkeypatch):

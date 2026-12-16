@@ -1871,6 +1871,7 @@ La salida queda en:
 
 ```text
 resultados/indicios/indicios_<fuente>.csv
+resultados/indicios/calidad_<fuente>.csv
 resultados/indicios/indicios_<fuente>_detalle.csv
 resultados/indicios/resumen.json
 resultados/revision_picks_<fuente>.csv
@@ -1914,19 +1915,29 @@ agrega con `tipos_indicio=picks_faltantes` y aparece en la pestaña
 fases/solución y la de picks. La columna **Sin aportar** muestra
 `sin picar + no usadas`.
 
+Además, `_filas_revision()` carga `calidad_<fuente>.csv` en un índice por
+evento y completa las filas que entraron por picks, solución sospechosa o
+soluciones alternativas con `cruce_eventquery`, `n_disponibles`, `n_usadas`,
+`patron`, `contexto`, `max_residual_usado`, outliers y `wadati_*` cuando están
+vacíos. La clasificación del panel (`sospechoso` y `sospechoso_residuo_km`) se
+aplica después a todas las filas, de modo que una fila de picks evaluada
+muestra su cruce, solución y calidad reales en vez de columnas vacías.
+
 `_combinar_picks` marca esas filas con `motivo=picks`; `_filas_revision` las
-expone como `solo_picks`. Aunque su prioridad de picks sea Alta o Media, no se
-marcan como `revision_prioritaria`, para que la pestaña **Revisión prioritaria**
-siga significando cruce/solución o fases. En la plantilla, las filas
-`solo_picks` muestran **No evaluado (solo picks)** en **Cruce / pub.** y
-**No evaluada** en Solución, y
-**Solo cobertura de picks** como motivo de prioridad. Si la fila también tiene
-fases o solución, `motivo` pasa a `ambas` y sí puede entrar en la revisión
-prioritaria. Si la fila nace por picks pero luego se enriquece con una solución
-alternativa, `_filas_revision` copia el cruce y la clasificación de la solución
-preferida y deja de marcarla como `solo_picks`: la pestaña **Soluciones
-alternativas** muestra el cruce y la solución reales, no las etiquetas de solo
-picks.
+expone como `solo_picks` solo cuando no existe una evaluación de fases con
+estaciones usadas (`n_usadas > 0` en `calidad_<fuente>.csv`). Aunque su
+prioridad de picks sea Alta o Media, las filas que entraron solo por picks no
+se marcan como `revision_prioritaria`, para que la pestaña **Revisión
+prioritaria** siga significando cruce/solución o fases. En la plantilla, las
+filas realmente sin evaluación de fases muestran **No evaluado (solo picks)** en
+**Cruce / pub.** y **No evaluada** en Solución, y **Solo cobertura de picks**
+como motivo de prioridad. Si la fila también tiene fases o solución, `motivo`
+pasa a `ambas` y sí puede entrar en la revisión prioritaria. Si la fila nace
+por picks pero luego se enriquece con una solución alternativa,
+`_filas_revision` copia el cruce y la clasificación de la solución preferida
+(aunque la alternativa no sea mejor) y deja de marcarla como `solo_picks` si
+tiene evaluación de fases: la pestaña **Soluciones alternativas** muestra el
+cruce y la solución reales, no las etiquetas de solo picks.
 
 La confirmación de señal es una segunda etapa bajo demanda. El reporte guarda
 `senal_n`, `senal_estaciones`, `senal_estado` y `senal_actualizado`. Los estados
