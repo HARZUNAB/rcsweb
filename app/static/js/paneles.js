@@ -875,6 +875,16 @@
       badge = '<span class="badge text-bg-warning text-dark">Media</span>';
     } else if (prioridad === "Baja") {
       badge = '<span class="badge text-bg-secondary">Baja</span>';
+    } else if (prioridad === "Informativa") {
+      badge =
+        '<span class="badge text-bg-light text-dark"' +
+        ' title="Prioridad informativa: sin acción prioritaria inmediata">' +
+        "Informativa</span>";
+    } else if (prioridad) {
+      badge =
+        '<span class="badge text-bg-light text-dark">' +
+        esc(prioridad) +
+        "</span>";
     }
     return '<td class="text-nowrap">' + badge + "</td>";
   }

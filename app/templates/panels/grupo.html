@@ -388,6 +388,11 @@
                 <span class="badge text-bg-warning text-dark">Media</span>
               {% elif prioridad == 'Baja' %}
                 <span class="badge text-bg-secondary">Baja</span>
+              {% elif prioridad == 'Informativa' %}
+                <span class="badge text-bg-light text-dark"
+                      title="Prioridad informativa: sin acción prioritaria inmediata">Informativa</span>
+              {% elif prioridad %}
+                <span class="badge text-bg-light text-dark">{{ prioridad }}</span>
               {% else %}
                 <span class="text-secondary">—</span>
               {% endif %}

@@ -1849,6 +1849,8 @@ def test_paneles_muestra_calidad_y_senal(client, login, monkeypatch):
         query_string={"analista": "beto"},
     ).get_data(as_text=True)
     assert "señal pendiente" in grupo_beto
+    assert "Informativa" in grupo_beto
+    assert "Prioridad informativa: sin acción prioritaria inmediata" in grupo_beto
     assert "No hay eventos de beto" not in grupo_beto
 
     territorio = client.get(
