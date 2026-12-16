@@ -212,6 +212,30 @@ def test_estadisticas_calculan_resumen_tiempos_y_motivos(app):
     assert ciclo["promedio"] == 52200
     assert ciclo["mediana"] == 52200
 
+    etiquetas_hist = [
+        fila["etiqueta"]
+        for fila in datos["histogramas"]["aceptacion"]
+    ]
+    assert etiquetas_hist == [
+        "< 1 h",
+        "1–4 h",
+        "4–12 h",
+        "12 h–1 d",
+        "1–3 d",
+        "> 3 d",
+    ]
+    aceptacion_hist = {
+        fila["etiqueta"]: fila["cantidad"]
+        for fila in datos["histogramas"]["aceptacion"]
+    }
+    assert aceptacion_hist["1–4 h"] == 2
+    resolucion_hist = {
+        fila["etiqueta"]: fila["cantidad"]
+        for fila in datos["histogramas"]["resolucion"]
+    }
+    assert resolucion_hist["4–12 h"] == 1
+    assert resolucion_hist["12 h–1 d"] == 1
+
     resultados = datos["resultados"]
     assert resultados["eventos_modificados"] == 2
     assert resultados["eventos_actualizados"] == 1
@@ -324,6 +348,13 @@ def test_ruta_estadisticas_solo_para_supervisores(client):
     html = respuesta.get_data(as_text=True)
     assert "Estadísticas de revisión" in html
     assert "Tiempos de respuesta" in html
+    assert "grafico-tendencia" in html
+    assert "grafico-motivos" in html
+    assert "grafico-aceptacion" in html
+    assert "grafico-resolucion" in html
+    assert "estadisticas-datos" in html
+    assert "revisiones_estadisticas.js" in html
+    assert "plotly.min.js" in html
     index = client.get("/revisiones").get_data(as_text=True)
     assert "/revisiones/estadisticas" in index
 

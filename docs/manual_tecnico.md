@@ -2240,9 +2240,18 @@ estado y agrupación (`mes`/`semana`), y calcula en Python:
 - resultados (`parameters_changed`, `unpublished`, URL y observación);
 - tendencia temporal de notificadas, aceptadas, cerradas y eventos.
 
+`estadisticas()` agrega `histogramas.aceptacion` y
+`histogramas.resolucion` con buckets fijos (`< 1 h`, `1–4 h`, `4–12 h`,
+`12 h–1 d`, `1–3 d`, `> 3 d`) y porcentajes.
+
 La plantilla `app/templates/revisiones/estadisticas.html` presenta el resumen,
-las tablas y los filtros. `opciones_filtros()` arma los selectores con las
-solicitudes visibles. No requiere migraciones ni cambios en los modelos.
+las tablas, los filtros y los contenedores de gráficos; incrusta los datos en
+`#estadisticas-datos` y carga `revisiones_estadisticas.js` junto con
+`plotly.min.js` solo en esta vista. El JS dibuja evolución temporal, motivos,
+histogramas de tiempos y carga por analista con `Plotly.newPlot` en modo
+responsive y sin barra de herramientas. `opciones_filtros()` arma los
+selectores con las solicitudes visibles. No requiere migraciones ni cambios en
+los modelos.
 
 La eliminación usa `POST /revisiones/<id>/eliminar` con `revisiones.eliminar`.
 El detalle calcula `puede_eliminar` y solo entonces muestra el botón y el modal

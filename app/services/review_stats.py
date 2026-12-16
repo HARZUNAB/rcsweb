@@ -180,28 +180,73 @@ def _etiqueta_kind(valor) -> str:
     return KINDS.get(clave, clave.capitalize())
 
 
-def _resumen_grupo(solicitudes: list[ReviewRequest]) -> dict:
+def _valores_tiempos(solicitudes: list[ReviewRequest]) -> dict:
+    return {
+        "aceptacion": [
+            valor
+            for s in solicitudes
+            if (valor := _segundos(s.notified_at, s.accepted_at))
+            is not None
+        ],
+        "resolucion": [
+            valor
+            for s in solicitudes
+            if (valor := _segundos(s.accepted_at, s.closed_at))
+            is not None
+        ],
+        "ciclo": [
+            valor
+            for s in solicitudes
+            if (valor := _segundos(s.notified_at, s.closed_at))
+            is not None
+        ],
+    }
+
+
+BUCKETS_TIEMPO = (
+    ("< 1 h", 0, 3600),
+    ("1–4 h", 3600, 4 * 3600),
+    ("4–12 h", 4 * 3600, 12 * 3600),
+    ("12 h–1 d", 12 * 3600, 24 * 3600),
+    ("1–3 d", 24 * 3600, 3 * 24 * 3600),
+    ("> 3 d", 3 * 24 * 3600, None),
+)
+
+
+def _histograma_tiempos(valores) -> list[dict]:
+    conteos = {etiqueta: 0 for etiqueta, _inicio, _fin in BUCKETS_TIEMPO}
+    total = 0
+    for valor in valores or []:
+        if valor is None or valor < 0:
+            continue
+        total += 1
+        for etiqueta, inicio, fin in BUCKETS_TIEMPO:
+            if valor >= inicio and (fin is None or valor < fin):
+                conteos[etiqueta] += 1
+                break
+    return [
+        {
+            "etiqueta": etiqueta,
+            "desde": inicio,
+            "hasta": fin,
+            "cantidad": conteos[etiqueta],
+            "porcentaje": _tasa(conteos[etiqueta], total),
+        }
+        for etiqueta, inicio, fin in BUCKETS_TIEMPO
+    ]
+
+
+def _resumen_grupo(
+    solicitudes: list[ReviewRequest],
+    tiempos: dict | None = None,
+) -> dict:
     total = len(solicitudes)
     estados = Counter(_estado(s) for s in solicitudes)
     enviadas = total - estados.get("borrador", 0)
     aceptadas = sum(1 for s in solicitudes if _fue_aceptada(s))
     cerradas = sum(1 for s in solicitudes if _fue_cerrada(s))
     eventos = sum(len(s.events or []) for s in solicitudes)
-    aceptacion = [
-        valor
-        for s in solicitudes
-        if (valor := _segundos(s.notified_at, s.accepted_at)) is not None
-    ]
-    resolucion = [
-        valor
-        for s in solicitudes
-        if (valor := _segundos(s.accepted_at, s.closed_at)) is not None
-    ]
-    ciclo = [
-        valor
-        for s in solicitudes
-        if (valor := _segundos(s.notified_at, s.closed_at)) is not None
-    ]
+    tiempos = tiempos or _valores_tiempos(solicitudes)
     return {
         "solicitudes": total,
         "eventos": eventos,
@@ -213,9 +258,9 @@ def _resumen_grupo(solicitudes: list[ReviewRequest]) -> dict:
         "aceptadas": aceptadas,
         "tasa_aceptacion": _tasa(aceptadas, enviadas),
         "tasa_cierre": _tasa(cerradas, enviadas),
-        "aceptacion": _resumen_tiempos(aceptacion),
-        "resolucion": _resumen_tiempos(resolucion),
-        "ciclo": _resumen_tiempos(ciclo),
+        "aceptacion": _resumen_tiempos(tiempos["aceptacion"]),
+        "resolucion": _resumen_tiempos(tiempos["resolucion"]),
+        "ciclo": _resumen_tiempos(tiempos["ciclo"]),
     }
 
 
@@ -302,7 +347,8 @@ def estadisticas(
     )
     solicitudes = db.session.execute(consulta).scalars().all()
 
-    resumen = _resumen_grupo(solicitudes)
+    tiempos_solicitudes = _valores_tiempos(solicitudes)
+    resumen = _resumen_grupo(solicitudes, tiempos_solicitudes)
     por_estado = Counter(_estado(s) for s in solicitudes)
     eventos = [evento for s in solicitudes for evento in (s.events or [])]
 
@@ -535,6 +581,14 @@ def estadisticas(
             "aceptacion": resumen["aceptacion"],
             "resolucion": resumen["resolucion"],
             "ciclo": resumen["ciclo"],
+        },
+        "histogramas": {
+            "aceptacion": _histograma_tiempos(
+                tiempos_solicitudes["aceptacion"]
+            ),
+            "resolucion": _histograma_tiempos(
+                tiempos_solicitudes["resolucion"]
+            ),
         },
         "por_estado": filas_estado,
         "por_kind": filas_kind,

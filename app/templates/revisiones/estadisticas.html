@@ -210,6 +210,51 @@
 </div>
 
 <div class="row g-3 mb-3">
+  <div class="col-12 col-xl-7">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 text-uppercase text-secondary mb-3">
+          Evolución temporal
+        </h2>
+        <div id="grafico-tendencia" style="height: 280px;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-5">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 text-uppercase text-secondary mb-3">
+          Motivos más frecuentes
+        </h2>
+        <div id="grafico-motivos" style="height: 280px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body">
+    <h2 class="h6 text-uppercase text-secondary mb-3">
+      Distribución de tiempos de respuesta
+    </h2>
+    <div class="row g-3">
+      <div class="col-12 col-lg-6">
+        <div class="small fw-semibold text-secondary mb-1">
+          Tiempo de aceptación
+        </div>
+        <div id="grafico-aceptacion" style="height: 240px;"></div>
+      </div>
+      <div class="col-12 col-lg-6">
+        <div class="small fw-semibold text-secondary mb-1">
+          Tiempo de resolución
+        </div>
+        <div id="grafico-resolucion" style="height: 240px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
   <div class="col-12 col-xl-5">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
@@ -259,6 +304,8 @@
           Carga por analista asignado
         </h2>
         {% if datos.por_analista %}
+        <div id="grafico-analistas" style="height: 240px;"
+             class="mb-3"></div>
         <div class="table-responsive">
           <table class="table table-sm table-hover align-middle mb-0">
             <thead class="table-light">
@@ -548,4 +595,11 @@
   </div>
 </div>
 {% endif %}
+<script type="application/json"
+        id="estadisticas-datos">{{ datos|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/plotly/plotly.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/revisiones_estadisticas.js') }}"></script>
 {% endblock %}

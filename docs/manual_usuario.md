@@ -1477,8 +1477,11 @@ El panel muestra:
 - eventos actualizados, despublicados, con URL o con observación;
 - tendencia por mes o semana.
 
-Se puede filtrar por rango de fechas, trabajo, analista, creador, fuente, tipo
-y estado. Los borradores sin enviar no participan en los tiempos de respuesta.
+El panel incluye además gráficos compactos: evolución temporal, motivos más
+frecuentes, histogramas de tiempo de aceptación y resolución, y carga por
+analista. Se puede filtrar por rango de fechas, trabajo, analista, creador,
+fuente, tipo y estado. Los borradores sin enviar no participan en los tiempos
+de respuesta.
 
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus
