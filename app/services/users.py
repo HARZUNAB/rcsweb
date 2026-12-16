@@ -10,6 +10,7 @@ from ..extensions import db
 from ..models import User, UserRole
 from ..security import ROLES_VALIDOS, roles_de_usuario
 from .analysts import codigos_usuario, coincide, normalizar_nombre
+from .traceability import registrar_snapshot_usuario, snapshot_usuario
 
 
 class UsuarioError(ValueError):
@@ -155,6 +156,7 @@ def crear_usuario(
     usuario.set_password(password)
     db.session.add(usuario)
     db.session.commit()
+    registrar_snapshot_usuario(usuario, "user.create")
     return usuario
 
 
@@ -167,6 +169,7 @@ def actualizar_usuario(
     email: str | None = None,
 ) -> User:
     """Cambia roles, estado y código sin dejar sin administradores activos."""
+    antes = snapshot_usuario(usuario)
     roles_norm = _normalizar_roles(roles)
     codigo = usuario.analyst_code if analyst_code is None else analyst_code
     alias = (
@@ -194,6 +197,7 @@ def actualizar_usuario(
     usuario.analyst_code = (codigo or "").strip() or None
     usuario.analyst_aliases = (alias or "").strip() or None
     db.session.commit()
+    registrar_snapshot_usuario(usuario, "user.update", antes=antes)
     return usuario
 
 
@@ -202,4 +206,5 @@ def reset_password(usuario: User, password: str) -> User:
     _validar(password)
     usuario.set_password(password)
     db.session.commit()
+    registrar_snapshot_usuario(usuario, "user.password_reset")
     return usuario

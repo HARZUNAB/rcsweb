@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Historial de solicitudes · RCS Web{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <div class="text-secondary small text-uppercase mb-1">Revisiones</div>
+    <h1 class="h3 mb-1">Historial de solicitudes de revisión</h1>
+    <p class="text-secondary mb-0">
+      Trazabilidad de negocio de las solicitudes, incluida su eliminación.
+      Visible solo para supervisores.
+    </p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('revisiones.index') }}">
+    Volver a revisiones
+  </a>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-3">
+        <label class="form-label small text-secondary" for="accion">Acción</label>
+        <select class="form-select form-select-sm" id="accion" name="accion">
+          <option value="">Todas</option>
+          {% for valor in acciones %}
+          <option value="{{ valor }}" {% if valor == accion %}selected{% endif %}>{{ valor }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="form-label small text-secondary" for="solicitud">Solicitud</label>
+        <input class="form-control form-control-sm" id="solicitud" name="solicitud"
+               value="{{ solicitud_id if solicitud_id is not none else '' }}"
+               placeholder="Número de solicitud">
+      </div>
+      <div class="col-12 col-md-3 d-flex gap-2">
+        <button class="btn btn-sm btn-primary" type="submit">Filtrar</button>
+        <a class="btn btn-sm btn-outline-secondary"
+           href="{{ url_for('revisiones.historial') }}">Limpiar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Fecha</th>
+          <th>Solicitud</th>
+          <th>Acción</th>
+          <th>Actor</th>
+          <th>Estado</th>
+          <th>Trabajo</th>
+          <th>Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for registro in paginacion.items %}
+        <tr>
+          <td class="text-nowrap small">
+            {{ registro.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+          </td>
+          <td class="text-nowrap small">
+            {% if registro.request_id in solicitudes_presentes %}
+            <a href="{{ url_for('revisiones.detalle', request_id=registro.request_id) }}">
+              #{{ registro.request_id }}
+            </a>
+            {% else %}
+            <span title="La solicitud ya no existe; el historial se conserva">#{{ registro.request_id }} (eliminada)</span>
+            {% endif %}
+          </td>
+          <td><code class="small">{{ registro.action }}</code></td>
+          <td class="small">{{ registro.actor_username or '—' }}</td>
+          <td class="small">{{ registro.status or '—' }}</td>
+          <td class="small text-nowrap">{{ registro.job_id[:8] if registro.job_id else '—' }}</td>
+          <td class="small text-secondary">
+            {{ registro.meta|tojson if registro.meta else '—' }}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center text-secondary py-5">
+            No hay registros con estos filtros.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if paginacion.pages > 1 %}
+<nav class="mt-3" aria-label="Paginación de historial de solicitudes">
+  <ul class="pagination pagination-sm justify-content-center mb-0">
+    <li class="page-item {% if not paginacion.has_prev %}disabled{% endif %}">
+      <a class="page-link"
+         href="{{ url_for('revisiones.historial', page=paginacion.prev_num, accion=accion, solicitud=solicitud_id if solicitud_id is not none else '') }}">
+        Anterior
+      </a>
+    </li>
+    <li class="page-item disabled">
+      <span class="page-link">{{ paginacion.page }} / {{ paginacion.pages }}</span>
+    </li>
+    <li class="page-item {% if not paginacion.has_next %}disabled{% endif %}">
+      <a class="page-link"
+         href="{{ url_for('revisiones.historial', page=paginacion.next_num, accion=accion, solicitud=solicitud_id if solicitud_id is not none else '') }}">
+        Siguiente
+      </a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

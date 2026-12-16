@@ -23,8 +23,8 @@ comando de recuperación.
 
 | Rol | Alcance |
 |---|---|
-| **Administrador** | Acceso total, usuarios y auditoría |
-| **Supervisor** | Toda la operación y la auditoría, sin gestión de usuarios |
+| **Administrador** | Acceso total, usuarios, auditoría técnica e historial de usuarios |
+| **Supervisor** | Toda la operación, estadísticas e historial de revisiones, sin gestión de usuarios ni auditoría técnica |
 | **Analista** | Operación diaria sobre sus propios trabajos y solicitudes |
 | **Observador** | Solo lectura de todos los trabajos, resultados, paneles y catálogos |
 | **Catálogos** | Solicita extracciones y accede solo a la sección Catálogos de esos trabajos |
@@ -1483,6 +1483,14 @@ analista. Se puede filtrar por rango de fechas, trabajo, analista, creador,
 fuente, tipo y estado. Los borradores sin enviar no participan en los tiempos
 de respuesta.
 
+Los supervisores también ven el botón **Historial** en Revisiones y en el
+detalle de cada solicitud. Muestra la trazabilidad de las acciones del ciclo de
+vida y conserva los registros aunque la solicitud haya sido eliminada. Este
+historial es visible solo para usuarios con rol Supervisor, incluso en roles
+compuestos como Supervisor + Analista; un administrador sin rol Supervisor no
+accede a él. La auditoría técnica y el historial de usuarios, en cambio, quedan
+reservados para administradores.
+
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus
 eventos, el informe PDF/DOCX y la evidencia adjunta. Es una acción definitiva:
@@ -1958,6 +1966,8 @@ El **administrador** además dispone de la pantalla **Usuarios**.
 - Cambiar el rol.
 - Activar o desactivar cuentas.
 - Restablecer contraseñas.
+- Consultar el **Historial** de cambios de cada cuenta. La auditoría técnica del
+  sistema también es visible solo para administradores.
 - Configurar el **correo electrónico** del usuario. Ese correo se usa para
   notificar las solicitudes de revisión asignadas. Si un analista no tiene
   correo, la solicitud se crea igual, pero el detalle muestra que no se pudo

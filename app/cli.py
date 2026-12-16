@@ -15,6 +15,10 @@ from .models import Job, User, UserRole
 from .security import etiquetas_usuario, roles_de_usuario
 from .services.audit import registrar
 from .services.jobs import JobNoEliminable, eliminar_trabajo
+from .services.traceability import (
+    registrar_snapshot_usuario,
+    snapshot_usuario,
+)
 from .services.users import (
     UsuarioError,
     actualizar_usuario,
@@ -51,6 +55,9 @@ def _crear_admin() -> None:
         admin.set_password(password)
         db.session.add(admin)
         db.session.commit()
+        registrar_snapshot_usuario(
+            admin, "user.create", extra={"bootstrap": True}
+        )
         click.echo(f"Usuario '{username}' creado.")
     else:
         click.echo(f"Usuario '{username}' ya existe.")
@@ -205,6 +212,7 @@ def reset_password(username: str, password: str, activar: bool) -> None:
     ).scalar_one_or_none()
     if user is None:
         raise click.ClickException(f"No existe el usuario '{username}'.")
+    antes = snapshot_usuario(user)
     try:
         cambiar_password(user, password)
     except UsuarioError as exc:
@@ -212,6 +220,7 @@ def reset_password(username: str, password: str, activar: bool) -> None:
     if activar and not user.active:
         user.active = True
         db.session.commit()
+        registrar_snapshot_usuario(user, "user.update", antes=antes)
     registrar(
         "user.password_reset",
         entity=user.username,

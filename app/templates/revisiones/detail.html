@@ -27,6 +27,12 @@
     </div>
   </div>
   <div class="d-flex flex-wrap gap-2">
+    {% if puede_historial %}
+    <a class="btn btn-outline-primary"
+       href="{{ url_for('revisiones.historial_solicitud', request_id=solicitud.id) }}">
+      Historial
+    </a>
+    {% endif %}
     {% if puede_descargar %}
     <a class="btn btn-outline-primary"
        href="{{ url_for('revisiones.pdf', request_id=solicitud.id, inline=1) }}"

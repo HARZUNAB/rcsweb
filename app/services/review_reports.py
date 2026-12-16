@@ -21,6 +21,7 @@ from .audit import registrar
 from .detail import leer_filas
 from .results import cargar_indice
 from .review_report import generar_docx, generar_pdf
+from .traceability import registrar_historial_revision
 from .workspace import ruta_workspace
 
 log = logging.getLogger(__name__)
@@ -361,18 +362,28 @@ def ejecutar(report_id: str) -> dict:
             request_id=solicitud.id,
             url_solicitud=f"{base_url}/revisiones/{solicitud.id}",
         )
+        meta_creacion = {
+            "job": job_id,
+            "fuente": fuente,
+            "eventos": len(eventos_solicitud),
+            "formato": extension,
+            "asignado": assigned_to_id,
+            "estado": "borrador",
+        }
         registrar(
             "revision.crear",
             f"review:{solicitud.id}",
-            {
-                "job": job_id,
-                "fuente": fuente,
-                "eventos": len(eventos_solicitud),
-                "formato": extension,
-                "asignado": assigned_to_id,
-                "estado": "borrador",
-            },
+            meta_creacion,
             user_id=estado.get("user_id"),
+        )
+        registrar_historial_revision(
+            request_id=solicitud.id,
+            action="revision.crear",
+            job_id=job_id,
+            source_id=fuente,
+            status="borrador",
+            meta=meta_creacion,
+            actor_id=estado.get("user_id"),
         )
         if bandeja and bandeja_job is not None and bandeja_user is not None:
             try:

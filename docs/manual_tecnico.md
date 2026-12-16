@@ -35,7 +35,7 @@ core sísmico está incorporado en `core/` y sus datos grandes en `core_data/`.
 |---|---|
 | **Flask web** | Interfaz, autenticación, permisos, tablas, paneles y descargas |
 | **Celery worker** | Ejecuta el pipeline del core incorporado |
-| **PostgreSQL** | Usuarios, trabajos, archivos, pasos, artefactos, solicitudes y auditoría |
+| **PostgreSQL** | Usuarios, trabajos, archivos, pasos, artefactos, solicitudes, trazabilidad y auditoría técnica |
 | **Redis** | Cola de Celery |
 | **Core sísmico** | Scripts incorporados en `core/` |
 | **Workspace** | Archivos de entrada y salida de cada trabajo |
@@ -140,8 +140,9 @@ df -h /var/lib/docker
 ### Esquema relacional
 
 RCS Web usa una base PostgreSQL 16 para el estado de la aplicación. La base
-guarda usuarios, solicitudes, trabajos, archivos, pasos, artefactos, fuentes y
-auditoría; **no guarda los catálogos sísmicos, los resultados ni los mapas**.
+guarda usuarios, solicitudes, trabajos, archivos, pasos, artefactos, fuentes,
+historial de trazabilidad y auditoría técnica; **no guarda los catálogos
+sísmicos, los resultados ni los mapas**.
 Esos archivos viven en el workspace de cada trabajo.
 
 ![Esquema relacional de la aplicación](img/esquema_bd.png)
@@ -156,7 +157,8 @@ Los diagramas se regeneran con:
 
 | Grupo | Tablas | Función |
 |---|---|---|
-| Seguridad | `users`, `user_roles`, `user_analyst_aliases`, `audit_log` | Cuentas, roles, alias de analista y registro de acciones |
+| Seguridad | `users`, `user_roles`, `user_analyst_aliases`, `audit_log` | Cuentas, roles, alias de analista y registro técnico de acciones |
+| Trazabilidad | `user_history`, `review_request_history` | Historial de negocio de cuentas y solicitudes de revisión |
 | Solicitudes | `catalog_requests`, `catalog_request_files`, `catalog_request_sources` | Pedidos de catálogos, archivos asociados y fuentes directas |
 | Trabajos | `jobs`, `job_files`, `job_sources`, `job_source_capabilities`, `job_steps`, `job_artifacts` | Ejecución, insumos, fuentes, capacidades, pasos y descargas |
 | Revisión | `event_review_requests`, `review_requests`, `review_request_cc_recipients`, `review_request_events`, `review_request_event_waveforms` | Solicitudes de revisión: histórico por evento, flujo vigente, copias y disponibilidad de ondas |
@@ -176,6 +178,9 @@ supervisores.
 | `catalog_requests.requested_by_id` | `users` | N:1 | `SET NULL` |
 | `user_roles.user_id` | `users` | N:1 | `CASCADE` |
 | `user_analyst_aliases.user_id` | `users` | N:1 | `CASCADE` |
+| `user_history.user_id` | `users` | N:1 | `SET NULL` |
+| `user_history.actor_id` | `users` | N:1 | `SET NULL` |
+| `review_request_history.actor_id` | `users` | N:1 | `SET NULL` |
 | `jobs.created_by_id` | `users` | N:1 | `SET NULL` |
 | `audit_log.user_id` | `users` | N:1 | `SET NULL` |
 | `catalog_request_files.request_id` | `catalog_requests` | N:1 | `CASCADE` |
@@ -260,6 +265,10 @@ Restricción: `UNIQUE (user_id, alias)`.
 
 ##### `audit_log`
 
+Registro técnico de acciones del sistema y del worker. Su consulta
+(`/admin/auditoria`) está restringida exclusivamente al rol `admin`; no se usa
+como historial de negocio.
+
 | Columna | Tipo | Nulo | Clave / índice | Descripción |
 |---|---|:---:|---|---|
 | `id` | Integer | No | PK | Identificador |
@@ -268,6 +277,43 @@ Restricción: `UNIQUE (user_id, alias)`.
 | `entity` | String(80) | Sí | — | Entidad afectada |
 | `meta` | JSON | Sí | — | Datos adicionales |
 | `created_at` | DateTime(tz) | No | IDX | Fecha de la acción |
+
+##### `user_history`
+
+Historial de negocio de cuentas de usuario, visible solo para `admin`.
+Registra creación, cambios de roles/estado/código/alias/correo y
+restablecimiento de contraseña, sin guardar contraseñas ni hashes.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `user_id` | Integer | Sí | FK → `users.id`, IDX | Usuario afectado |
+| `username` | String(80) | No | — | Nombre de usuario al momento del evento |
+| `action` | String(64) | No | IDX | `user.create`, `user.update` o `user.password_reset` |
+| `actor_id` | Integer | Sí | FK → `users.id`, IDX | Usuario que ejecutó el cambio |
+| `actor_username` | String(80) | Sí | — | Nombre del actor al momento del evento |
+| `meta` | JSON | Sí | — | Estado anterior y posterior, origen y detalle |
+| `created_at` | DateTime(tz) | No | IDX | Fecha del cambio |
+
+##### `review_request_history`
+
+Historial de negocio de solicitudes de revisión, visible solo para usuarios
+con rol `supervisor` (un usuario con ese rol entre sus roles compuestos
+accede). Conserva `request_id` como copia estable sin clave foránea, por lo
+que el historial permanece después de eliminar la solicitud.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `request_id` | Integer | No | IDX | Identificador de la solicitud, conservado tras eliminarla |
+| `job_id` | String(36) | Sí | — | Trabajo asociado |
+| `source_id` | String(64) | Sí | — | Fuente de los eventos |
+| `action` | String(64) | No | IDX | Acción del ciclo de vida (`revision.crear`, `revision.enviar`, etc.) |
+| `status` | String(20) | Sí | — | Estado de la solicitud al ocurrir el evento |
+| `actor_id` | Integer | Sí | FK → `users.id`, IDX | Usuario que ejecutó la acción |
+| `actor_username` | String(80) | Sí | — | Nombre del actor al momento del evento |
+| `meta` | JSON | Sí | — | Detalle de la acción, como destinatarios o cambios de cierre |
+| `created_at` | DateTime(tz) | No | IDX | Fecha del evento |
 
 ##### `catalog_requests`
 
@@ -694,6 +740,8 @@ Restricción: `UNIQUE (job_id, source_id, event_id)`.
 | `users` | `UNIQUE (username)` |
 | `user_roles` | `PK (user_id, role)`, `IDX (role)` |
 | `user_analyst_aliases` | `UNIQUE (user_id, alias)`, `IDX (user_id)` |
+| `user_history` | `IDX (user_id)`, `IDX (action)`, `IDX (actor_id)`, `IDX (created_at)` |
+| `review_request_history` | `IDX (request_id)`, `IDX (action)`, `IDX (actor_id)`, `IDX (created_at)` |
 | `catalog_requests` | `IDX (status)`, `IDX (created_at)` |
 | `catalog_request_files` | `IDX (request_id)`, `IDX (sha256)` |
 | `catalog_request_sources` | `UNIQUE (request_id, source_id)`, `IDX (request_id)` |
@@ -745,6 +793,15 @@ Restricción: `UNIQUE (job_id, source_id, event_id)`.
 | `a7c9e1f4b2d8` | Copias y adjunto en la notificación de revisión |
 | `b6f1c8d2a4e7` | Snapshot del evento en solicitudes de revisión |
 | `c3f7a9d1e8b2` | Normalización de columnas multivaluadas y JSON estructurados |
+| `d7a1c4e9b2f6` | Historial de trazabilidad de usuarios y solicitudes de revisión |
+
+La migración `d7a1c4e9b2f6` crea `user_history` y
+`review_request_history` y copia el historial existente desde `audit_log`
+(acciones `user.*` y `revision.*` con entidad `review:<id>`), conservando
+fecha, actor y metadatos originales. Su `downgrade` elimina ambas tablas sin
+tocar `audit_log`. Desde entonces `audit_log` es el registro técnico visible
+solo para administradores, mientras la trazabilidad de negocio se registra en
+las tablas de historial.
 
 La migración `c3f7a9d1e8b2` crea las cinco tablas hijas
 (`user_analyst_aliases`, `catalog_request_sources`,
@@ -2366,7 +2423,10 @@ de confirmación. El modal advierte cuando el estado no es **Cerrada**. La ruta
 borra el informe (`report_path`), la carpeta
 `revisiones/evidencia/<request_id>` y la solicitud; sus
 `review_request_events` se eliminan por cascada. Después registra
-`revision.eliminar` con el trabajo, la fuente y los eventos eliminados.
+`revision.eliminar` con el trabajo, la fuente y los eventos eliminados en la
+auditoría técnica y en `review_request_history`. El historial de negocio conserva
+`request_id` y el detalle aunque la solicitud ya no exista, y solo es visible
+para supervisores.
 
 #### Flujo de borrador y envío
 
@@ -2403,7 +2463,16 @@ POST /revisiones/<id>/editar       # nota, formato, asignado; regenera el inform
 POST /revisiones/<id>/notificar    # notificación pendiente: cc_1, cc_2, adjuntar_pdf
 POST /revisiones/<id>/descartar    # borra el PDF y libera los eventos
 GET  /revisiones/<id>/pdf?inline=1
+GET  /revisiones/historial         # historial de negocio, solo supervisor
+GET  /revisiones/<id>/historial    # historial de una solicitud, solo supervisor
 ```
+
+Las acciones `revision.crear`, `revision.editar`, `revision.enviar`,
+`revision.notificar`, `revision.aceptar`, `revision.cerrar`,
+`revision.descartar` y `revision.eliminar` registran su trazabilidad en
+`review_request_history` con actor, estado y detalle. El botón **Historial** se
+muestra solo a usuarios con rol `supervisor`, y en el listado se conservan las
+solicitudes eliminadas.
 
 `editar` valida el responsable con la misma regla de `revisiones.responder` y
 rol analista/supervisor. Actualiza `note`, `report_format` y `assigned_to_id`
@@ -2464,7 +2533,8 @@ activa; si la solicitud ya está en proceso, el cuerpo del correo lo advierte.
 - Si `MAIL_SERVER` está vacío, deja el motivo en `review_requests.email_error`
   y el borrador sigue disponible.
 - Si el SMTP falla, guarda `email_error` y registra `revision.enviar` en la
-  auditoría; la solicitud sigue visible como borrador.
+  auditoría técnica y en `review_request_history`; la solicitud sigue visible
+  como borrador.
 - No se reenvía si `email_sent_at` ya está definido.
 - `RCS_NOTIFICACION_MODO=correo` (actual) envía un aviso autónomo que comienza
   con **Estimado(a) <username>:**, pide revisar el **archivo PDF o DOCX
@@ -3182,7 +3252,9 @@ sus archivos y su workspace.
 | Catálogo canónico | Tablas reservadas, no pobladas | `catalogo/<source_id>/eventos.jsonl`, `arribos.jsonl`, `estaciones_sin_arribos.jsonl`, `tensores.jsonl`, `disponibilidad.jsonl`, `ampliaciones/`, `meta.json` |
 | Resultados | — | `resultados/*.csv` |
 | Mapas y paneles | — | `plots/`, `paneles/` |
-| Auditoría | `audit_log` | — |
+| Auditoría técnica | `audit_log` | — |
+| Historial de usuarios | `user_history` | — |
+| Historial de solicitudes de revisión | `review_request_history` | — |
 
 La copia de seguridad debe incluir la base y el workspace: la base sin los
 archivos no permite reproducir un trabajo.
@@ -3275,12 +3347,18 @@ trabajos activos.
 | Ver revisiones | Todas | Todas | Solo asignadas | — |
 | Solicitar revisiones | Sí | Sí | — | — |
 | Aceptar y cerrar revisiones | — | — | Solo asignadas | — |
-| Auditoría | Sí | Sí | — | — |
+| Auditoría técnica | Sí | — | — | — |
+| Historial de usuarios | Sí | — | — | — |
+| Historial de revisiones | — | Sí | — | — |
 | Gestión de usuarios | Sí | — | — | — |
 
 Los roles se acumulan: si un usuario tiene varios, sus permisos son la unión.
 Por ejemplo, **Supervisor + Analista** conserva la visibilidad global y además
-puede recibir solicitudes de revisión como analista.
+puede recibir solicitudes de revisión como analista. En las vistas restringidas
+por rol manda la presencia del rol: un usuario con `admin + supervisor` ve
+tanto la auditoría y el historial de usuarios como el historial de revisiones;
+`admin` solo no accede al historial de revisiones y `supervisor` solo no accede
+a la auditoría ni al historial de usuarios.
 
 ### Implementación
 
@@ -3296,7 +3374,13 @@ puede recibir solicitudes de revisión como analista.
   propio.
 - El panel filtra la lista y las estadísticas por creador.
 - La sesión de una cuenta desactivada se cierra en la siguiente petición.
-- La auditoría registra los cambios de usuarios y los inicios de sesión.
+- `audit_log` registra las acciones técnicas del sistema y se consulta solo con
+  rol `admin`.
+- `user_history` guarda la trazabilidad de negocio de los cambios de cuentas y
+  se consulta en `/admin/usuarios/<id>/historial`, solo con rol `admin`.
+- `review_request_history` guarda la trazabilidad de negocio de las
+  solicitudes y se consulta en `/revisiones/historial` o
+  `/revisiones/<id>/historial`, solo con rol `supervisor`.
 
 Los permisos se aplican en el servidor. Ocultar un botón en la plantilla es
 solo la parte visual.
@@ -3312,7 +3396,11 @@ La pantalla **Usuarios** está disponible solo para administradores:
 
 No permite dejar el sistema sin administradores activos. El detalle de cada
 usuario permite cambiar rol/estado, código corto de analista, alias y
-restablecer la clave.
+restablecer la clave. Desde el botón **Historial** se consulta la trazabilidad
+de negocio de esa cuenta (`user_history`). Los cambios hechos desde la web y la
+CLI (`create-user`, `set-role`, `set-analyst-code`, `reset-password`) quedan
+registrados allí con actor y estado anterior/posterior, sin almacenar
+contraseñas.
 
 #### Restricción por código de analista
 

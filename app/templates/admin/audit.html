@@ -6,6 +6,7 @@
   <div>
     <h1 class="h3 mb-1">Auditoría</h1>
     <p class="text-secondary mb-0">
+      Registro técnico del sistema · visible solo para administradores ·
       {{ paginacion.total }} registro{{ '' if paginacion.total == 1 else 's' }}
       {% if total != paginacion.total %}de {{ total }} en total{% endif %}
     </p>

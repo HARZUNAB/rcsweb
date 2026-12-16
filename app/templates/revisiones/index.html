@@ -12,11 +12,21 @@
       de cada solicitud.
     </p>
   </div>
-  {% if puede_estadisticas %}
-  <a class="btn btn-outline-primary"
-     href="{{ url_for('revisiones.estadisticas') }}">
-    Estadísticas
-  </a>
+  {% if puede_estadisticas or puede_historial %}
+  <div class="d-flex flex-wrap gap-2">
+    {% if puede_estadisticas %}
+    <a class="btn btn-outline-primary"
+       href="{{ url_for('revisiones.estadisticas') }}">
+      Estadísticas
+    </a>
+    {% endif %}
+    {% if puede_historial %}
+    <a class="btn btn-outline-primary"
+       href="{{ url_for('revisiones.historial') }}">
+      Historial
+    </a>
+    {% endif %}
+  </div>
   {% endif %}
 </div>
 

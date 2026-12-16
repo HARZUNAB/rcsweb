@@ -24,7 +24,13 @@ from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
-from ..models import ESTADOS_REVISION, ReviewRequest, User, utcnow
+from ..models import (
+    ESTADOS_REVISION,
+    ReviewRequest,
+    ReviewRequestHistory,
+    User,
+    utcnow,
+)
 from ..security import (
     alcance_total,
     permiso_requerido,
@@ -42,6 +48,7 @@ from ..services import (
 from ..services.analysts import usuarios_analistas_activos
 from ..services.audit import registrar
 from ..services.minas import mina_cercana
+from ..services.traceability import registrar_historial_revision
 from ..services.workspace import guardar_archivo_limitado, ruta_workspace
 
 revisiones_bp = Blueprint("revisiones", __name__, url_prefix="/revisiones")
@@ -252,6 +259,7 @@ def index():
         alcance_total=ver_todas,
         notificables=notificables,
         puede_estadisticas=tiene_rol(current_user, "supervisor"),
+        puede_historial=tiene_rol(current_user, "supervisor"),
     )
 
 
@@ -286,6 +294,79 @@ def estadisticas():
         opciones=opciones,
         formato_duracion=review_stats.formatear_duracion,
     )
+
+
+def _historial_solicitudes(solicitud_id: int | None = None):
+    if not tiene_rol(current_user, "supervisor"):
+        abort(403)
+    accion = request.args.get("accion", "").strip()
+    if solicitud_id is None:
+        try:
+            solicitud_id = int(request.args.get("solicitud", ""))
+        except (TypeError, ValueError):
+            solicitud_id = None
+    try:
+        page = max(1, int(request.args.get("page", "1")))
+    except ValueError:
+        page = 1
+
+    consulta = db.select(ReviewRequestHistory)
+    if solicitud_id is not None:
+        consulta = consulta.where(
+            ReviewRequestHistory.request_id == solicitud_id
+        )
+    if accion:
+        consulta = consulta.where(ReviewRequestHistory.action == accion)
+    consulta = consulta.order_by(
+        ReviewRequestHistory.created_at.desc(),
+        ReviewRequestHistory.id.desc(),
+    )
+    paginacion = db.paginate(
+        consulta, page=page, per_page=50, error_out=False
+    )
+    acciones = (
+        db.session.execute(
+            db.select(ReviewRequestHistory.action)
+            .distinct()
+            .order_by(ReviewRequestHistory.action)
+        )
+        .scalars()
+        .all()
+    )
+    ids = {fila.request_id for fila in paginacion.items}
+    solicitudes_presentes = set()
+    if ids:
+        solicitudes_presentes = set(
+            db.session.execute(
+                db.select(ReviewRequest.id).where(ReviewRequest.id.in_(ids))
+            )
+            .scalars()
+            .all()
+        )
+    return render_template(
+        "revisiones/history.html",
+        paginacion=paginacion,
+        acciones=acciones,
+        accion=accion,
+        solicitud_id=solicitud_id,
+        solicitudes_presentes=solicitudes_presentes,
+    )
+
+
+@revisiones_bp.get("/historial")
+@login_required
+@permiso_requerido("revisiones.ver")
+def historial():
+    """Historial de negocio de solicitudes de revisión, visible a supervisores."""
+    return _historial_solicitudes()
+
+
+@revisiones_bp.get("/<int:request_id>/historial")
+@login_required
+@permiso_requerido("revisiones.ver")
+def historial_solicitud(request_id: int):
+    """Historial de una solicitud, incluso después de ser eliminada."""
+    return _historial_solicitudes(request_id)
 
 
 @revisiones_bp.get("/<int:request_id>")
@@ -346,6 +427,7 @@ def detalle(request_id: int):
             solicitud.job is not None
             and puede_ver_trabajo(solicitud.job, current_user)
         ),
+        puede_historial=tiene_rol(current_user, "supervisor"),
         formato=formatting,
     )
 
@@ -422,17 +504,26 @@ def enviar(request_id: int):
             solicitud, base_url=request.host_url.rstrip("/")
         )
         if not enviado:
+            meta_envio = {
+                "ok": False,
+                "destinatario": solicitud.email_to or "",
+                "cc": solicitud.email_cc or "",
+                "adjunto": bool(solicitud.email_attach_report),
+                "error": solicitud.email_error or "",
+            }
             registrar(
                 "revision.enviar",
                 f"review:{solicitud.id}",
-                {
-                    "ok": False,
-                    "destinatario": solicitud.email_to or "",
-                    "cc": solicitud.email_cc or "",
-                    "adjunto": bool(solicitud.email_attach_report),
-                    "error": solicitud.email_error or "",
-                },
+                meta_envio,
                 user_id=current_user.id,
+            )
+            registrar_historial_revision(
+                request_id=solicitud.id,
+                action="revision.enviar",
+                job_id=solicitud.job_id,
+                source_id=solicitud.source_id,
+                status=solicitud.status,
+                meta=meta_envio,
             )
             flash(
                 "No se pudo enviar el correo: "
@@ -456,18 +547,27 @@ def enviar(request_id: int):
     solicitud.status = "notificada"
     solicitud.notified_at = utcnow()
     db.session.commit()
+    meta_envio = {
+        "ok": True,
+        "notificado": notificar,
+        "destinatario": solicitud.email_to or "",
+        "cc": solicitud.email_cc or "",
+        "adjunto": bool(solicitud.email_attach_report),
+        "estado": solicitud.status,
+    }
     registrar(
         "revision.enviar",
         f"review:{solicitud.id}",
-        {
-            "ok": True,
-            "notificado": notificar,
-            "destinatario": solicitud.email_to or "",
-            "cc": solicitud.email_cc or "",
-            "adjunto": bool(solicitud.email_attach_report),
-            "estado": solicitud.status,
-        },
+        meta_envio,
         user_id=current_user.id,
+    )
+    registrar_historial_revision(
+        request_id=solicitud.id,
+        action="revision.enviar",
+        job_id=solicitud.job_id,
+        source_id=solicitud.source_id,
+        status=solicitud.status,
+        meta=meta_envio,
     )
     flash(mensaje, "success")
     return redirect(_volver(solicitud))
@@ -481,6 +581,11 @@ def editar(request_id: int):
     solicitud = _solicitud(request_id)
     if not _puede_editar_borrador(solicitud):
         abort(403)
+    antes_edicion = {
+        "nota": solicitud.note,
+        "asignado": solicitud.assigned_to_id,
+        "formato": solicitud.report_format,
+    }
 
     formato = request.form.get("formato", "pdf").strip().lower()
     if formato not in ("pdf", "docx"):
@@ -558,17 +663,27 @@ def editar(request_id: int):
             current_app.logger.warning(
                 "No se pudo borrar el informe anterior %s", anterior
             )
+    meta_edicion = {
+        "job": solicitud.job_id,
+        "formato": resultado["format"],
+        "asignado": asignado.id,
+        "nota": nota,
+        "report": resultado["name"],
+        "antes": antes_edicion,
+    }
     registrar(
         "revision.editar",
         f"review:{solicitud.id}",
-        {
-            "job": solicitud.job_id,
-            "formato": resultado["format"],
-            "asignado": asignado.id,
-            "nota": nota,
-            "report": resultado["name"],
-        },
+        meta_edicion,
         user_id=current_user.id,
+    )
+    registrar_historial_revision(
+        request_id=solicitud.id,
+        action="revision.editar",
+        job_id=solicitud.job_id,
+        source_id=solicitud.source_id,
+        status=solicitud.status,
+        meta=meta_edicion,
     )
     flash("Borrador actualizado y PDF regenerado.", "success")
     if resultado.get("aviso"):
@@ -599,17 +714,26 @@ def notificar(request_id: int):
         solicitud, base_url=request.host_url.rstrip("/")
     )
     if not enviado:
+        meta_notificacion = {
+            "ok": False,
+            "destinatario": solicitud.email_to or "",
+            "cc": solicitud.email_cc or "",
+            "adjunto": bool(solicitud.email_attach_report),
+            "error": solicitud.email_error or "",
+        }
         registrar(
             "revision.notificar",
             f"review:{solicitud.id}",
-            {
-                "ok": False,
-                "destinatario": solicitud.email_to or "",
-                "cc": solicitud.email_cc or "",
-                "adjunto": bool(solicitud.email_attach_report),
-                "error": solicitud.email_error or "",
-            },
+            meta_notificacion,
             user_id=current_user.id,
+        )
+        registrar_historial_revision(
+            request_id=solicitud.id,
+            action="revision.notificar",
+            job_id=solicitud.job_id,
+            source_id=solicitud.source_id,
+            status=solicitud.status,
+            meta=meta_notificacion,
         )
         flash(
             "No se pudo enviar la notificación: "
@@ -621,17 +745,26 @@ def notificar(request_id: int):
 
     solicitud.email_skipped = False
     db.session.commit()
+    meta_notificacion = {
+        "ok": True,
+        "destinatario": solicitud.email_to or "",
+        "cc": solicitud.email_cc or "",
+        "adjunto": bool(solicitud.email_attach_report),
+        "estado": solicitud.status,
+    }
     registrar(
         "revision.notificar",
         f"review:{solicitud.id}",
-        {
-            "ok": True,
-            "destinatario": solicitud.email_to or "",
-            "cc": solicitud.email_cc or "",
-            "adjunto": bool(solicitud.email_attach_report),
-            "estado": solicitud.status,
-        },
+        meta_notificacion,
         user_id=current_user.id,
+    )
+    registrar_historial_revision(
+        request_id=solicitud.id,
+        action="revision.notificar",
+        job_id=solicitud.job_id,
+        source_id=solicitud.source_id,
+        status=solicitud.status,
+        meta=meta_notificacion,
     )
     flash(
         "Notificación enviada a "
@@ -651,19 +784,29 @@ def descartar(request_id: int):
         abort(403)
     job_id = solicitud.job_id
     source_id = solicitud.source_id
+    estado_previo = solicitud.status
     eventos = [evento.event_id for evento in solicitud.events]
     _borrar_archivos(solicitud, request_id)
     db.session.delete(solicitud)
     db.session.commit()
+    meta_descarte = {
+        "job": job_id,
+        "fuente": source_id,
+        "eventos": eventos,
+    }
     registrar(
         "revision.descartar",
         f"review:{request_id}",
-        {
-            "job": job_id,
-            "fuente": source_id,
-            "eventos": eventos,
-        },
+        meta_descarte,
         user_id=current_user.id,
+    )
+    registrar_historial_revision(
+        request_id=request_id,
+        action="revision.descartar",
+        job_id=job_id,
+        source_id=source_id,
+        status=estado_previo,
+        meta=meta_descarte,
     )
     flash(
         "Borrador descartado. Los eventos quedaron disponibles.",
@@ -680,19 +823,30 @@ def eliminar(request_id: int):
     solicitud = _solicitud(request_id)
     job_id = solicitud.job_id
     source_id = solicitud.source_id
+    estado_previo = solicitud.status
     eventos = [evento.event_id for evento in solicitud.events]
     _borrar_archivos(solicitud, request_id)
     db.session.delete(solicitud)
     db.session.commit()
+    meta_eliminacion = {
+        "job": job_id,
+        "fuente": source_id,
+        "eventos": eventos,
+        "estado_previo": estado_previo,
+    }
     registrar(
         "revision.eliminar",
         f"review:{request_id}",
-        {
-            "job": job_id,
-            "fuente": source_id,
-            "eventos": eventos,
-        },
+        meta_eliminacion,
         user_id=current_user.id,
+    )
+    registrar_historial_revision(
+        request_id=request_id,
+        action="revision.eliminar",
+        job_id=job_id,
+        source_id=source_id,
+        status=estado_previo,
+        meta=meta_eliminacion,
     )
     flash(f"Solicitud #{request_id} eliminada.", "success")
     return redirect(url_for("revisiones.index"))
@@ -730,10 +884,22 @@ def aceptar(request_id: int):
     solicitud.status = "en_proceso"
     solicitud.accepted_at = utcnow()
     db.session.commit()
+    meta_aceptacion = {
+        "job": solicitud.job_id,
+        "analista": solicitud.assigned_to_id,
+    }
     registrar(
         "revision.aceptar",
         f"review:{solicitud.id}",
-        {"job": solicitud.job_id, "analista": solicitud.assigned_to_id},
+        meta_aceptacion,
+    )
+    registrar_historial_revision(
+        request_id=solicitud.id,
+        action="revision.aceptar",
+        job_id=solicitud.job_id,
+        source_id=solicitud.source_id,
+        status=solicitud.status,
+        meta=meta_aceptacion,
     )
     flash("Solicitud aceptada. Ya está en proceso.", "success")
     return redirect(_volver(solicitud))
@@ -864,33 +1030,42 @@ def cerrar(request_id: int):
         flash("No se pudo cerrar la solicitud.", "danger")
         return redirect(_volver(solicitud))
 
+    meta_cierre = {
+        "job": solicitud.job_id,
+        "analista": solicitud.assigned_to_id,
+        "antecedentes": antecedentes,
+        "evidencia": (
+            {
+                "nombre": evidencia["name"],
+                "tamano": evidencia["size"],
+                "sha256": evidencia["sha256"],
+            }
+            if evidencia
+            else None
+        ),
+        "cambios": [
+            {
+                "evento": evento.event_id,
+                "cambio_parametros": evento.parameters_changed,
+                "despublicado": evento.unpublished,
+                "url_actualizada": evento.updated_url,
+                "observacion": evento.observation,
+            }
+            for evento in solicitud.events
+        ],
+    }
     registrar(
         "revision.cerrar",
         f"review:{solicitud.id}",
-        {
-            "job": solicitud.job_id,
-            "analista": solicitud.assigned_to_id,
-            "antecedentes": antecedentes,
-            "evidencia": (
-                {
-                    "nombre": evidencia["name"],
-                    "tamano": evidencia["size"],
-                    "sha256": evidencia["sha256"],
-                }
-                if evidencia
-                else None
-            ),
-            "cambios": [
-                {
-                    "evento": evento.event_id,
-                    "cambio_parametros": evento.parameters_changed,
-                    "despublicado": evento.unpublished,
-                    "url_actualizada": evento.updated_url,
-                    "observacion": evento.observation,
-                }
-                for evento in solicitud.events
-            ],
-        },
+        meta_cierre,
+    )
+    registrar_historial_revision(
+        request_id=solicitud.id,
+        action="revision.cerrar",
+        job_id=solicitud.job_id,
+        source_id=solicitud.source_id,
+        status=solicitud.status,
+        meta=meta_cierre,
     )
     flash("Solicitud cerrada con los antecedentes registrados.", "success")
     return redirect(_volver(solicitud))

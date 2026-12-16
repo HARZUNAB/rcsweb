@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Historial de {{ usuario.username }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <div class="text-secondary small text-uppercase mb-1">Usuario</div>
+    <h1 class="h3 mb-1">Historial de {{ usuario.username }}</h1>
+    <p class="text-secondary mb-0">
+      Cambios de cuenta registrados para trazabilidad.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary"
+       href="{{ url_for('admin.usuario', user_id=usuario.id) }}">
+      Volver al usuario
+    </a>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Fecha</th>
+          <th>Acción</th>
+          <th>Actor</th>
+          <th>Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for registro in paginacion.items %}
+        <tr>
+          <td class="text-nowrap small">
+            {{ registro.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+          </td>
+          <td><code class="small">{{ registro.action }}</code></td>
+          <td class="small">{{ registro.actor_username or '—' }}</td>
+          <td class="small text-secondary">
+            {{ registro.meta|tojson if registro.meta else '—' }}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="4" class="text-center text-secondary py-5">
+            No hay registros de historial para este usuario.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if paginacion.pages > 1 %}
+<nav class="mt-3" aria-label="Paginación de historial de usuario">
+  <ul class="pagination pagination-sm justify-content-center mb-0">
+    <li class="page-item {% if not paginacion.has_prev %}disabled{% endif %}">
+      <a class="page-link"
+         href="{{ url_for('admin.historial_usuario', user_id=usuario.id, page=paginacion.prev_num) }}">
+        Anterior
+      </a>
+    </li>
+    <li class="page-item disabled">
+      <span class="page-link">{{ paginacion.page }} / {{ paginacion.pages }}</span>
+    </li>
+    <li class="page-item {% if not paginacion.has_next %}disabled{% endif %}">
+      <a class="page-link"
+         href="{{ url_for('admin.historial_usuario', user_id=usuario.id, page=paginacion.next_num) }}">
+        Siguiente
+      </a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

@@ -1010,6 +1010,8 @@ class ReviewRequestEventWaveform(db.Model):
 
 
 class AuditLog(db.Model):
+    """Registro técnico de acciones del sistema y del worker."""
+
     __tablename__ = "audit_log"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1022,3 +1024,54 @@ class AuditLog(db.Model):
     )
 
     user = relationship("User")
+
+
+class UserHistory(db.Model):
+    """Trazabilidad de negocio de los cambios de cuentas de usuario."""
+
+    __tablename__ = "user_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    username: Mapped[str] = mapped_column(String(80))
+    action: Mapped[str] = mapped_column(String(64), index=True)
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    actor_username: Mapped[str | None] = mapped_column(String(80))
+    meta: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
+
+    user = relationship("User", foreign_keys=[user_id])
+    actor = relationship("User", foreign_keys=[actor_id])
+
+
+class ReviewRequestHistory(db.Model):
+    """Trazabilidad de negocio de las solicitudes de revisión.
+
+    ``request_id`` es una copia estable sin clave foránea para conservar el
+    historial cuando la solicitud se elimina.
+    """
+
+    __tablename__ = "review_request_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    request_id: Mapped[int] = mapped_column(Integer, index=True)
+    job_id: Mapped[str | None] = mapped_column(String(36))
+    source_id: Mapped[str | None] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str | None] = mapped_column(String(20))
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    actor_username: Mapped[str | None] = mapped_column(String(80))
+    meta: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
+
+    actor = relationship("User", foreign_keys=[actor_id])

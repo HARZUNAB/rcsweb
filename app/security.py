@@ -53,10 +53,14 @@ _OPERATIVOS = frozenset(
 
 ROLES = {
     "admin": frozenset(PERMISOS),
-    # El supervisor hace toda la operación y ve la auditoría, pero no administra
-    # cuentas ni contraseñas.
+    # El supervisor hace toda la operación, pero no administra cuentas ni
+    # contraseñas ni accede al registro técnico de auditoría.
     "supervisor": frozenset(PERMISOS)
-    - {"usuarios.gestionar", "revisiones.eliminar"},
+    - {
+        "usuarios.gestionar",
+        "revisiones.eliminar",
+        "auditoria.ver",
+    },
     "analista": _OPERATIVOS,
     # Observador global: ve todo el sistema en modo lectura, sin exportar ni
     # descargar resultados. Sí puede descargar catálogos desde Catálogos.

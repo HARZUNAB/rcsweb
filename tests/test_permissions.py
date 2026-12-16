@@ -92,7 +92,7 @@ def _job_con_tabla(creador_id: int | None = None) -> Job:
         ("admin", "usuarios.gestionar", True),
         ("admin", "auditoria.ver", True),
         ("supervisor", "usuarios.gestionar", False),
-        ("supervisor", "auditoria.ver", True),
+        ("supervisor", "auditoria.ver", False),
         ("supervisor", "trabajos.eliminar", True),
         ("supervisor", "trabajos.todos", True),
         ("analista", "auditoria.ver", False),
@@ -175,9 +175,9 @@ def test_observador_es_solo_lectura(client, usuarios):
     assert client.get("/admin/usuarios").status_code == 403
 
 
-def test_supervisor_ve_auditoria_pero_no_usuarios(client, usuarios):
+def test_supervisor_no_ve_auditoria_ni_usuarios(client, usuarios):
     _login(client, "supervisor")
-    assert client.get("/admin/auditoria").status_code == 200
+    assert client.get("/admin/auditoria").status_code == 403
     assert client.get("/admin/usuarios").status_code == 403
     assert client.get("/jobs/new/subir").status_code == 200
 
@@ -210,7 +210,7 @@ def test_navegacion_segun_rol(client, usuarios):
     html = client.get("/").get_data(as_text=True)
     assert "Nuevo trabajo" in html
     assert "Solicitar catálogos" not in html
-    assert "Auditoría" in html
+    assert "Auditoría" not in html
     assert ">Usuarios<" not in html
     assert "Supervisor" in html
 

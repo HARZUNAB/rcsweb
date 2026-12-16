@@ -12,9 +12,15 @@
       {% if usuario.id == current_user.id %}· usted{% endif %}
     </div>
   </div>
-  <a class="btn btn-outline-secondary" href="{{ url_for('admin.usuarios') }}">
-    Volver a usuarios
-  </a>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary"
+       href="{{ url_for('admin.historial_usuario', user_id=usuario.id) }}">
+      Historial
+    </a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.usuarios') }}">
+      Volver a usuarios
+    </a>
+  </div>
 </div>
 
 <div class="row g-3">

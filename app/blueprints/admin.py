@@ -13,13 +13,13 @@ from flask import (
     request,
     url_for,
 )
-from flask_login import login_required
+from flask_login import current_user, login_required
 from sqlalchemy import func
 
 from ..extensions import db
 from ..forms import ResetPasswordForm, RolUsuarioForm, UsuarioForm
-from ..models import AuditLog, User
-from ..security import permiso_requerido, roles_de_usuario
+from ..models import AuditLog, User, UserHistory
+from ..security import permiso_requerido, roles_de_usuario, tiene_rol
 from ..services.audit import registrar
 from ..services.users import (
     UsuarioError,
@@ -46,6 +46,8 @@ def _fecha(texto: str, fin: bool = False):
 @login_required
 @permiso_requerido("auditoria.ver")
 def auditoria():
+    if not tiene_rol(current_user, "admin"):
+        abort(403)
     accion = request.args.get("accion", "").strip()
     usuario = request.args.get("usuario", "").strip()
     desde = request.args.get("desde", "").strip()
@@ -171,6 +173,38 @@ def usuario(user_id: int):
         usuario=objetivo,
         rol_form=rol_form,
         pass_form=ResetPasswordForm(),
+    )
+
+
+@admin_bp.get("/usuarios/<int:user_id>/historial")
+@login_required
+@permiso_requerido("usuarios.gestionar")
+def historial_usuario(user_id: int):
+    """Historial de negocio de una cuenta, visible solo para administradores."""
+    if not tiene_rol(current_user, "admin"):
+        abort(403)
+    objetivo = _usuario(user_id)
+    try:
+        page = max(1, int(request.args.get("page", "1")))
+    except ValueError:
+        page = 1
+    consulta = (
+        db.select(UserHistory)
+        .where(
+            db.or_(
+                UserHistory.user_id == objetivo.id,
+                UserHistory.username == objetivo.username,
+            )
+        )
+        .order_by(UserHistory.created_at.desc(), UserHistory.id.desc())
+    )
+    paginacion = db.paginate(
+        consulta, page=page, per_page=PER_PAGE, error_out=False
+    )
+    return render_template(
+        "admin/user_history.html",
+        usuario=objetivo,
+        paginacion=paginacion,
     )
 
 
