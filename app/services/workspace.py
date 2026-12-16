@@ -42,7 +42,7 @@ INSUMOS = (
     "relieve_chile.tif",
 )
 
-# Directorios que produce el pipeline. Se borran antes de reanalizar un
+# Directorios que produce el pipeline. Se borran antes de regenerar un
 # trabajo; las entradas y los insumos se conservan.
 GENERADOS = (
     "datos",
