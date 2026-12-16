@@ -475,6 +475,90 @@
   </div>
 </div>
 
+{% if puede_historial and solicitud.events %}
+<div class="card border-0 shadow-sm mb-3" id="seguimiento-solicitud">
+  <div class="card-body">
+    <h2 class="h6 text-uppercase text-secondary mb-2">
+      Seguimiento posterior
+    </h2>
+    <p class="small text-secondary mb-3">
+      Estado de los eventos de esta solicitud al compararlos con trabajos
+      posteriores que cubren sus fechas.
+    </p>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Evento</th>
+            <th>Respuesta informada</th>
+            <th>Última observación</th>
+            <th>Trabajo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for evento in solicitud.events %}
+          {% set seguimiento = seguimiento_eventos.get(evento.id) %}
+          <tr>
+            <td class="small">
+              {{ evento.event_id }}
+              {% if seguimiento and seguimiento.episodio.snapshot %}
+              <div class="text-secondary">
+                {{ seguimiento.episodio.source_id }} · {{ evento.event_time }}
+              </div>
+              {% endif %}
+            </td>
+            <td class="small">
+              {% if evento.unpublished %}
+              <span class="badge text-bg-danger">Despublicado</span>
+              {% elif evento.parameters_changed %}
+              <span class="badge text-bg-success">Actualizado</span>
+              {% elif seguimiento and seguimiento.episodio.reported_outcome %}
+              <span class="badge text-bg-light text-dark">
+                {{ seguimiento.episodio.reported_outcome|replace('_', ' ')|capitalize }}
+              </span>
+              {% else %}
+              <span class="text-secondary">Sin resultado estructurado</span>
+              {% endif %}
+              {% if evento.observation %}
+              <div class="text-secondary mt-1">{{ evento.observation }}</div>
+              {% endif %}
+            </td>
+            <td class="small">
+              {% if seguimiento and seguimiento.observacion %}
+              {% set observacion = seguimiento.observacion %}
+              <span class="badge {% if observacion.verification_status == 'confirmado' %}text-bg-success{% elif observacion.verification_status == 'discrepancia' %}text-bg-danger{% elif observacion.verification_status in ('ambiguo', 'no_verificable') %}text-bg-secondary{% else %}text-bg-warning text-dark{% endif %}">
+                {{ observacion.verification_status|replace('_', ' ')|capitalize }}
+              </span>
+              <div class="text-secondary mt-1">
+                Evidencia: {{ observacion.observed_status|replace('_', ' ')|capitalize }}
+              </div>
+              {% elif seguimiento %}
+              <span class="badge text-bg-warning text-dark">Pendiente de verificación</span>
+              {% else %}
+              <span class="text-secondary">Sin registro de seguimiento</span>
+              {% endif %}
+            </td>
+            <td class="text-nowrap small">
+              {% if seguimiento and seguimiento.observacion %}
+              <a href="{{ url_for('jobs.detalle', job_id=seguimiento.observacion.job_id) }}">
+                {{ seguimiento.observacion.job_id[:8] }}
+              </a>
+              <div class="text-secondary">
+                {{ seguimiento.observacion.observed_at.strftime('%Y-%m-%d %H:%M') }}
+              </div>
+              {% else %}
+              <span class="text-secondary">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {% if solicitud.status == 'cerrada' and solicitud.closing_note %}
 <div class="card border-0 shadow-sm mb-3">
   <div class="card-body">

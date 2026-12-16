@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -10,52 +11,123 @@ from app.extensions import db
 from app.models import (
     EventCase,
     EventCaseEpisode,
+    EventCaseObservation,
     Job,
+    JobSource,
     ReviewRequest,
     ReviewRequestEvent,
     User,
     nuevo_uuid,
     utcnow,
 )
-from app.services import quality_tracking
+from app.services import indicios, pipeline, quality_tracking
 from app.services.workspace import crear_workspace
 
 
-def _trabajo(admin: User) -> Job:
+def _trabajo(
+    admin: User,
+    *,
+    period_start: datetime | None = None,
+    period_end: datetime | None = None,
+    created_at: datetime | None = None,
+    fuentes: tuple[str, ...] = (),
+) -> Job:
     job = Job(
         id=nuevo_uuid(),
         status="done",
-        period_start=datetime(2026, 12, 1, tzinfo=UTC),
-        period_end=datetime(2026, 12, 15, 23, 59, 59, tzinfo=UTC),
+        period_start=period_start
+        or datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=period_end
+        or datetime(2026, 12, 15, 23, 59, 59, tzinfo=UTC),
+        created_at=created_at or utcnow(),
         created_by_id=admin.id,
     )
     db.session.add(job)
+    db.session.flush()
+    for kind in fuentes:
+        db.session.add(
+            JobSource(
+                job_id=job.id,
+                kind=kind,
+                alias=kind,
+                format=(
+                    "referencia" if kind == "eventquery" else "local_export"
+                ),
+                role=(
+                    "referencia"
+                    if kind == "eventquery"
+                    else "local_principal"
+                ),
+                status="ok",
+            )
+        )
     db.session.commit()
     crear_workspace(job.id)
     return job
 
 
-def _local_seiscomp(job: Job) -> None:
+def _evento_seiscomp(
+    *,
+    event_id: str = "seiscomp:000718",
+    source_event_id: str = "csn_sc62026ybalw",
+    event_time: str = "2026-12-09 00:27:48",
+    latitude: float = -17.996,
+    longitude: float = -69.064,
+    depth_km: float = 85.0,
+    magnitude: float = 2.8,
+    origin_id: str = "NLL.old",
+) -> dict:
+    return {
+        "source_id": "seiscomp",
+        "event_id": event_id,
+        "source_event_id": source_event_id,
+        "event_time": event_time,
+        "latitude": latitude,
+        "longitude": longitude,
+        "depth_km": depth_km,
+        "magnitude": magnitude,
+        "magnitude_type": "MLv",
+        "analyst": "Jere",
+        "origin_id": origin_id,
+        "raw_index": 718,
+        "raw": {},
+    }
+
+
+def _local_seiscomp(job: Job, evento: dict | None = None) -> None:
     workspace = crear_workspace(job.id)
     canonical.escribir_registros(
         canonical.ruta_canonica(workspace, "seiscomp"),
-        [
-            {
-                "source_id": "seiscomp",
-                "event_id": "seiscomp:000718",
-                "source_event_id": "csn_sc62026ybalw",
-                "event_time": "2026-12-09 00:27:48",
-                "latitude": -17.996,
-                "longitude": -69.064,
-                "depth_km": 85.0,
-                "magnitude": 2.8,
-                "magnitude_type": "MLv",
-                "analyst": "Jere",
-                "raw_index": 718,
-                "raw": {},
-            }
-        ],
+        [evento or _evento_seiscomp()],
     )
+
+
+def _calidad(
+    job: Job,
+    local_source: str,
+    *,
+    local_sid: str,
+    event_id: str,
+    cruce: str,
+) -> None:
+    ruta = indicios.ruta_calidad(
+        crear_workspace(job.id), local_source
+    )
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    fila = {campo: "" for campo in indicios.CAMPOS_EVENTO}
+    fila.update(
+        {
+            "evento": event_id,
+            "id_evento_fuente": local_sid,
+            "cruce_eventquery": cruce,
+        }
+    )
+    with ruta.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = csv.DictWriter(
+            archivo, fieldnames=indicios.CAMPOS_EVENTO
+        )
+        escritor.writeheader()
+        escritor.writerow(fila)
 
 
 def _analista(username: str = "gjerez") -> User:
@@ -80,6 +152,7 @@ def _solicitud(
     status: str = "borrador",
     closing_note: str | None = None,
     closed_at: datetime | None = None,
+    created_at: datetime | None = None,
 ) -> ReviewRequest:
     solicitud = ReviewRequest(
         job_id=job.id,
@@ -91,6 +164,7 @@ def _solicitud(
         notified_at=utcnow(),
         closed_at=closed_at,
         closing_note=closing_note,
+        created_at=created_at or utcnow(),
         report_format="pdf",
         email_skipped=True,
     )
@@ -130,6 +204,9 @@ def _evento_publicacion(
     event_time: str = "2026-12-09 00:27:48",
     latitude: float = -18.0,
     longitude: float = -69.06,
+    depth_km: float = 85.0,
+    magnitude: float = 2.8,
+    local_event_id: str = "seiscomp:000718",
 ) -> dict:
     fila = {
         "fuente": "eventquery",
@@ -137,8 +214,8 @@ def _evento_publicacion(
         "fecha_hora": event_time,
         "latitud": latitude,
         "longitud": longitude,
-        "profundidad_km": 85.0,
-        "magnitud": 2.8,
+        "profundidad_km": depth_km,
+        "magnitud": magnitude,
         "magnitud_tipo": "MLv",
         "analista": "Jere",
     }
@@ -146,7 +223,7 @@ def _evento_publicacion(
         fila["cruce"] = {
             "candidato": {
                 "fuente": "seiscomp",
-                "evento_local": "seiscomp:000718",
+                "evento_local": local_event_id,
                 "analista": "Jere",
             }
         }
@@ -157,8 +234,8 @@ def _evento_publicacion(
         "event_time": event_time,
         "latitude": latitude,
         "longitude": longitude,
-        "depth_km": 85.0,
-        "magnitude": 2.8,
+        "depth_km": depth_km,
+        "magnitude": magnitude,
         "magnitude_type": "MLv",
         "analyst": "Jere",
         "fila": fila,
@@ -431,3 +508,328 @@ def test_backfill_historico_y_cli(app):
         "creados": 0,
         "actualizados": 0,
     }
+
+
+def _escenario_publicacion_actualizada(admin: User, asignado: User):
+    old_job = _trabajo(
+        admin,
+        created_at=datetime(2026, 12, 15, 16, 11, tzinfo=UTC),
+        fuentes=("eventquery", "seiscomp"),
+    )
+    _local_seiscomp(old_job)
+    evento = _evento_publicacion()
+    evento["observation"] = "Evento reprocesado y actualizado en publica"
+    solicitud = _solicitud(
+        old_job,
+        admin,
+        asignado,
+        [evento],
+        status="cerrada",
+        closing_note="Actualizado en publica",
+        closed_at=datetime(2026, 12, 15, 21, 42, tzinfo=UTC),
+        created_at=datetime(2026, 12, 15, 19, 59, tzinfo=UTC),
+    )
+    quality_tracking.registrar_episodio_solicitud(solicitud)
+
+    new_job = _trabajo(
+        admin,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 16, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2026, 12, 16, 16, 49, tzinfo=UTC),
+        fuentes=("eventquery", "seiscomp"),
+    )
+    _local_seiscomp(
+        new_job,
+        _evento_seiscomp(
+            event_time="2026-12-09 00:27:54",
+            latitude=-18.272,
+            longitude=-69.176,
+            depth_km=95.2,
+            magnitude=2.6,
+            origin_id="NLL.new",
+        ),
+    )
+    _calidad(
+        new_job,
+        "seiscomp",
+        local_sid="csn_sc62026ybalw",
+        event_id="seiscomp:000718",
+        cruce="con_cruce",
+    )
+    return solicitud, new_job
+
+
+def test_verifica_publicacion_actualizada_y_confirma(app):
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    solicitud, new_job = _escenario_publicacion_actualizada(
+        admin, asignado
+    )
+
+    resultado = quality_tracking.verificar_casos_trabajo(new_job.id)
+    assert resultado == {
+        "episodios": 1,
+        "observaciones": 1,
+        "creadas": 1,
+        "actualizadas": 0,
+        "confirmados": 1,
+        "discrepancias": 0,
+        "pendientes": 0,
+    }
+    observacion = db.session.execute(
+        db.select(EventCaseObservation)
+    ).scalar_one()
+    episodio = db.session.execute(
+        db.select(EventCaseEpisode)
+    ).scalar_one()
+    caso = db.session.execute(db.select(EventCase)).scalar_one()
+    assert observacion.episode_id == episodio.id
+    assert observacion.job_id == new_job.id
+    assert observacion.matched_method == "local_source_event_id"
+    assert observacion.observed_status == "actualizado"
+    assert observacion.verification_status == "confirmado"
+    assert observacion.observed_snapshot["origin_id"] == "NLL.new"
+    assert observacion.observed_snapshot["latitude"] == -18.272
+    assert "event_time" in observacion.changes
+    assert "depth_km" in observacion.changes
+    assert "magnitude" in observacion.changes
+    assert "latitude" in observacion.changes
+    assert observacion.evidence["local_source_event_id"] == (
+        "csn_sc62026ybalw"
+    )
+    assert observacion.evidence["publication_cruce"] is True
+    assert episodio.episode_status == "confirmado"
+    assert caso.status == "confirmado"
+    assert solicitud.id == episodio.request_id
+
+    repetido = quality_tracking.verificar_casos_trabajo(new_job.id)
+    assert repetido["observaciones"] == 0
+    assert (
+        len(
+            db.session.execute(
+                db.select(EventCaseObservation)
+            )
+            .scalars()
+            .all()
+        )
+        == 1
+    )
+
+
+def test_verifica_despublicacion_confirmada(app):
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    old_job = _trabajo(
+        admin,
+        created_at=datetime(2026, 12, 15, 16, 11, tzinfo=UTC),
+        fuentes=("eventquery", "seiscomp"),
+    )
+    _local_seiscomp(
+        old_job,
+        _evento_seiscomp(
+            event_id="seiscomp:001083",
+            source_event_id="csn_sc62026yiolh",
+            event_time="2026-12-13 03:28:06",
+            latitude=-33.58,
+            longitude=-69.362,
+            depth_km=33.5,
+            magnitude=2.7,
+        ),
+    )
+    evento = _evento_publicacion(
+        event_id="eventquery:000453",
+        event_time="2026-12-13 03:28:06",
+        latitude=-33.58,
+        longitude=-69.36,
+        depth_km=33.5,
+        magnitude=2.7,
+        local_event_id="seiscomp:001083",
+    )
+    evento["observation"] = (
+        "Reprocesado y despublicado en publica debido a localización "
+        "fuera del territorio nacional"
+    )
+    solicitud = _solicitud(
+        old_job,
+        admin,
+        asignado,
+        [evento],
+        status="cerrada",
+        closing_note="Despublicado",
+        closed_at=datetime(2026, 12, 15, 21, 42, tzinfo=UTC),
+        created_at=datetime(2026, 12, 15, 19, 59, tzinfo=UTC),
+    )
+    quality_tracking.registrar_episodio_solicitud(solicitud)
+
+    new_job = _trabajo(
+        admin,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 16, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2026, 12, 16, 16, 49, tzinfo=UTC),
+        fuentes=("eventquery", "seiscomp"),
+    )
+    _local_seiscomp(
+        new_job,
+        _evento_seiscomp(
+            event_id="seiscomp:001083",
+            source_event_id="csn_sc62026yiolh",
+            event_time="2026-12-13 03:27:57",
+            latitude=-33.576,
+            longitude=-68.63,
+            depth_km=9.6,
+            magnitude=3.1,
+        ),
+    )
+    _calidad(
+        new_job,
+        "seiscomp",
+        local_sid="csn_sc62026yiolh",
+        event_id="seiscomp:001083",
+        cruce="sin_cruce",
+    )
+
+    resultado = quality_tracking.verificar_casos_trabajo(new_job.id)
+    assert resultado["confirmados"] == 1
+    observacion = db.session.execute(
+        db.select(EventCaseObservation)
+    ).scalar_one()
+    assert observacion.observed_status == "despublicado"
+    assert observacion.verification_status == "confirmado"
+    assert observacion.evidence["publication_cruce"] is False
+    assert "longitude" in observacion.changes
+    assert (
+        db.session.execute(db.select(EventCase)).scalar_one().status
+        == "confirmado"
+    )
+
+
+def test_verifica_discrepancia_y_respeta_cierre_posterior(app):
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    old_job = _trabajo(
+        admin,
+        created_at=datetime(2026, 12, 15, 16, 11, tzinfo=UTC),
+        fuentes=("seiscomp",),
+    )
+    _local_seiscomp(old_job)
+    solicitud = _solicitud(
+        old_job,
+        admin,
+        asignado,
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:000718",
+                "source_event_id": "csn_sc62026ybalw",
+                "event_time": "2026-12-09 00:27:48",
+                "latitude": -17.996,
+                "longitude": -69.064,
+                "depth_km": 85.0,
+                "magnitude": 2.8,
+                "magnitude_type": "MLv",
+                "analyst": "Jere",
+                "observation": "Evento actualizado en el catálogo local",
+                "fila": {},
+            }
+        ],
+        status="cerrada",
+        closing_note="Actualizado",
+        closed_at=datetime(2026, 12, 15, 21, 42, tzinfo=UTC),
+        created_at=datetime(2026, 12, 15, 19, 59, tzinfo=UTC),
+    )
+    quality_tracking.registrar_episodio_solicitud(solicitud)
+    new_job = _trabajo(
+        admin,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 16, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2026, 12, 16, 16, 49, tzinfo=UTC),
+        fuentes=("seiscomp",),
+    )
+    _local_seiscomp(new_job)
+
+    resultado = quality_tracking.verificar_casos_trabajo(new_job.id)
+    assert resultado["discrepancias"] == 1
+    observacion = db.session.execute(
+        db.select(EventCaseObservation)
+    ).scalar_one()
+    assert observacion.observed_status == "sin_cambios"
+    assert observacion.verification_status == "discrepancia"
+    assert observacion.changes == {}
+    assert (
+        db.session.execute(db.select(EventCase)).scalar_one().status
+        == "discrepancia"
+    )
+
+    # Un trabajo anterior al cierre de la solicitud no verifica el episodio.
+    antiguo = _trabajo(
+        admin,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 16, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2026, 12, 14, 12, 0, tzinfo=UTC),
+        fuentes=("seiscomp",),
+    )
+    _local_seiscomp(antiguo)
+    resultado_antiguo = quality_tracking.verificar_casos_trabajo(
+        antiguo.id
+    )
+    assert resultado_antiguo["observaciones"] == 0
+
+
+def test_pipeline_terminado_dispara_verificacion(app, monkeypatch):
+    admin = User.query.filter_by(username="tester").one()
+    job = _trabajo(admin)
+    job.status = "running"
+    db.session.commit()
+    llamados = []
+    monkeypatch.setattr(
+        quality_tracking,
+        "verificar_casos_trabajo",
+        lambda job_id: llamados.append(job_id),
+    )
+
+    pipeline._terminar(job, "done")
+
+    assert llamados == [job.id]
+
+
+def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(
+    app, client
+):
+    from flask import url_for
+
+    admin = User.query.filter_by(username="tester").one()
+    _analista()
+    supervisor = User(
+        username="supervisor",
+        role="supervisor",
+        analyst_code="sup",
+        email="supervisor@example.org",
+    )
+    supervisor.set_password("secret")
+    db.session.add(supervisor)
+    db.session.commit()
+    solicitud, new_job = _escenario_publicacion_actualizada(
+        admin, supervisor
+    )
+    quality_tracking.verificar_casos_trabajo(new_job.id)
+
+    client.post("/logout")
+    respuesta = client.post(
+        "/login",
+        data={"username": "supervisor", "password": "secret"},
+    )
+    assert respuesta.status_code == 302
+
+    job_html = client.get(f"/jobs/{new_job.id}").get_data(as_text=True)
+    assert "Solicitudes anteriores relacionadas" in job_html
+    assert "Confirmado" in job_html
+    assert f'#{solicitud.id}' in job_html
+
+    with app.test_request_context():
+        url_revision = url_for(
+            "revisiones.detalle", request_id=solicitud.id
+        )
+    revision_html = client.get(url_revision).get_data(as_text=True)
+    assert "Seguimiento posterior" in revision_html
+    assert "Confirmado" in revision_html
+    assert new_job.id[:8] in revision_html

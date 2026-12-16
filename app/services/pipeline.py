@@ -724,6 +724,18 @@ def _terminar(job: Job, estado: str, *, error: str | None = None, paso: str | No
             user_id=job.created_by_id,
         )
 
+    if estado == "done":
+        try:
+            from . import quality_tracking
+
+            quality_tracking.verificar_casos_trabajo(job.id)
+        except Exception:  # noqa: BLE001 - no invalida el trabajo terminado
+            db.session.rollback()
+            current_app.logger.exception(
+                "No se pudo verificar el seguimiento de calidad del trabajo %s",
+                job.id,
+            )
+
 
 def ejecutar_pipeline(job_id: str) -> dict:
     """Ejecuta el pipeline completo de un trabajo.

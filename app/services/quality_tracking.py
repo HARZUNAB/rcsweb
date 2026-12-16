@@ -5,7 +5,9 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -17,6 +19,8 @@ from ..models import (
     EventCase,
     EventCaseEpisode,
     EventCaseObservation,
+    Job,
+    JobSource,
     ReviewRequest,
     ReviewRequestEvent,
     utcnow,
@@ -487,3 +491,689 @@ def observaciones_por_episodio(episode_id: int) -> list[EventCaseObservation]:
         .scalars()
         .all()
     )
+
+
+def observaciones_de_trabajo(job_id: str) -> list[EventCaseObservation]:
+    """Observaciones de seguimiento generadas al verificar un trabajo."""
+    return list(
+        db.session.execute(
+            select(EventCaseObservation)
+            .where(EventCaseObservation.job_id == job_id)
+            .order_by(
+                EventCaseObservation.observed_at.desc(),
+                EventCaseObservation.id.desc(),
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+
+def seguimiento_solicitud(request_id: int) -> dict[int, dict]:
+    """Episodios de una solicitud con su última observación de seguimiento."""
+    episodios = (
+        db.session.execute(
+            select(EventCaseEpisode)
+            .where(EventCaseEpisode.request_id == request_id)
+            .order_by(EventCaseEpisode.id)
+        )
+        .scalars()
+        .all()
+    )
+    salida: dict[int, dict] = {}
+    for episodio in episodios:
+        observacion = db.session.execute(
+            select(EventCaseObservation)
+            .where(EventCaseObservation.episode_id == episodio.id)
+            .order_by(
+                EventCaseObservation.observed_at.desc(),
+                EventCaseObservation.id.desc(),
+            )
+            .limit(1)
+        ).scalar_one_or_none()
+        salida[episodio.request_event_id] = {
+            "episodio": episodio,
+            "observacion": observacion,
+        }
+    return salida
+
+
+def _naive_utc(valor: datetime | None) -> datetime | None:
+    if valor is None:
+        return None
+    if valor.tzinfo is not None:
+        return valor.astimezone(UTC).replace(tzinfo=None)
+    return valor
+
+
+def _fecha_hora_texto(texto) -> datetime | None:
+    limpio = " ".join(str(texto or "").strip().split())
+    if not limpio:
+        return None
+    for formato in (
+        "%Y-%m-%d %H:%M:%S.%f",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+    ):
+        try:
+            return datetime.strptime(limpio, formato)
+        except ValueError:
+            continue
+    return None
+
+
+def _job_cubre_evento(job: Job, event_time) -> bool:
+    inicio = _naive_utc(job.period_start)
+    fin = _naive_utc(job.period_end)
+    evento = _fecha_hora_texto(event_time)
+    if inicio is None or fin is None or evento is None:
+        return False
+    return inicio <= evento <= fin
+
+
+def _fuentes_job(job_id: str) -> dict[str, JobSource]:
+    filas = (
+        db.session.execute(
+            select(JobSource).where(JobSource.job_id == job_id)
+        )
+        .scalars()
+        .all()
+    )
+    return {fila.kind: fila for fila in filas}
+
+
+def _fuente_ok(fuentes: dict[str, JobSource], source_id: str) -> bool:
+    fuente = fuentes.get(_texto(source_id))
+    return fuente is not None and _texto(fuente.status) == "ok"
+
+
+def _snapshot_canonico(evento: dict, source_id: str) -> dict:
+    latitud = _flotante(evento.get("latitude"))
+    longitud = _flotante(evento.get("longitude"))
+    profundidad = _flotante(evento.get("depth_km"))
+    magnitud = _flotante(evento.get("magnitude"))
+    return {
+        "source_id": _texto(source_id or evento.get("source_id")),
+        "event_id": _texto(evento.get("event_id")),
+        "source_event_id": _texto(evento.get("source_event_id")),
+        "event_time": _texto(evento.get("event_time")),
+        "latitude": round(latitud, 3) if latitud is not None else None,
+        "longitude": round(longitud, 3) if longitud is not None else None,
+        "depth_km": (
+            round(profundidad, 3) if profundidad is not None else None
+        ),
+        "magnitude": round(magnitud, 3) if magnitud is not None else None,
+        "magnitude_type": _texto(evento.get("magnitude_type")),
+        "analyst": _texto(evento.get("analyst")),
+        "fila_catalogo": evento.get("raw_index"),
+        "origin_id": _texto(evento.get("origin_id")),
+        "cruce": None,
+    }
+
+
+def _evento_local(
+    workspace: Path | None,
+    local_source: str | None,
+    local_sid: str | None,
+) -> dict | None:
+    if not workspace or not local_source or not local_sid:
+        return None
+    try:
+        eventos = canonical.leer_canonico_eventos(
+            workspace, local_source, [local_sid]
+        )
+    except Exception:  # noqa: BLE001 - workspace ilegible o ausente
+        return None
+    return eventos[0] if eventos else None
+
+
+def _cruce_publicacion(
+    workspace: Path,
+    local_source: str,
+    local_sid: str,
+    local_event: dict,
+) -> tuple[bool | None, str]:
+    """True si el evento local sigue cruzando con Eventquery en el trabajo."""
+    try:
+        from . import indicios
+
+        for fila in indicios.leer_calidad(workspace, local_source):
+            if _texto(fila.get("id_evento_fuente")) != local_sid and (
+                _texto(fila.get("evento"))
+                != _texto(local_event.get("event_id"))
+            ):
+                continue
+            estado = _texto(fila.get("cruce_eventquery"))
+            if estado == "con_cruce":
+                return True, "calidad"
+            if estado == "sin_cruce":
+                return False, "calidad"
+            break
+        estado = indicios.estado_cruce_eventquery(
+            workspace, local_source, local_event
+        )
+        if estado is True:
+            return True, "atribucion"
+        if estado is False:
+            return False, "atribucion"
+    except Exception:  # noqa: BLE001 - el cruce es informativo
+        LOG.exception(
+            "No se pudo resolver el cruce de publicación para %s",
+            local_sid,
+        )
+    return None, ""
+
+
+def _distancia_km(
+    lat_a: float | None,
+    lon_a: float | None,
+    lat_b: float | None,
+    lon_b: float | None,
+) -> float:
+    if None in (lat_a, lon_a, lat_b, lon_b):
+        return float("inf")
+    radio = 6371.0
+    phi1 = math.radians(float(lat_a))
+    phi2 = math.radians(float(lat_b))
+    dphi = math.radians(float(lat_b) - float(lat_a))
+    dlambda = math.radians(float(lon_b) - float(lon_a))
+    a = (
+        math.sin(dphi / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    )
+    return 2 * radio * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _diferencias_evento(antes: dict, despues: dict) -> dict:
+    cambios: dict[str, dict] = {}
+    tiempo_antes = _fecha_hora_texto(antes.get("event_time"))
+    tiempo_despues = _fecha_hora_texto(despues.get("event_time"))
+    if tiempo_antes is not None and tiempo_despues is not None:
+        delta = abs((tiempo_despues - tiempo_antes).total_seconds())
+        if delta > 2.0:
+            cambios["event_time"] = {
+                "antes": _texto(antes.get("event_time")),
+                "despues": _texto(despues.get("event_time")),
+                "diferencia_s": round(delta, 1),
+            }
+    elif _texto(antes.get("event_time")) != _texto(
+        despues.get("event_time")
+    ) and antes.get("event_time") and despues.get("event_time"):
+        cambios["event_time"] = {
+            "antes": _texto(antes.get("event_time")),
+            "despues": _texto(despues.get("event_time")),
+        }
+
+    lat_a = _flotante(antes.get("latitude"))
+    lon_a = _flotante(antes.get("longitude"))
+    lat_b = _flotante(despues.get("latitude"))
+    lon_b = _flotante(despues.get("longitude"))
+    distancia = _distancia_km(lat_a, lon_a, lat_b, lon_b)
+    if math.isfinite(distancia) and distancia > 5.0:
+        cambios["latitude"] = {
+            "antes": lat_a,
+            "despues": lat_b,
+        }
+        cambios["longitude"] = {
+            "antes": lon_a,
+            "despues": lon_b,
+        }
+        cambios["distancia_km"] = round(distancia, 1)
+
+    for campo, tolerancia in (("depth_km", 1.0), ("magnitude", 0.15)):
+        valor_antes = _flotante(antes.get(campo))
+        valor_despues = _flotante(despues.get(campo))
+        if valor_antes is None or valor_despues is None:
+            continue
+        if abs(valor_despues - valor_antes) > tolerancia:
+            cambios[campo] = {
+                "antes": valor_antes,
+                "despues": valor_despues,
+            }
+
+    tipo_antes = _texto(antes.get("magnitude_type")).lower()
+    tipo_despues = _texto(despues.get("magnitude_type")).lower()
+    if tipo_antes and tipo_despues and tipo_antes != tipo_despues:
+        cambios["magnitude_type"] = {
+            "antes": _texto(antes.get("magnitude_type")),
+            "despues": _texto(despues.get("magnitude_type")),
+        }
+
+    analista_antes = _texto(antes.get("analyst"))
+    analista_despues = _texto(despues.get("analyst"))
+    if (
+        analista_antes
+        and analista_despues
+        and analista_antes.casefold() != analista_despues.casefold()
+    ):
+        cambios["analyst"] = {
+            "antes": analista_antes,
+            "despues": analista_despues,
+        }
+    return cambios
+
+
+def _buscar_publicado(
+    workspace: Path,
+    source_id: str,
+    before_snapshot: dict,
+    *,
+    max_dt_s: float = 300.0,
+    max_dist_km: float = 300.0,
+) -> list[tuple[float, float, float, dict]]:
+    if not source_id:
+        return []
+    tiempo_antes = _fecha_hora_texto(before_snapshot.get("event_time"))
+    if tiempo_antes is None:
+        return []
+    lat_antes = _flotante(before_snapshot.get("latitude"))
+    lon_antes = _flotante(before_snapshot.get("longitude"))
+    try:
+        eventos = canonical.leer_canonico(workspace, source_id)
+    except Exception:  # noqa: BLE001 - el catálogo puede faltar
+        return []
+    candidatos = []
+    for evento in eventos:
+        tiempo = _fecha_hora_texto(evento.get("event_time"))
+        if tiempo is None:
+            continue
+        dt = abs((tiempo - tiempo_antes).total_seconds())
+        if dt > max_dt_s:
+            continue
+        distancia = _distancia_km(
+            lat_antes,
+            lon_antes,
+            _flotante(evento.get("latitude")),
+            _flotante(evento.get("longitude")),
+        )
+        if distancia > max_dist_km:
+            continue
+        score = dt / 60.0 + distancia / 10.0
+        candidatos.append((score, dt, distancia, evento))
+    candidatos.sort(key=lambda item: item[0])
+    return candidatos
+
+
+def _estado_verificacion(
+    resultado_informado: str | None, observado: str
+) -> str:
+    if observado == "ambiguo":
+        return "ambiguo"
+    if observado == "no_verificable":
+        return "no_verificable"
+    if observado not in ("actualizado", "despublicado", "sin_cambios"):
+        return "pendiente"
+    if resultado_informado == observado:
+        return "confirmado"
+    if resultado_informado in (
+        "actualizado",
+        "despublicado",
+        "sin_cambios",
+    ):
+        return "discrepancia"
+    return "pendiente"
+
+
+def _verificar_episodio(
+    job: Job,
+    workspace: Path,
+    episodio: EventCaseEpisode,
+    antes: dict,
+    es_referencia: bool,
+) -> dict:
+    caso = episodio.case
+    local_source = _texto(caso.local_source_id)
+    local_sid = _texto(caso.local_source_event_id)
+    evidencia: dict = {
+        "job_id": job.id,
+        "job_created_at": (
+            job.created_at.isoformat() if job.created_at else ""
+        ),
+        "job_period_start": (
+            job.period_start.isoformat() if job.period_start else ""
+        ),
+        "job_period_end": (
+            job.period_end.isoformat() if job.period_end else ""
+        ),
+        "local_source_id": local_source,
+        "local_source_event_id": local_sid,
+    }
+
+    if es_referencia:
+        if local_source and local_sid:
+            evento_local = _evento_local(
+                workspace, local_source, local_sid
+            )
+            if evento_local is None:
+                evidencia["motivo"] = (
+                    "No se encontró la contraparte local en el trabajo."
+                )
+                return {
+                    "observed_status": "no_verificable",
+                    "verification_status": "no_verificable",
+                    "matched_method": "local_source_event_id",
+                    "observed_snapshot": None,
+                    "changes": {},
+                    "evidence": evidencia,
+                }
+            observado = _snapshot_canonico(
+                evento_local, local_source
+            )
+            cruce, metodo_cruce = _cruce_publicacion(
+                workspace, local_source, local_sid, evento_local
+            )
+            evidencia["publication_cruce"] = cruce
+            evidencia["publication_match_method"] = metodo_cruce
+            evidencia["local_event_id"] = observado.get("event_id")
+            evidencia["local_origin_id"] = observado.get("origin_id")
+            if cruce is False:
+                cambios = _diferencias_evento(antes, observado)
+                return {
+                    "observed_status": "despublicado",
+                    "verification_status": _estado_verificacion(
+                        episodio.reported_outcome, "despublicado"
+                    ),
+                    "matched_method": "local_source_event_id",
+                    "observed_snapshot": observado,
+                    "changes": cambios,
+                    "evidence": evidencia,
+                }
+            if cruce is True:
+                cambios = _diferencias_evento(antes, observado)
+                observado_estado = (
+                    "actualizado" if cambios else "sin_cambios"
+                )
+                return {
+                    "observed_status": observado_estado,
+                    "verification_status": _estado_verificacion(
+                        episodio.reported_outcome, observado_estado
+                    ),
+                    "matched_method": "local_source_event_id",
+                    "observed_snapshot": observado,
+                    "changes": cambios,
+                    "evidence": evidencia,
+                }
+
+            candidatos = _buscar_publicado(
+                workspace, episodio.source_id, antes
+            )
+            if len(candidatos) == 1:
+                _score, dt, distancia, evento = candidatos[0]
+                observado = _snapshot_canonico(
+                    evento, episodio.source_id
+                )
+                cambios = _diferencias_evento(antes, observado)
+                observado_estado = (
+                    "actualizado" if cambios else "sin_cambios"
+                )
+                evidencia["fallback_dt_s"] = round(dt, 1)
+                evidencia["fallback_dist_km"] = round(distancia, 1)
+                return {
+                    "observed_status": observado_estado,
+                    "verification_status": _estado_verificacion(
+                        episodio.reported_outcome, observado_estado
+                    ),
+                    "matched_method": "publicado_aproximado",
+                    "observed_snapshot": observado,
+                    "changes": cambios,
+                    "evidence": evidencia,
+                }
+            evidencia["motivo"] = (
+                "No se pudo determinar si el evento publicado permanece "
+                "en Eventquery."
+            )
+            return {
+                "observed_status": "ambiguo",
+                "verification_status": "ambiguo",
+                "matched_method": "local_source_event_id",
+                "observed_snapshot": None,
+                "changes": {},
+                "evidence": evidencia,
+            }
+
+        candidatos = _buscar_publicado(
+            workspace, episodio.source_id, antes
+        )
+        if not candidatos:
+            return {
+                "observed_status": "despublicado",
+                "verification_status": _estado_verificacion(
+                    episodio.reported_outcome, "despublicado"
+                ),
+                "matched_method": "publicado_aproximado",
+                "observed_snapshot": None,
+                "changes": {},
+                "evidence": evidencia,
+            }
+        if len(candidatos) > 1:
+            mejor = candidatos[0]
+            segundo = candidatos[1]
+            if mejor[0] >= segundo[0] * 0.4:
+                evidencia["candidatos"] = len(candidatos)
+                evidencia["motivo"] = (
+                    "Hay más de un evento publicado compatible."
+                )
+                return {
+                    "observed_status": "ambiguo",
+                    "verification_status": "ambiguo",
+                    "matched_method": "publicado_aproximado",
+                    "observed_snapshot": None,
+                    "changes": {},
+                    "evidence": evidencia,
+                }
+        _score, dt, distancia, evento = candidatos[0]
+        observado = _snapshot_canonico(evento, episodio.source_id)
+        cambios = _diferencias_evento(antes, observado)
+        observado_estado = "actualizado" if cambios else "sin_cambios"
+        evidencia["fallback_dt_s"] = round(dt, 1)
+        evidencia["fallback_dist_km"] = round(distancia, 1)
+        return {
+            "observed_status": observado_estado,
+            "verification_status": _estado_verificacion(
+                episodio.reported_outcome, observado_estado
+            ),
+            "matched_method": "publicado_aproximado",
+            "observed_snapshot": observado,
+            "changes": cambios,
+            "evidence": evidencia,
+        }
+
+    if not local_source or not local_sid:
+        evidencia["motivo"] = (
+            "El episodio local no tiene identidad estable registrada."
+        )
+        return {
+            "observed_status": "no_verificable",
+            "verification_status": "no_verificable",
+            "matched_method": "",
+            "observed_snapshot": None,
+            "changes": {},
+            "evidence": evidencia,
+        }
+    evento_local = _evento_local(workspace, local_source, local_sid)
+    if evento_local is None:
+        evidencia["motivo"] = (
+            "No se encontró el evento local en el trabajo nuevo."
+        )
+        return {
+            "observed_status": "no_verificable",
+            "verification_status": "no_verificable",
+            "matched_method": "local_source_event_id",
+            "observed_snapshot": None,
+            "changes": {},
+            "evidence": evidencia,
+        }
+    observado = _snapshot_canonico(evento_local, local_source)
+    cambios = _diferencias_evento(antes, observado)
+    observado_estado = "actualizado" if cambios else "sin_cambios"
+    evidencia["local_event_id"] = observado.get("event_id")
+    evidencia["local_origin_id"] = observado.get("origin_id")
+    return {
+        "observed_status": observado_estado,
+        "verification_status": _estado_verificacion(
+            episodio.reported_outcome, observado_estado
+        ),
+        "matched_method": "local_source_event_id",
+        "observed_snapshot": observado,
+        "changes": cambios,
+        "evidence": evidencia,
+    }
+
+
+def verificar_casos_trabajo(
+    job_id: str, *, commit: bool = True
+) -> dict:
+    """Verifica episodios pendientes contra un trabajo recién terminado."""
+    job = db.session.get(Job, job_id)
+    if job is None or job.status != "done":
+        return {
+            "episodios": 0,
+            "observaciones": 0,
+            "creadas": 0,
+            "actualizadas": 0,
+            "confirmados": 0,
+            "discrepancias": 0,
+            "pendientes": 0,
+        }
+    try:
+        workspace = ruta_workspace(job.id)
+    except Exception:  # noqa: BLE001 - sin contexto de app
+        return {
+            "episodios": 0,
+            "observaciones": 0,
+            "creadas": 0,
+            "actualizadas": 0,
+            "confirmados": 0,
+            "discrepancias": 0,
+            "pendientes": 0,
+        }
+    if not workspace.is_dir():
+        return {
+            "episodios": 0,
+            "observaciones": 0,
+            "creadas": 0,
+            "actualizadas": 0,
+            "confirmados": 0,
+            "discrepancias": 0,
+            "pendientes": 0,
+        }
+
+    episodios = (
+        db.session.execute(
+            select(EventCaseEpisode)
+            .where(
+                EventCaseEpisode.episode_status
+                == ESTADO_EPISODIO_PENDIENTE
+            )
+            .order_by(EventCaseEpisode.id)
+        )
+        .scalars()
+        .all()
+    )
+    fuentes = _fuentes_job(job.id)
+    job_created = _naive_utc(job.created_at)
+    ahora = utcnow()
+    creadas = 0
+    actualizadas = 0
+    confirmados = 0
+    discrepancias = 0
+    pendientes = 0
+    observaciones = 0
+
+    for episodio in episodios:
+        if episodio.job_id == job.id:
+            continue
+        base_cierre = _naive_utc(
+            episodio.closed_at or episodio.opened_at
+        )
+        if (
+            job_created is not None
+            and base_cierre is not None
+            and job_created <= base_cierre
+        ):
+            continue
+        if not _job_cubre_evento(job, episodio.event_time):
+            continue
+        fuente = _texto(episodio.source_id)
+        if not _fuente_ok(fuentes, fuente):
+            continue
+        caso = episodio.case
+        if caso is None:
+            continue
+        local_source = _texto(caso.local_source_id)
+        if local_source and not _fuente_ok(fuentes, local_source):
+            continue
+        antes = (
+            episodio.snapshot
+            if isinstance(episodio.snapshot, dict)
+            else {}
+        )
+        definicion = (
+            fuentes_manifest.por_id(fuente) if fuente else None
+        )
+        es_referencia = bool(
+            definicion is not None and definicion.es_referencia
+        )
+        resultado = _verificar_episodio(
+            job, workspace, episodio, antes, es_referencia
+        )
+        observacion = db.session.execute(
+            select(EventCaseObservation).where(
+                EventCaseObservation.episode_id == episodio.id,
+                EventCaseObservation.job_id == job.id,
+            )
+        ).scalar_one_or_none()
+        if observacion is None:
+            observacion = EventCaseObservation(
+                case_id=caso.id,
+                episode_id=episodio.id,
+                job_id=job.id,
+                observed_at=ahora,
+                created_at=ahora,
+            )
+            db.session.add(observacion)
+            creadas += 1
+        else:
+            actualizadas += 1
+        observacion.case_id = caso.id
+        observacion.verification_job_created_at = job.created_at
+        observacion.matched_method = resultado["matched_method"]
+        observacion.observed_status = resultado["observed_status"]
+        observacion.verification_status = resultado[
+            "verification_status"
+        ]
+        observacion.before_snapshot = antes
+        observacion.observed_snapshot = resultado[
+            "observed_snapshot"
+        ]
+        observacion.changes = resultado["changes"]
+        observacion.evidence = resultado["evidence"]
+        observacion.observed_at = ahora
+        observaciones += 1
+
+        estado = resultado["verification_status"]
+        if estado == "confirmado":
+            episodio.episode_status = ESTADO_EPISODIO_CONFIRMADO
+            caso.status = ESTADO_CASO_CONFIRMADO
+            confirmados += 1
+        elif estado == "discrepancia":
+            episodio.episode_status = ESTADO_EPISODIO_DISCREPANCIA
+            caso.status = ESTADO_CASO_DISCREPANCIA
+            discrepancias += 1
+        else:
+            pendientes += 1
+        episodio.updated_at = ahora
+        caso.updated_at = ahora
+        db.session.flush()
+
+    if commit:
+        db.session.commit()
+    return {
+        "episodios": len(episodios),
+        "observaciones": observaciones,
+        "creadas": creadas,
+        "actualizadas": actualizadas,
+        "confirmados": confirmados,
+        "discrepancias": discrepancias,
+        "pendientes": pendientes,
+    }

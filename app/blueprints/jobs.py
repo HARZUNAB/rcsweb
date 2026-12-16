@@ -24,8 +24,13 @@ from ..domain.catalogs.registry import adaptador as obtener_adaptador
 from ..extensions import db
 from ..forms import JobForm
 from ..models import Job, JobArtifact, JobFile, JobSource, nuevo_uuid
-from ..security import permiso_requerido, puede_ver_trabajo, tiene_permiso
-from ..services import agencies, indicios
+from ..security import (
+    permiso_requerido,
+    puede_ver_trabajo,
+    tiene_permiso,
+    tiene_rol,
+)
+from ..services import agencies, indicios, quality_tracking
 from ..services.audit import registrar
 from ..services.jobs import JobNoEliminable, eliminar_trabajo, puede_eliminar
 from ..services.panels import datasets_disponibles
@@ -109,6 +114,12 @@ def _contexto_detalle(job: Job) -> dict:
             resumen_indicios["total"]["referencias_sin_cruce"] = (
                 sin_cruce.get("total", 0)
             )
+    puede_seguimiento = tiene_rol(current_user, "supervisor")
+    seguimiento_observaciones = (
+        quality_tracking.observaciones_de_trabajo(job.id)
+        if job.status == "done" and puede_seguimiento
+        else []
+    )
     return {
         "job": job,
         "indice": indice,
@@ -125,6 +136,8 @@ def _contexto_detalle(job: Job) -> dict:
         "paneles": datasets_disponibles(workspace),
         "agencias_resumen": agencies.leer_resumen(workspace),
         "agencias_estado": agencies.leer_estado(workspace),
+        "puede_seguimiento": puede_seguimiento,
+        "seguimiento_observaciones": seguimiento_observaciones,
     }
 
 

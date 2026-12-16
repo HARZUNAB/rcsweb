@@ -38,6 +38,7 @@ def register_cli(app: Flask) -> None:
     app.cli.add_command(reset_password)
     app.cli.add_command(list_users)
     app.cli.add_command(backfill_quality_cases)
+    app.cli.add_command(verify_quality_cases)
     app.cli.add_command(delete_job)
     app.cli.add_command(generar_calidad)
     app.cli.add_command(reconcile_requests)
@@ -267,6 +268,47 @@ def backfill_quality_cases(job_id: str) -> None:
         f"{resultado['solicitudes']} solicitudes procesadas: "
         f"{resultado['creados']} episodios creados, "
         f"{resultado['actualizados']} actualizados."
+    )
+
+
+@click.command("verify-quality-cases")
+@click.option(
+    "--job",
+    "job_id",
+    default="",
+    help="Limita la verificación a un trabajo.",
+)
+@with_appcontext
+def verify_quality_cases(job_id: str) -> None:
+    """Verifica episodios pendientes contra trabajos terminados."""
+    from .services.quality_tracking import verificar_casos_trabajo
+
+    if job_id:
+        trabajos = [job_id]
+    else:
+        trabajos = list(
+            db.session.execute(
+                db.select(Job.id)
+                .where(Job.status == "done")
+                .order_by(Job.created_at, Job.id)
+            )
+            .scalars()
+            .all()
+        )
+    observaciones = 0
+    confirmados = 0
+    discrepancias = 0
+    pendientes = 0
+    for identificador in trabajos:
+        resultado = verificar_casos_trabajo(identificador)
+        observaciones += resultado["observaciones"]
+        confirmados += resultado["confirmados"]
+        discrepancias += resultado["discrepancias"]
+        pendientes += resultado["pendientes"]
+    click.echo(
+        f"{len(trabajos)} trabajos procesados: {observaciones} observaciones "
+        f"({confirmados} confirmados, {discrepancias} discrepancias, "
+        f"{pendientes} pendientes)."
     )
 
 

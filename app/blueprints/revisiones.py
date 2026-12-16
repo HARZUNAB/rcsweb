@@ -385,10 +385,17 @@ def detalle(request_id: int):
         )
         for evento in solicitud.events
     }
+    puede_historial = tiene_rol(current_user, "supervisor")
+    seguimiento_eventos = (
+        quality_tracking.seguimiento_solicitud(solicitud.id)
+        if puede_historial
+        else {}
+    )
     return render_template(
         "revisiones/detail.html",
         solicitud=solicitud,
         minas_eventos=minas_eventos,
+        seguimiento_eventos=seguimiento_eventos,
         etiqueta_estado=ESTADOS_ETIQUETA.get(
             solicitud.status, solicitud.status
         ),
@@ -428,7 +435,7 @@ def detalle(request_id: int):
             solicitud.job is not None
             and puede_ver_trabajo(solicitud.job, current_user)
         ),
-        puede_historial=tiene_rol(current_user, "supervisor"),
+        puede_historial=puede_historial,
         formato=formatting,
     )
 

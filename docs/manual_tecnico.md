@@ -913,6 +913,37 @@ El servicio `app/services/quality_tracking.py` resuelve la identidad local por
 snapshot de publicación), usa una huella del snapshot como respaldo y crea o
 actualiza los episodios al registrar una solicitud o cerrarla.
 
+Al terminar un trabajo (`jobs.status = done`), `pipeline._terminar()` ejecuta
+`verificar_casos_trabajo(job_id)`. Para cada episodio pendiente cuyo evento cae
+dentro del período del trabajo y cuya fuente está disponible y en estado `ok`,
+compara el snapshot anterior con el evento nuevo:
+
+- busca primero la contraparte local por `source_id` + `source_event_id`;
+- para publicaciones, determina si sigue apareciendo en Eventquery mediante
+  `calidad_<fuente>.csv` o la atribución del trabajo;
+- si no hay vínculo local, usa una búsqueda aproximada por tiempo y distancia
+  en el catálogo publicado;
+- clasifica el estado observado como `actualizado`, `despublicado`,
+  `sin_cambios`, `ambiguo` o `no_verificable`;
+- contrasta con el resultado informado (`actualizado`, `despublicado`,
+  `sin_cambios` u `otro`) y guarda `confirmado`, `discrepancia`, `pendiente`,
+  `ambiguo` o `no_verificable` en `event_case_observations`.
+
+La verificación es idempotente por `(episode_id, job_id)`. Para procesar
+trabajos ya terminados antes de esta función se puede ejecutar:
+
+```bash
+flask --app app verify-quality-cases
+flask --app app verify-quality-cases --job <job_id>
+```
+
+Los supervisores ven el panel **Solicitudes anteriores relacionadas** en el
+detalle del trabajo, con la respuesta informada, el estado observado y los
+cambios detectados, y el bloque **Seguimiento posterior** en el detalle de cada
+solicitud. Un episodio confirmado o con discrepancia deja de figurar como
+pendiente; los ambiguos o no verificables permanecen pendientes para un trabajo
+posterior.
+
 La migración `d7a1c4e9b2f6` crea `user_history` y
 `review_request_history` y copia el historial existente desde `audit_log`
 (acciones `user.*` y `revision.*` con entidad `review:<id>`), conservando
