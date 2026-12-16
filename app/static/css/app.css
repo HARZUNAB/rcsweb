@@ -1001,15 +1001,21 @@ footer {
   background-color: var(--bs-warning);
 }
 
-/* Acciones de los listados: botones apilados y del mismo ancho. */
+/* Acciones de los listados: botones compactos en una sola línea. */
 .acciones-lista {
-  display: inline-grid;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 0.25rem;
-  min-width: 5.25rem;
+  vertical-align: middle;
 }
 
 .acciones-lista .btn {
-  width: 100%;
+  width: auto;
+  white-space: nowrap;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.78rem;
+  line-height: 1.15;
 }
 
 /* Modal de soluciones alternativas: comparación compacta por grupos. */
