@@ -115,11 +115,14 @@ def _contexto_detalle(job: Job) -> dict:
                 sin_cruce.get("total", 0)
             )
     puede_seguimiento = tiene_rol(current_user, "supervisor")
-    seguimiento_observaciones = (
-        quality_tracking.observaciones_de_trabajo(job.id)
-        if job.status == "done" and puede_seguimiento
-        else []
-    )
+    seguimiento_resumen = {"total": 0}
+    seguimiento_observaciones = []
+    if job.status == "done" and puede_seguimiento:
+        listado = quality_tracking.listar_observaciones_trabajo(
+            job.id, page=1, per_page=10
+        )
+        seguimiento_resumen = listado["resumen"]
+        seguimiento_observaciones = listado["items"]
     return {
         "job": job,
         "indice": indice,
@@ -137,6 +140,7 @@ def _contexto_detalle(job: Job) -> dict:
         "agencias_resumen": agencies.leer_resumen(workspace),
         "agencias_estado": agencies.leer_estado(workspace),
         "puede_seguimiento": puede_seguimiento,
+        "seguimiento_resumen": seguimiento_resumen,
         "seguimiento_observaciones": seguimiento_observaciones,
     }
 
@@ -487,6 +491,37 @@ def nuevo():
 @permiso_requerido("trabajos.ver")
 def detalle(job_id: str):
     return render_template("jobs/detail.html", **_contexto_detalle(_job(job_id)))
+
+
+@jobs_bp.get("/<job_id>/seguimiento")
+@login_required
+@permiso_requerido("trabajos.ver")
+def seguimiento(job_id: str):
+    """Listado completo de seguimiento de calidad de un trabajo."""
+    job = _job(job_id)
+    if not tiene_rol(current_user, "supervisor"):
+        abort(403)
+    try:
+        page = max(1, int(request.args.get("pagina", "1")))
+    except ValueError:
+        page = 1
+    datos = quality_tracking.listar_observaciones_trabajo(
+        job.id,
+        page=page,
+        per_page=50,
+        estado=request.args.get("estado", ""),
+        fuente=request.args.get("fuente", ""),
+        analista=request.args.get("analista", ""),
+        revisor=request.args.get("revisor", ""),
+        q=request.args.get("q", ""),
+    )
+    return render_template(
+        "jobs/seguimiento.html",
+        job=job,
+        datos=datos,
+        filtros=datos["filtros"],
+        opciones=quality_tracking.opciones_filtros_trabajo(job.id),
+    )
 
 
 @jobs_bp.get("/<job_id>/estado")

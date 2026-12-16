@@ -1,0 +1,102 @@
+{% macro tabla_observaciones(observaciones) %}
+{% set etiquetas_observado = {
+  'actualizado': 'Actualizado',
+  'despublicado': 'Despublicado / ya no aparece',
+  'sin_cambios': 'Sin cambios',
+  'ambiguo': 'Ambiguo',
+  'no_verificable': 'No verificable'
+} %}
+{% set etiquetas_verificacion = {
+  'confirmado': 'Confirmado',
+  'discrepancia': 'Discrepancia',
+  'pendiente': 'Pendiente',
+  'ambiguo': 'Ambiguo',
+  'no_verificable': 'No verificable'
+} %}
+<div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead class="table-light">
+      <tr>
+        <th>Fecha</th>
+        <th>Solicitud</th>
+        <th>Evento revisado</th>
+        <th>Respuesta informada</th>
+        <th>Estado observado</th>
+        <th>Verificación</th>
+        <th>Cambios detectados</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for observacion in observaciones %}
+      {% set episodio = observacion.episode %}
+      {% set caso = observacion.case %}
+      <tr>
+        <td class="text-nowrap small">
+          {{ observacion.observed_at.strftime('%Y-%m-%d %H:%M') }}
+        </td>
+        <td class="text-nowrap small">
+          <a href="{{ url_for('revisiones.detalle', request_id=episodio.request_id) }}">
+            #{{ episodio.request_id }}
+          </a>
+          {% if episodio.created_by_username %}
+          <div class="text-secondary">{{ episodio.created_by_username }}</div>
+          {% endif %}
+        </td>
+        <td class="small">
+          {{ episodio.snapshot.get('event_id', '—') if episodio.snapshot else '—' }}
+          <div class="text-secondary">
+            {{ episodio.source_id }} · {{ episodio.event_time }}
+            {% if caso and caso.local_source_id %}
+            <br>Local: {{ caso.local_source_id }} · {{ caso.local_source_event_id }}
+            {% endif %}
+          </div>
+        </td>
+        <td class="small">
+          {% if episodio.reported_outcome %}
+          <span class="badge text-bg-light text-dark">
+            {{ etiquetas_observado.get(episodio.reported_outcome, episodio.reported_outcome|replace('_', ' ')|capitalize) }}
+          </span>
+          {% else %}
+          <span class="text-secondary">Sin resultado estructurado</span>
+          {% endif %}
+          {% if episodio.reported_observation %}
+          <div class="text-secondary mt-1">{{ episodio.reported_observation }}</div>
+          {% endif %}
+        </td>
+        <td class="small">
+          {% set estado_obs = observacion.observed_status %}
+          <span class="badge {% if estado_obs == 'actualizado' %}text-bg-success{% elif estado_obs == 'despublicado' %}text-bg-danger{% elif estado_obs == 'sin_cambios' %}text-bg-secondary{% else %}text-bg-warning text-dark{% endif %}">
+            {{ etiquetas_observado.get(estado_obs, estado_obs|replace('_', ' ')|capitalize) }}
+          </span>
+        </td>
+        <td class="small">
+          {% set estado_ver = observacion.verification_status %}
+          <span class="badge {% if estado_ver == 'confirmado' %}text-bg-success{% elif estado_ver == 'discrepancia' %}text-bg-danger{% elif estado_ver in ('ambiguo', 'no_verificable') %}text-bg-secondary{% else %}text-bg-warning text-dark{% endif %}">
+            {{ etiquetas_verificacion.get(estado_ver, estado_ver|replace('_', ' ')|capitalize) }}
+          </span>
+          {% if observacion.evidence and observacion.evidence.get('motivo') %}
+          <div class="text-secondary mt-1">{{ observacion.evidence.get('motivo') }}</div>
+          {% endif %}
+        </td>
+        <td class="small">
+          {% if observacion.changes %}
+            {% for campo, cambio in observacion.changes.items() %}
+            <div>
+              <strong>{{ campo|replace('_', ' ') }}:</strong>
+              {% if campo == 'distancia_km' %}
+              {{ cambio }} km
+              {% else %}
+              {{ cambio.antes }}{% if cambio.despues is defined %} → {{ cambio.despues }}{% endif %}
+              {% endif %}
+            </div>
+            {% endfor %}
+          {% else %}
+          <span class="text-secondary">—</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% from "jobs/_seguimiento_tabla.html" import tabla_observaciones %}
+{% block title %}Seguimiento del trabajo {{ job.id[:8] }} · RCS Web{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <div class="text-secondary small text-uppercase mb-1">
+      <a class="text-reset text-decoration-none"
+         href="{{ url_for('jobs.detalle', job_id=job.id) }}">
+        Trabajo {{ job.id[:8] }}
+      </a>
+      · Seguimiento de calidad
+    </div>
+    <h1 class="h3 mb-1">Solicitudes anteriores relacionadas</h1>
+    <p class="text-secondary mb-0">
+      {{ datos.total }} registro{{ '' if datos.total == 1 else 's' }}
+      para el trabajo {{ job.id }}
+      {% if job.period_start and job.period_end %}
+      · {{ job.period_start.strftime('%Y-%m-%d') }} → {{ job.period_end.strftime('%Y-%m-%d') }}
+      {% endif %}
+    </p>
+  </div>
+  <a class="btn btn-outline-secondary"
+     href="{{ url_for('jobs.detalle', job_id=job.id) }}">Volver al trabajo</a>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <span class="badge text-bg-light text-dark">
+    Total: {{ datos.resumen.total }}
+  </span>
+  <span class="badge text-bg-success">
+    Confirmados: {{ datos.resumen.get('confirmado', 0) }}
+  </span>
+  <span class="badge text-bg-danger">
+    Discrepancias: {{ datos.resumen.get('discrepancia', 0) }}
+  </span>
+  <span class="badge text-bg-warning text-dark">
+    Pendientes: {{ datos.resumen.get('pendiente', 0) }}
+  </span>
+  <span class="badge text-bg-secondary">
+    Ambiguos / no verificables:
+    {{ datos.resumen.get('ambiguo', 0) + datos.resumen.get('no_verificable', 0) }}
+  </span>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-6 col-md-2">
+        <label class="form-label small text-secondary mb-1" for="seg-job-estado">Verificación</label>
+        <select class="form-select form-select-sm" id="seg-job-estado" name="estado">
+          <option value="">Todas</option>
+          {% for clave, etiqueta in [
+            ('confirmado', 'Confirmado'),
+            ('discrepancia', 'Discrepancia'),
+            ('pendiente', 'Pendiente'),
+            ('ambiguo', 'Ambiguo'),
+            ('no_verificable', 'No verificable')
+          ] %}
+          <option value="{{ clave }}" {% if filtros.estado == clave %}selected{% endif %}>{{ etiqueta }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small text-secondary mb-1" for="seg-job-fuente">Fuente</label>
+        <select class="form-select form-select-sm" id="seg-job-fuente" name="fuente">
+          <option value="">Todas</option>
+          {% for valor in opciones.fuentes %}
+          <option value="{{ valor }}" {% if filtros.fuente == valor %}selected{% endif %}>{{ valor }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small text-secondary mb-1" for="seg-job-analista">Analista original</label>
+        <select class="form-select form-select-sm" id="seg-job-analista" name="analista">
+          <option value="">Todos</option>
+          {% for valor in opciones.analistas %}
+          <option value="{{ valor }}" {% if filtros.analista == valor %}selected{% endif %}>{{ valor }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small text-secondary mb-1" for="seg-job-revisor">Revisor</label>
+        <select class="form-select form-select-sm" id="seg-job-revisor" name="revisor">
+          <option value="">Todos</option>
+          {% for valor in opciones.revisores %}
+          <option value="{{ valor }}" {% if filtros.revisor == valor %}selected{% endif %}>{{ valor }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label small text-secondary mb-1" for="seg-job-q">Buscar</label>
+        <input class="form-control form-control-sm" type="search" id="seg-job-q"
+               name="q" value="{{ filtros.q }}"
+               placeholder="Evento, solicitud o ID fuente">
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-2">
+        <button class="btn btn-sm btn-primary" type="submit">Filtrar</button>
+        <a class="btn btn-sm btn-outline-secondary"
+           href="{{ url_for('jobs.seguimiento', job_id=job.id) }}">Limpiar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
+    {% if datos["items"] %}
+    {{ tabla_observaciones(datos["items"]) }}
+    {% else %}
+    <div class="text-center text-secondary py-5">
+      No hay registros de seguimiento con estos filtros.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if datos.pages > 1 %}
+<nav class="mt-3" aria-label="Paginación de seguimiento del trabajo">
+  <ul class="pagination pagination-sm justify-content-center mb-0">
+    <li class="page-item {% if datos.page <= 1 %}disabled{% endif %}">
+      <a class="page-link"
+         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=1, estado=filtros.estado, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+        Primera
+      </a>
+    </li>
+    <li class="page-item {% if datos.page <= 1 %}disabled{% endif %}">
+      <a class="page-link"
+         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=datos.page - 1, estado=filtros.estado, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+        Anterior
+      </a>
+    </li>
+    <li class="page-item disabled">
+      <span class="page-link">{{ datos.page }} / {{ datos.pages }}</span>
+    </li>
+    <li class="page-item {% if datos.page >= datos.pages %}disabled{% endif %}">
+      <a class="page-link"
+         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=datos.page + 1, estado=filtros.estado, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+        Siguiente
+      </a>
+    </li>
+    <li class="page-item {% if datos.page >= datos.pages %}disabled{% endif %}">
+      <a class="page-link"
+         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=datos.pages, estado=filtros.estado, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+        Última
+      </a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

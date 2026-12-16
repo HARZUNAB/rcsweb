@@ -300,6 +300,11 @@
       <div class="card-body">
         <h2 class="h6 text-uppercase text-secondary mb-3">Casos reincidentes</h2>
         {% if datos.reincidentes %}
+        <p class="small text-secondary mb-2">
+          Se muestran {{ datos.reincidentes|length }} de
+          {{ datos.reincidentes_total }} casos, ordenados por cantidad de episodios.
+          Use los filtros para acotar el listado.
+        </p>
         <div class="table-responsive">
           <table class="table table-sm align-middle mb-0">
             <thead class="table-light">

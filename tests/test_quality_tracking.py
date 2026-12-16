@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from app.domain.catalogs import canonical
@@ -790,6 +790,150 @@ def test_pipeline_terminado_dispara_verificacion(app, monkeypatch):
     pipeline._terminar(job, "done")
 
     assert llamados == [job.id]
+
+
+def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
+    admin = User.query.filter_by(username="tester").one()
+    supervisor = User(
+        username="supervisor",
+        role="supervisor",
+        analyst_code="sup",
+        email="supervisor@example.org",
+    )
+    supervisor.set_password("secret")
+    db.session.add(supervisor)
+    db.session.commit()
+    job = _trabajo(admin)
+    base = datetime(2026, 1, 1, 10, tzinfo=UTC)
+    for i in range(55):
+        fuente = "eventquery" if i % 2 == 0 else "seiscomp"
+        analista = "Jere" if i % 2 == 0 else "mary"
+        if i >= 45:
+            verificacion = "discrepancia"
+        elif i >= 37:
+            verificacion = "pendiente"
+        elif i < 5:
+            verificacion = "ambiguo"
+        else:
+            verificacion = "confirmado"
+        caso = EventCase(
+            source_id=fuente,
+            local_source_id="seiscomp",
+            local_source_event_id=f"csn_{i}",
+            fingerprint=f"{i:064d}",
+            event_time="2026-01-01 09:00:00",
+            original_analyst=analista,
+            snapshot={
+                "event_id": f"eventquery:{i:06d}",
+                "motive": "publicacion",
+            },
+            status="pendiente_verificacion",
+        )
+        episodio = EventCaseEpisode(
+            case=caso,
+            request_id=1000 + i,
+            request_event_id=2000 + i,
+            job_id=job.id,
+            source_id=fuente,
+            event_time="2026-01-01 09:00:00",
+            analyst=analista,
+            created_by_username="supervisor",
+            assigned_to_username="gjerez",
+            request_status="cerrada",
+            episode_status="pendiente_verificacion",
+            snapshot={
+                "event_id": f"eventquery:{i:06d}",
+                "motive": "publicacion",
+            },
+            opened_at=base + timedelta(minutes=i),
+            closed_at=base + timedelta(minutes=i, hours=1),
+        )
+        observacion = EventCaseObservation(
+            case=caso,
+            episode=episodio,
+            job_id=job.id,
+            verification_job_created_at=base + timedelta(days=1),
+            matched_method="local_source_event_id",
+            observed_status=(
+                "actualizado"
+                if verificacion == "confirmado"
+                else "sin_cambios"
+            ),
+            verification_status=verificacion,
+            before_snapshot={},
+            observed_snapshot={},
+            changes={},
+            evidence={},
+            observed_at=base + timedelta(minutes=i),
+        )
+        db.session.add_all([caso, episodio, observacion])
+    db.session.commit()
+
+    listado = quality_tracking.listar_observaciones_trabajo(
+        job.id, page=1, per_page=10
+    )
+    assert listado["total"] == 55
+    assert len(listado["items"]) == 10
+    assert all(
+        item.verification_status == "discrepancia"
+        for item in listado["items"]
+    )
+    assert listado["resumen"]["discrepancia"] == 10
+    assert listado["resumen"]["pendiente"] == 8
+
+    client.post("/logout")
+    client.post(
+        "/login",
+        data={"username": "supervisor", "password": "secret"},
+    )
+    detalle = client.get(f"/jobs/{job.id}")
+    assert detalle.status_code == 200
+    html = detalle.get_data(as_text=True)
+    assert "Se muestran los primeros 10 de 55 registros" in html
+    assert "Ver todas las solicitudes relacionadas" in html
+    assert f"/jobs/{job.id}/seguimiento" in html
+    assert "#1054" in html
+    assert "#1005" not in html
+
+    pagina1 = client.get(f"/jobs/{job.id}/seguimiento")
+    assert pagina1.status_code == 200
+    html1 = pagina1.get_data(as_text=True)
+    assert "55 registros" in html1
+    assert "1 / 2" in html1
+    assert "#1054" in html1
+    assert "#1005" not in html1
+
+    pagina2 = client.get(
+        f"/jobs/{job.id}/seguimiento", query_string={"pagina": 2}
+    )
+    assert pagina2.status_code == 200
+    html2 = pagina2.get_data(as_text=True)
+    assert "2 / 2" in html2
+    assert "#1005" in html2
+    assert "#1054" not in html2
+
+    filtrado = client.get(
+        f"/jobs/{job.id}/seguimiento",
+        query_string={
+            "estado": "discrepancia",
+            "fuente": "eventquery",
+            "analista": "Jere",
+            "revisor": "supervisor",
+            "q": "csn_54",
+        },
+    )
+    assert filtrado.status_code == 200
+    html_filtrado = filtrado.get_data(as_text=True)
+    assert "1 registro" in html_filtrado
+    assert "#1054" in html_filtrado
+    assert "#1005" not in html_filtrado
+
+    client.post("/logout")
+    client.post(
+        "/login",
+        data={"username": "tester", "password": "secret"},
+    )
+    assert client.get(f"/jobs/{job.id}/seguimiento").status_code == 403
 
 
 def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(

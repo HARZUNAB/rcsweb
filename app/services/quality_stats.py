@@ -498,6 +498,8 @@ def estadisticas(
         )
     ]
 
+    reincidentes_todos = _reincidencia_por_caso(episodios)
+    reincidentes = reincidentes_todos[:20]
     return {
         "filtros": {
             "desde": fecha_desde.isoformat() if fecha_desde else "",
@@ -534,7 +536,8 @@ def estadisticas(
         "por_revisor": por_revisor,
         "por_fuente": por_fuente,
         "por_motivo": por_motivo,
-        "reincidentes": _reincidencia_por_caso(episodios),
+        "reincidentes": reincidentes,
+        "reincidentes_total": len(reincidentes_todos),
         "tendencia": filas_tendencia,
     }
 
