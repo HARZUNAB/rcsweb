@@ -889,11 +889,15 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     detalle = client.get(f"/jobs/{job.id}")
     assert detalle.status_code == 200
     html = detalle.get_data(as_text=True)
-    assert "Se muestran los primeros 10 de 55 registros" in html
+    assert "Solicitudes anteriores relacionadas" in html
     assert "Ver todas las solicitudes relacionadas" in html
     assert f"/jobs/{job.id}/seguimiento" in html
-    assert "#1054" in html
+    assert "Total: 55" in html
+    assert "Discrepancias: 10" in html
+    assert "Pendientes: 8" in html
+    assert "#1054" not in html
     assert "#1005" not in html
+    assert "Se muestran los primeros" not in html
 
     pagina1 = client.get(f"/jobs/{job.id}/seguimiento")
     assert pagina1.status_code == 200
@@ -966,8 +970,10 @@ def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(
 
     job_html = client.get(f"/jobs/{new_job.id}").get_data(as_text=True)
     assert "Solicitudes anteriores relacionadas" in job_html
-    assert "Confirmado" in job_html
-    assert f'#{solicitud.id}' in job_html
+    assert "Ver todas las solicitudes relacionadas" in job_html
+    assert f"/jobs/{new_job.id}/seguimiento" in job_html
+    assert "Confirmados: 1" in job_html
+    assert f"#{solicitud.id}" not in job_html
 
     with app.test_request_context():
         url_revision = url_for(

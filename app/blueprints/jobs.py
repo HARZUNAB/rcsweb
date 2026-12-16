@@ -116,13 +116,10 @@ def _contexto_detalle(job: Job) -> dict:
             )
     puede_seguimiento = tiene_rol(current_user, "supervisor")
     seguimiento_resumen = {"total": 0}
-    seguimiento_observaciones = []
     if job.status == "done" and puede_seguimiento:
-        listado = quality_tracking.listar_observaciones_trabajo(
-            job.id, page=1, per_page=10
+        seguimiento_resumen = (
+            quality_tracking.resumen_observaciones_trabajo(job.id)
         )
-        seguimiento_resumen = listado["resumen"]
-        seguimiento_observaciones = listado["items"]
     return {
         "job": job,
         "indice": indice,
@@ -141,7 +138,6 @@ def _contexto_detalle(job: Job) -> dict:
         "agencias_estado": agencies.leer_estado(workspace),
         "puede_seguimiento": puede_seguimiento,
         "seguimiento_resumen": seguimiento_resumen,
-        "seguimiento_observaciones": seguimiento_observaciones,
     }
 
 

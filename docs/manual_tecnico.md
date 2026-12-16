@@ -944,15 +944,15 @@ solicitud. Un episodio confirmado o con discrepancia deja de figurar como
 pendiente; los ambiguos o no verificables permanecen pendientes para un trabajo
 posterior.
 
-En el detalle del trabajo el panel muestra un resumen por estado de
-verificación y solo los primeros 10 registros, priorizando discrepancias,
-pendientes, ambiguos y luego confirmados, con enlace a
-`GET /jobs/<job_id>/seguimiento`. Esa vista dedicada, también exclusiva para
-supervisores, pagina de a 50 registros con `COUNT`/`LIMIT`/`OFFSET` y permite
-filtrar por estado de verificación, fuente, analista original, revisor y texto
-(evento, solicitud, `source_event_id` o identidad local). En
-`/revisiones/seguimiento`, el listado de casos reincidentes se limita a los
-primeros 20 ordenados por cantidad de episodios y muestra el total disponible.
+En el detalle del trabajo el panel muestra únicamente el resumen por estado de
+verificación y el enlace a `GET /jobs/<job_id>/seguimiento`, sin tabla de
+detalle. Esa vista dedicada, también exclusiva para supervisores, pagina de a
+50 registros con `COUNT`/`LIMIT`/`OFFSET`, prioriza discrepancias, pendientes,
+ambiguos y luego confirmados, y permite filtrar por estado de verificación,
+fuente, analista original, revisor y texto (evento, solicitud,
+`source_event_id` o identidad local). En `/revisiones/seguimiento`, el listado
+de casos reincidentes se limita a los primeros 20 ordenados por cantidad de
+episodios y muestra el total disponible.
 
 El panel histórico está en `GET /revisiones/seguimiento`
 (`app/services/quality_stats.py`), disponible solo con rol `supervisor`. Filtra
