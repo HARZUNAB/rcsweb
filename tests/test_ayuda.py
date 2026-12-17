@@ -30,6 +30,17 @@ def test_glosario_tiene_los_terminos_clave():
         "revision_solucion",
         "revision_publicacion",
         "revision_mixta",
+        "seguimiento_calidad",
+        "caso_calidad",
+        "episodio_calidad",
+        "verificacion_calidad",
+        "verificacion_confirmado",
+        "verificacion_discrepancia",
+        "verificacion_pendiente",
+        "verificacion_ambiguo",
+        "verificacion_no_verificable",
+        "resultado_observado",
+        "reincidencia",
     }
     for clave in claves:
         dato = glossary.definicion(clave)
@@ -71,6 +82,31 @@ def test_pagina_ayuda_lista_el_glosario(client, login):
     assert "Estaciones cercanas sin aportar" in html
     assert "Señal pendiente" in html
     assert "Cobertura de picks" in html
+    assert "Seguimiento de calidad" in html
+    assert "Caso de calidad" in html
+    assert "Estado observado" in html
+    assert "Reincidencia" in html
+
+
+def test_glosario_seguimiento_de_calidad_agrupado():
+    grupos = {grupo["clave"]: grupo for grupo in glossary.grupos()}
+    assert "seguimiento" in grupos
+    claves = {
+        termino["clave"] for termino in grupos["seguimiento"]["terminos"]
+    }
+    assert {
+        "seguimiento_calidad",
+        "caso_calidad",
+        "episodio_calidad",
+        "verificacion_calidad",
+        "verificacion_confirmado",
+        "verificacion_discrepancia",
+        "verificacion_pendiente",
+        "verificacion_ambiguo",
+        "verificacion_no_verificable",
+        "resultado_observado",
+        "reincidencia",
+    } <= claves
 
 
 def test_estados_de_estacion_estan_en_cobertura():

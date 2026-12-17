@@ -172,17 +172,15 @@ resultados.
 - **Paneles** abre el contexto sismotectónico.
 - **Catálogos** permite revisar los catálogos procesados.
 - **Descargas** reúne los archivos generados.
-- **Re-analizar** vuelve a ejecutar el análisis completo de un trabajo
-  terminado, fallido o cancelado. Conserva los archivos de entrada y borra los
-  resultados, mapas, reportes, indicios y la clasificación de sospechosos
-  anteriores. Usa el catálogo histórico vigente. Aparece solo para quien puede
-  crear trabajos y es dueño del trabajo, o para administradores y supervisores.
-  El trabajo vuelve a la cola y el progreso se actualiza solo.
 - **Cancelar trabajo** detiene un trabajo en cola o en ejecución.
 - **Eliminar** borra el trabajo, sus archivos y sus resultados. La auditoría
   conserva el registro de la eliminación.
 - Un paso que no aplica aparece como **Omitido** con el motivo; por ejemplo,
   `sin excluidos`.
+
+Un trabajo terminado no se reejecuta sobre sí mismo. Para recalcular con
+catálogos actualizados o comprobar cambios, cree un trabajo nuevo. Así se
+conservan los resultados anteriores y la evidencia del seguimiento de calidad.
 
 ## Resultados
 
@@ -1499,6 +1497,13 @@ original, revisor y motivo del evento. También lista los casos reincidentes y
 la tendencia por mes o semana, con filtros de fecha, fuente, analista, revisor,
 estado y agrupación.
 
+En el detalle de un trabajo, los supervisores ven **Solicitudes anteriores
+relacionadas** con el resumen por estado y un enlace a
+`/jobs/<job_id>/seguimiento`. Esa vista dedicada pagina los registros y permite
+filtrar por estado de verificación, fuente, analista original, revisor y texto.
+En el detalle de cada solicitud, **Seguimiento posterior** muestra la respuesta
+informada, la última observación y el trabajo que la verificó.
+
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus
 eventos, el informe PDF/DOCX y la evidencia adjunta. Es una acción definitiva:
@@ -1704,6 +1709,14 @@ antecedentes de revisión cuando existen:
 La columna **Evento** muestra el ID de fuente y, debajo, el ID interno. En
 Eventquery, que no trae ID nativo, se muestra el ID interno. El CSV de Paneles
 incluye **ID de fuente** e **ID interno**.
+
+La columna **Sin aportar** del listado del grupo es compacta: muestra la fuente y
+el evento local, el badge `sin picar + no usadas`, la distancia y el estado de
+señal en una sola línea. Si un evento de referencia tiene varias soluciones
+locales, se muestra la principal y un botón `+N`; al pulsarlo se abre un modal
+con todas las soluciones, sus conteos, distancia, estado de señal y acciones
+**Analizar** o **Reanalizar**. Los botones **Ver** y **Revisión** de la fila
+quedan en la misma línea.
 
 Los eventos que no tienen indicios muestran solo sus datos.
 

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% from "jobs/_seguimiento_tabla.html" import tabla_observaciones %}
 {% block title %}Seguimiento del trabajo {{ job.id[:8] }} · RCS Web{% endblock %}
 
@@ -24,6 +25,13 @@
   <a class="btn btn-outline-secondary"
      href="{{ url_for('jobs.detalle', job_id=job.id) }}">Volver al trabajo</a>
 </div>
+
+{{ ayuda_panel("¿Qué significan estos resultados?", [
+  "seguimiento_calidad", "episodio_calidad", "resultado_observado",
+  "verificacion_calidad", "verificacion_confirmado",
+  "verificacion_discrepancia", "verificacion_pendiente",
+  "verificacion_ambiguo", "verificacion_no_verificable"
+]) }}
 
 <div class="d-flex flex-wrap gap-2 mb-3">
   <span class="badge text-bg-light text-dark">

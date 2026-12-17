@@ -308,6 +308,8 @@ def test_ruta_seguimiento_solo_supervisores(app, client):
     assert "Seguimiento de calidad" in html
     assert "Tasa confirmación" in html
     assert "Casos reincidentes" in html
+    assert "¿Qué significan estos indicadores?" in html
+    assert "Reincidencia" in html
     assert "eventquery:000293" in html
     indice = client.get("/revisiones").get_data(as_text=True)
     assert "/revisiones/seguimiento" in indice

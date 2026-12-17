@@ -15,6 +15,7 @@ GRUPOS = (
     ("prioridad", "Prioridad"),
     ("resultados", "Resultados y cruces"),
     ("revisiones", "Solicitudes de revisión"),
+    ("seguimiento", "Seguimiento de calidad"),
     ("usuarios", "Roles y analistas"),
 )
 
@@ -603,6 +604,92 @@ TERMINOS = {
             "durante la revisión. En el cierre se marca «¿Cambió?»."
         ),
     },
+    "seguimiento_calidad": {
+        "titulo": "Seguimiento de calidad",
+        "texto": (
+            "Verificación posterior de los eventos que fueron objeto de una "
+            "solicitud de revisión. Cuando termina un trabajo que cubre el "
+            "evento, la app compara el snapshot anterior con el catálogo "
+            "nuevo y registra el resultado. Es visible para supervisores y "
+            "conserva el historial aunque la solicitud se elimine."
+        ),
+    },
+    "caso_calidad": {
+        "titulo": "Caso de calidad",
+        "texto": (
+            "Evento seguido a lo largo del tiempo. Agrupa los episodios de "
+            "distintas solicitudes que corresponden al mismo evento local o "
+            "publicado."
+        ),
+    },
+    "episodio_calidad": {
+        "titulo": "Episodio",
+        "texto": (
+            "Participación de un evento en una solicitud de revisión. Se abre "
+            "al crear la solicitud y queda pendiente de verificación al "
+            "cerrarla. Varios episodios del mismo caso forman una "
+            "reincidencia."
+        ),
+    },
+    "verificacion_calidad": {
+        "titulo": "Verificación",
+        "texto": (
+            "Resultado de comparar lo informado al cerrar la solicitud con lo "
+            "observado en un trabajo posterior. Indica si la respuesta se "
+            "confirma, discrepa, sigue pendiente o no se puede verificar con "
+            "la evidencia disponible."
+        ),
+    },
+    "verificacion_confirmado": {
+        "titulo": "Confirmado",
+        "texto": (
+            "La evidencia del trabajo posterior coincide con lo informado al "
+            "cerrar la solicitud."
+        ),
+    },
+    "verificacion_discrepancia": {
+        "titulo": "Discrepancia",
+        "texto": (
+            "La evidencia del trabajo posterior contradice lo informado al "
+            "cerrar la solicitud."
+        ),
+    },
+    "verificacion_pendiente": {
+        "titulo": "Pendiente",
+        "texto": (
+            "Todavía no hay un trabajo posterior suficiente para verificar el "
+            "episodio, o la evidencia no permite cerrar la verificación."
+        ),
+    },
+    "verificacion_ambiguo": {
+        "titulo": "Ambiguo",
+        "texto": (
+            "La evidencia del trabajo posterior no permite determinar una "
+            "correspondencia única para el evento."
+        ),
+    },
+    "verificacion_no_verificable": {
+        "titulo": "No verificable",
+        "texto": (
+            "No se pudo verificar el episodio porque falta la fuente o la "
+            "información necesaria en el trabajo posterior."
+        ),
+    },
+    "resultado_observado": {
+        "titulo": "Estado observado",
+        "texto": (
+            "Lo que muestra el catálogo posterior: actualizado, despublicado, "
+            "sin cambios, ambiguo o no verificable. Se compara con la "
+            "respuesta informada al cerrar la solicitud."
+        ),
+    },
+    "reincidencia": {
+        "titulo": "Reincidencia",
+        "texto": (
+            "Caso que reúne más de un episodio, es decir, el mismo evento fue "
+            "objeto de más de una solicitud de revisión."
+        ),
+    },
     "wadati": {
         "titulo": "Wadati",
         "texto": (
@@ -749,4 +836,18 @@ def _grupo_de(clave: str) -> str:
         "parametros_actualizados",
     } or clave.startswith("revision"):
         return "revisiones"
+    if clave in {
+        "seguimiento_calidad",
+        "caso_calidad",
+        "episodio_calidad",
+        "verificacion_calidad",
+        "verificacion_confirmado",
+        "verificacion_discrepancia",
+        "verificacion_pendiente",
+        "verificacion_ambiguo",
+        "verificacion_no_verificable",
+        "resultado_observado",
+        "reincidencia",
+    }:
+        return "seguimiento"
     return "usuarios"

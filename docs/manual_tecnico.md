@@ -3944,22 +3944,17 @@ La comparación no se reutiliza por TTL. Si el usuario vuelve a ejecutarla, se
 vuelven a consultar las agencias y se reemplazan los artefactos. Para conservar
 una comparación anterior hay que descargarla antes de volver a ejecutar.
 
-### Re-análisis
+### Reanálisis de trabajos retirado
 
-El detalle de un trabajo terminado, fallido o cancelado ofrece **Re-analizar**.
-La ruta `POST /jobs/<id>/reanalizar` exige `trabajos.crear` y la propiedad del
-trabajo, o `trabajos.todos` para administradores y supervisores.
+La opción **Re-analizar** y la ruta `POST /jobs/<id>/reanalizar` fueron
+eliminadas. Reutilizar el mismo `job_id`, borrar sus pasos, artefactos y
+directorios generados e interrumpir el flujo de verificación impedía conservar
+la evidencia del seguimiento de calidad. El detalle del trabajo ya no muestra
+el botón ni el modal asociado.
 
-Hace una actualización condicional a `queued` para evitar el doble encolado,
-borra `job_steps` y `job_artifacts`, limpia los directorios generados
-(`datos/`, `informes/`, `analistas/`, `trabajo/`, `ploteo/`, `descargas/`,
-`resultados/`, `plots/`, `logs/` y `paneles/`), conserva `inputs/` y los
-archivos canónicos, y vuelve a encolar `tasks.run_job`. Registra
-`job.reanalyze` en la auditoría.
-
-El re-análisis usa el catálogo histórico vigente. Por eso sirve para comparar
-la clasificación de sospechosos después de actualizar
-`core_data/base_2018_2026.dat`.
+Para recalcular o actualizar catálogos debe crearse un trabajo nuevo, con su
+propio workspace, historial y observaciones de calidad. Los trabajos anteriores
+y sus verificaciones permanecen intactos.
 
 El core incorporado no se modifica en tiempo de ejecución. Las miniaturas, mapas
 y paneles se cachean en el workspace. `plots._ruta_cache()` conserva la
@@ -4035,6 +4030,17 @@ según el filtro fijo y conserva `scrollLeft` al volver a renderizar las filas.
 Los nombres de las columnas se centran globalmente desde `.table thead th`; las
 celdas de datos mantienen su alineación y los campos de filtro quedan a la
 izquierda.
+
+En Paneles, la celda **Sin aportar** usa `.celda-sin-aportar` y
+`.celda-sin-aportar-td` para mantener una sola línea con badge, distancia,
+estado de señal y acciones. Cuando hay varias soluciones locales,
+`app/static/js/soluciones_panel.js` abre un modal con el detalle completo desde
+el botón `+N`; tanto la plantilla de grupo como `paneles.js` generan la misma
+estructura compacta y los botones **Ver** y **Revisión**. La clase
+`.acciones-lista` usa `inline-flex` y botones compactos para no apilar acciones
+en la celda. El glosario incluye el grupo **Seguimiento de calidad** y las
+vistas de seguimiento reutilizan `components/ayuda.html` para su ayuda
+contextual.
 
 El listado de Revisión (`results.indicios_eventos`) se pagina en el servidor con
 `RCS_REVISION_POR_PAGINA` (100 por defecto) y el parámetro `pagina`. El orden por

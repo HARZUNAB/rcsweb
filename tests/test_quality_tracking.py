@@ -895,6 +895,8 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert "Total: 55" in html
     assert "Discrepancias: 10" in html
     assert "Pendientes: 8" in html
+    assert "¿Qué significa el seguimiento de calidad?" in html
+    assert "Verificación" in html
     assert "#1054" not in html
     assert "#1005" not in html
     assert "Se muestran los primeros" not in html
@@ -903,6 +905,8 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert pagina1.status_code == 200
     html1 = pagina1.get_data(as_text=True)
     assert "55 registros" in html1
+    assert "¿Qué significan estos resultados?" in html1
+    assert "Estado observado" in html1
     assert "1 / 2" in html1
     assert "#1054" in html1
     assert "#1005" not in html1
@@ -981,5 +985,7 @@ def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(
         )
     revision_html = client.get(url_revision).get_data(as_text=True)
     assert "Seguimiento posterior" in revision_html
+    assert "¿Cómo se verifica el seguimiento?" in revision_html
+    assert "Estado observado" in revision_html
     assert "Confirmado" in revision_html
     assert new_job.id[:8] in revision_html

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% block title %}Seguimiento de calidad · RCS Web{% endblock %}
 
 {% block content %}
@@ -22,6 +23,14 @@
        href="{{ url_for('revisiones.index') }}">Volver a Revisiones</a>
   </div>
 </div>
+
+{{ ayuda_panel("¿Qué significan estos indicadores?", [
+  "seguimiento_calidad", "caso_calidad", "episodio_calidad",
+  "verificacion_calidad", "resultado_observado", "reincidencia",
+  "verificacion_confirmado", "verificacion_discrepancia",
+  "verificacion_pendiente", "verificacion_ambiguo",
+  "verificacion_no_verificable"
+]) }}
 
 <div class="card border-0 shadow-sm mb-3">
   <div class="card-body">
