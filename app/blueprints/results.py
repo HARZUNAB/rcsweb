@@ -1328,6 +1328,28 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
         else:
             fila["estado_origenes"] = "sin_datos"
 
+    indice_preferencias = indicios.indice_preferencias_cruce(workspace)
+    for fila in filas:
+        con_cruce_fila = _estado_cruce_desde_texto(
+            fila.get("cruce_eventquery")
+        )
+        preferencia = (
+            indicios.preferencia_para_fila(
+                workspace, fuente, fila, indice=indice_preferencias
+            )
+            if con_cruce_fila is True
+            else None
+        )
+        fila["cruce_preferencia"] = preferencia
+        fila["cruce_preferente"] = (
+            bool(preferencia["preferente"])
+            if preferencia is not None
+            else True if con_cruce_fila is True else None
+        )
+        fila["cruce_no_preferente"] = bool(
+            preferencia is not None and not preferencia["preferente"]
+        )
+
     for fila in filas:
         if fila.get("motivo") == origins.MOTIVO:
             fila["solo_picks"] = False
@@ -1360,7 +1382,11 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
         )
         sospechoso = _bool_desde_texto(fila.get("sospechoso"))
         prioridad_base = indicios.prioridad_evento(
-            con_cruce, fila.get("fuerza") or "", sospechoso
+            indicios.publicado_para_prioridad(
+                con_cruce, fila.get("cruce_preferente")
+            ),
+            fila.get("fuerza") or "",
+            sospechoso,
         )
         fila["prioridad_base"] = prioridad_base
         orden_base = indicios.ORDEN_PRIORIDAD[prioridad_base]
@@ -4528,6 +4554,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         except Exception:
             pass
     indicios_evento = None
+    preferencia_cruce = None
     revision_solicitud = None
     if source_id and evento_canonico.get("event_id"):
         con_cruce = None
@@ -4537,6 +4564,14 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
             con_cruce = True
         elif tabla == "catalogos":
             con_cruce = indicios.estado_cruce_eventquery(
+                ruta_workspace(job.id), source_id, evento_canonico
+            )
+        if (
+            con_cruce is True
+            and tabla == "catalogos"
+            and not fuentes_manifest.es_referencia(source_id)
+        ):
+            preferencia_cruce = indicios.preferencia_cruce_eventquery(
                 ruta_workspace(job.id), source_id, evento_canonico
             )
         sospechoso = None
@@ -4576,6 +4611,11 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
             source_id,
             evento_canonico,
             con_cruce=con_cruce,
+            cruce_preferente=(
+                preferencia_cruce["preferente"]
+                if preferencia_cruce is not None
+                else None
+            ),
             sospechoso=sospechoso,
             explicacion_sospechoso=explicacion_sospechoso,
             perfil_disponible=perfil_datos is not None,
@@ -4776,6 +4816,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         revision_estaciones=revision_estaciones,
         respaldo_local=respaldo_local,
         indicios_evento=indicios_evento,
+        preferencia_cruce=preferencia_cruce,
         origen_evento=origen_evento,
         origen_fases_evento=origen_fases_evento,
         revision_solicitud=revision_solicitud,

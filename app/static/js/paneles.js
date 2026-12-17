@@ -795,12 +795,30 @@
       );
     }
     if (evento.cruce_eventquery === "con_cruce") {
+      var aviso = "";
+      if (evento.cruce_no_preferente && evento.cruce_preferencia) {
+        var mejor = evento.cruce_preferencia.mejor || {};
+        var dt = Number(mejor.dt_seg || 0).toFixed(1);
+        var dist = Number(mejor.dist_km || 0).toFixed(1);
+        aviso =
+          '<div class="small text-warning-emphasis mt-1"' +
+          ' title="Otra solución local se ajusta mejor al evento publicado. La coincidencia publicada se atribuye a esa solución; este cruce no cuenta como publicado para la prioridad.">' +
+          "Otra más cercana: " +
+          esc(mejor.analista || "sin analista") +
+          " · Δt " +
+          dt +
+          " s · " +
+          dist +
+          " km</div>";
+      }
       return (
         '<td class="text-nowrap"><span class="badge text-bg-primary"' +
         ' title="Se encontró en la extracción de ' +
         esc(referencia) +
         ' del trabajo. No confirma que el evento siga publicado.">' +
-        "Con cruce</span></td>"
+        "Con cruce</span>" +
+        aviso +
+        "</td>"
       );
     }
     if (evento.cruce_eventquery === "sin_cruce") {

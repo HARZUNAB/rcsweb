@@ -38,7 +38,7 @@
 </div>
 
 {{ ayuda_panel("¿Qué significan estos términos?", [
-  "cruce_eventquery", "con_cruce", "sin_cruce", "sin_evaluar",
+  "cruce_eventquery", "cruce_preferente", "cruce_no_preferente", "con_cruce", "sin_cruce", "sin_evaluar",
   "solucion_sospechosa", "solucion_normal", "solucion_no_evaluable",
   "prioridad_alta", "prioridad_media", "prioridad_baja",
   "prioridad_informativa", "prioridad_sin_evaluar", "motivo_prioridad",
@@ -736,6 +736,16 @@
                     title="Se encontró en la extracción de {{ etiqueta_referencia }} del trabajo. No confirma que el evento siga publicado.">
                 Con cruce
               </span>
+              {% if fila.cruce_no_preferente and fila.cruce_preferencia %}
+              {% set mejor = fila.cruce_preferencia.mejor %}
+              <div class="small text-warning-emphasis mt-1"
+                   title="Otra solución local se ajusta mejor al evento publicado. La coincidencia publicada se atribuye a esa solución; este cruce no cuenta como publicado para la prioridad.">
+                Otra más cercana:
+                {{ mejor.analista or 'sin analista' }}
+                · Δt {{ '%.1f'|format(mejor.dt_seg if mejor.dt_seg is not none else 0) }} s
+                · {{ '%.1f'|format(mejor.dist_km if mejor.dist_km is not none else 0) }} km
+              </div>
+              {% endif %}
               {% elif fila.cruce_eventquery == 'sin_cruce' %}
               <span class="badge text-bg-secondary"
                     title="No se encontró en la extracción de {{ etiqueta_referencia }} del trabajo. La solución local pudo cambiar y no estar actualizada en la publicación.">

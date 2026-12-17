@@ -624,7 +624,7 @@
     </div>
 
     {{ ayuda_panel("¿Qué significan estos términos?", [
-      "cruce_eventquery", "solucion_sospechosa", "solucion_normal",
+      "cruce_eventquery", "cruce_preferente", "cruce_no_preferente", "solucion_sospechosa", "solucion_normal",
       "solucion_no_evaluable", "patron", "patron_sistematico",
       "patron_fuera_orden", "patron_pick_antes_origen",
       "cobertura", "cobertura_fuerte", "cobertura_debil", "indicio_debil",
@@ -656,6 +656,35 @@
       </span>
       {% endif %}
     </div>
+
+    {% if preferencia_cruce and not preferencia_cruce.preferente %}
+    {% set actual = preferencia_cruce.actual %}
+    {% set mejor = preferencia_cruce.mejor %}
+    <div class="alert alert-warning border small mb-3"
+         id="aviso-cruce-no-preferente" role="status">
+      <div class="fw-semibold mb-1">
+        Cruce no preferente con {{ etiqueta_referencia }}
+      </div>
+      <div>
+        Tu solución cruza con la referencia publicada, pero otra solución local
+        se ajusta mejor. La coincidencia publicada se atribuye a
+        <strong>{{ mejor.analista or 'un analista sin identificar' }}</strong>
+        ({{ mejor.fuente_etiqueta or mejor.fuente }}{% if mejor.evento_local %}
+        {{ mejor.evento_local }}{% endif %}):
+        Δt {{ '%.1f'|format(mejor.dt_seg if mejor.dt_seg is not none else 0) }} s
+        · distancia
+        {{ '%.1f'|format(mejor.dist_km if mejor.dist_km is not none else 0) }} km.
+      </div>
+      <div class="text-secondary mt-1">
+        Tu solución: Δt
+        {{ '%.1f'|format(actual.dt_seg if actual.dt_seg is not none else 0) }} s
+        · distancia
+        {{ '%.1f'|format(actual.dist_km if actual.dist_km is not none else 0) }} km.
+        Mantiene el estado <strong>Con cruce</strong>, pero este cruce no cuenta
+        como publicado para el cálculo de prioridad.
+      </div>
+    </div>
+    {% endif %}
 
     {% if indicios_evento.explicacion_sospechoso %}
     <div class="small text-secondary mb-2">

@@ -1973,3 +1973,116 @@ def test_detalle_evento_con_perfil_numpy_y_mina(
     html = respuesta.get_data(as_text=True)
     assert "Mina Test" in html
     assert 'id="mapa-mina"' in html
+
+def test_analista_ve_advertencia_de_solucion_preferente_ajena(app, client):
+    from app.models import User as Usuario
+
+    admin = Usuario.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    workspace = ruta_workspace(job.id)
+
+    def _evento_local(analyst, event_id, source_event_id, event_time, lat, lon, raw):
+        return {
+            "source_id": "seiscomp",
+            "event_id": event_id,
+            "source_event_id": source_event_id,
+            "event_time": event_time,
+            "latitude": lat,
+            "longitude": lon,
+            "depth_km": 10.0,
+            "magnitude": 3.0,
+            "analyst": analyst,
+            "raw_index": raw,
+            "raw": {},
+        }
+
+    eatl = _evento_local(
+        "eatl", "seiscomp:000022", "csn_sc62026xmsjy",
+        "2026-12-01 04:31:19", -30.467, -69.316, 0,
+    )
+    jere = _evento_local(
+        "Jere", "seiscomp:000023", "csn_sc62026xmskm",
+        "2026-12-01 04:31:21", -30.344, -69.396, 1,
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"), [eatl, jere]
+    )
+    arribos = []
+    for evento in (eatl, jere):
+        for indice, residual in enumerate((240.0, 230.0, 220.0, 210.0, 200.0)):
+            arribos.append(
+                _arribo(
+                    evento["event_id"],
+                    f"S{indice}",
+                    evento["latitude"] + 0.2 * indice,
+                    evento["longitude"],
+                    evento["event_time"].replace("04:31", "04:36"),
+                    residual,
+                )
+            )
+    canonical.escribir_registros(
+        canonical.ruta_arribos(workspace, "seiscomp"), arribos
+    )
+    (workspace / "datos" / "atribucion_seiscomp.csv").write_text(
+        "n_fila_eventquery,fecha_eventquery,lat_eventquery,lon_eventquery,"
+        "prof_eventquery,mag_eventquery,tipo_mag_eventquery,percibido,"
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,"
+        "analista,dt_seg,dlat,dlon,dist_km,n_candidatos,fuente\n"
+        "7,2026-12-01 04:31:19,-30.470,-69.320,6.1,3.6,MLv,N,"
+        "2026-12-01 04:31:19,-30.467,-69.316,6.1,3.6,MLv,"
+        "eatl,0.0,0.003,0.004,0.508,2,seiscomp\n"
+        "7,2026-12-01 04:31:19,-30.470,-69.320,6.1,3.6,MLv,N,"
+        "2026-12-01 04:31:21,-30.344,-69.396,153.7,4.0,MLv,"
+        "Jere,2.0,0.126,0.076,15.793,2,seiscomp\n",
+        encoding="utf-8",
+    )
+    (workspace / "datos" / "seiscomp_parametros.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
+        "0,2026-12-01 04:31:19,-30.467,-69.316,6.1,3.6,MLv,eatl\n"
+        "1,2026-12-01 04:31:21,-30.344,-69.396,153.7,4.0,MLv,Jere\n",
+        encoding="utf-8",
+    )
+    indicios.generar_indicios(workspace, ["seiscomp"], job_id=job.id)
+
+    analista = Usuario(
+        username="gjerez", role="analista", analyst_code="Jere"
+    )
+    analista.set_password("secret")
+    db.session.add(analista)
+    db.session.flush()
+    job.created_by_id = analista.id
+    db.session.commit()
+    client.post("/login", data={"username": "gjerez", "password": "secret"})
+
+    listado = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={"fuente": "seiscomp", "alcance": "todos"},
+    )
+    assert listado.status_code == 200
+    html = listado.get_data(as_text=True)
+    assert "seiscomp:000023" in html
+    assert "seiscomp:000022" not in html
+    assert "Otra más cercana" in html
+    assert "eatl" in html
+
+    detalle = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/1"
+    )
+    assert detalle.status_code == 200
+    detalle_html = detalle.get_data(as_text=True)
+    assert "Cruce no preferente" in detalle_html
+    assert "eatl" in detalle_html
+    assert "seiscomp:000022" in detalle_html
+    assert "como publicado" in detalle_html
+    assert client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/0"
+    ).status_code == 403
+
+    client.post("/logout")
+    client.post("/login", data={"username": "tester", "password": "secret"})
+    admin_html = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={"fuente": "seiscomp", "alcance": "todos"},
+    ).get_data(as_text=True)
+    assert "seiscomp:000022" in admin_html
+    assert "Otra más cercana" in admin_html

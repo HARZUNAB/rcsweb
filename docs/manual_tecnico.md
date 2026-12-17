@@ -1866,11 +1866,25 @@ La **prioridad** combina cruce Eventquery, solución y fuerza:
 
 | Prioridad | Combinación |
 |---|---|
-| Alta | con cruce + solución sospechosa (cualquier fase) |
-| Media | con cruce + solución normal + fase fuerte |
-| Baja | sin cruce + sospechoso + fase fuerte |
+| Alta | con cruce preferente + solución sospechosa (cualquier fase) |
+| Media | con cruce preferente + solución normal + fase fuerte |
+| Baja | sin cruce o cruce no preferente + sospechoso + fase fuerte |
 | Informativa | resto de las combinaciones |
 | Sin evaluar | no se pudo determinar el cruce con Eventquery |
+
+`indicios.indice_preferencias_cruce()` agrupa las filas de
+`datos/atribucion_*.csv` de fuentes no derivadas por `n_fila_eventquery` y elige
+el candidato con menor `dist_km` y, en empate, menor `dt_seg`. Una solución es
+`cruce_no_preferente` solo si otro candidato tiene una puntuación estrictamente
+mejor. El estado `cruce_eventquery="con_cruce"` se conserva para filtros,
+conteos y etiquetas; para prioridad se usa
+`publicado_para_prioridad(con_cruce, cruce_preferente)`, de modo que un cruce no
+preferente se evalúa como no publicado. El índice se cachea por huella de las
+atribuciones y catálogos. Las vistas de Revisión y Paneles calculan el estado
+también para trabajos antiguos; el generador de indicios lo aplica a trabajos
+nuevos. En el detalle del evento y en las celdas de cruce se muestra la
+advertencia con la solución preferente, su analista y sus métricas de Δt y
+distancia, sin enlazar al detalle de eventos de otro analista.
 
 `revision_prioritaria` es verdadero para **Alta** y **Media**. **Alta** es duda
 de localización: un evento publicado y sospechoso es Alta aunque sus fases sean

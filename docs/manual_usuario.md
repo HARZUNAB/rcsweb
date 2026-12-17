@@ -1231,6 +1231,16 @@ normal y fase fuerte. Un evento publicado con solución normal y fase débil o s
 fase queda en **Informativa**. La columna **Solución** decide la prioridad de
 localización; la fase distingue la calidad de catálogo.
 
+Cuando varias soluciones locales cruzan con el mismo evento publicado, solo la
+**solución preferente** —menor distancia y, en empate, menor diferencia de
+tiempo— cuenta como publicada para calcular la prioridad. Las demás mantienen
+el estado **Con cruce** y muestran la advertencia **Otra solución más cercana**
+con el analista y las métricas de la solución preferente, pero no habilitan las
+reglas de prioridad de un evento publicado. En el detalle del evento la
+advertencia indica explícitamente qué solución se atribuye a la publicación.
+Esta excepción de atribución no entrega acceso al detalle de eventos de otros
+analistas.
+
 Junto a la prioridad se muestra el **motivo**:
 
 - **Localización:** Alta por solución sospechosa.

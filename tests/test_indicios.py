@@ -1484,3 +1484,116 @@ def test_indice_cruces_eventquery_se_cachea_y_actualiza(tmp_path):
     assert segundo is not None
     assert "2026-01-02 00:00:00" in segundo
     assert "2026-01-01 00:00:00" not in segundo
+
+def test_preferencia_no_preferente_no_cuenta_como_publicado(tmp_path):
+    workspace = tmp_path / "job"
+    datos = workspace / "datos"
+    datos.mkdir(parents=True)
+    eatl = _evento(
+        event_id="seiscomp:000022",
+        source_event_id="csn_sc62026xmsjy",
+        event_time="2026-12-01 04:31:19",
+        latitude=-30.467,
+        longitude=-69.316,
+        depth_km=6.1,
+        magnitude=3.6,
+        analyst="eatl",
+        raw_index=22,
+    )
+    jere = _evento(
+        event_id="seiscomp:000023",
+        source_event_id="csn_sc62026xmskm",
+        event_time="2026-12-01 04:31:21",
+        latitude=-30.344,
+        longitude=-69.396,
+        depth_km=153.7,
+        magnitude=4.0,
+        analyst="Jere",
+        raw_index=23,
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"), [eatl, jere]
+    )
+    columnas = [
+        "n_fila_eventquery", "fecha_eventquery", "lat_eventquery",
+        "lon_eventquery", "prof_eventquery", "mag_eventquery",
+        "tipo_mag_eventquery", "percibido", "fecha_local", "lat_local",
+        "lon_local", "prof_local", "mag_local", "tipo_mag_local",
+        "analista", "dt_seg", "dlat", "dlon", "dist_km", "n_candidatos",
+        "fuente",
+    ]
+    with (datos / "atribucion_seiscomp.csv").open(
+        "w", encoding="utf-8", newline=""
+    ) as archivo:
+        escritor = csv.DictWriter(archivo, fieldnames=columnas)
+        escritor.writeheader()
+        base = {
+            "n_fila_eventquery": "7",
+            "fecha_eventquery": "2026-12-01 04:31:19",
+            "lat_eventquery": "-30.470",
+            "lon_eventquery": "-69.320",
+            "prof_eventquery": "6.1",
+            "mag_eventquery": "3.6",
+            "tipo_mag_eventquery": "MLv",
+            "percibido": "N",
+            "tipo_mag_local": "MLv",
+            "n_candidatos": "2",
+            "fuente": "seiscomp",
+        }
+        escritor.writerow({
+            **base,
+            "fecha_local": "2026-12-01 04:31:19",
+            "lat_local": "-30.467", "lon_local": "-69.316",
+            "prof_local": "6.1", "mag_local": "3.6",
+            "analista": "eatl", "dt_seg": "0.0", "dlat": "0.003",
+            "dlon": "0.004", "dist_km": "0.508",
+        })
+        escritor.writerow({
+            **base,
+            "fecha_local": "2026-12-01 04:31:21",
+            "lat_local": "-30.344", "lon_local": "-69.396",
+            "prof_local": "153.7", "mag_local": "4.0",
+            "analista": "Jere", "dt_seg": "2.0", "dlat": "0.126",
+            "dlon": "0.076", "dist_km": "15.793",
+        })
+
+    preferencia = indicios.preferencia_cruce_eventquery(
+        workspace, "seiscomp", jere
+    )
+    assert preferencia is not None
+    assert preferencia["preferente"] is False
+    assert preferencia["mejor"]["analista"] == "eatl"
+    assert preferencia["mejor"]["evento_local"] == "seiscomp:000022"
+    assert preferencia["actual"]["dt_seg"] == 2.0
+    assert preferencia["actual"]["dist_km"] == 15.793
+
+    preferida = indicios.preferencia_cruce_eventquery(
+        workspace, "seiscomp", eatl
+    )
+    assert preferida["preferente"] is True
+    assert indicios.publicado_para_prioridad(True, False) is False
+    assert indicios.publicado_para_prioridad(True, True) is True
+
+    resultado = indicios.evaluar_evento(
+        jere,
+        _caso_mg04(),
+        source_id="seiscomp",
+        con_cruce=True,
+        cruce_preferente=False,
+        sospechoso=True,
+    )
+    assert resultado["cruce_eventquery"] is True
+    assert resultado["cruce_preferente"] is False
+    assert resultado["cruce_no_preferente"] is True
+    assert resultado["prioridad"] == "Baja"
+
+    resultado_preferido = indicios.evaluar_evento(
+        eatl,
+        _caso_mg04(),
+        source_id="seiscomp",
+        con_cruce=True,
+        cruce_preferente=True,
+        sospechoso=True,
+    )
+    assert resultado_preferido["cruce_no_preferente"] is False
+    assert resultado_preferido["prioridad"] == "Alta"

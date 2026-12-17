@@ -552,6 +552,8 @@ def _eventos_vista(
         distancias_por_evento,
     ) = antecedentes or ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     puede_solicitar = tiene_permiso(current_user, "revisiones.crear")
+    workspace_panel = ruta_workspace(job.id)
+    indice_preferencias = indicios.indice_preferencias_cruce(workspace_panel)
     vista = []
     for evento in eventos:
         origen = evento.get("origen") or {}
@@ -637,6 +639,29 @@ def _eventos_vista(
             )
             senal_evento_id = evento_id
             senal_fuente = str(evento.get("fuente") or "")
+            preferencia_cruce = None
+            if (
+                str(datos.get("cruce_eventquery") or "") == "con_cruce"
+                and canonico
+            ):
+                preferencia_cruce = indicios.preferencia_cruce_eventquery(
+                    workspace_panel,
+                    senal_fuente,
+                    canonico,
+                    indice=indice_preferencias,
+                )
+                if preferencia_cruce is not None:
+                    datos["cruce_preferente"] = preferencia_cruce["preferente"]
+                    datos["cruce_no_preferente"] = not preferencia_cruce[
+                        "preferente"
+                    ]
+                    datos["cruce_preferencia"] = preferencia_cruce
+                    if not preferencia_cruce["preferente"]:
+                        datos["prioridad"] = indicios.prioridad_evento(
+                            False,
+                            datos.get("fuerza") or "",
+                            bool(evento.get("sospechoso")),
+                        )
         url = None
         revision_url = None
         if tabla and fila is not None:
@@ -701,6 +726,11 @@ def _eventos_vista(
                 "analista_canonico": (canonico or {}).get("analyst", ""),
                 "prioridad": datos.get("prioridad", ""),
                 "cruce_eventquery": datos.get("cruce_eventquery", ""),
+                "cruce_preferente": datos.get("cruce_preferente"),
+                "cruce_no_preferente": bool(
+                    datos.get("cruce_no_preferente")
+                ),
+                "cruce_preferencia": datos.get("cruce_preferencia"),
                 "cruce_aplica": not bool(evento.get("es_referencia")),
                 "solucion": (
                     "Sospechosa" if evento.get("sospechoso") else "Normal"

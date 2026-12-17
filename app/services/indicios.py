@@ -59,13 +59,29 @@ ORDEN_PRIORIDAD = {
 }
 
 
+def publicado_para_prioridad(con_cruce, cruce_preferente) -> bool | None:
+    """Convierte el cruce técnico en la condición "publicado" de prioridad.
+
+    Un cruce no preferente conserva ``con_cruce`` para la interfaz, pero no
+    cuenta como evento publicado al calcular la prioridad. Si no hay una
+    preferencia calculada (compatibilidad con datos antiguos), se mantiene el
+    comportamiento anterior.
+    """
+    if con_cruce is not True:
+        return con_cruce
+    return cruce_preferente is not False
+
+
 def prioridad_evento(con_cruce, fuerza, sospechoso) -> str:
     """Prioridad de revisión según cruce Eventquery, solución y fases.
 
-    La duda de localización manda: un evento publicado y con solución
-    sospechosa es Alta aunque las fases sean consistentes. La fase fuerte solo
-    distingue la calidad de catálogo de un evento publicado con solución
-    normal (Media) y el caso no publicado con solución sospechosa (Baja).
+    El argumento ``con_cruce`` debe representar si el evento cuenta como
+    publicado para prioridad: use :func:`publicado_para_prioridad` para
+    distinguir un cruce no preferente. La duda de localización manda: un evento
+    publicado y con solución sospechosa es Alta aunque las fases sean
+    consistentes. La fase fuerte solo distingue la calidad de catálogo de un
+    evento publicado con solución normal (Media) y el caso no publicado con
+    solución sospechosa (Baja).
     """
     if con_cruce is None:
         return "Sin evaluar"
@@ -371,6 +387,215 @@ def _indice_cruces_eventquery(workspace: Path, source_id: str) -> dict[str, list
             while len(_CACHE_CRUCES) > _CACHE_CRUCES_MAX:
                 _CACHE_CRUCES.popitem(last=False)
     return resultado
+
+
+_CACHE_PREFERENCIAS: OrderedDict[tuple, dict] = OrderedDict()
+_CACHE_PREFERENCIAS_LOCK = threading.Lock()
+_CACHE_PREFERENCIAS_MAX = 16
+
+
+def _clave_candidato_local(source_id, fecha, lat, lon) -> tuple:
+    lat_num = _numero(lat)
+    lon_num = _numero(lon)
+    return (
+        _texto(source_id),
+        _clave_tiempo(fecha),
+        round(lat_num, 3) if lat_num is not None else None,
+        round(lon_num, 3) if lon_num is not None else None,
+    )
+
+
+def _firma_preferencias(workspace: Path) -> tuple:
+    rutas = list((Path(workspace) / "datos").glob("atribucion_*.csv"))
+    cart = Path(workspace) / "catalogo"
+    if cart.is_dir():
+        rutas.extend(cart.glob("*/eventos.jsonl"))
+    firma = []
+    for ruta in sorted(rutas, key=lambda item: str(item)):
+        try:
+            estado = ruta.stat()
+            firma.append((str(ruta), estado.st_mtime_ns, estado.st_size))
+        except OSError:
+            firma.append((str(ruta), None, None))
+    return tuple(firma)
+
+
+def _candidato_limpio(candidato: dict) -> dict:
+    return {
+        clave: valor
+        for clave, valor in candidato.items()
+        if not clave.startswith("_")
+    }
+
+
+def _resolver_evento_candidato(
+    workspace: Path, candidato: dict, cache: dict[str, list[dict]]
+) -> str:
+    fuente = _texto(candidato.get("fuente"))
+    if not fuente:
+        return ""
+    if fuente not in cache:
+        try:
+            cache[fuente] = canonical.leer_canonico(workspace, fuente)
+        except Exception:  # noqa: BLE001 - solo es metadato de advertencia
+            cache[fuente] = []
+    evento = _buscar_evento_local(
+        cache[fuente],
+        candidato.get("fecha_local", ""),
+        candidato.get("lat_local"),
+        candidato.get("lon_local"),
+    )
+    return _texto(evento.get("event_id")) if evento else ""
+
+
+def indice_preferencias_cruce(workspace: Path) -> dict:
+    """Candidato preferente por referencia Eventquery y por evento local.
+
+    Lee todas las atribuciones de fuentes locales no derivadas. Para cada
+    referencia elige la solución con menor distancia y, en empate, menor Δt.
+    Una solución es no preferente solo si otra tiene una puntuación estrictamente
+    mejor, de modo que los empates no se resuelven arbitrariamente.
+    """
+    workspace = Path(workspace)
+    clave_cache = (str(workspace.resolve()), _firma_preferencias(workspace))
+    with _CACHE_PREFERENCIAS_LOCK:
+        if clave_cache in _CACHE_PREFERENCIAS:
+            _CACHE_PREFERENCIAS.move_to_end(clave_cache)
+            return _CACHE_PREFERENCIAS[clave_cache]
+
+    grupos: dict[str, list[dict]] = defaultdict(list)
+    for ruta in sorted((workspace / "datos").glob("atribucion_*.csv")):
+        source_id = ruta.stem.removeprefix("atribucion_")
+        if _fuente_derivada(source_id):
+            continue
+        try:
+            with ruta.open(encoding="utf-8-sig", newline="") as archivo:
+                for fila in csv.DictReader(archivo):
+                    referencia = _texto(fila.get("n_fila_eventquery"))
+                    if not referencia:
+                        continue
+                    fuente = _texto(fila.get("fuente")) or source_id
+                    if _fuente_derivada(fuente):
+                        continue
+                    fecha_local = _texto(fila.get("fecha_local"))
+                    lat_local = _numero(fila.get("lat_local"))
+                    lon_local = _numero(fila.get("lon_local"))
+                    dist_km = _numero(fila.get("dist_km"))
+                    dt_seg = _numero(fila.get("dt_seg"))
+                    puntaje = (
+                        dist_km if dist_km is not None else float("inf"),
+                        dt_seg if dt_seg is not None else float("inf"),
+                    )
+                    candidato = {
+                        "referencia": referencia,
+                        "fuente": fuente,
+                        "fuente_etiqueta": fuentes_manifest.etiqueta(fuente),
+                        "fecha_local": fecha_local,
+                        "lat_local": lat_local,
+                        "lon_local": lon_local,
+                        "prof_local": _numero(fila.get("prof_local")),
+                        "mag_local": _numero(fila.get("mag_local")),
+                        "tipo_mag_local": _texto(fila.get("tipo_mag_local")),
+                        "analista": _texto(fila.get("analista")),
+                        "dt_seg": dt_seg,
+                        "dist_km": dist_km,
+                        "fecha_referencia": _texto(fila.get("fecha_eventquery")),
+                        "prof_referencia": _numero(fila.get("prof_eventquery")),
+                        "mag_referencia": _numero(fila.get("mag_eventquery")),
+                        "_puntaje": puntaje,
+                        "_clave_local": _clave_candidato_local(
+                            fuente, fecha_local, lat_local, lon_local
+                        ),
+                    }
+                    grupos[referencia].append(candidato)
+        except OSError:
+            continue
+
+    indice: dict[tuple, dict] = {}
+    cache_canonicos: dict[str, list[dict]] = {}
+    for referencia, candidatos in grupos.items():
+        mejor_puntaje = min(c["_puntaje"] for c in candidatos)
+        ordenados = sorted(
+            candidatos,
+            key=lambda c: (
+                c["_puntaje"],
+                c["fuente"],
+                c["fecha_local"],
+                c["lat_local"] if c["lat_local"] is not None else float("inf"),
+                c["lon_local"] if c["lon_local"] is not None else float("inf"),
+            ),
+        )
+        mejor = ordenados[0]
+        mejor_salida = _candidato_limpio(mejor)
+        mejor_salida["evento_local"] = _resolver_evento_candidato(
+            workspace, mejor, cache_canonicos
+        )
+        for candidato in candidatos:
+            es_preferente = candidato["_puntaje"] <= mejor_puntaje
+            info = {
+                "referencia": referencia,
+                "preferente": es_preferente,
+                "mejor": mejor_salida,
+                "actual": _candidato_limpio(candidato),
+            }
+            existente = indice.get(candidato["_clave_local"])
+            if existente is None or (not es_preferente and existente.get("preferente")):
+                indice[candidato["_clave_local"]] = info
+
+    with _CACHE_PREFERENCIAS_LOCK:
+        _CACHE_PREFERENCIAS[clave_cache] = indice
+        _CACHE_PREFERENCIAS.move_to_end(clave_cache)
+        while len(_CACHE_PREFERENCIAS) > _CACHE_PREFERENCIAS_MAX:
+            _CACHE_PREFERENCIAS.popitem(last=False)
+    return indice
+
+
+def preferencia_cruce_eventquery(
+    workspace: Path,
+    source_id: str,
+    evento: dict,
+    *,
+    indice: dict | None = None,
+) -> dict | None:
+    """Información de solución preferente para un evento canónico local."""
+    if indice is None:
+        indice = indice_preferencias_cruce(workspace)
+    if not indice:
+        return None
+    clave = _clave_candidato_local(
+        source_id,
+        evento.get("event_time"),
+        evento.get("latitude"),
+        evento.get("longitude"),
+    )
+    return indice.get(clave)
+
+
+def preferencia_para_fila(
+    workspace: Path,
+    source_id: str,
+    fila: dict,
+    *,
+    indice: dict | None = None,
+) -> dict | None:
+    """Igual que :func:`preferencia_cruce_eventquery` para filas de reporte."""
+    if indice is None:
+        indice = indice_preferencias_cruce(workspace)
+    if not indice:
+        return None
+    lat = fila.get("latitud")
+    if lat in (None, ""):
+        lat = fila.get("lat_local")
+    lon = fila.get("longitud")
+    if lon in (None, ""):
+        lon = fila.get("lon_local")
+    clave = _clave_candidato_local(
+        source_id,
+        fila.get("fecha_hora") or fila.get("event_time") or fila.get("fecha_local"),
+        lat,
+        lon,
+    )
+    return indice.get(clave)
 
 
 def _cruza_eventquery(
@@ -806,7 +1031,9 @@ def _senal_evento(
             else None
         )
     prioridad = prioridad_evento(
-        con_cruce,
+        publicado_para_prioridad(
+            con_cruce, resultado.get("cruce_preferente")
+        ),
         _texto(resultado.get("fuerza")),
         resultado.get("sospechoso"),
     )
@@ -899,6 +1126,7 @@ def evaluar_evento(
     *,
     source_id: str = "",
     con_cruce: bool | None = None,
+    cruce_preferente: bool | None = None,
     sospechoso: bool | None = None,
     explicacion_sospechoso: str = "",
     perfil_disponible: bool | None = None,
@@ -993,7 +1221,11 @@ def evaluar_evento(
         anomalia_fuerte or outliers_debiles or fuera_de_orden_debiles
     )
     fuerza = "fuerte" if anomalia_fuerte else ("débil" if anomalia else "")
-    prioridad = prioridad_evento(con_cruce, fuerza, sospechoso)
+    prioridad = prioridad_evento(
+        publicado_para_prioridad(con_cruce, cruce_preferente),
+        fuerza,
+        sospechoso,
+    )
     prioridad_orden = ORDEN_PRIORIDAD[prioridad]
     if anomalia_fuerte:
         patron = _patron(fuertes, outliers, fuera_de_orden, antes, extremo)
@@ -1214,6 +1446,10 @@ def evaluar_evento(
         "region": _texto((evento.get("raw") or {}).get("region")),
         "fila_catalogo": evento.get("raw_index", ""),
         "cruce_eventquery": con_cruce,
+        "cruce_preferente": cruce_preferente,
+        "cruce_no_preferente": bool(
+            con_cruce is True and cruce_preferente is False
+        ),
         "revision_prioritaria": prioridad in ("Alta", "Media"),
         "anomalia": anomalia,
         "fuerza": fuerza,
@@ -1320,6 +1556,7 @@ def evaluar_desde_canonico(
     evento: dict,
     *,
     con_cruce: bool | None = None,
+    cruce_preferente: bool | None = None,
     sospechoso: bool | None = None,
     explicacion_sospechoso: str = "",
     perfil_disponible: bool | None = None,
@@ -1338,6 +1575,7 @@ def evaluar_desde_canonico(
         sin_arribos,
         source_id=source_id,
         con_cruce=con_cruce,
+        cruce_preferente=cruce_preferente,
         sospechoso=sospechoso,
         explicacion_sospechoso=explicacion_sospechoso,
         perfil_disponible=perfil_disponible,
@@ -1427,6 +1665,7 @@ def generar_indicios(
         "senal_solo_s": 0,
     }
 
+    indice_preferencias = indice_preferencias_cruce(workspace)
     for source_id in fuentes:
         derivada = _fuente_derivada(source_id)
         eventos = canonical.leer_canonico(workspace, source_id)
@@ -1440,15 +1679,31 @@ def generar_indicios(
         evaluados: list[dict] = []
         for evento in eventos:
             event_id = _texto(evento.get("event_id"))
+            con_cruce = (
+                None
+                if derivada
+                else _cruza_eventquery(evento, indice_cruces)
+            )
+            preferencia = (
+                preferencia_cruce_eventquery(
+                    workspace,
+                    source_id,
+                    evento,
+                    indice=indice_preferencias,
+                )
+                if con_cruce is True
+                else None
+            )
             resultado = evaluar_evento(
                 evento,
                 arribos.get(event_id, []),
                 sin_arribos.get(event_id, []),
                 source_id=source_id,
-                con_cruce=(
-                    None
-                    if derivada
-                    else _cruza_eventquery(evento, indice_cruces)
+                con_cruce=con_cruce,
+                cruce_preferente=(
+                    preferencia["preferente"]
+                    if preferencia is not None
+                    else None
                 ),
             )
             evaluados.append(resultado)

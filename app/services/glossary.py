@@ -25,7 +25,28 @@ TERMINOS = {
         "texto": (
             "Estimación de si una solución local corresponde a un evento "
             "publicado en la fuente de referencia. La fuente local no declara "
-            "publicación por sí sola."
+            "publicación por sí sola. Si otra solución local se ajusta mejor "
+            "al evento publicado, este cruce se marca como no preferente: "
+            "mantiene el estado Con cruce, pero no cuenta como publicado para "
+            "la prioridad."
+        ),
+    },
+    "cruce_preferente": {
+        "titulo": "Solución preferente",
+        "texto": (
+            "Cuando varias soluciones locales cruzan con el mismo evento "
+            "publicado, es la que tiene menor distancia epicentral y, en "
+            "empate, menor diferencia de tiempo. Solo la solución preferente "
+            "cuenta como publicada para calcular la prioridad."
+        ),
+    },
+    "cruce_no_preferente": {
+        "titulo": "Cruce no preferente",
+        "texto": (
+            "Solución local que cruza con Eventquery pero no es la solución "
+            "preferente de esa referencia. Conserva el estado Con cruce y "
+            "muestra una advertencia con la solución que se ajusta mejor, pero "
+            "no habilita la prioridad de evento publicado."
         ),
     },
     "con_cruce": {
@@ -284,7 +305,8 @@ TERMINOS = {
         "titulo": "Prioridad alta",
         "texto": (
             "Evento publicado y con solución sospechosa. La duda de "
-            "localización manda: la fase no baja la prioridad."
+            "localización manda: la fase no baja la prioridad. Un cruce no "
+            "preferente no cuenta como publicado para esta prioridad."
         ),
     },
     "prioridad_media": {
@@ -765,6 +787,8 @@ def grupos() -> list[dict]:
 def _grupo_de(clave: str) -> str:
     if clave in {
         "cruce_eventquery",
+        "cruce_preferente",
+        "cruce_no_preferente",
         "con_cruce",
         "sin_cruce",
         "sin_evaluar",
