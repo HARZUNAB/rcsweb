@@ -938,18 +938,22 @@ flask --app app verify-quality-cases --job <job_id>
 ```
 
 Los supervisores ven el panel **Solicitudes anteriores relacionadas** en el
-detalle del trabajo, con la respuesta informada, el estado observado y los
-cambios detectados, y el bloque **Seguimiento posterior** en el detalle de cada
-solicitud. Un episodio confirmado o con discrepancia deja de figurar como
-pendiente; los ambiguos o no verificables permanecen pendientes para un trabajo
-posterior.
+detalle del trabajo y el bloque **Seguimiento posterior** en el detalle de cada
+solicitud. El panel del trabajo relaciona los episodios de solicitudes cerradas
+cuyo evento cae dentro del período y cuya fuente está disponible (`status="ok"`)
+en ese trabajo, y exige que la solicitud se haya cerrado antes de crear el
+trabajo. Para cada episodio se muestra la última observación disponible —la
+haya generado este trabajo u otro anterior— y se indica el trabajo verificador;
+si no existe observación, el episodio aparece pendiente. Un episodio confirmado
+o con discrepancia no se vuelve a verificar ni se duplica.
 
-En el detalle del trabajo el panel muestra únicamente el resumen por estado de
-verificación y el enlace a `GET /jobs/<job_id>/seguimiento`, sin tabla de
-detalle. Esa vista dedicada, también exclusiva para supervisores, pagina de a
-50 registros con `COUNT`/`LIMIT`/`OFFSET`, prioriza discrepancias, pendientes,
-ambiguos y luego confirmados, y permite filtrar por estado de verificación,
-fuente, analista original, revisor y texto (evento, solicitud,
+En el detalle del trabajo el panel muestra únicamente el resumen por estado, el
+desglose entre verificaciones de este trabajo y verificaciones previas de otro
+trabajo, y el enlace a `GET /jobs/<job_id>/seguimiento`, sin tabla de detalle.
+Esa vista dedicada, también exclusiva para supervisores, pagina de a 50
+registros, prioriza discrepancias, pendientes, ambiguos y luego confirmados,
+muestra la columna **Trabajo verificador** y permite filtrar por estado de
+verificación, fuente, analista original, revisor y texto (evento, solicitud,
 `source_event_id` o identidad local). En `/revisiones/seguimiento`, el listado
 de casos reincidentes se limita a los primeros 20 ordenados por cantidad de
 episodios y muestra el total disponible.

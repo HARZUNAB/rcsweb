@@ -17,6 +17,7 @@ from app.models import (
     ReviewRequest,
     ReviewRequestEvent,
     User,
+    UserRole,
     nuevo_uuid,
     utcnow,
 )
@@ -803,7 +804,12 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     supervisor.set_password("secret")
     db.session.add(supervisor)
     db.session.commit()
-    job = _trabajo(admin)
+    job = _trabajo(
+        admin,
+        period_start=datetime(2026, 1, 1, tzinfo=UTC),
+        period_end=datetime(2026, 1, 2, tzinfo=UTC),
+        fuentes=("eventquery", "seiscomp"),
+    )
     base = datetime(2026, 1, 1, 10, tzinfo=UTC)
     for i in range(55):
         fuente = "eventquery" if i % 2 == 0 else "seiscomp"
@@ -895,6 +901,8 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert "Total: 55" in html
     assert "Discrepancias: 10" in html
     assert "Pendientes: 8" in html
+    assert "Por este trabajo: 55" in html
+    assert "Verificación previa: 0" in html
     assert "¿Qué significa el seguimiento de calidad?" in html
     assert "Verificación" in html
     assert "#1054" not in html
@@ -907,6 +915,8 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert "55 registros" in html1
     assert "¿Qué significan estos resultados?" in html1
     assert "Estado observado" in html1
+    assert "Trabajo verificador" in html1
+    assert "Este trabajo" in html1
     assert "1 / 2" in html1
     assert "#1054" in html1
     assert "#1005" not in html1
@@ -942,6 +952,100 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
         data={"username": "tester", "password": "secret"},
     )
     assert client.get(f"/jobs/{job.id}/seguimiento").status_code == 403
+
+
+def test_trabajo_de_otro_supervisor_muestra_verificacion_previa(
+    app, client
+):
+    from flask import url_for
+
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    solicitud, job_verificador = _escenario_publicacion_actualizada(
+        admin, asignado
+    )
+    quality_tracking.verificar_casos_trabajo(job_verificador.id)
+
+    cgonzalez = User(
+        username="cgonzalez",
+        role="analista",
+        analyst_code="cris",
+        email="cgonzalez@example.org",
+    )
+    cgonzalez.set_password("secret")
+    cgonzalez.roles.append(UserRole(role="supervisor"))
+    db.session.add(cgonzalez)
+    db.session.commit()
+
+    otro_job = _trabajo(
+        cgonzalez,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 16, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2026, 12, 17, 2, 47, tzinfo=UTC),
+        fuentes=("eventquery", "seiscomp"),
+    )
+
+    # El episodio ya confirmado no se vuelve a verificar ni se duplica.
+    assert quality_tracking.verificar_casos_trabajo(otro_job.id)[
+        "observaciones"
+    ] == 0
+    observaciones = db.session.execute(
+        db.select(EventCaseObservation)
+    ).scalars().all()
+    assert len(observaciones) == 1
+    assert observaciones[0].job_id == job_verificador.id
+
+    # Otro episodio cerrado y aún sin observación debe aparecer pendiente.
+    job_original = db.session.get(Job, solicitud.job_id)
+    evento_pendiente = _evento_publicacion(
+        event_id="eventquery:009999",
+        event_time="2026-12-12 10:00:00",
+        local_event_id="seiscomp:009999",
+    )
+    pendiente = _solicitud(
+        job_original,
+        admin,
+        asignado,
+        [evento_pendiente],
+        status="cerrada",
+        closing_note="Pendiente",
+        closed_at=datetime(2026, 12, 15, 22, 0, tzinfo=UTC),
+        created_at=datetime(2026, 12, 15, 20, 0, tzinfo=UTC),
+    )
+    quality_tracking.registrar_episodio_solicitud(pendiente)
+
+    client.post("/logout")
+    client.post(
+        "/login",
+        data={"username": "cgonzalez", "password": "secret"},
+    )
+    job_html = client.get(f"/jobs/{otro_job.id}").get_data(as_text=True)
+    assert "Solicitudes anteriores relacionadas" in job_html
+    assert "Total: 2" in job_html
+    assert "Confirmados: 1" in job_html
+    assert "Pendientes: 1" in job_html
+    assert "Por este trabajo: 0" in job_html
+    assert "Verificación previa: 1" in job_html
+    assert f"/jobs/{otro_job.id}/seguimiento" in job_html
+
+    seguimiento_html = client.get(
+        f"/jobs/{otro_job.id}/seguimiento"
+    ).get_data(as_text=True)
+    assert f"#{solicitud.id}" in seguimiento_html
+    assert f"#{pendiente.id}" in seguimiento_html
+    assert job_verificador.id[:8] in seguimiento_html
+    assert "Trabajo verificador" in seguimiento_html
+    assert "Previo" in seguimiento_html
+    assert "Sin observación" in seguimiento_html
+    assert "Pendiente" in seguimiento_html
+
+    with app.test_request_context():
+        revision_url = url_for(
+            "revisiones.detalle", request_id=solicitud.id
+        )
+    revision_html = client.get(revision_url).get_data(as_text=True)
+    assert "Seguimiento posterior" in revision_html
+    assert "Confirmado" in revision_html
 
 
 def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(

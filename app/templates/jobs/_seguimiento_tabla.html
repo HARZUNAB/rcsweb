@@ -1,4 +1,4 @@
-{% macro tabla_observaciones(observaciones) %}
+{% macro tabla_observaciones(observaciones, job_actual_id=None) %}
 {% set etiquetas_observado = {
   'actualizado': 'Actualizado',
   'despublicado': 'Despublicado / ya no aparece',
@@ -24,6 +24,7 @@
         <th>Estado observado</th>
         <th>Verificación</th>
         <th>Cambios detectados</th>
+        <th>Trabajo verificador</th>
       </tr>
     </thead>
     <tbody>
@@ -32,7 +33,11 @@
       {% set caso = observacion.case %}
       <tr>
         <td class="text-nowrap small">
+          {% if observacion.observed_at %}
           {{ observacion.observed_at.strftime('%Y-%m-%d %H:%M') }}
+          {% else %}
+          <span class="text-secondary">—</span>
+          {% endif %}
         </td>
         <td class="text-nowrap small">
           <a href="{{ url_for('revisiones.detalle', request_id=episodio.request_id) }}">
@@ -64,10 +69,14 @@
           {% endif %}
         </td>
         <td class="small">
+          {% if observacion.observed_status %}
           {% set estado_obs = observacion.observed_status %}
           <span class="badge {% if estado_obs == 'actualizado' %}text-bg-success{% elif estado_obs == 'despublicado' %}text-bg-danger{% elif estado_obs == 'sin_cambios' %}text-bg-secondary{% else %}text-bg-warning text-dark{% endif %}">
             {{ etiquetas_observado.get(estado_obs, estado_obs|replace('_', ' ')|capitalize) }}
           </span>
+          {% else %}
+          <span class="text-secondary">Sin observación</span>
+          {% endif %}
         </td>
         <td class="small">
           {% set estado_ver = observacion.verification_status %}
@@ -90,6 +99,25 @@
               {% endif %}
             </div>
             {% endfor %}
+          {% else %}
+          <span class="text-secondary">—</span>
+          {% endif %}
+        </td>
+        <td class="small text-nowrap">
+          {% if observacion.job_id %}
+          <a href="{{ url_for('jobs.detalle', job_id=observacion.job_id) }}">
+            {{ observacion.job_id[:8] }}
+          </a>
+          {% if observacion.job_id == job_actual_id %}
+          <span class="badge text-bg-primary">Este trabajo</span>
+          {% else %}
+          <span class="badge text-bg-light text-dark">Previo</span>
+          {% endif %}
+          {% if observacion.observed_at %}
+          <div class="text-secondary">
+            {{ observacion.observed_at.strftime('%Y-%m-%d %H:%M') }}
+          </div>
+          {% endif %}
           {% else %}
           <span class="text-secondary">—</span>
           {% endif %}

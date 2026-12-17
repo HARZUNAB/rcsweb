@@ -10,7 +10,8 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import String, case, cast, func, or_, select
+from sqlalchemy import case, select
+from sqlalchemy.orm import joinedload
 
 from ..domain.catalogs import canonical
 from ..domain.catalogs import manifest as fuentes_manifest
@@ -522,28 +523,110 @@ def _orden_observacion():
     )
 
 
-def resumen_observaciones_trabajo(job_id: str) -> dict:
-    """Conteos de las observaciones de seguimiento de un trabajo."""
-    filas = db.session.execute(
-        select(
-            EventCaseObservation.verification_status,
-            func.count(EventCaseObservation.id),
+class SeguimientoTrabajo:
+    """Episodio relacionado con un trabajo y su última verificación."""
+
+    def __init__(
+        self,
+        episodio: EventCaseEpisode,
+        observacion: EventCaseObservation | None,
+        *,
+        job_id_actual: str,
+    ) -> None:
+        self.episode = episodio
+        self.case = episodio.case
+        self.observation = observacion
+        self.job_id = observacion.job_id if observacion else None
+        self.observed_at = (
+            observacion.observed_at if observacion else None
         )
-        .where(EventCaseObservation.job_id == job_id)
-        .group_by(EventCaseObservation.verification_status)
-    ).all()
-    conteos = {clave: 0 for clave in ESTADOS_VERIFICACION}
-    for estado, cantidad in filas:
-        clave = _texto(estado)
-        conteos[clave] = int(cantidad or 0)
-    total = sum(conteos.values())
-    return {
-        "total": total,
-        **conteos,
-        "otros": max(0, total - sum(
-            conteos[clave] for clave in ESTADOS_VERIFICACION
-        )),
+        self.observed_status = (
+            observacion.observed_status if observacion else ""
+        )
+        self.verification_status = (
+            observacion.verification_status if observacion else "pendiente"
+        )
+        self.changes = observacion.changes if observacion else None
+        self.evidence = observacion.evidence if observacion else None
+        self.verificada_por_trabajo_actual = bool(
+            observacion and observacion.job_id == job_id_actual
+        )
+
+
+def _episodios_relacionados_trabajo(job_id: str) -> list[EventCaseEpisode]:
+    job = db.session.get(Job, job_id)
+    if job is None:
+        return []
+    fuentes = _fuentes_job(job_id)
+    disponibles = {
+        kind
+        for kind, fuente in fuentes.items()
+        if _texto(fuente.status) == "ok"
     }
+    if not disponibles:
+        return []
+    job_created = _naive_utc(job.created_at)
+    episodios = (
+        db.session.execute(
+            select(EventCaseEpisode)
+            .options(joinedload(EventCaseEpisode.case))
+            .where(
+                EventCaseEpisode.closed_at.is_not(None),
+                EventCaseEpisode.source_id.in_(disponibles),
+            )
+            .order_by(EventCaseEpisode.id)
+        )
+        .scalars()
+        .all()
+    )
+    relacionados = []
+    for episodio in episodios:
+        if not _job_cubre_evento(job, episodio.event_time):
+            continue
+        cierre = _naive_utc(episodio.closed_at)
+        if (
+            job_created is not None
+            and cierre is not None
+            and cierre > job_created
+        ):
+            continue
+        relacionados.append(episodio)
+    return relacionados
+
+
+def _items_relacionados_trabajo(job_id: str) -> list[SeguimientoTrabajo]:
+    episodios = _episodios_relacionados_trabajo(job_id)
+    if not episodios:
+        return []
+    ids = [episodio.id for episodio in episodios]
+    observaciones = (
+        db.session.execute(
+            select(EventCaseObservation)
+            .where(EventCaseObservation.episode_id.in_(ids))
+            .order_by(
+                EventCaseObservation.observed_at.desc(),
+                EventCaseObservation.id.desc(),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    ultimas: dict[int, EventCaseObservation] = {}
+    for observacion in observaciones:
+        ultimas.setdefault(observacion.episode_id, observacion)
+    return [
+        SeguimientoTrabajo(
+            episodio,
+            ultimas.get(episodio.id),
+            job_id_actual=job_id,
+        )
+        for episodio in episodios
+    ]
+
+
+def resumen_observaciones_trabajo(job_id: str) -> dict:
+    """Conteos de los episodios relacionados con un trabajo."""
+    return _resumen_items_trabajo(_items_relacionados_trabajo(job_id))
 
 
 def observaciones_de_trabajo(
@@ -575,7 +658,7 @@ def listar_observaciones_trabajo(
     revisor: str = "",
     q: str = "",
 ) -> dict:
-    """Listado paginado y filtrable de las observaciones de un trabajo."""
+    """Listado paginado de episodios relacionados con un trabajo."""
     page = max(1, int(page or 1))
     per_page = max(1, min(int(per_page or 50), 100))
     estado = _texto(estado).lower()
@@ -584,89 +667,132 @@ def listar_observaciones_trabajo(
     fuente = _texto(fuente)
     analista = _texto(analista)
     revisor = _texto(revisor)
-    termino = _texto(q)
+    termino = _texto(q).casefold()
+    items = _items_relacionados_trabajo(job_id)
+    resumen = _resumen_items_trabajo(items)
 
-    condiciones = [EventCaseObservation.job_id == job_id]
-    if estado:
-        condiciones.append(
-            EventCaseObservation.verification_status == estado
-        )
-    if fuente:
-        condiciones.append(EventCaseEpisode.source_id == fuente)
-    if analista:
-        condiciones.append(EventCaseEpisode.analyst == analista)
-    if revisor:
-        condiciones.append(
-            EventCaseEpisode.created_by_username == revisor
-        )
-    if termino:
-        patron = f"%{termino}%"
-        condiciones.append(
-            or_(
-                EventCase.local_source_event_id.ilike(patron),
-                EventCase.local_source_id.ilike(patron),
-                EventCase.source_id.ilike(patron),
-                ReviewRequestEvent.event_id.ilike(patron),
-                ReviewRequestEvent.source_event_id.ilike(patron),
-                cast(EventCaseEpisode.request_id, String).ilike(patron),
+    def coincide(item: SeguimientoTrabajo) -> bool:
+        episodio = item.episode
+        caso = item.case
+        if estado and item.verification_status != estado:
+            return False
+        if fuente and _texto(episodio.source_id) != fuente:
+            return False
+        if analista and _texto(episodio.analyst) != analista:
+            return False
+        if revisor and _texto(episodio.created_by_username) != revisor:
+            return False
+        if termino:
+            snapshot = (
+                episodio.snapshot
+                if isinstance(episodio.snapshot, dict)
+                else {}
             )
-        )
+            valores = [
+                episodio.source_id,
+                str(episodio.request_id),
+                item.job_id or "",
+                caso.local_source_id if caso else "",
+                caso.local_source_event_id if caso else "",
+                caso.source_id if caso else "",
+                snapshot.get("event_id", ""),
+                snapshot.get("source_event_id", ""),
+            ]
+            if not any(termino in _texto(valor).casefold() for valor in valores):
+                return False
+        return True
 
-    base = (
-        select(EventCaseObservation)
-        .join(
-            EventCaseEpisode,
-            EventCaseObservation.episode_id == EventCaseEpisode.id,
-        )
-        .join(EventCase, EventCaseObservation.case_id == EventCase.id)
-        .outerjoin(
-            ReviewRequestEvent,
-            ReviewRequestEvent.id == EventCaseEpisode.request_event_id,
-        )
-        .where(*condiciones)
+    filtrados = [item for item in items if coincide(item)]
+    filtrados.sort(
+        key=lambda item: (
+            item.observed_at.timestamp() if item.observed_at else 0,
+            item.observation.id if item.observation else 0,
+        ),
+        reverse=True,
     )
-    consulta = base.order_by(
-        _orden_observacion(),
-        EventCaseObservation.observed_at.desc(),
-        EventCaseObservation.id.desc(),
+    filtrados.sort(
+        key=lambda item: _orden_verificacion(item.verification_status)
     )
-    paginacion = db.paginate(
-        consulta, page=page, per_page=per_page, error_out=False
-    )
+    total = len(filtrados)
+    pages = (total + per_page - 1) // per_page if total else 0
+    if pages and page > pages:
+        page = pages
+    inicio = (page - 1) * per_page
     return {
-        "items": paginacion.items,
-        "total": paginacion.total,
-        "page": paginacion.page,
-        "pages": paginacion.pages,
-        "per_page": paginacion.per_page,
-        "resumen": resumen_observaciones_trabajo(job_id),
+        "items": filtrados[inicio:inicio + per_page],
+        "total": total,
+        "page": page,
+        "pages": pages,
+        "per_page": per_page,
+        "resumen": resumen,
         "filtros": {
             "estado": estado,
             "fuente": fuente,
             "analista": analista,
             "revisor": revisor,
-            "q": termino,
+            "q": _texto(q),
         },
     }
 
 
+def _resumen_items_trabajo(items: list[SeguimientoTrabajo]) -> dict:
+    conteos = {clave: 0 for clave in ESTADOS_VERIFICACION}
+    for item in items:
+        estado = _texto(item.verification_status)
+        if estado in conteos:
+            conteos[estado] += 1
+    total = len(items)
+    de_este = sum(
+        1 for item in items if item.verificada_por_trabajo_actual
+    )
+    en_otro = sum(
+        1
+        for item in items
+        if item.observation is not None
+        and not item.verificada_por_trabajo_actual
+    )
+    sin_observacion = sum(
+        1 for item in items if item.observation is None
+    )
+    return {
+        "total": total,
+        **conteos,
+        "otros": 0,
+        "de_este_trabajo": de_este,
+        "en_otro_trabajo": en_otro,
+        "sin_observacion": sin_observacion,
+    }
+
+
+def _orden_verificacion(estado: str) -> int:
+    orden = {
+        "discrepancia": 0,
+        "pendiente": 1,
+        "ambiguo": 2,
+        "no_verificable": 3,
+        "confirmado": 4,
+    }
+    return orden.get(_texto(estado), 5)
+
+
 def opciones_filtros_trabajo(job_id: str) -> dict:
-    """Opciones de filtros para las observaciones de un trabajo."""
-    filas = db.session.execute(
-        select(
-            EventCaseEpisode.source_id,
-            EventCaseEpisode.analyst,
-            EventCaseEpisode.created_by_username,
-        )
-        .join(
-            EventCaseObservation,
-            EventCaseObservation.episode_id == EventCaseEpisode.id,
-        )
-        .where(EventCaseObservation.job_id == job_id)
-    ).all()
-    fuentes = sorted({_texto(f[0]) for f in filas if _texto(f[0])})
-    analistas = sorted({_texto(f[1]) for f in filas if _texto(f[1])})
-    revisores = sorted({_texto(f[2]) for f in filas if _texto(f[2])})
+    """Opciones de filtros para los episodios relacionados de un trabajo."""
+    items = _items_relacionados_trabajo(job_id)
+    fuentes = sorted({
+        _texto(item.episode.source_id)
+        for item in items
+        if _texto(item.episode.source_id)
+    })
+    analistas = sorted({
+        _texto(item.episode.analyst)
+        for item in items
+        if _texto(item.episode.analyst)
+    })
+    revisores = sorted({
+        _texto(item.episode.created_by_username)
+        for item in items
+        if _texto(item.episode.created_by_username)
+    })
     return {
         "fuentes": fuentes,
         "analistas": analistas,

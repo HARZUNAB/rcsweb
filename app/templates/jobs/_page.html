@@ -240,10 +240,13 @@
           <div class="text-secondary small text-uppercase mb-1">Seguimiento de calidad</div>
           <h2 class="h6 mb-1">Solicitudes anteriores relacionadas</h2>
           <p class="small text-secondary mb-0">
-            Este trabajo verificó {{ seguimiento_resumen.total }}
+            Este trabajo está relacionado con {{ seguimiento_resumen.total }}
             evento{{ '' if seguimiento_resumen.total == 1 else 's' }}
-            de solicitudes previas. El detalle completo está disponible en el
-            listado paginado.
+            de solicitudes cerradas del período.
+            {{ seguimiento_resumen.get('de_este_trabajo', 0) }}
+            fueron verificados por este trabajo y
+            {{ seguimiento_resumen.get('en_otro_trabajo', 0) }}
+            tienen verificación previa de otro trabajo.
           </p>
         </div>
         <a class="btn btn-outline-primary"
@@ -274,6 +277,12 @@
           No verificables: {{ seguimiento_resumen.get('no_verificable', 0) }}
         </span>
         {% endif %}
+        <span class="badge text-bg-primary">
+          Por este trabajo: {{ seguimiento_resumen.get('de_este_trabajo', 0) }}
+        </span>
+        <span class="badge text-bg-info text-dark">
+          Verificación previa: {{ seguimiento_resumen.get('en_otro_trabajo', 0) }}
+        </span>
       </div>
     </div>
   </div>

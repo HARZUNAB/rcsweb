@@ -21,6 +21,11 @@
       · {{ job.period_start.strftime('%Y-%m-%d') }} → {{ job.period_end.strftime('%Y-%m-%d') }}
       {% endif %}
     </p>
+    <p class="small text-secondary mb-0 mt-1">
+      Solicitudes cerradas del período que usan fuentes disponibles en este
+      trabajo. Se muestra la última verificación, aunque la haya realizado otro
+      trabajo.
+    </p>
   </div>
   <a class="btn btn-outline-secondary"
      href="{{ url_for('jobs.detalle', job_id=job.id) }}">Volver al trabajo</a>
@@ -50,6 +55,20 @@
     Ambiguos / no verificables:
     {{ datos.resumen.get('ambiguo', 0) + datos.resumen.get('no_verificable', 0) }}
   </span>
+  <span class="badge text-bg-primary">
+    Verificados por este trabajo:
+    {{ datos.resumen.get('de_este_trabajo', 0) }}
+  </span>
+  <span class="badge text-bg-info text-dark">
+    Verificación previa de otro trabajo:
+    {{ datos.resumen.get('en_otro_trabajo', 0) }}
+  </span>
+  {% if datos.resumen.get('sin_observacion', 0) %}
+  <span class="badge text-bg-light text-dark">
+    Sin observación:
+    {{ datos.resumen.get('sin_observacion', 0) }}
+  </span>
+  {% endif %}
 </div>
 
 <div class="card border-0 shadow-sm mb-3">
@@ -115,7 +134,7 @@
 <div class="card border-0 shadow-sm">
   <div class="card-body">
     {% if datos["items"] %}
-    {{ tabla_observaciones(datos["items"]) }}
+    {{ tabla_observaciones(datos["items"], job.id) }}
     {% else %}
     <div class="text-center text-secondary py-5">
       No hay registros de seguimiento con estos filtros.
