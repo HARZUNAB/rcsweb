@@ -1328,3 +1328,58 @@ footer {
 .atribucion-tabla tr.atribucion-fila-preferente td:first-child {
   box-shadow: inset 3px 0 0 var(--bs-success);
 }
+
+/* Celdas compactas de atribución en listados. */
+.atribucion-publicacion-linea {
+  display: block;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.celda-cruce-td {
+  vertical-align: middle;
+}
+
+.cruce-atribucion-linea {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.cruce-atribucion-detalle {
+  max-width: 12rem;
+  margin-top: 0.15rem;
+  overflow: hidden;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cruce-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.cruce-icono-preferente {
+  color: var(--bs-success);
+  background: var(--bs-success-bg-subtle);
+}
+
+.cruce-icono-alerta {
+  color: var(--bs-warning-text-emphasis);
+  background: var(--bs-warning-bg-subtle);
+}

@@ -5,7 +5,7 @@
 {% block main_class %} container-detalle{% endblock %}
 {% block title %}{{ detalle.titulo }} · Paneles{% endblock %}
 
-{% from "components/atribucion.html" import atribucion_compacta with context %}
+{% from "components/atribucion.html" import atribucion_compacta, fecha_compacta with context %}
 {% block content %}
 {% set etiquetas_tipo = {
   'no_publicado': 'No publicado',
@@ -343,29 +343,39 @@
               {% endif %}
             </td>
             {% if datos.mostrar_cruce %}
-            <td class="text-nowrap">
+            <td class="text-nowrap celda-cruce-td">
               {% if evento.es_referencia %}
                 <span class="badge text-bg-success"
                       title="Catálogo publicado extraído al crear el trabajo">
                   Publicado
                 </span>
               {% elif evento.cruce_eventquery == 'con_cruce' %}
-                <span class="badge text-bg-primary"
-                      title="Se encontró en la extracción de {{ datos.etiqueta_referencia }} del trabajo. No confirma que el evento siga publicado.">
-                  Con cruce
-                </span>
-                {% if evento.cruce_no_preferente and evento.cruce_preferencia %}
-                {% set mejor = evento.cruce_preferencia.mejor %}
-                <div class="small text-warning-emphasis mt-1"
-                     title="Otra solución local se ajusta mejor al evento publicado. La coincidencia publicada se atribuye a esa solución; este cruce no cuenta como publicado para la prioridad. Referencia publicada: {{ mejor.fecha_referencia or '—' }}">
-                  Otra más cercana:
-                  {{ mejor.analista or 'sin analista' }}
-                  · {{ mejor.fecha_local or '—' }}
-                  · Δt {{ '%.1f'|format(mejor.dt_seg if mejor.dt_seg is not none else 0) }} s
-                  · {{ '%.1f'|format(mejor.dist_km if mejor.dist_km is not none else 0) }} km
+                <div class="cruce-atribucion-linea">
+                  <span class="badge text-bg-primary"
+                        title="Se encontró en la extracción de {{ datos.etiqueta_referencia }} del trabajo. No confirma que el evento siga publicado.">
+                    Con cruce
+                  </span>
+                  {% if evento.cruce_preferente and evento.cruce_preferencia and evento.cruce_preferencia.multiple %}
+                  <span class="cruce-icono cruce-icono-preferente"
+                        title="Solución preferente del evento publicado. Menor distancia y, en empate, menor Δt."
+                        aria-label="Solución preferente">✓</span>
+                  {% elif evento.cruce_no_preferente and evento.cruce_preferencia %}
+                  <span class="cruce-icono cruce-icono-alerta"
+                        title="Cruza con el evento publicado, pero existe otra solución preferente."
+                        aria-label="Cruce no preferente">⚠</span>
+                  {% endif %}
                 </div>
-                <div class="small text-secondary">
-                  Publicado: {{ mejor.fecha_referencia or '—' }}
+                {% if evento.cruce_preferente and evento.cruce_preferencia and evento.cruce_preferencia.multiple %}
+                {% set pref = evento.cruce_preferencia.mejor %}
+                <div class="cruce-atribucion-detalle"
+                     title="Solución preferente: {{ pref.analista or 'sin analista' }} · {{ pref.fecha_local or '—' }} · Δt {{ '%.1f'|format(pref.dt_seg if pref.dt_seg is not none else 0) }} s · {{ '%.1f'|format(pref.dist_km if pref.dist_km is not none else 0) }} km · Publicado: {{ pref.fecha_referencia or '—' }}">
+                  Preferente · {{ fecha_compacta(pref.fecha_referencia) }}
+                </div>
+                {% elif evento.cruce_no_preferente and evento.cruce_preferencia %}
+                {% set mejor = evento.cruce_preferencia.mejor %}
+                <div class="cruce-atribucion-detalle"
+                     title="Cruce no preferente. Solución preferente: {{ mejor.analista or 'sin analista' }} · {{ mejor.fecha_local or '—' }} · Δt {{ '%.1f'|format(mejor.dt_seg if mejor.dt_seg is not none else 0) }} s · {{ '%.1f'|format(mejor.dist_km if mejor.dist_km is not none else 0) }} km · Publicado: {{ mejor.fecha_referencia or '—' }}">
+                  Preferente: {{ mejor.analista or 'sin analista' }} · {{ fecha_compacta(mejor.fecha_referencia) }}
                 </div>
                 {% endif %}
               {% elif evento.cruce_eventquery == 'sin_cruce' %}

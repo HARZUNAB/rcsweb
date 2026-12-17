@@ -826,7 +826,6 @@ def test_panel_eventquery_destaca_solucion_preferente(
         f"/jobs/{job.id}/paneles/catalogo_eventquery/perfil/P001"
     ).get_data(as_text=True)
     assert "Preferente" in grupo
-    assert "También cruza" in grupo
     assert "eatl" in grupo
     assert "Jere" in grupo
 

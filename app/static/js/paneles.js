@@ -688,6 +688,12 @@
     }
   }
 
+  function fechaCorta(valor) {
+    const texto = String(valor || "").trim();
+    const m = texto.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+    return m ? m[3] + "/" + m[2] + " " + m[4] : texto;
+  }
+
   function htmlAtribucionCompacta(atribucion) {
     if (!atribucion) {
       return "";
@@ -697,36 +703,35 @@
     if (!preferentes.length && !otros.length) {
       return '<span class="text-secondary">Sin atribución preferente</span>';
     }
-    let html = '<div class="atribucion-publicacion">';
+    const partesTitulo = [];
     preferentes.forEach(function (sol) {
-      const etiqueta = atribucion.empate ? "Preferente (empate)" : "Preferente";
-      const dt = Number(sol.dt_seg || 0).toFixed(1);
-      const dist = Number(sol.dist_km || 0).toFixed(1);
-      html +=
-        '<div class="atribucion-publicacion-principal">' +
-        '<span class="badge text-bg-success">' + etiqueta + '</span>' +
-        '<span class="fw-semibold">' + esc(sol.analista || "Sin analista") + '</span>' +
-        '<span class="small text-secondary">' + esc(sol.fuente_etiqueta || sol.fuente || "") + '</span>' +
-        '<span class="small text-secondary text-nowrap d-block">' +
-        (sol.fecha_local ? esc(sol.fecha_local) + ' · ' : '') +
-        'Δt ' + dt + ' s · ' + dist + ' km' +
-        (sol.evento_local ? ' · ' + esc(sol.evento_local) : '') +
-        '</span></div>';
+      partesTitulo.push(
+        "Preferente: " + (sol.analista || "Sin analista") +
+        (sol.fecha_local ? " · " + sol.fecha_local : "") +
+        " · Δt " + Number(sol.dt_seg || 0).toFixed(1) + " s" +
+        " · " + Number(sol.dist_km || 0).toFixed(1) + " km" +
+        (sol.fecha_referencia ? " · Publicado: " + sol.fecha_referencia : "")
+      );
+    });
+    otros.forEach(function (sol) {
+      partesTitulo.push(
+        "También cruza: " + (sol.analista || "Sin analista") +
+        (sol.fecha_local ? " · " + sol.fecha_local : "") +
+        " · Δt " + Number(sol.dt_seg || 0).toFixed(1) + " s" +
+        " · " + Number(sol.dist_km || 0).toFixed(1) + " km"
+      );
+    });
+    let html = '<div class="atribucion-publicacion-linea" title="' +
+      esc(partesTitulo.join("; ")) + '">';
+    preferentes.forEach(function (sol) {
+      html += '<span class="badge text-bg-success me-1">' +
+        (atribucion.empate ? "Preferente (empate)" : "Preferente") + '</span>' +
+        '<span class="fw-semibold">' + esc(sol.analista || "Sin analista") + '</span>';
     });
     if (otros.length) {
-      const nombres = otros.map(function (sol) {
-        const titulo =
-          (sol.fuente_etiqueta || sol.fuente || "") +
-          (sol.evento_local ? " " + sol.evento_local : "") +
-          (sol.fecha_local ? " · " + sol.fecha_local : "") +
-          " · Δt " + Number(sol.dt_seg || 0).toFixed(1) +
-          " s · " + Number(sol.dist_km || 0).toFixed(1) + " km" +
-          (sol.fecha_referencia ? " · Publicado: " + sol.fecha_referencia : "");
-        return '<span class="atribucion-otro" title="' + esc(titulo) + '">' +
-          esc(sol.analista || "Sin analista") + '</span>';
-      }).join(", ");
-      html += '<div class="small text-secondary mt-1">También cruza' +
-        (otros.length === 1 ? "" : "n") + ": " + nombres + '</div>';
+      html += ' <span class="text-secondary">·</span> <span class="text-secondary">' +
+        esc(otros.map(function (sol) { return sol.analista || "Sin analista"; }).join(", ")) +
+        '</span>';
     }
     return html + '</div>';
   }
@@ -844,36 +849,52 @@
       );
     }
     if (evento.cruce_eventquery === "con_cruce") {
-      var aviso = "";
-      if (evento.cruce_no_preferente && evento.cruce_preferencia) {
-        var mejor = evento.cruce_preferencia.mejor || {};
-        var dt = Number(mejor.dt_seg || 0).toFixed(1);
-        var dist = Number(mejor.dist_km || 0).toFixed(1);
-        aviso =
-          '<div class="small text-warning-emphasis mt-1"' +
-          ' title="Otra solución local se ajusta mejor al evento publicado. La coincidencia publicada se atribuye a esa solución; este cruce no cuenta como publicado para la prioridad.">' +
-          "Otra más cercana: " +
-          esc(mejor.analista || "sin analista") +
-          (mejor.fecha_local ? " · " + esc(mejor.fecha_local) : "") +
-          " · Δt " +
-          dt +
-          " s · " +
-          dist +
-          " km</div>" +
-          (mejor.fecha_referencia
-            ? '<div class="small text-secondary">Publicado: ' +
-              esc(mejor.fecha_referencia) +
-              "</div>"
-            : "");
+      let icono = "";
+      let detalle = "";
+      if (
+        evento.cruce_preferente &&
+        evento.cruce_preferencia &&
+        evento.cruce_preferencia.multiple
+      ) {
+        const pref = evento.cruce_preferencia.mejor || {};
+        const titulo =
+          "Solución preferente: " + (pref.analista || "sin analista") +
+          " · " + (pref.fecha_local || "—") +
+          " · Δt " + Number(pref.dt_seg || 0).toFixed(1) + " s" +
+          " · " + Number(pref.dist_km || 0).toFixed(1) + " km" +
+          " · Publicado: " + (pref.fecha_referencia || "—");
+        icono =
+          '<span class="cruce-icono cruce-icono-preferente"' +
+          ' title="Solución preferente del evento publicado. Menor distancia y, en empate, menor Δt."' +
+          ' aria-label="Solución preferente">✓</span>';
+        detalle =
+          '<div class="cruce-atribucion-detalle" title="' + esc(titulo) + '">' +
+          "Preferente · " + esc(fechaCorta(pref.fecha_referencia)) + "</div>";
+      } else if (evento.cruce_no_preferente && evento.cruce_preferencia) {
+        const mejor = evento.cruce_preferencia.mejor || {};
+        const titulo =
+          "Cruce no preferente. Solución preferente: " +
+          (mejor.analista || "sin analista") +
+          " · " + (mejor.fecha_local || "—") +
+          " · Δt " + Number(mejor.dt_seg || 0).toFixed(1) + " s" +
+          " · " + Number(mejor.dist_km || 0).toFixed(1) + " km" +
+          " · Publicado: " + (mejor.fecha_referencia || "—");
+        icono =
+          '<span class="cruce-icono cruce-icono-alerta"' +
+          ' title="Cruza con el evento publicado, pero existe otra solución preferente."' +
+          ' aria-label="Cruce no preferente">⚠</span>';
+        detalle =
+          '<div class="cruce-atribucion-detalle" title="' + esc(titulo) + '">' +
+          "Preferente: " + esc(mejor.analista || "sin analista") +
+          " · " + esc(fechaCorta(mejor.fecha_referencia)) + "</div>";
       }
       return (
-        '<td class="text-nowrap"><span class="badge text-bg-primary"' +
+        '<td class="text-nowrap celda-cruce-td"><div class="cruce-atribucion-linea">' +
+        '<span class="badge text-bg-primary"' +
         ' title="Se encontró en la extracción de ' +
         esc(referencia) +
         ' del trabajo. No confirma que el evento siga publicado.">' +
-        "Con cruce</span>" +
-        aviso +
-        "</td>"
+        "Con cruce</span>" + icono + "</div>" + detalle + "</td>"
       );
     }
     if (evento.cruce_eventquery === "sin_cruce") {

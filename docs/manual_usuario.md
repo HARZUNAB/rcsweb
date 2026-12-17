@@ -1234,12 +1234,13 @@ localización; la fase distingue la calidad de catálogo.
 Cuando varias soluciones locales cruzan con el mismo evento publicado, solo la
 **solución preferente** —menor distancia y, en empate, menor diferencia de
 tiempo— cuenta como publicada para calcular la prioridad. Las demás mantienen
-el estado **Con cruce** y muestran la advertencia **Otra solución más cercana**
-con el analista y las métricas de la solución preferente, pero no habilitan las
-reglas de prioridad de un evento publicado. En el detalle del evento la
-advertencia indica explícitamente qué solución se atribuye a la publicación.
-Esta excepción de atribución no entrega acceso al detalle de eventos de otros
-analistas.
+el estado **Con cruce** y una marca compacta en la misma celda: icono ✓ para la
+solución preferente o ⚠ para la no preferente, con una segunda línea que indica
+la solución preferente y la fecha/hora publicada cuando corresponde. El
+tooltip y el detalle del evento muestran las métricas completas de ambas
+soluciones (Δt, distancia y fechas), pero no habilitan las reglas de prioridad
+de un evento publicado. Esta excepción de atribución no entrega acceso al
+detalle de eventos de otros analistas.
 Esta jerarquía se repite en Paneles, Resultados → Catálogos, Revisión de
 eventos y las fichas de evento: la solución preferente aparece destacada y las
 demás se muestran como **También cruza**, sin reemplazar la columna combinada
@@ -1265,8 +1266,10 @@ El filtro **Cruce / pub.** permite elegir **Todas**, **Con cruce (todos)**,
 **Con cruce preferente**, **Con cruce no preferente**, **Sin cruce** o
 **Sin evaluar** y se combina con el alcance, la búsqueda, el analista y la
 paginación. El resumen separa las soluciones preferentes de las no preferentes.
-Al activar una fila no preferente se muestran la solución preferente, su
-analista, la fecha y hora del evento publicado y su fecha local. En
+La celda **Cruce / pub.** se mantiene compacta en dos líneas: icono de estado
+(✓ o ⚠) y, si hay varias soluciones, la indicación **Preferente** o
+**Preferente: analista · fecha/hora** abreviada. El tooltip muestra la fecha y
+hora completas, la fecha local de la solución preferente, Δt y distancia. En
 **Soluciones alternativas** se muestra además el conteo por estado de cruce con
 enlaces directos; así se identifican los eventos que tienen alternativa pero no
 aparecen en un cruce preferente.

@@ -1505,9 +1505,9 @@ def test_catalogo_eventquery_destaca_atribucion_preferente(client, login):
         query_string={"catalogo": "eventquery"},
     ).get_data(as_text=True)
     assert "Preferente" in html
-    assert "También cruza" in html
     assert "eatl" in html
     assert "Jere" in html
+    assert "2026-12-01 04:31:19" in html
 
     detalle = client.get(
         f"/jobs/{job.id}/resultados/catalogos/eventquery/0"
