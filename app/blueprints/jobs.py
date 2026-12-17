@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import shutil
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime
 from pathlib import Path
 
 from flask import (
@@ -19,10 +18,8 @@ from flask import (
 from flask_login import current_user, login_required
 
 from ..domain.catalogs import manifest as fuentes_manifest
-from ..domain.catalogs.registry import adaptador as obtener_adaptador
 from ..extensions import db
-from ..forms import JobForm
-from ..models import Job, JobArtifact, JobFile, JobSource, nuevo_uuid
+from ..models import Job, JobArtifact
 from ..security import (
     permiso_requerido,
     puede_ver_trabajo,
@@ -33,23 +30,10 @@ from ..services import agencies, indicios, quality_tracking
 from ..services.audit import registrar
 from ..services.jobs import JobNoEliminable, eliminar_trabajo, puede_eliminar
 from ..services.panels import datasets_disponibles
-from ..services.queue import encolar_trabajo
 from ..services.results import cargar_indice
-from ..services.source_selection import (
-    error_en,
-    extension_permitida,
-    fuente_por_id,
-    leer_formulario,
-    opciones_formulario,
-)
 from ..services.source_status import validar_fuentes_directas
-from ..services.sources import disponibilidad_fuentes
-from ..services.validators import validar_fuente
 from ..services.workspace import (
-    crear_workspace,
-    guardar_archivo,
     leer_log,
-    nombre_entrada,
     ruta_workspace,
 )
 
@@ -139,345 +123,11 @@ def _contexto_detalle(job: Job) -> dict:
     }
 
 
-def _disponibilidad_fuentes(definiciones) -> dict:
-    """Rango informativo de las fuentes que se consultan directamente."""
-    return disponibilidad_fuentes(definiciones, current_user)
-
-
 @jobs_bp.get("/new")
 @login_required
 def nuevo_redirige():
     """La entrada por defecto es solicitar los catálogos al servidor."""
     return redirect(url_for("solicitudes.nueva"))
-
-
-@jobs_bp.route("/new/subir", methods=["GET", "POST"])
-@login_required
-@permiso_requerido("trabajos.crear")
-def nuevo():
-    definiciones = fuentes_manifest.fuentes()
-    locales = fuentes_manifest.locales()
-    referencia = fuentes_manifest.referencia()
-    form = JobForm()
-    form.primary_source.choices = [(fuente.id, fuente.label) for fuente in locales]
-
-    if request.method == "GET":
-        form.primary_source.data = (
-            fuentes_manifest.default_primary()
-            or (locales[0].id if locales else "")
-        )
-        fuentes_form = opciones_formulario(
-            definiciones,
-            {
-                referencia.id,
-                *(
-                    fuente.id
-                    for fuente in locales
-                    if fuente.default_primary
-                ),
-            },
-        )
-    else:
-        fuentes_form = leer_formulario(definiciones)
-        referencia_form = fuente_por_id(fuentes_form, referencia.id)
-        if referencia_form is not None:
-            referencia_form["incluir"] = True
-
-    if request.method == "POST" and not (request.form.get("primary_source") or "").strip():
-        form.primary_source.data = (
-            fuentes_manifest.default_primary()
-            or (locales[0].id if locales else "")
-        )
-
-    disponibilidad = _disponibilidad_fuentes(definiciones)
-
-    if form.validate_on_submit():
-        seleccionadas = [
-            opcion
-            for opcion in fuentes_form
-            if opcion["fuente"].es_local and opcion["incluir"]
-        ]
-        valido = True
-
-        if not seleccionadas:
-            error_en(
-                fuentes_form,
-                locales[0],
-                "Seleccione al menos una fuente local para comparar con la referencia.",
-            )
-            valido = False
-
-        for opcion in fuentes_form:
-            fuente_def = opcion["fuente"]
-            if not fuente_def.es_referencia and not opcion["incluir"]:
-                continue
-            if not extension_permitida(fuente_def, opcion["archivo"]):
-                error_en(
-                    fuentes_form,
-                    fuente_def,
-                    f"Seleccione un archivo válido para {fuente_def.label} "
-                    f"({', '.join(fuente_def.accept) or 'sin extensión fija'}).",
-                )
-                valido = False
-
-        if seleccionadas:
-            ids = {opcion["fuente"].id for opcion in seleccionadas}
-            principal = form.primary_source.data
-            if principal not in ids:
-                predeterminada = fuentes_manifest.default_primary()
-                principal = (
-                    predeterminada if predeterminada in ids else seleccionadas[0]["fuente"].id
-                )
-                form.primary_source.data = principal
-        else:
-            principal = ""
-
-        if valido:
-            inicio = form.period_start.data
-            fin = form.period_end.data
-            period_start = datetime.combine(inicio, time.min, tzinfo=UTC)
-            period_end = datetime.combine(fin, time(23, 59, 59), tzinfo=UTC)
-            orden = [principal] + [
-                opcion["fuente"].id
-                for opcion in seleccionadas
-                if opcion["fuente"].id != principal
-            ]
-            opciones_por_id = {
-                opcion["fuente"].id: opcion for opcion in fuentes_form
-            }
-
-            job = Job(
-                id=nuevo_uuid(),
-                period_start=period_start,
-                period_end=period_end,
-                status="draft",
-                origin="upload",
-                current_step="Validando catálogos",
-                created_by_id=current_user.id,
-            )
-            workspace = crear_workspace(job.id)
-            archivos_meta = []
-            rutas = {}
-
-            def _guardar(kind: str, archivo) -> None:
-                almacenado = nombre_entrada(kind, archivo.filename)
-                destino = workspace / "inputs" / almacenado
-                tamano, sha256 = guardar_archivo(archivo, destino)
-                if tamano == 0:
-                    raise ValueError(f"El archivo «{archivo.filename}» está vacío.")
-                db.session.add(
-                    JobFile(
-                        job_id=job.id,
-                        kind=kind,
-                        original_name=archivo.filename,
-                        stored_name=f"inputs/{almacenado}",
-                        size=tamano,
-                        sha256=sha256,
-                    )
-                )
-                archivos_meta.append(
-                    {
-                        "kind": kind,
-                        "nombre": archivo.filename,
-                        "bytes": tamano,
-                        "sha256": sha256,
-                    }
-                )
-                rutas[kind] = destino
-
-            try:
-                referencia_opcion = opciones_por_id[referencia.id]
-                if referencia.requires_file:
-                    _guardar(referencia.id, referencia_opcion["archivo"])
-                for source_id in orden:
-                    fuente_def = opciones_por_id[source_id]["fuente"]
-                    if fuente_def.requires_file:
-                        _guardar(
-                            source_id,
-                            opciones_por_id[source_id]["archivo"],
-                        )
-
-                db.session.add(job)
-                db.session.add(
-                    JobSource(
-                        job_id=job.id,
-                        kind=referencia.id,
-                        alias=referencia.label,
-                        format=referencia.format,
-                        role="referencia",
-                        priority=0,
-                        capabilities=sorted(referencia.capacidades),
-                    )
-                )
-                for indice, source_id in enumerate(orden, start=1):
-                    opcion = opciones_por_id[source_id]
-                    fuente_def = opcion["fuente"]
-                    db.session.add(
-                        JobSource(
-                            job_id=job.id,
-                            kind=fuente_def.id,
-                            alias=opcion["alias"] or fuente_def.label,
-                            format=fuente_def.format,
-                            role=(
-                                "local_principal"
-                                if fuente_def.id == principal
-                                else "local_secundaria"
-                            ),
-                            priority=indice,
-                            capabilities=sorted(fuente_def.capacidades),
-                        )
-                    )
-                db.session.commit()
-            except Exception as exc:  # noqa: BLE001 - se informa al usuario
-                db.session.rollback()
-                shutil.rmtree(workspace, ignore_errors=True)
-                flash(f"No se pudo crear el trabajo: {exc}", "danger")
-                return render_template(
-                    "jobs/new.html",
-                    form=form,
-                    fuentes=fuentes_form,
-                    disponibilidad=disponibilidad,
-                )
-
-            try:
-                validaciones = {}
-                for source in job.sources:
-                    definicion = fuentes_manifest.por_id(source.kind)
-                    if definicion is not None and not definicion.requires_file:
-                        adapter = obtener_adaptador(definicion.format)
-                        adapter.source_id = definicion.id
-                        resultado = adapter.validar_periodo(
-                            job, disponibilidad.get(definicion.id)
-                        )
-                    else:
-                        ruta = rutas.get(source.kind)
-                        validador = definicion.validator if definicion else source.kind
-                        if ruta is None:
-                            resultado = {
-                                "ok": False,
-                                "errores": ["No se encontró el archivo cargado."],
-                                "advertencias": [],
-                                "eventos": 0,
-                                "vacia": False,
-                            }
-                        else:
-                            resultado = validar_fuente(
-                                validador,
-                                ruta,
-                                job.period_start,
-                                job.period_end,
-                            )
-                    validaciones[source.kind] = resultado
-                    if not resultado["ok"]:
-                        source.status = "error"
-                    elif (
-                        resultado.get("vacia")
-                        or resultado.get("eventos", 0) == 0
-                    ):
-                        source.status = "empty"
-                    else:
-                        source.status = "ok"
-                    mensajes = resultado["errores"] + resultado["advertencias"]
-                    source.message = "\n".join(mensajes) if mensajes else None
-                db.session.commit()
-            except Exception as exc:  # noqa: BLE001
-                job.status = "failed"
-                job.error = f"No se pudo validar los catálogos: {exc}"
-                job.current_step = "Error de validación"
-                db.session.commit()
-                flash("No se pudo validar los catálogos. Revise el detalle.", "danger")
-                return redirect(url_for("jobs.detalle", job_id=job.id))
-
-            locales_con_datos = any(
-                validaciones.get(opcion["fuente"].id, {}).get("eventos", 0) > 0
-                for opcion in seleccionadas
-            )
-            todo_ok = (
-                all(resultado["ok"] for resultado in validaciones.values())
-                and locales_con_datos
-            )
-            meta = {
-                "inicio": job.inicio14,
-                "fin": job.fin14,
-                "fuentes": orden,
-                "principal": principal,
-                "archivos": archivos_meta,
-                "extracciones": {
-                    fuente.id: fuente.nombre_extraccion(
-                        job.inicio14, job.fin14
-                    )
-                    for fuente in definiciones
-                    if not fuente.requires_file
-                    and fuente.id in orden
-                },
-                "validacion": {
-                    codigo: {
-                        "ok": resultado["ok"],
-                        "eventos": resultado["eventos"],
-                        "errores": resultado["errores"],
-                    }
-                    for codigo, resultado in validaciones.items()
-                },
-            }
-
-            if not todo_ok:
-                job.status = "draft"
-                if locales_con_datos:
-                    job.current_step = "Validación fallida"
-                    job.error = (
-                        "Alguna fuente no pasó la validación. "
-                        "Revise el detalle y cree un trabajo nuevo."
-                    )
-                    aviso = (
-                        "El trabajo quedó en borrador: hay fuentes inválidas. "
-                        "Revise el detalle antes de volver a intentar."
-                    )
-                else:
-                    job.current_step = "Sin datos"
-                    job.error = (
-                        "Ninguna fuente local tiene eventos en el período "
-                        "seleccionado. Ajuste las fechas o cargue otro catálogo."
-                    )
-                    aviso = (
-                        "El trabajo quedó en borrador: ninguna fuente local "
-                        "tiene eventos en el período."
-                    )
-                db.session.commit()
-                registrar("job.create", entity=job.id, meta=meta)
-                flash(aviso, "danger")
-                return redirect(url_for("jobs.detalle", job_id=job.id))
-
-            job.status = "queued"
-            job.current_step = "En cola"
-            job.error = None
-            db.session.commit()
-            registrar("job.create", entity=job.id, meta=meta)
-
-            try:
-                encolar_trabajo(job.id)
-                flash(
-                    "Trabajo encolado. El progreso se actualiza automáticamente.",
-                    "success",
-                )
-            except Exception as exc:  # noqa: BLE001 - Redis caído, por ejemplo
-                job.status = "failed"
-                job.error = f"No se pudo encolar en Celery: {exc}"
-                job.current_step = "Error al encolar"
-                db.session.commit()
-                flash(
-                    "El trabajo quedó creado pero no se pudo encolar. "
-                    "Revise que Redis y el worker estén activos.",
-                    "danger",
-                )
-
-            return redirect(url_for("jobs.detalle", job_id=job.id))
-
-    return render_template(
-        "jobs/new.html",
-        form=form,
-        fuentes=fuentes_form,
-        disponibilidad=disponibilidad,
-    )
 
 
 @jobs_bp.get("/<job_id>")

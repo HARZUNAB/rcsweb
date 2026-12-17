@@ -7,23 +7,8 @@ from datetime import UTC, datetime
 
 from app.domain.catalogs import canonical
 from app.extensions import db
-from app.models import Job, JobArtifact, JobFile, JobSource, JobStep, nuevo_uuid
+from app.models import Job, JobArtifact, JobSource, JobStep, nuevo_uuid
 from app.services.workspace import crear_workspace
-
-
-def _datos_formulario(samples):
-    return {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_seisan": "y",
-        "primary_source": "seisan",
-        "alias_seisan": "Fuente secundaria",
-        "seisan": (open(samples / "select.out", "rb"), "select.out"),
-        "eventquery": (
-            open(samples / "eventquery_20261001000000_20261031235959.csv", "rb"),
-            "eventquery.csv",
-        ),
-    }
 
 
 def test_nuevo_requiere_login(client):
@@ -31,215 +16,6 @@ def test_nuevo_requiere_login(client):
 
     assert respuesta.status_code == 302
     assert "/login" in respuesta.headers["Location"]
-
-
-def test_pagina_subida_es_secundaria(client, login):
-    login()
-
-    html = client.get("/jobs/new/subir").get_data(as_text=True)
-
-    assert "Subir catálogos" in html
-    assert "La forma habitual es descargar los catálogos del servidor" in html
-    assert 'href="/solicitudes/nueva"' in html
-
-
-def test_subida_no_muestra_jerga_de_transporte(client, login):
-    login()
-
-    html = client.get("/jobs/new/subir").get_data(as_text=True)
-
-    assert "SSH" not in html
-    assert "SCP" not in html
-
-
-def test_crear_trabajo_encola_y_guarda_archivos(client, login, samples, sin_celery):
-    login()
-    datos = _datos_formulario(samples)
-
-    respuesta = client.post("/jobs/new/subir", data=datos, content_type="multipart/form-data")
-
-    assert respuesta.status_code == 302
-    job = db.session.execute(db.select(Job)).scalar_one()
-    assert job.status == "queued"
-    assert job.inicio14 == "20261001000000"
-    assert job.fin14 == "20261031235959"
-    assert len(job.files) == 2
-    assert {f.kind for f in job.files} == {"seisan", "eventquery"}
-    for archivo in job.files:
-        assert archivo.size > 0
-        assert archivo.sha256
-    assert {source.kind for source in job.sources} == {"eventquery", "seisan"}
-    assert {source.role for source in job.sources} == {
-        "referencia",
-        "local_principal",
-    }
-    assert all(source.format for source in job.sources)
-    assert all(source.alias for source in job.sources)
-    assert sin_celery == [job.id]
-    assert respuesta.headers["Location"].endswith(f"/jobs/{job.id}")
-
-
-def test_fuente_vacia_no_bloquea_el_trabajo(
-    client, login, samples, sin_celery, tmp_path
-):
-    login()
-    eventquery = tmp_path / "eventquery_vacia.csv"
-    eventquery.write_text(
-        "time,latitude,longitude,depth [km],magnitude,magnitude_type,"
-        "region_name,felt\n",
-        encoding="utf-8",
-    )
-    seisan = tmp_path / "select_vacio.out"
-    seisan.write_text("Sin eventos en la ventana\n", encoding="latin-1")
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_seisan": "y",
-        "incluir_seiscomp": "y",
-        "primary_source": "seiscomp",
-        "seisan": (open(seisan, "rb"), "select.out"),
-        "seiscomp": (
-            open(
-                samples / "seiscomp_20261001000000_20261031235959.csv",
-                "rb",
-            ),
-            "seiscomp.csv",
-        ),
-        "eventquery": (open(eventquery, "rb"), "eventquery.csv"),
-    }
-
-    respuesta = client.post(
-        "/jobs/new/subir", data=datos, content_type="multipart/form-data"
-    )
-
-    assert respuesta.status_code == 302
-    job = db.session.execute(db.select(Job)).scalar_one()
-    assert job.status == "queued"
-    estados = {source.kind: source.status for source in job.sources}
-    assert estados["eventquery"] == "empty"
-    assert estados["seisan"] == "empty"
-    assert estados["seiscomp"] == "ok"
-
-
-def test_todas_las_fuentes_locales_vacias_no_encola(
-    client, login, samples, sin_celery, tmp_path
-):
-    login()
-    eventquery = tmp_path / "eventquery_vacia.csv"
-    eventquery.write_text(
-        "time,latitude,longitude,depth [km],magnitude,magnitude_type,"
-        "region_name,felt\n",
-        encoding="utf-8",
-    )
-    seisan = tmp_path / "select_vacio.out"
-    seisan.write_text("Sin eventos en la ventana\n", encoding="latin-1")
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_seisan": "y",
-        "primary_source": "seisan",
-        "seisan": (open(seisan, "rb"), "select.out"),
-        "eventquery": (open(eventquery, "rb"), "eventquery.csv"),
-    }
-
-    respuesta = client.post(
-        "/jobs/new/subir", data=datos, content_type="multipart/form-data"
-    )
-
-    assert respuesta.status_code == 302
-    job = db.session.execute(db.select(Job)).scalar_one()
-    assert job.status == "draft"
-    assert sin_celery == []
-    assert "Ninguna fuente local tiene eventos" in (job.error or "")
-
-
-def test_crear_trabajo_seiscomp_por_defecto(client, login, samples, sin_celery):
-    login()
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_seiscomp": "y",
-        "primary_source": "seiscomp",
-        "alias_seiscomp": "Fuente principal",
-        "seiscomp": (
-            open(samples / "seiscomp_20261001000000_20261031235959.csv", "rb"),
-            "seiscomp.csv",
-        ),
-        "eventquery": (
-            open(samples / "eventquery_20261001000000_20261031235959.csv", "rb"),
-            "eventquery.csv",
-        ),
-    }
-
-    client.post("/jobs/new/subir", data=datos, content_type="multipart/form-data")
-
-    job = db.session.execute(db.select(Job)).scalar_one()
-    assert job.status == "queued"
-    roles = {source.kind: source.role for source in job.sources}
-    assert roles == {"eventquery": "referencia", "seiscomp": "local_principal"}
-    assert {source.alias for source in job.sources} == {
-        "Eventquery",
-        "Fuente principal",
-    }
-    assert {archivo.kind for archivo in job.files} == {"eventquery", "seiscomp"}
-
-
-def test_sin_fuente_local_no_crea_trabajo(client, login, samples, sin_celery):
-    login()
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "eventquery": (
-            open(samples / "eventquery_20261001000000_20261031235959.csv", "rb"),
-            "eventquery.csv",
-        ),
-    }
-
-    respuesta = client.post("/jobs/new/subir", data=datos, content_type="multipart/form-data")
-
-    assert respuesta.status_code == 200
-    assert "al menos una fuente local" in respuesta.get_data(as_text=True)
-    assert db.session.execute(db.select(Job)).scalar_one_or_none() is None
-
-
-def test_validacion_invalida_deja_trabajo_en_borrador(client, login, samples, sin_celery, tmp_path):
-    login()
-    malo = tmp_path / "eventquery_invalido.csv"
-    malo.write_text("a,b\n1,2\n", encoding="utf-8")
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_seisan": "y",
-        "primary_source": "seisan",
-        "alias_seisan": "Fuente secundaria",
-        "seisan": (open(samples / "select.out", "rb"), "select.out"),
-        "eventquery": (open(malo, "rb"), "eventquery_invalido.csv"),
-    }
-
-    respuesta = client.post("/jobs/new/subir", data=datos, content_type="multipart/form-data")
-
-    assert respuesta.status_code == 302
-    job = db.session.execute(db.select(Job)).scalar_one()
-    assert job.status == "draft"
-    assert "Validación fallida" in (job.current_step or "")
-    assert sin_celery == []
-    source = db.session.execute(
-        db.select(JobSource).filter_by(job_id=job.id, kind="eventquery")
-    ).scalar_one()
-    assert source.status == "error"
-    assert "columnas" in (source.message or "").lower()
-
-
-def test_periodo_invalido_no_crea_trabajo(client, login, samples, sin_celery):
-    login()
-    datos = _datos_formulario(samples)
-    datos["period_end"] = "2026-09-01"
-
-    respuesta = client.post("/jobs/new/subir", data=datos, content_type="multipart/form-data")
-
-    assert respuesta.status_code == 200
-    assert "posterior" in respuesta.get_data(as_text=True)
-    assert db.session.execute(db.select(Job)).scalar_one_or_none() is None
 
 
 def test_cancelar_trabajo_en_cola(client, login):
@@ -306,19 +82,6 @@ def test_descarga_valida_y_bloquea_traversal(app, client, login):
 
     respuesta = client.get(f"/jobs/{job.id}/descargar/{malo.id}")
     assert respuesta.status_code == 404
-
-
-def test_periodo_se_guarda_en_utc(client, login, samples, sin_celery):
-    login()
-    datos = _datos_formulario(samples)
-
-    client.post("/jobs/new/subir", data=datos, content_type="multipart/form-data")
-
-    job = db.session.execute(db.select(Job)).scalar_one()
-    assert job.period_start.day == 1
-    assert job.period_end.hour == 23
-    assert job.period_end.minute == 59
-    assert len(db.session.execute(db.select(JobFile)).scalars().all()) == 2
 
 
 def test_detalle_muestra_advertencias_de_fuentes(client, login):
@@ -586,6 +349,16 @@ def test_detalle_valida_fuente_directa_sin_mensaje(
     db.session.expire_all()
     source = db.session.get(JobSource, source.id)
     assert "no tiene eventos" in source.message
+
+
+def test_subida_manual_de_catalogos_retirada(client, login):
+    login()
+
+    assert client.get("/jobs/new/subir").status_code == 404
+    assert client.post("/jobs/new/subir").status_code == 404
+    dashboard = client.get("/").get_data(as_text=True)
+    assert "/jobs/new/subir" not in dashboard
+    assert "Subir catálogos" not in dashboard
 
 
 def test_jobs_new_redirige_a_solicitud(client, login):

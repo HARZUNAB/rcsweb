@@ -485,7 +485,7 @@ Restricción: `UNIQUE (request_id, source_id)`.
 | `started_at` | DateTime(tz) | Sí | — | Inicio de ejecución |
 | `finished_at` | DateTime(tz) | Sí | — | Fin de ejecución |
 | `error` | Text | Sí | — | Error, si corresponde |
-| `origin` | String(16) | No | — | `upload` o `ssh` |
+| `origin` | String(16) | No | — | `ssh`; `upload` solo en trabajos históricos |
 | `catalog_request_id` | String(36) | Sí | FK → `catalog_requests.id` | Solicitud de origen |
 
 ##### `job_files`
@@ -1326,9 +1326,10 @@ y sus adaptadores están en el **Anexo A**.
 
 `job_sources` registra las fuentes locales del trabajo: `kind`, `format`,
 `role`, `priority`, `capabilities` y el `catalog_file_id` cuando el archivo vino
-de una solicitud. `job_files` registra los archivos subidos y
-`catalog_request_files` los archivos descargados por SSH. Una fuente con
-`requires_file=false`, como Central, tiene `job_sources` pero no `job_files`.
+de una solicitud. `job_files` registra los archivos de entrada del trabajo;
+`catalog_request_files` registra los archivos descargados por SSH. Una fuente
+con `requires_file=false`, como Central, tiene `job_sources` pero no
+`job_files`.
 
 #### Fuente Central
 
@@ -1444,7 +1445,6 @@ conexión no está configurada, aparece sin seleccionar y se muestra el aviso de
 rango no disponible. La solicitud guarda las fuentes directas en
 `catalog_request_sources` (expuestas como `CatalogRequest.direct_sources`) y,
 cuando termina la descarga, crea el `JobSource` de Central sin `JobFile`.
-Central también puede incluirse en la alternativa **Subir catálogos**.
 
 Permisos:
 
@@ -1469,7 +1469,7 @@ Rango de fechas:
 La validación de una fuente directa se guarda en `job_sources.status` y
 `job_sources.message`:
 
-- al crear el trabajo por solicitud o por el alta manual;
+- al crear el trabajo por solicitud;
 - al abrir un trabajo `done` o `failed` cuya fuente directa todavía no tiene
   mensaje, se valida una vez y se guarda el resultado;
 - `message = ""` marca «validada sin observaciones» y evita repetir la consulta.
@@ -1491,8 +1491,7 @@ de Eventquery, Seisan y SeisComp devuelven `ok=True`, `eventos=0` y una
 advertencia; el `JobSource` queda con `status="empty"` y el mensaje
 correspondiente. Un archivo descargado de 0 bytes también se considera sin
 datos. Siguen siendo error un archivo inexistente, con columnas faltantes o
-ilegible; en la carga manual un archivo de 0 bytes se rechaza antes del
-validador.
+ilegible.
 
 La conexión SSH distingue el motivo en el mensaje: credenciales rechazadas
 (`Permission denied`), clave de servidor cambiada, red/servicio no disponible o
@@ -1504,6 +1503,11 @@ El alta:
 - omite las fuentes vacías;
 - deja el trabajo en borrador si todas las fuentes locales están vacías;
 - permite Eventquery vacío.
+
+La carga manual de catálogos (`POST /jobs/new/subir`) fue retirada porque no
+encajaba con el flujo de solicitudes ni con la trazabilidad temporal de calidad.
+`GET /jobs/new` queda como redirección a `/solicitudes/nueva`. Los trabajos
+históricos con `origin="upload"` y sus archivos se conservan sin migración.
 
 El pipeline clasifica las fuentes antes de construir el plan:
 

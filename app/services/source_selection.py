@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from flask import request
 
 from ..domain.catalogs.manifest import Fuente
@@ -52,18 +50,6 @@ def leer_formulario(fuentes: tuple[Fuente, ...]) -> list[dict]:
     return opciones
 
 
-def extension_permitida(fuente: Fuente, archivo) -> bool:
-    if not fuente.requires_file:
-        return True
-    if archivo is None or not getattr(archivo, "filename", ""):
-        return False
-    if not fuente.accept:
-        return True
-    sufijo = Path(archivo.filename).suffix.lower()
-    aceptadas = {extension.lower() for extension in fuente.accept}
-    return sufijo in aceptadas
-
-
 def error_en(opciones: list[dict], fuente: Fuente, mensaje: str) -> None:
     for opcion in opciones:
         if opcion["fuente"].id == fuente.id:
@@ -88,7 +74,6 @@ def fuente_por_id(opciones: list[dict], identificador: str) -> dict | None:
 __all__ = [
     "advertencia_en",
     "error_en",
-    "extension_permitida",
     "fuente_por_id",
     "leer_formulario",
     "opciones_formulario",

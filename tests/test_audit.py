@@ -37,27 +37,6 @@ def test_login_fallido_y_correcto_quedan_registrados(client):
     assert "auth.logout" in acciones
 
 
-def test_alta_de_trabajo_queda_registrada(client, samples, sin_celery):
-    _login(client)
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_seisan": "y",
-        "primary_source": "seisan",
-        "seisan": (open(samples / "select.out", "rb"), "select.out"),
-        "eventquery": (
-            open(samples / "eventquery_20261001000000_20261031235959.csv", "rb"),
-            "eventquery.csv",
-        ),
-    }
-    client.post("/jobs/new/subir", data=datos, content_type="multipart/form-data")
-
-    registro = db.session.execute(db.select(AuditLog).filter_by(action="job.create")).scalar_one()
-    assert registro.entity
-    assert registro.meta["inicio"] == "20261001000000"
-    assert len(registro.meta["archivos"]) == 2
-
-
 def test_cancelacion_queda_registrada(client):
     _login(client)
     job = Job(

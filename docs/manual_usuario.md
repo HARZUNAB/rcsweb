@@ -123,9 +123,8 @@ Paneles, revisión y señal de las fuentes locales; no se generan no publicados,
 no actualizados ni repetidos. Si **ninguna** fuente local tiene eventos, el
 trabajo queda en borrador y no se encola.
 
-Un catálogo descargado de 0 bytes también aparece como **Sin datos**. En la
-carga manual, un archivo de 0 bytes se rechaza. Un archivo inexistente, con
-columnas inválidas o ilegible sí es un error.
+Un catálogo descargado de 0 bytes también aparece como **Sin datos**. Un archivo
+inexistente, con columnas inválidas o ilegible sí es un error.
 
 Si la descarga falla por SSH, el mensaje indica si el problema es de
 credenciales, de red o de la clave del servidor.
@@ -136,30 +135,10 @@ local de Resultados.
 
 ![Descarga en curso](img/descarga.png)
 
-### Subir catálogos
-
-Use **Subir catálogos** cuando ya tenga los archivos en su equipo. Se accede
-desde el botón **Subir catálogos** de Nuevo trabajo.
-
-![Subir catálogos](img/subir.png)
-
-1. Seleccione el catálogo de referencia.
-2. Agregue las fuentes locales disponibles según corresponda.
-3. En cada fuente local puede cambiar **Nombre de la fuente** para
-   identificarla mejor en tablas, paneles y filtros.
-4. Si una fuente no requiere archivo, la tarjeta lo indica y muestra el nombre
-   sugerido de la extracción. La consulta se hace directamente al crear el
-   trabajo.
-5. Si la fuente es **Central**, la tarjeta muestra el rango de fechas disponible
-   en la base. Si el período queda fuera y hay otras fuentes, el trabajo se crea
-   igual y Central no aporta eventos. Si Central es la única fuente local, el
-   alta se rechaza para no crear un trabajo vacío.
-6. Indique el período y la fuente principal.
-7. Envíe **Validar y crear trabajo**.
-
-Si falta un archivo, la conexión falla o el contenido no es válido, el trabajo
-queda en **Borrador** con el detalle del problema. Corrija el archivo o el
-período y cree uno nuevo, o elimine el borrador.
+La carga manual de archivos ya no está disponible: todos los trabajos se crean
+mediante **Nuevo trabajo**, solicitando los catálogos al servidor. Si necesita
+recalcular o actualizar datos, cree una solicitud nueva; así se conservan los
+resultados y la trazabilidad de los trabajos anteriores.
 
 ## Seguimiento del trabajo
 

@@ -119,22 +119,6 @@ class PasswordChangeForm(FlaskForm):
     submit = SubmitField("Cambiar contraseña")
 
 
-class JobForm(FlaskForm):
-    period_start = FechaField("Desde")
-    period_end = FechaField("Hasta")
-    primary_source = RadioField(
-        "Fuente local principal",
-        choices=[],
-        validators=[DataRequired()],
-    )
-    submit = SubmitField("Validar y crear trabajo")
-
-
-    def validate_period_end(self, field):  # noqa: N802 - API de WTForms
-        if self.period_start.data and field.data and field.data < self.period_start.data:
-            raise ValidationError("La fecha de término debe ser posterior a la de inicio.")
-
-
 class SolicitudForm(FlaskForm):
     period_start = FechaField("Desde")
     period_end = FechaField("Hasta")

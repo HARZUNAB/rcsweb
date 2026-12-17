@@ -188,9 +188,9 @@ def _traer_extensiones(
     """Copia las extensiones disponibles junto a la entrada canónica.
 
     En solicitudes SSH los archivos ``_fases.csv`` y ``_no_picadas.csv`` viven
-    en ``solicitudes/<id>/files``. En cargas manuales solo existen si el usuario
-    los dejó junto al archivo principal. Si no están, el trabajo sigue: la app
-    mostrará «no evaluable» en la revisión de estaciones.
+    en ``solicitudes/<id>/files``. En cargas manuales históricas solo existen si
+    el usuario los dejó junto al archivo principal. Si no están, el trabajo
+    sigue: la app mostrará «no evaluable» en la revisión de estaciones.
     """
     try:
         adapter = obtener_adaptador(formato)

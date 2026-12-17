@@ -309,9 +309,8 @@ disponible.
 - un error de conexión o credenciales siempre es error.
 
 La solicitud guarda las fuentes directas en `catalog_requests.direct_sources`.
-Cuando termina la descarga, se crea el `JobSource` de Central sin `JobFile`.
-Central también se puede incluir en la alternativa **Subir catálogos**, donde se
-ve el mismo rango y el nombre sugerido de la extracción.
+Cuando termina la descarga, se crea el `JobSource` de Central sin `JobFile`, y la
+interfaz muestra el mismo rango y el nombre sugerido de la extracción.
 
 Permisos y comparación:
 
@@ -360,19 +359,15 @@ make clean                # detener y borrar volúmenes
    contraseña SSH, fuentes y radio de estaciones. Se descarga eventquery y los
    catálogos seleccionados; **Central** se incluye como fuente directa. La
    descarga y la creación del trabajo son automáticas.
-2. **Subir catálogos** (alternativa): si los archivos ya están en disco, se
-   suben desde `/jobs/new/subir` con eventquery y una o más fuentes locales
-   (SeisComp, Seisan y/o Central). Se valida el contenido o la conexión antes de
-   encolar.
-3. El trabajo se encola en Celery. La página de detalle muestra progreso, pasos y
+2. El trabajo se encola en Celery. La página de detalle muestra progreso, pasos y
    log en vivo (polling HTMX cada 2 s). Las descargas en curso aparecen en
    **Trabajos** como **“Preparando catálogos”**; las fallidas, como
    **“Descarga fallida”**. Las solicitudes que superan 2 horas sin tarea activa
    se marcan automáticamente como fallidas. Administrador y supervisor pueden
    eliminar una solicitud sin trabajo asociado.
-4. Al terminar: tarjetas con conteos, tablas paginables con búsqueda, filtros
+3. Al terminar: tarjetas con conteos, tablas paginables con búsqueda, filtros
    por columna, orden y exportación del resultado filtrado.
-5. Cada fila muestra una **ficha de ubicación** compacta (Chile
+4. Cada fila muestra una **ficha de ubicación** compacta (Chile
    continental/insular/costa, país, mar chileno o alta mar); las **miniaturas**
    del perfil y el mini mapa se activan con el interruptor «Miniaturas» o con
    «Ver miniaturas» de cada fila. El detalle muestra Δ por parámetro,
@@ -725,7 +720,7 @@ runner de solo lectura. Total actual: **358 tests**.
 | GET | `/` | Panel de trabajos |
 | GET/POST | `/login` | Ingreso |
 | POST | `/logout` | Cierre de sesión |
-| GET/POST | `/jobs/new` | Subida manual de catálogos (alternativa) |
+| GET | `/jobs/new` | Redirige a la solicitud de catálogos (`/solicitudes/nueva`) |
 | GET | `/jobs/<id>` | Detalle con progreso y log |
 | GET | `/jobs/<id>/estado` | Fragmento para el polling HTMX |
 | POST | `/jobs/<id>/cancelar` | Cancelar trabajo |

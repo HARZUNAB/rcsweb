@@ -8,7 +8,7 @@ from pathlib import Path
 
 from app.domain.catalogs import manifest
 from app.extensions import db
-from app.models import Job, JobSource, User, nuevo_uuid
+from app.models import Job, User, nuevo_uuid
 from app.services import panels, plots
 from app.services.workspace import crear_workspace, ruta_workspace
 
@@ -90,20 +90,6 @@ def test_manifiesto_resuelve_roles_y_etiquetas(tmp_path, monkeypatch):
     assert manifest.default_primary() == "local_a"
 
 
-def test_subida_muestra_fuentes_del_manifiesto(client, login, tmp_path, monkeypatch):
-    _manifiesto(tmp_path, monkeypatch)
-    login()
-
-    html = client.get("/jobs/new/subir").get_data(as_text=True)
-
-    assert "Referencia X" in html
-    assert "Local A" in html
-    assert "Local B" in html
-    assert 'name="incluir_local_a"' in html
-    assert 'name="local_a"' in html
-    assert 'name="incluir_seiscomp"' not in html
-
-
 def test_solicitud_muestra_fuentes_del_manifiesto(client, login, tmp_path, monkeypatch):
     _manifiesto(tmp_path, monkeypatch)
     monkeypatch.setattr(
@@ -118,40 +104,6 @@ def test_solicitud_muestra_fuentes_del_manifiesto(client, login, tmp_path, monke
     assert 'name="incluir_local_a"' in html
     assert 'name="incluir_seiscomp"' not in html
     assert "Referencia X" in html
-
-
-def test_alta_con_fuente_nueva(client, login, sin_celery, tmp_path, monkeypatch):
-    _manifiesto(tmp_path, monkeypatch)
-    login()
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_local_a": "y",
-        "primary_source": "local_a",
-        "alias_local_a": "Local A corregida",
-        "ref_x": (
-            open(SAMPLES / "eventquery_20261001000000_20261031235959.csv", "rb"),
-            "eventquery.csv",
-        ),
-        "local_a": (
-            open(SAMPLES / "seiscomp_20261001000000_20261031235959.csv", "rb"),
-            "seiscomp.csv",
-        ),
-    }
-
-    respuesta = client.post(
-        "/jobs/new/subir", data=datos, content_type="multipart/form-data"
-    )
-
-    assert respuesta.status_code == 302
-    job = db.session.execute(db.select(Job)).scalar_one()
-    fuentes = {
-        fuente.kind: fuente for fuente in job.sources
-    }
-    assert set(fuentes) == {"ref_x", "local_a"}
-    assert fuentes["ref_x"].role == "referencia"
-    assert fuentes["local_a"].alias == "Local A corregida"
-    assert {archivo.kind for archivo in job.files} == {"ref_x", "local_a"}
 
 
 def test_paneles_usa_fuentes_locales_del_manifiesto(
@@ -389,66 +341,6 @@ def test_fuente_sin_archivo_sugiere_nombre_de_extraccion(
     )
 
 
-def test_formulario_oculta_archivo_para_fuente_sin_archivo(
-    client, login, tmp_path, monkeypatch
-):
-    _manifiesto_con_fuente_sin_archivo(tmp_path, monkeypatch)
-    login()
-
-    html = client.get("/jobs/new/subir").get_data(as_text=True)
-
-    assert "Subir catálogos" in html
-    assert "No requiere archivo." in html
-    assert 'name="central_tmp"' not in html
-    assert "central_{inicio}_{fin}.csv" in html
-
-
-def test_alta_con_fuente_sin_archivo(
-    client, login, sin_celery, tmp_path, monkeypatch
-):
-    _manifiesto_con_fuente_sin_archivo(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        "app.domain.catalogs.adapters.central.Adaptador.validar_periodo",
-        lambda self, job, rango=None: {
-            "codigo": "central_tmp",
-            "ok": True,
-            "errores": [],
-            "advertencias": [],
-            "eventos": 1,
-            "desde": None,
-            "hasta": None,
-        },
-    )
-    login()
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_central_tmp": "y",
-        "primary_source": "central_tmp",
-        "alias_central_tmp": "Central octubre",
-        "ref_x": (
-            open(SAMPLES / "eventquery_20261001000000_20261031235959.csv", "rb"),
-            "eventquery.csv",
-        ),
-    }
-
-    respuesta = client.post(
-        "/jobs/new/subir", data=datos, content_type="multipart/form-data"
-    )
-
-    assert respuesta.status_code == 302
-    job = db.session.execute(db.select(Job)).scalar_one()
-    assert job.status == "queued"
-    assert {fuente.kind for fuente in job.sources} == {"ref_x", "central_tmp"}
-    assert {archivo.kind for archivo in job.files} == {"ref_x"}
-    central = db.session.execute(
-        db.select(JobSource).filter_by(job_id=job.id, kind="central_tmp")
-    ).scalar_one()
-    assert central.role == "local_principal"
-    assert central.alias == "Central octubre"
-    assert sin_celery == [job.id]
-
-
 def test_validar_rechaza_extraccion_con_ruta(tmp_path, monkeypatch):
     import pytest
 
@@ -460,180 +352,6 @@ def test_validar_rechaza_extraccion_con_ruta(tmp_path, monkeypatch):
         manifest.validar()
 
     assert "extraction_name con ruta" in str(exc.value)
-
-
-def _manifiesto_con_central_y_archivo(tmp_path, monkeypatch):
-    return _manifiesto_extra(
-        tmp_path,
-        monkeypatch,
-        [
-            {
-                "id": "ref_x",
-                "label": "Referencia X",
-                "role": "reference",
-                "format": "eventquery",
-                "validator": "eventquery",
-                "download_handler": "eventquery",
-            },
-            {
-                "id": "local_a",
-                "label": "Local A",
-                "role": "local",
-                "format": "local_export",
-                "validator": "seiscomp",
-                "accept": [".csv"],
-                "download_handler": "seiscomp",
-                "default_primary": True,
-            },
-            {
-                "id": "central_tmp",
-                "label": "Central de prueba",
-                "role": "local",
-                "format": "local_db",
-                "validator": "central",
-                "requires_file": False,
-                "extraction_name": "central_{inicio}_{fin}.csv",
-                "dsn_env": "RCS_CENTRAL_DSN",
-            },
-        ],
-    )
-
-
-def test_rango_de_fechas_en_la_tarjeta(client, login, tmp_path, monkeypatch):
-    _manifiesto_con_fuente_sin_archivo(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        "app.domain.catalogs.adapters.central.Adaptador.disponibilidad",
-        lambda self, usuario=None: {
-            "desde": datetime(1982, 9, 18, tzinfo=UTC),
-            "hasta": datetime(2025, 3, 31, tzinfo=UTC),
-        },
-    )
-    login()
-
-    html = client.get("/jobs/new/subir").get_data(as_text=True)
-
-    assert "Rango disponible en la base" in html
-    assert "18/09/1982" in html
-    assert "31/03/2025" in html
-    assert 'data-rango-fuente="central_tmp"' in html
-
-
-def test_rango_no_disponible_no_rompe_el_formulario(
-    client, login, tmp_path, monkeypatch
-):
-    _manifiesto_con_fuente_sin_archivo(tmp_path, monkeypatch)
-
-    def _falla(self, usuario=None):
-        raise RuntimeError("sin conexión")
-
-    monkeypatch.setattr(
-        "app.domain.catalogs.adapters.central.Adaptador.disponibilidad",
-        _falla,
-    )
-    login()
-
-    html = client.get("/jobs/new/subir").get_data(as_text=True)
-
-    assert "Nuevo trabajo" in html
-    assert "No se pudo consultar el rango disponible" in html
-
-
-def test_sin_eventos_en_la_unica_fuente_deja_borrador(
-    client, login, sin_celery, tmp_path, monkeypatch
-):
-    _manifiesto_con_fuente_sin_archivo(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        "app.domain.catalogs.adapters.central.Adaptador.validar_periodo",
-        lambda self, job, rango=None: {
-            "codigo": "central_tmp",
-            "ok": True,
-            "errores": [],
-            "advertencias": [
-                "La base central no tiene eventos en el período seleccionado."
-            ],
-            "eventos": 0,
-            "desde": None,
-            "hasta": None,
-        },
-    )
-    login()
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_central_tmp": "y",
-        "primary_source": "central_tmp",
-        "ref_x": (
-            open(SAMPLES / "eventquery_20261001000000_20261031235959.csv", "rb"),
-            "eventquery.csv",
-        ),
-    }
-
-    respuesta = client.post(
-        "/jobs/new/subir", data=datos, content_type="multipart/form-data"
-    )
-
-    assert respuesta.status_code == 302
-    job = db.session.execute(db.select(Job)).scalar_one()
-    assert job.status == "draft"
-    central = db.session.execute(
-        db.select(JobSource).filter_by(job_id=job.id, kind="central_tmp")
-    ).scalar_one()
-    assert central.status == "empty"
-    assert "no tiene eventos" in (central.message or "")
-    assert "Ninguna fuente local tiene eventos" in (job.error or "")
-    assert sin_celery == []
-
-
-def test_sin_eventos_con_otra_fuente_encola(
-    client, login, sin_celery, tmp_path, monkeypatch
-):
-    _manifiesto_con_central_y_archivo(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        "app.domain.catalogs.adapters.central.Adaptador.validar_periodo",
-        lambda self, job, rango=None: {
-            "codigo": "central_tmp",
-            "ok": True,
-            "errores": [],
-            "advertencias": [
-                "La base central no tiene eventos en el período seleccionado."
-            ],
-            "eventos": 0,
-            "desde": None,
-            "hasta": None,
-        },
-    )
-    login()
-    datos = {
-        "period_start": "2026-10-01",
-        "period_end": "2026-10-31",
-        "incluir_local_a": "y",
-        "incluir_central_tmp": "y",
-        "primary_source": "local_a",
-        "alias_local_a": "Local A",
-        "ref_x": (
-            open(SAMPLES / "eventquery_20261001000000_20261031235959.csv", "rb"),
-            "eventquery.csv",
-        ),
-        "local_a": (
-            open(SAMPLES / "seiscomp_20261001000000_20261031235959.csv", "rb"),
-            "seiscomp.csv",
-        ),
-    }
-
-    respuesta = client.post(
-        "/jobs/new/subir", data=datos, content_type="multipart/form-data"
-    )
-
-    assert respuesta.status_code == 302
-    job = db.session.execute(db.select(Job)).scalar_one()
-    assert job.status == "queued"
-    central = db.session.execute(
-        db.select(JobSource).filter_by(job_id=job.id, kind="central_tmp")
-    ).scalar_one()
-    assert central.status == "empty"
-    assert "no tiene eventos" in (central.message or "")
-    assert {archivo.kind for archivo in job.files} == {"ref_x", "local_a"}
-    assert sin_celery == [job.id]
 
 
 def test_permite_senal_segun_capacidad(tmp_path, monkeypatch):

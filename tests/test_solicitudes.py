@@ -209,13 +209,14 @@ def test_envolver_locale_sin_ssh_login():
     _envolver_locale_remoto(SinSSH())
 
 
-def test_solicitud_ofrece_subida_secundaria(client, login):
+def test_solicitud_no_ofrece_subida_manual(client, login):
     login()
 
     html = client.get("/solicitudes/nueva").get_data(as_text=True)
 
     assert "Nuevo trabajo" in html
-    assert 'href="/jobs/new/subir"' in html
+    assert "Subir catálogos" not in html
+    assert "/jobs/new/subir" not in html
 
 
 def test_nueva_por_defecto_sin_seiscomp(client, login, monkeypatch):
@@ -744,7 +745,7 @@ def test_nueva_preselecciona_todos_y_central(client, login, monkeypatch):
     assert 'value="Seisan"' in html
     assert 'value="Central"' in html
     assert "Solicitar y crear trabajo" in html
-    assert 'href="/jobs/new/subir"' in html
+    assert "/jobs/new/subir" not in html
     assert "Rango disponible en la base" in html
     assert "18/09/1982" in html
     assert "31/03/2025" in html

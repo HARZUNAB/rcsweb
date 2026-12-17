@@ -55,7 +55,7 @@ Es la fuente de **referencia** para comparar publicaciones. No es una fuente
 local ni aporta arribos.
 
 ```text
-Solicitud o carga manual
+Solicitud
   → core/traer_catalogos.py:traer_eventquery
       ssh host: type -P eventquery2
       eventquery2 --start-time <ISO> --end-time <ISO> <salida.csv>

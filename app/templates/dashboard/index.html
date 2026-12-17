@@ -9,9 +9,8 @@
     <p class="text-secondary mb-0">Catálogos procesados y en curso.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    {% if puede('solicitudes.crear') or puede('trabajos.crear') %}
-    <a class="btn btn-primary"
-       href="{% if puede('solicitudes.crear') %}{{ url_for('solicitudes.nueva') }}{% else %}{{ url_for('jobs.nuevo') }}{% endif %}">
+    {% if puede('solicitudes.crear') %}
+    <a class="btn btn-primary" href="{{ url_for('solicitudes.nueva') }}">
       {% if puede('trabajos.crear') %}Nuevo trabajo{% else %}Solicitar catálogos{% endif %}
     </a>
     {% endif %}
@@ -162,9 +161,9 @@
           <td colspan="6" class="text-center py-5">
             <div class="text-secondary mb-2">Todavía no hay trabajos.</div>
             <div class="d-flex justify-content-center gap-2">
-              {% if puede('solicitudes.crear') or puede('trabajos.crear') %}
+              {% if puede('solicitudes.crear') %}
               <a class="btn btn-sm btn-primary"
-                 href="{% if puede('solicitudes.crear') %}{{ url_for('solicitudes.nueva') }}{% else %}{{ url_for('jobs.nuevo') }}{% endif %}">
+                 href="{{ url_for('solicitudes.nueva') }}">
                 {% if puede('trabajos.crear') %}Nuevo trabajo{% else %}Solicitar catálogos{% endif %}
               </a>
               {% endif %}

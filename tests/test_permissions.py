@@ -144,7 +144,6 @@ def test_etiquetas_y_alcance():
 def test_observador_es_solo_lectura(client, usuarios):
     _login(client, "observador")
     assert client.get("/").status_code == 200
-    assert client.get("/jobs/new/subir").status_code == 403
     assert client.get("/solicitudes/nueva").status_code == 403
     assert client.get("/admin/auditoria").status_code == 403
     assert client.get("/admin/usuarios").status_code == 403
@@ -154,7 +153,6 @@ def test_supervisor_no_ve_auditoria_ni_usuarios(client, usuarios):
     _login(client, "supervisor")
     assert client.get("/admin/auditoria").status_code == 403
     assert client.get("/admin/usuarios").status_code == 403
-    assert client.get("/jobs/new/subir").status_code == 200
 
 
 def test_admin_ve_usuarios(client, usuarios):
@@ -612,7 +610,6 @@ def test_catalogos_solo_accede_a_catalogos(client, usuarios):
         == 403
     )
     assert client.get(f"/jobs/{job.id}/descargas").status_code == 403
-    assert client.get("/jobs/new/subir").status_code == 403
     assert client.get("/solicitudes/nueva").status_code == 200
 
     html = client.get(f"/jobs/{job.id}").get_data(as_text=True)
