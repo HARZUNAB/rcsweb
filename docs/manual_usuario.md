@@ -1281,12 +1281,17 @@ Junto a la prioridad se muestra el **motivo**:
 
 El listado principal se ordena haciendo clic en cualquier encabezado: el orden
 se aplica en el servidor sobre todos los eventos filtrados y el segundo clic
-invierte la dirección. El orden inicial es prioridad, solución, mayor residual
-y fecha. El listado se muestra paginado en bloques de 100 eventos; use
-**Primera**, **Anterior**, **Siguiente** y **Última** para recorrerlo.
-La selección para revisión se conserva entre páginas y la solicitud incluye
-todos los eventos marcados aunque estén en otra página. La barra horizontal
-superior y la cabecera quedan fijas al recorrer la página.
+invierte la dirección. Por defecto se usa **Recomendado**, que combina
+urgencia, cobertura fuerte, estaciones sin aportar, proporción sin aportar,
+distancia mínima y fecha. Las soluciones locales que cruzan con el mismo evento
+publicado se muestran juntas y con la solución preferente primero. La página
+muestra una ayuda breve bajo el selector **Orden** con el criterio activo.
+El listado se muestra paginado en bloques de 100 eventos; los grupos de
+soluciones relacionadas no se parten entre páginas. Use **Primera**,
+**Anterior**, **Siguiente** y **Última** para recorrerlo. La selección para
+revisión se conserva entre páginas y la solicitud incluye todos los eventos
+marcados aunque estén en otra página. La barra horizontal superior y la
+cabecera quedan fijas al recorrer la página.
 
 El filtro **Cruce / pub.** permite elegir **Todas**, **Con cruce (todos)**,
 **Con cruce preferente**, **Con cruce no preferente**, **Sin cruce** o

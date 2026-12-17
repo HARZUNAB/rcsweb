@@ -52,6 +52,7 @@
   "picks_faltantes", "sin_picar", "picada_no_usada",
   "senal_pendiente", "senal_clara", "sin_senal_clara",
   "cobertura_picks", "prioridad_picks", "radio_picks",
+  "orden_recomendado",
   "revision_borrador", "revision_notificada", "revision_en_proceso",
   "revision_cerrada", "miniaturas_perfil_planta"
 ]) }}
@@ -305,6 +306,11 @@
   </a>
   {% endif %}
 </div>
+{% if ayuda_orden %}
+<div class="small text-secondary mb-3" id="ayuda-orden">
+  <strong>{{ ordenes.get(orden, orden) }}:</strong> {{ ayuda_orden }}
+</div>
+{% endif %}
 
 {% if alcance == 'picks' and puede_analizar_senal %}
 <div class="card border-0 shadow-sm mb-3"

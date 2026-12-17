@@ -903,6 +903,18 @@ ORDENES_REVISION = {
     "cobertura": "Cobertura",
 }
 
+AYUDAS_ORDEN = {
+    "recomendado": (
+        "Urgencia → cobertura → estaciones sin aportar → proporción → "
+        "distancia → fecha. Las soluciones de un mismo evento publicado "
+        "quedan juntas, con la preferente primero."
+    ),
+    "fecha": "Primero los eventos más recientes.",
+    "sin_aportar": "Primero los eventos con más estaciones sin aportar.",
+    "distancia": "Primero la estación sin aportar más cercana.",
+    "cobertura": "Primero cobertura fuerte y luego más estaciones sin aportar.",
+}
+
 FILTROS_SENAL = {
     "": "Todas",
     "pendiente": "Pendientes",
@@ -1001,6 +1013,17 @@ def _clave_orden_recomendado(fila: dict) -> tuple:
     )
 
 
+def _clave_grupo_recomendado(fila: dict) -> tuple | None:
+    """Clave de agrupamiento para soluciones del mismo evento publicado."""
+    preferencia = fila.get("cruce_preferencia") or {}
+    if not preferencia.get("multiple"):
+        return None
+    referencia = str(preferencia.get("referencia") or "").strip()
+    if not referencia:
+        return None
+    return ("referencia", referencia)
+
+
 def _ordenar_revision(filas: list[dict], orden: str) -> None:
     def clave(fila: dict) -> tuple:
         if orden == "fecha":
@@ -1025,7 +1048,69 @@ def _ordenar_revision(filas: list[dict], orden: str) -> None:
             )
         return _clave_orden_recomendado(fila)
 
-    filas.sort(key=clave)
+    if orden != "recomendado":
+        filas.sort(key=clave)
+        return
+
+    grupos: dict[tuple, list[dict]] = {}
+    for indice, fila in enumerate(filas):
+        grupo = _clave_grupo_recomendado(fila)
+        if grupo is None:
+            grupo = ("fila", indice)
+        grupos.setdefault(grupo, []).append(fila)
+
+    def clave_interna(fila: dict) -> tuple:
+        preferente = fila.get("cruce_preferente")
+        orden_preferente = 0 if preferente is True else 1
+        return (orden_preferente, _clave_orden_recomendado(fila))
+
+    def clave_grupo(integrantes: list[dict]) -> tuple:
+        return min(
+            _clave_orden_recomendado(fila) for fila in integrantes
+        )
+
+    bloques = sorted(grupos.values(), key=clave_grupo)
+    salida: list[dict] = []
+    for numero, bloque in enumerate(bloques):
+        bloque.sort(key=clave_interna)
+        for fila in bloque:
+            fila["_grupo_orden"] = numero
+            salida.append(fila)
+    filas[:] = salida
+
+
+def _paginas_revision_agrupadas(
+    filas: list[dict], por_pagina: int
+) -> list[list[dict]]:
+    """Divide páginas sin partir un grupo contiguo de soluciones."""
+    if not filas:
+        return []
+    bloques: list[list[dict]] = []
+    actual: list[dict] = []
+    grupo_actual = None
+    for fila in filas:
+        grupo = fila.get("_grupo_orden")
+        if actual and grupo != grupo_actual:
+            bloques.append(actual)
+            actual = []
+        if not actual:
+            grupo_actual = grupo
+        actual.append(fila)
+    if actual:
+        bloques.append(actual)
+    paginas: list[list[dict]] = []
+    pagina_actual: list[dict] = []
+    for bloque in bloques:
+        if (
+            pagina_actual
+            and len(pagina_actual) + len(bloque) > por_pagina
+        ):
+            paginas.append(pagina_actual)
+            pagina_actual = []
+        pagina_actual.extend(bloque)
+    if pagina_actual:
+        paginas.append(pagina_actual)
+    return paginas
 
 
 SORT_REVISION = {
@@ -1802,14 +1887,30 @@ def indicios_eventos(job_id: str):
         por_pagina = 100
     if por_pagina < 1:
         por_pagina = 100
-    paginas = max(1, (total_filas + por_pagina - 1) // por_pagina)
+    paginas_agrupadas = (
+        _paginas_revision_agrupadas(filas, por_pagina)
+        if orden == "recomendado" and not sort
+        else None
+    )
+    paginas = (
+        max(1, len(paginas_agrupadas))
+        if paginas_agrupadas is not None
+        else max(1, (total_filas + por_pagina - 1) // por_pagina)
+    )
     try:
         pagina = int(request.args.get("pagina", "1"))
     except (TypeError, ValueError):
         pagina = 1
     pagina = max(1, min(pagina, paginas))
-    inicio_pagina = (pagina - 1) * por_pagina
-    filas = filas[inicio_pagina : inicio_pagina + por_pagina]
+    if paginas_agrupadas is not None:
+        filas = (
+            paginas_agrupadas[pagina - 1]
+            if paginas_agrupadas
+            else []
+        )
+    else:
+        inicio_pagina = (pagina - 1) * por_pagina
+        filas = filas[inicio_pagina : inicio_pagina + por_pagina]
 
     def url_pagina(numero: int) -> str:
         argumentos = request.args.to_dict(flat=True)
@@ -1926,6 +2027,7 @@ def indicios_eventos(job_id: str):
         resumen_senal=resumen_senal,
         orden=orden,
         ordenes=ORDENES_REVISION,
+        ayuda_orden=AYUDAS_ORDEN.get(orden, ""),
         q=q,
         filtro_senal=filtro_senal,
         filtros_senal=FILTROS_SENAL,

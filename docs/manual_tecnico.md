@@ -2317,7 +2317,12 @@ ser `pendiente`, `con_senal`, `sin_senal` o `sin_datos`. `q` filtra por evento,
 ID de fuente, fecha/hora, región o analista antes de ordenar y de armar la cola.
 El orden recomendado usa los niveles A–E descritos abajo y, dentro de cada
 nivel, cobertura fuerte, cantidad y proporción de estaciones sin aportar,
-distancia mínima y fecha.
+distancia mínima y fecha. Además, las filas con `cruce_preferencia.multiple`
+que comparten la misma referencia Eventquery se agrupan como un bloque: el
+bloque se ordena por la mejor clave recomendada entre sus integrantes y, dentro
+de él, la solución preferente aparece primero. La paginación usa esos bloques
+contiguos para no partir un grupo entre páginas (`_paginas_revision_agrupadas`).
+El selector muestra una ayuda breve del criterio activo (`AYUDAS_ORDEN`).
 
 El orden recomendado se aplica también a la cola: los próximos 50 que muestra
 la tarjeta son los mismos que se envían al análisis.

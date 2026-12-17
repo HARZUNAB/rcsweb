@@ -227,6 +227,8 @@ def test_lista_y_detalle_de_indicios(app, client, login):
     assert "Revisión prioritaria" in html
     assert "Prioridad" in html
     assert "sort=fecha" in html
+    assert "Urgencia → cobertura → estaciones sin aportar" in html
+    assert "Las soluciones de un mismo evento publicado quedan juntas" in html
     assert "Mostrando 1–2 de 2" in html
     assert "tabla-revision-fija" in html
     assert "con-seleccion" in html

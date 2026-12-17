@@ -397,6 +397,75 @@ def test_orden_recomendado_prioriza_por_niveles():
     assert [item["evento"] for item in ordenadas] == ["D", "A"]
 
 
+def test_orden_recomendado_agrupa_soluciones_del_mismo_publicado():
+    from app.blueprints.results import (
+        _ordenar_revision,
+        _paginas_revision_agrupadas,
+    )
+
+    def fila(evento, **datos):
+        base = {
+            "evento": evento,
+            "solo_picks": False,
+            "cruce_eventquery": "con_cruce",
+            "sospechoso": "Sí",
+            "prioridad_base": "Alta",
+            "cobertura_fuerte": 1,
+            "picks_total": 10,
+            "ratio_sin_aportar": 0.5,
+            "picks_min_distancia": 100,
+            "_fecha_orden": 1,
+        }
+        base.update(datos)
+        return base
+
+    referencia = {"multiple": True, "referencia": "171"}
+    preferente = fila(
+        "seiscomp:000432",
+        ratio_sin_aportar=0.1,
+        cruce_preferente=True,
+        cruce_preferencia=referencia,
+    )
+    alternativa = fila(
+        "seiscomp:000433",
+        ratio_sin_aportar=0.9,
+        cruce_preferente=False,
+        cruce_preferencia=referencia,
+    )
+    alternativa2 = fila(
+        "seiscomp:000434",
+        ratio_sin_aportar=0.8,
+        cruce_preferente=False,
+        cruce_preferencia=referencia,
+    )
+    otro = fila("seiscomp:000500", ratio_sin_aportar=0.5)
+
+    filas = [otro, alternativa2, alternativa, preferente]
+    _ordenar_revision(filas, "recomendado")
+
+    assert [item["evento"] for item in filas] == [
+        "seiscomp:000432",
+        "seiscomp:000433",
+        "seiscomp:000434",
+        "seiscomp:000500",
+    ]
+    assert filas[0]["_grupo_orden"] == filas[1]["_grupo_orden"]
+    assert filas[2]["_grupo_orden"] == filas[0]["_grupo_orden"]
+    assert filas[3]["_grupo_orden"] != filas[0]["_grupo_orden"]
+
+    paginas = _paginas_revision_agrupadas(filas, 2)
+    assert [
+        [item["evento"] for item in pagina] for pagina in paginas
+    ] == [
+        [
+            "seiscomp:000432",
+            "seiscomp:000433",
+            "seiscomp:000434",
+        ],
+        ["seiscomp:000500"],
+    ]
+
+
 def test_solo_picks_no_entra_a_revision_prioritaria(app, client, login):
     job = _job()
     _reporte(job)

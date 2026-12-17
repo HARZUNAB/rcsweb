@@ -217,6 +217,19 @@ TERMINOS = {
             "indicio. No es necesariamente la única evidencia."
         ),
     },
+    "orden_recomendado": {
+        "titulo": "Orden recomendado",
+        "texto": (
+            "Ordena primero por urgencia, luego por cobertura fuerte, "
+            "cantidad y proporción de estaciones sin aportar, distancia mínima "
+            "y fecha. Las soluciones locales que cruzan con el mismo evento "
+            "publicado se muestran juntas, con la preferente primero. Los "
+            "demás órdenes disponibles son más directos: Fecha muestra los "
+            "más recientes primero; Estaciones sin aportar prioriza la mayor "
+            "cantidad; Distancia mínima usa la estación sin aportar más "
+            "cercana; y Cobertura prioriza cobertura fuerte."
+        ),
+    },
     "cobertura": {
         "titulo": "Cobertura",
         "texto": (
@@ -804,6 +817,7 @@ def _grupo_de(clave: str) -> str:
         "cruce_preferente",
         "cruce_no_preferente",
         "cambio_preferente",
+        "orden_recomendado",
         "con_cruce",
         "sin_cruce",
         "sin_evaluar",
