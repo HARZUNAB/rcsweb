@@ -1246,6 +1246,32 @@ eventos y las fichas de evento: la solución preferente aparece destacada y las
 demás se muestran como **También cruza**, sin reemplazar la columna combinada
 de analistas usada por filtros y exportaciones.
 
+#### Aviso por cambio de solución preferente entre trabajos
+
+Al abrir un trabajo nuevo, la aplicación lo compara con el trabajo finalizado
+anterior que contiene el mismo evento de Eventquery y muestra el aviso
+**Cambió la solución preferente** cuando la atribución preferente cambió. El
+aviso aparece en el detalle del trabajo, en la ficha del evento publicado y en
+Paneles, y se incluye en la nota sugerida de **Revisión de publicación**.
+
+El aviso muestra la solución anterior y la actual con analista, evento local,
+fases usadas, estaciones, Δt y distancia. Para las fases usadas se muestra el
+desglose **manuales / automáticas** y, en el tooltip o detalle, el desglose P/S.
+La regla de atribución preferente no se modifica: las fases son evidencia para
+que el revisor decida.
+
+- Si la nueva solución tiene más fases, se destaca cuántas y si son manuales,
+  automáticas o mixtas.
+- Si las fases adicionales son automáticas, el revisor puede descartar la
+  revisión si no hay otros antecedentes.
+- Es solo un aviso: no crea ni envía solicitudes automáticamente, no cambia la
+  publicación y no modifica el trabajo anterior.
+- El aviso también aparece cuando la misma solución local fue reprocesada por el
+  mismo analista y cambió la versión del origen, aunque el nombre del analista
+  no cambie.
+- El revisor debe verificar las fuentes locales antes de pedir una revisión o
+  evaluar el reemplazo de la publicación actual.
+
 Junto a la prioridad se muestra el **motivo**:
 
 - **Localización:** Alta por solución sospechosa.

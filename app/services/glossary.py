@@ -49,6 +49,17 @@ TERMINOS = {
             "no habilita la prioridad de evento publicado."
         ),
     },
+    "cambio_preferente": {
+        "titulo": "Cambio de solución preferente",
+        "texto": (
+            "Aviso que compara la solución preferente de un trabajo con la del "
+            "trabajo anterior que contiene el mismo evento de Eventquery. "
+            "Puede indicar que la nueva solución tiene más fases usadas y si "
+            "esas fases adicionales son manuales, automáticas o mixtas. Es "
+            "solo un antecedente para revisar: no modifica la atribución ni la "
+            "publicación y no crea solicitudes automáticamente."
+        ),
+    },
     "con_cruce": {
         "titulo": "Con cruce",
         "texto": (
@@ -789,6 +800,7 @@ def _grupo_de(clave: str) -> str:
         "cruce_eventquery",
         "cruce_preferente",
         "cruce_no_preferente",
+        "cambio_preferente",
         "con_cruce",
         "sin_cruce",
         "sin_evaluar",

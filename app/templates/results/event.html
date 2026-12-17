@@ -6,6 +6,7 @@
 {% block title %}Detalle · {{ tabla_config.titulo }}{% endblock %}
 
 {% from "components/atribucion.html" import atribucion_detalle with context %}
+{% from "components/cambio_preferencia.html" import cambio_detalle with context %}
 {% block content %}
 {% set mapa_disponible = puntos_mapa|length > 0 %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
@@ -305,6 +306,11 @@
     <h2 class="h6 text-uppercase text-secondary mb-3">
       Atribución del evento publicado
     </h2>
+    {% if cambio_preferencia %}
+    {% set revision_url = url_for('panels.revision_publicacion', job_id=job.id, fila=cambio_preferencia.fila, volver=request.full_path, volver_etiqueta='Volver al detalle') if cambio_preferencia.fila is not none and puede_crear_revision and puede('paneles.ver') else None %}
+    {% set antiguo_url = url_for('jobs.detalle', job_id=trabajo_anterior_cambio.id) if trabajo_anterior_cambio else None %}
+    {{ cambio_detalle(cambio_preferencia, trabajo_anterior_cambio, revision_url, antiguo_url, etiqueta_referencia) }}
+    {% endif %}
     {{ atribucion_detalle(atribucion_publicacion, etiqueta_referencia) }}
   </div>
 </div>

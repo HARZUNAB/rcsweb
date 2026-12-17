@@ -26,7 +26,7 @@ from ..security import (
     tiene_permiso,
     tiene_rol,
 )
-from ..services import agencies, indicios, quality_tracking
+from ..services import agencies, indicios, preference_changes, quality_tracking
 from ..services.audit import registrar
 from ..services.jobs import JobNoEliminable, eliminar_trabajo, puede_eliminar
 from ..services.panels import datasets_disponibles
@@ -102,6 +102,11 @@ def _contexto_detalle(job: Job) -> dict:
         seguimiento_resumen = (
             quality_tracking.resumen_observaciones_trabajo(job.id)
         )
+    cambios_preferencia = {"total": 0, "cambios": [], "trabajo_anterior": None}
+    if job.status == "done" and tiene_permiso(current_user, "resultados.ver"):
+        cambios_preferencia = preference_changes.cambios_de_trabajo(
+            job, current_user
+        )
     return {
         "job": job,
         "indice": indice,
@@ -120,6 +125,7 @@ def _contexto_detalle(job: Job) -> dict:
         "agencias_estado": agencies.leer_estado(workspace),
         "puede_seguimiento": puede_seguimiento,
         "seguimiento_resumen": seguimiento_resumen,
+        "cambios_preferencia": cambios_preferencia,
     }
 
 

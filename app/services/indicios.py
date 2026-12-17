@@ -204,6 +204,11 @@ def _numero(valor) -> float | None:
         return None
 
 
+def _entero(valor) -> int | None:
+    numero = _numero(valor)
+    return int(numero) if numero is not None else None
+
+
 def _instante(texto) -> datetime | None:
     limpio = " ".join(str(texto or "").strip().replace("Z", "").split())
     if not limpio:
@@ -405,11 +410,17 @@ def _clave_candidato_local(source_id, fecha, lat, lon) -> tuple:
     )
 
 
+def firma_preferencias(workspace: Path) -> tuple:
+    """Firma de los archivos que alimentan la atribución preferente."""
+    return _firma_preferencias(Path(workspace))
+
+
 def _firma_preferencias(workspace: Path) -> tuple:
     rutas = list((Path(workspace) / "datos").glob("atribucion_*.csv"))
     cart = Path(workspace) / "catalogo"
     if cart.is_dir():
         rutas.extend(cart.glob("*/eventos.jsonl"))
+        rutas.extend(cart.glob("*/arribos.jsonl"))
     firma = []
     for ruta in sorted(rutas, key=lambda item: str(item)):
         try:
@@ -428,24 +439,106 @@ def _candidato_limpio(candidato: dict) -> dict:
     }
 
 
+def _indice_canonico_por_tiempo(
+    eventos: list[dict],
+) -> dict[str, list[dict]]:
+    indice: dict[str, list[dict]] = defaultdict(list)
+    for evento in eventos:
+        clave = _clave_tiempo(evento.get("event_time"))
+        if clave:
+            indice[clave].append(evento)
+    return dict(indice)
+
+
 def _resolver_evento_candidato(
-    workspace: Path, candidato: dict, cache: dict[str, list[dict]]
-) -> str:
+    workspace: Path, candidato: dict, cache: dict[str, dict[str, list[dict]]]
+) -> dict | None:
     fuente = _texto(candidato.get("fuente"))
     if not fuente:
-        return ""
+        return None
     if fuente not in cache:
         try:
-            cache[fuente] = canonical.leer_canonico(workspace, fuente)
+            cache[fuente] = _indice_canonico_por_tiempo(
+                canonical.leer_canonico(workspace, fuente)
+            )
         except Exception:  # noqa: BLE001 - solo es metadato de advertencia
-            cache[fuente] = []
-    evento = _buscar_evento_local(
-        cache[fuente],
-        candidato.get("fecha_local", ""),
-        candidato.get("lat_local"),
-        candidato.get("lon_local"),
+            cache[fuente] = {}
+    clave = _clave_tiempo(candidato.get("fecha_local", ""))
+    candidatos = cache[fuente].get(clave) or []
+    if not candidatos:
+        return None
+    lat = _numero(candidato.get("lat_local"))
+    lon = _numero(candidato.get("lon_local"))
+
+    def distancia(evento: dict) -> float:
+        otra_lat = _numero(evento.get("latitude"))
+        otra_lon = _numero(evento.get("longitude"))
+        if None in (otra_lat, otra_lon, lat, lon):
+            return 0.0
+        return abs(otra_lat - lat) + abs(otra_lon - lon)
+
+    return min(candidatos, key=distancia)
+
+
+def _modo_pick(valor) -> str:
+    texto = _texto(valor).lower()
+    if texto == "manual":
+        return "manual"
+    if texto in ("automatic", "automatica", "automática", "auto"):
+        return "automatic"
+    return "sin_dato"
+
+
+def _resumen_fases_candidato(evento: dict, arribos: list[dict]) -> dict:
+    """Fases usadas del evento y su desglose manual/automático.
+
+    ``arribos.jsonl`` contiene los arribos del origen preferido. Solo se
+    consideran los que declara ``is_used_in_solution=True`` y, si se conoce,
+    el mismo ``origin_id`` del evento canónico.
+    """
+    origen = _texto(evento.get("origin_id"))
+    usados = [
+        arribo
+        for arribo in arribos or []
+        if arribo.get("is_used_in_solution") is True
+        and (not origen or not _texto(arribo.get("origin_id")) or _texto(arribo.get("origin_id")) == origen)
+    ]
+    calidad = evento.get("origin_quality") or {}
+    total = _entero(calidad.get("used_phase_count"))
+    if total is None and usados:
+        total = len(usados)
+    estaciones = _entero(calidad.get("used_station_count"))
+    resultado = {
+        "fases_usadas": total,
+        "fases_manuales": None,
+        "fases_automaticas": None,
+        "fases_sin_dato": None,
+        "fases_por_tipo": {},
+        "estaciones_usadas": estaciones,
+    }
+    if not usados:
+        return resultado
+    conteo = {"manual": 0, "automatic": 0, "sin_dato": 0}
+    por_tipo: dict[str, dict[str, int]] = {}
+    for arribo in usados:
+        modo = _modo_pick(arribo.get("pick_status"))
+        conteo[modo] += 1
+        fase = _texto(arribo.get("phase")).upper()
+        if fase in ("P", "S"):
+            bucket = por_tipo.setdefault(
+                fase, {"manual": 0, "automatic": 0, "sin_dato": 0}
+            )
+            bucket[modo] += 1
+    resultado.update(
+        {
+            "fases_usadas": len(usados) if total is None else total,
+            "fases_manuales": conteo["manual"],
+            "fases_automaticas": conteo["automatic"],
+            "fases_sin_dato": conteo["sin_dato"],
+            "fases_por_tipo": por_tipo,
+        }
     )
-    return _texto(evento.get("event_id")) if evento else ""
+    return resultado
 
 
 def _indice_preferencias_completo(workspace: Path) -> tuple[dict, dict]:
@@ -493,6 +586,8 @@ def _indice_preferencias_completo(workspace: Path) -> tuple[dict, dict]:
                         "dt_seg": dt_seg,
                         "dist_km": dist_km,
                         "fecha_referencia": _texto(fila.get("fecha_eventquery")),
+                        "lat_referencia": _numero(fila.get("lat_eventquery")),
+                        "lon_referencia": _numero(fila.get("lon_eventquery")),
                         "prof_referencia": _numero(fila.get("prof_eventquery")),
                         "mag_referencia": _numero(fila.get("mag_eventquery")),
                         "_puntaje": puntaje,
@@ -504,9 +599,58 @@ def _indice_preferencias_completo(workspace: Path) -> tuple[dict, dict]:
         except OSError:
             continue
 
+    cache_canonicos: dict[str, dict[str, list[dict]]] = {}
+    arribos_por_fuente: dict[str, dict[str, list[dict]]] = {}
+    for candidatos in grupos.values():
+        for candidato in candidatos:
+            evento = _resolver_evento_candidato(
+                workspace, candidato, cache_canonicos
+            )
+            candidato["_evento"] = evento or {}
+    for candidatos in grupos.values():
+        for candidato in candidatos:
+            evento = candidato.get("_evento") or {}
+            fuente = _texto(candidato.get("fuente"))
+            event_id = _texto(evento.get("event_id"))
+            if not fuente or not event_id:
+                continue
+            por_evento = arribos_por_fuente.setdefault(fuente, {})
+            if event_id in por_evento:
+                continue
+            por_evento[event_id] = []
+    for fuente, por_evento in arribos_por_fuente.items():
+        try:
+            filas = canonical.leer_arribos_eventos(
+                workspace, fuente, list(por_evento)
+            )
+        except Exception:  # noqa: BLE001 - el desglose de fases es opcional
+            filas = []
+        for fila in filas:
+            event_id = _texto(fila.get("event_id"))
+            if event_id in por_evento:
+                por_evento[event_id].append(fila)
+    for candidatos in grupos.values():
+        for candidato in candidatos:
+            evento = candidato.get("_evento") or {}
+            fuente = _texto(candidato.get("fuente"))
+            event_id = _texto(evento.get("event_id"))
+            candidato["evento_local"] = event_id
+            candidato["source_event_id"] = _texto(
+                evento.get("source_event_id")
+            )
+            candidato["origin_id"] = _texto(evento.get("origin_id"))
+            candidato.update(
+                _resumen_fases_candidato(
+                    evento,
+                    (arribos_por_fuente.get(fuente) or {}).get(
+                        event_id, []
+                    ),
+                )
+            )
+            candidato.pop("_evento", None)
+
     indice: dict[tuple, dict] = {}
     referencias: dict[str, dict] = {}
-    cache_canonicos: dict[str, list[dict]] = {}
     for referencia, candidatos in grupos.items():
         mejor_puntaje = min(c["_puntaje"] for c in candidatos)
         ordenados = sorted(
@@ -522,9 +666,6 @@ def _indice_preferencias_completo(workspace: Path) -> tuple[dict, dict]:
         limpias = []
         for candidato in ordenados:
             salida = _candidato_limpio(candidato)
-            salida["evento_local"] = _resolver_evento_candidato(
-                workspace, candidato, cache_canonicos
-            )
             limpias.append((candidato, salida))
         preferentes = [
             salida

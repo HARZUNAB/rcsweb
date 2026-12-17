@@ -694,9 +694,32 @@
     return m ? m[3] + "/" + m[2] + " " + m[4] : texto;
   }
 
-  function htmlAtribucionCompacta(atribucion) {
-    if (!atribucion) {
+  function htmlCambioPreferente(cambio) {
+    if (!cambio) {
       return "";
+    }
+    let etiqueta = "Cambió preferente";
+    if (cambio.hay_mas_fases) {
+      etiqueta += " +" + cambio.delta_fases + " fases";
+    }
+    const titulo =
+      "Cambió la solución preferente. Antes: " +
+      (cambio.resumen_anterior || "—") +
+      ". Ahora: " +
+      (cambio.resumen_actual || "—") +
+      ". Verifique en las fuentes locales antes de solicitar revisión.";
+    return (
+      '<div class="mt-1"><span class="badge text-bg-warning text-dark" title="' +
+      esc(titulo) +
+      '">' +
+      esc(etiqueta) +
+      "</span></div>"
+    );
+  }
+
+  function htmlAtribucionCompacta(atribucion, cambio) {
+    if (!atribucion) {
+      return htmlCambioPreferente(cambio);
     }
     const preferentes = atribucion.preferentes || (atribucion.preferente ? [atribucion.preferente] : []);
     const otros = atribucion.otros || [];
@@ -733,7 +756,7 @@
         esc(otros.map(function (sol) { return sol.analista || "Sin analista"; }).join(", ")) +
         '</span>';
     }
-    return html + '</div>';
+    return html + '</div>' + htmlCambioPreferente(cambio);
   }
 
   function htmlEvento(evento) {
@@ -779,7 +802,7 @@
       html +=
         '<dt class="col-5 text-secondary fw-normal">Atribución</dt>' +
         '<dd class="col-7">' +
-        htmlAtribucionCompacta(evento.atribucion_publicacion) +
+        htmlAtribucionCompacta(evento.atribucion_publicacion, evento.cambio_preferencia) +
         "</dd>";
     } else if (evento.analista) {
       html +=
@@ -942,7 +965,7 @@
     if (evento.es_referencia && evento.atribucion_publicacion) {
       return (
         '<td title="Atribución del evento publicado">' +
-        htmlAtribucionCompacta(evento.atribucion_publicacion) +
+        htmlAtribucionCompacta(evento.atribucion_publicacion, evento.cambio_preferencia) +
         "</td>"
       );
     }

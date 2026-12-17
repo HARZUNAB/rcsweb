@@ -61,6 +61,7 @@ from ..services import (
     picks_coverage,
     picks_signal,
     picks_signal_runs,
+    preference_changes,
     referencias,
     review,
     review_drafts,
@@ -4468,10 +4469,19 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
     ):
         abort(403)
     atribucion_publicacion = None
+    cambio_preferencia = None
+    trabajo_anterior_cambio = None
     if tabla == "catalogos" and fuentes_manifest.es_referencia(opcion):
         atribucion_publicacion = indicios.atribucion_referencia(
             ruta_workspace(job.id), fila
         )
+        cambios_trabajo = preference_changes.cambios_de_trabajo(
+            job, current_user
+        )
+        cambio_preferencia = (
+            cambios_trabajo.get("por_referencia") or {}
+        ).get(str(fila))
+        trabajo_anterior_cambio = cambios_trabajo.get("trabajo_anterior")
     revision_estaciones = revisar_fila(
         ruta_workspace(job.id),
         tabla,
@@ -4873,6 +4883,8 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         indicios_evento=indicios_evento,
         preferencia_cruce=preferencia_cruce,
         atribucion_publicacion=atribucion_publicacion,
+        cambio_preferencia=cambio_preferencia,
+        trabajo_anterior_cambio=trabajo_anterior_cambio,
         origen_evento=origen_evento,
         origen_fases_evento=origen_fases_evento,
         revision_solicitud=revision_solicitud,

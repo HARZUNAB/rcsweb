@@ -1,0 +1,125 @@
+{% macro fases_resumen(sol) -%}
+{%- if sol and sol.fases_usadas is not none -%}
+{{ sol.fases_usadas }} fases
+{%- if sol.fases_manuales is not none %} ({{ sol.fases_manuales }} manuales{% if sol.fases_automaticas %} · {{ sol.fases_automaticas }} automáticas{% endif %}{% if sol.fases_sin_dato %} · {{ sol.fases_sin_dato }} sin dato{% endif %}){% else %} (sin detalle manual/automático){% endif -%}
+{%- else -%}
+fases sin dato
+{%- endif -%}
+{%- endmacro %}
+
+{% macro fases_solucion(sol) -%}
+{%- set ns = namespace(tipos='') -%}
+{%- set por_tipo = (sol.fases_por_tipo if sol else {}) or {} -%}
+{%- for tipo in ['P', 'S'] -%}
+  {%- set datos = por_tipo.get(tipo) -%}
+  {%- if datos -%}
+    {%- set ns.tipos = ns.tipos ~ (' · ' if ns.tipos else '') ~ tipo ~ ': ' ~ (datos.get('manual') or 0) ~ ' manuales, ' ~ (datos.get('automatic') or 0) ~ ' automáticas' -%}
+  {%- endif -%}
+{%- endfor -%}
+<span class="text-nowrap" title="{{ ns.tipos or 'Sin desglose P/S disponible' }}">{{ fases_resumen(sol) }}</span>
+{%- endmacro %}
+
+{% macro cambio_compacto(cambio) -%}
+{%- if cambio -%}
+<span class="badge text-bg-warning text-dark cambio-preferencia-badge"
+      title="Cambió la solución preferente. Antes: {{ cambio.resumen_anterior }}. Ahora: {{ cambio.resumen_actual }}.{% if cambio.hay_mas_fases %} Diferencia: {{ cambio.texto_fases }} ({{ cambio.delta_manuales if cambio.delta_manuales is not none else '?' }} manuales, {{ cambio.delta_automaticas if cambio.delta_automaticas is not none else '?' }} automáticas).{% endif %} Verifique en las fuentes locales antes de solicitar revisión.">
+  Cambió preferente{% if cambio.hay_mas_fases %} +{{ cambio.delta_fases }} fases{% endif %}
+</span>
+{%- endif -%}
+{% endmacro %}
+
+{% macro cambio_detalle(cambio, trabajo_anterior=None, revision_url=None, antiguo_url=None, etiqueta_referencia='Eventquery') %}
+{% if cambio %}
+<div class="alert alert-warning border small mb-3 cambio-preferencia-detalle"
+     id="aviso-cambio-preferente" role="status">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+    <div class="fw-semibold">Cambió la solución preferente</div>
+    {% if cambio.hay_mas_fases %}
+    <span class="badge text-bg-warning text-dark">
+      Nueva solución con +{{ cambio.delta_fases }} fases
+    </span>
+    {% else %}
+    <span class="badge text-bg-light text-dark">Sin aumento de fases</span>
+    {% endif %}
+  </div>
+  <div class="mt-1">
+    La atribución preferente de la referencia {{ etiqueta_referencia }} del
+    <strong>{{ cambio.fecha_referencia or '—' }}</strong> cambió respecto al
+    {% if trabajo_anterior %}
+    trabajo
+    {% if antiguo_url %}<a href="{{ antiguo_url }}">{{ trabajo_anterior.id[:8] }}</a>{% else %}<strong>{{ trabajo_anterior.id[:8] }}</strong>{% endif %}
+    ({{ trabajo_anterior.creado.strftime('%Y-%m-%d %H:%M') if trabajo_anterior.creado else '—' }})
+    {% else %}
+    trabajo anterior
+    {% endif %}.
+    {% if cambio.nueva_version %}
+    Corresponde a una nueva versión de la misma solución local reprocesada por
+    <strong>{{ cambio.actual.analista or 'el mismo analista' }}</strong>.
+    {% endif %}
+  </div>
+  <div class="table-responsive mt-2">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Solución</th>
+          <th>Analista</th>
+          <th>Evento local</th>
+          <th>Fases usadas</th>
+          <th class="text-end">Estaciones</th>
+          <th class="text-end">Δt</th>
+          <th class="text-end">Distancia</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rol, sol in [('Anterior', cambio.anterior), ('Ahora', cambio.actual)] %}
+        <tr class="{% if rol == 'Ahora' %}table-warning{% endif %}">
+          <td class="text-nowrap fw-semibold">{{ rol }}</td>
+          <td>{{ sol.analista or 'Sin analista' }}</td>
+          <td class="small">
+            {{ sol.fuente_etiqueta or sol.fuente or '—' }}
+            {% if sol.evento_local %} · {{ sol.evento_local }}{% endif %}
+            {% if sol.source_event_id %}
+            <div class="text-secondary">{{ sol.source_event_id }}</div>
+            {% endif %}
+          </td>
+          <td>{{ fases_solucion(sol) }}</td>
+          <td class="text-end">{{ sol.estaciones_usadas if sol.estaciones_usadas is not none else '—' }}</td>
+          <td class="text-end text-nowrap">{{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s</td>
+          <td class="text-end text-nowrap">{{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if cambio.hay_mas_fases %}
+  <div class="mt-2 small">
+    {% if cambio.clasificacion_fases == 'manual' %}
+    Las fases adicionales son <strong>manuales</strong>
+    ({{ cambio.delta_manuales }} manuales).
+    {% elif cambio.clasificacion_fases == 'mixta' %}
+    Las fases adicionales son <strong>mixtas</strong>
+    ({{ cambio.delta_manuales }} manuales y {{ cambio.delta_automaticas }} automáticas).
+    {% elif cambio.clasificacion_fases == 'automatica' %}
+    Las fases adicionales son <strong>automáticas</strong>
+    ({{ cambio.delta_automaticas }} automáticas): puede descartar la revisión
+    si no hay otros antecedentes.
+    {% else %}
+    No hay detalle manual/automático disponible para las fases adicionales.
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="small text-secondary mt-2">
+    Es un aviso, no una modificación automática. Verifique en las fuentes
+    locales antes de decidir si corresponde solicitar una revisión o evaluar el
+    reemplazo de la publicación actual.
+  </div>
+  {% if revision_url %}
+  <div class="mt-2">
+    <a class="btn btn-sm btn-outline-primary" href="{{ revision_url }}">
+      Evaluar revisión de publicación
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endmacro %}

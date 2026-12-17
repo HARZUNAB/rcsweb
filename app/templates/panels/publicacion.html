@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/cambio_preferencia.html" import cambio_detalle with context %}
 {% block title %}Revisión de publicación · Paneles{% endblock %}
 
 {% block content %}
@@ -132,6 +133,10 @@
     </div>
   </div>
 </div>
+
+{% if cambio_preferencia %}
+{{ cambio_detalle(cambio_preferencia, trabajo_anterior_cambio, None, url_for('jobs.detalle', job_id=trabajo_anterior_cambio.id) if trabajo_anterior_cambio else None, referencia.nombre if referencia.nombre is defined else referencia.id) }}
+{% endif %}
 
 <form method="post"
       action="{{ url_for('panels.revision_publicacion', job_id=job.id, fila=fila) }}"

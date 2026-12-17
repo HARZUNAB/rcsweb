@@ -1896,6 +1896,29 @@ En Revisión de eventos, el parámetro `cruce` acepta además
 comportamiento anterior de mostrar todos los cruces. Los avisos incluyen
 `fecha_referencia` (fila publicada) y `fecha_local` (solución candidata).
 
+Cada candidato de atribución se enriquece con `source_event_id`, `origin_id`,
+`fases_usadas`, `fases_manuales`, `fases_automaticas`, `fases_sin_dato`,
+`fases_por_tipo` y `estaciones_usadas`. El desglose se obtiene de los arribos
+canónicos del origen preferido con `is_used_in_solution=True` y `pick_status`
+normalizado a `manual`/`automatic`; si no hay arribos o no informan el modo, los
+conteos de modo quedan en `None` y la interfaz muestra «sin detalle
+manual/automático». La huella de caché de preferencias incluye
+`catalogo/*/arribos.jsonl` para invalidar el desglose cuando cambia.
+
+`app/services/preference_changes.py` compara el trabajo actual con el trabajo
+finalizado anterior visible para el usuario cuyo período se solapa y que
+contiene el mismo evento de Eventquery. La referencia se empareja por
+fecha/hora y coordenadas (sin depender de `n_fila_eventquery`). Se genera un
+cambio cuando difiere la clave de solución preferente (`fuente`,
+`source_event_id` o evento local, `origin_id` y `analista`). El cambio incluye
+`delta_fases`, `delta_manuales`, `delta_automaticas`, `delta_estaciones` y
+`clasificacion_fases` (`manual`, `mixta`, `automatica`, `sin_mas_fases`,
+`menos_fases` o `sin_dato`). Cuando cambia `origin_id` de la misma solución y
+analista, el cambio se marca como `nueva_version` para explicar que hubo un
+reprocesamiento. El aviso se muestra en el detalle del trabajo, en la ficha de
+Eventquery, en Paneles y en la revisión de publicación; nunca crea solicitudes
+ni modifica la publicación.
+
 `revision_prioritaria` es verdadero para **Alta** y **Media**. **Alta** es duda
 de localización: un evento publicado y sospechoso es Alta aunque sus fases sean
 consistentes. **Media** es calidad de catálogo: evento publicado, solución

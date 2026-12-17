@@ -1,5 +1,6 @@
 {% from "_macros.html" import badge_estado %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
+{% from "components/cambio_preferencia.html" import fases_solucion with context %}
 <div id="job-page"
      {% if job.activo %}
        hx-get="{{ url_for('jobs.estado', job_id=job.id) }}"
@@ -124,6 +125,103 @@
   <div class="alert alert-info border small mt-3 mb-0" role="alert">
     <strong>Eventquery no tiene eventos en el período.</strong>
     Se muestran solo los resultados y paneles de las fuentes locales.
+  </div>
+  {% endif %}
+
+  {% if cambios_preferencia and cambios_preferencia.total %}
+  <div class="card border-warning shadow-sm mt-3" id="cambios-preferencia">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <div class="text-secondary small text-uppercase mb-1">Trazabilidad entre trabajos</div>
+          <h2 class="h6 mb-1">Cambios de solución preferente</h2>
+          <p class="small text-secondary mb-0">
+            Comparado con el trabajo anterior
+            {% if cambios_preferencia.trabajo_anterior %}
+            <a href="{{ url_for('jobs.detalle', job_id=cambios_preferencia.trabajo_anterior.id) }}">
+              {{ cambios_preferencia.trabajo_anterior.id[:8] }}
+            </a>
+            {% if cambios_preferencia.trabajo_anterior.creado %}
+            ({{ cambios_preferencia.trabajo_anterior.creado.strftime('%Y-%m-%d %H:%M') }})
+            {% endif %}
+            {% endif %}.
+            Es un aviso para revisar las fuentes locales; no modifica la atribución
+            ni la publicación.
+          </p>
+        </div>
+        <div class="d-flex flex-wrap gap-1">
+          <span class="badge text-bg-warning text-dark">Total: {{ cambios_preferencia.total }}</span>
+          <span class="badge text-bg-light text-dark">Con más fases: {{ cambios_preferencia.con_mas_fases }}</span>
+          <span class="badge text-bg-warning text-dark">Manuales/mixtas: {{ cambios_preferencia.con_mas_fases_manuales }}</span>
+          <span class="badge text-bg-secondary">Automáticas: {{ cambios_preferencia.con_mas_fases_automaticas }}</span>
+        </div>
+      </div>
+      <div class="table-responsive" style="max-height: 24rem; overflow-y: auto">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Referencia</th>
+              <th>Antes</th>
+              <th>Ahora</th>
+              <th>Fases</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for cambio in cambios_preferencia.cambios %}
+            {% set anterior = cambio.anterior %}
+            {% set actual = cambio.actual %}
+            <tr>
+              <td class="text-nowrap">
+                <span class="small">{{ cambio.fecha_referencia or '—' }}</span>
+                <div class="small text-secondary">fila {{ cambio.referencia }}</div>
+              </td>
+              <td class="small">
+                <strong>{{ anterior.analista or 'Sin analista' }}</strong>
+                <div class="text-secondary">{{ fases_solucion(anterior) }}</div>
+                <div class="text-secondary">{{ '%.1f'|format(anterior.dist_km if anterior.dist_km is not none else 0) }} km · Δt {{ '%.1f'|format(anterior.dt_seg if anterior.dt_seg is not none else 0) }} s</div>
+              </td>
+              <td class="small">
+                <strong>{{ actual.analista or 'Sin analista' }}</strong>
+                <div class="text-secondary">{{ fases_solucion(actual) }}</div>
+                <div class="text-secondary">{{ '%.1f'|format(actual.dist_km if actual.dist_km is not none else 0) }} km · Δt {{ '%.1f'|format(actual.dt_seg if actual.dt_seg is not none else 0) }} s</div>
+              </td>
+              <td class="small">
+                {% if cambio.hay_mas_fases %}
+                <span class="badge {% if cambio.mas_fases_manuales %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}">
+                  +{{ cambio.delta_fases }} fases
+                </span>
+                <div class="text-secondary">
+                  {% if cambio.clasificacion_fases == 'manual' %}Manuales
+                  {% elif cambio.clasificacion_fases == 'mixta' %}Mixtas
+                  {% elif cambio.clasificacion_fases == 'automatica' %}Automáticas
+                  {% else %}Sin detalle de modo
+                  {% endif %}
+                </div>
+                {% else %}
+                <span class="text-secondary">—</span>
+                {% endif %}
+              </td>
+              <td class="text-end text-nowrap">
+                {% if puede('catalogos.ver') and cambio.fila is not none %}
+                <a class="btn btn-sm btn-outline-primary"
+                   href="{{ url_for('results.detalle', job_id=job.id, tabla='catalogos', opcion='eventquery', fila=cambio.fila, volver=url_for('jobs.detalle', job_id=job.id), volver_etiqueta='Volver al trabajo') }}">
+                  Ver evento
+                </a>
+                {% endif %}
+                {% if puede('revisiones.crear') and puede('paneles.ver') and cambio.fila is not none %}
+                <a class="btn btn-sm btn-outline-warning"
+                   href="{{ url_for('panels.revision_publicacion', job_id=job.id, fila=cambio.fila, volver=url_for('jobs.detalle', job_id=job.id), volver_etiqueta='Volver al trabajo') }}">
+                  Evaluar revisión
+                </a>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
   {% endif %}
 

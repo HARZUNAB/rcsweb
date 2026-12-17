@@ -44,6 +44,7 @@ from ..services import (
     picks_coverage,
     picks_signal,
     plots,
+    preference_changes,
     referencias,
     review,
     review_drafts,
@@ -555,6 +556,11 @@ def _eventos_vista(
     workspace_panel = ruta_workspace(job.id)
     indice_preferencias = indicios.indice_preferencias_cruce(workspace_panel)
     atribuciones_referencias = indicios.atribucion_referencias(workspace_panel)
+    cambios_referencia = {}
+    if any(evento.get("es_referencia") for evento in eventos):
+        cambios_referencia = preference_changes.cambios_de_trabajo(
+            job, current_user
+        ).get("por_referencia") or {}
     vista = []
     for evento in eventos:
         origen = evento.get("origen") or {}
@@ -564,8 +570,10 @@ def _eventos_vista(
         sin_cruce = None
         canonico = None
         atribucion_publicacion = None
+        cambio_preferencia = None
         if evento.get("es_referencia"):
             atribucion_publicacion = atribuciones_referencias.get(str(fila))
+            cambio_preferencia = cambios_referencia.get(str(fila))
             sin_cruce = por_referencia.get(str(fila))
         else:
             indicio = por_fecha.get(
@@ -738,6 +746,7 @@ def _eventos_vista(
                 "senal_fuente": senal_fuente,
                 "soluciones_senal": soluciones_senal,
                 "atribucion_publicacion": atribucion_publicacion,
+                "cambio_preferencia": cambio_preferencia,
                 "analista_canonico": (canonico or {}).get("analyst", ""),
                 "prioridad": datos.get("prioridad", ""),
                 "cruce_eventquery": datos.get("cruce_eventquery", ""),
@@ -1172,25 +1181,53 @@ def _contexto_publicacion(job: Job, fila: int):
     sugerido = _usuario_por_codigo(
         (candidato or {}).get("analista", ""), responsables
     )
-    nota_sugerida = ""
+    cambios_trabajo = preference_changes.cambios_de_trabajo(
+        job, current_user
+    )
+    cambio_preferencia = (cambios_trabajo.get("por_referencia") or {}).get(
+        str(fila)
+    )
+    trabajo_anterior_cambio = cambios_trabajo.get("trabajo_anterior")
+    lineas_nota = []
     if candidato_ampliado and candidato is not None:
-        lineas = [
-            (
-                "Posible relación con el evento local "
-                f"{candidato.get('evento_local') or candidato.get('fecha_local')}."
-            ),
-            (
-                "La solución publicada no coincide con la solución local "
-                "preferida y supera los márgenes automáticos."
-            ),
-        ]
+        lineas_nota.extend(
+            [
+                (
+                    "Posible relación con el evento local "
+                    f"{candidato.get('evento_local') or candidato.get('fecha_local')}."
+                ),
+                (
+                    "La solución publicada no coincide con la solución local "
+                    "preferida y supera los márgenes automáticos."
+                ),
+            ]
+        )
         atribuido = candidato.get("atribuido_a") or {}
         if atribuido.get("evento"):
-            lineas.append(
+            lineas_nota.append(
                 f"Ya atribuido a {atribuido['evento']} "
                 f"({atribuido.get('fecha') or 'fecha no disponible'})."
             )
-        nota_sugerida = "\n".join(lineas)
+    if cambio_preferencia:
+        lineas_nota.extend(
+            [
+                (
+                    "Se detectó un cambio de solución preferente respecto al "
+                    "trabajo anterior. Verifique en las fuentes locales antes "
+                    "de decidir si corresponde actualizar o reemplazar la "
+                    "publicación actual."
+                ),
+                f"Antes: {cambio_preferencia['resumen_anterior']}.",
+                f"Ahora: {cambio_preferencia['resumen_actual']}.",
+            ]
+        )
+        if cambio_preferencia.get("hay_mas_fases"):
+            lineas_nota.append(
+                "Diferencia de fases: "
+                f"{cambio_preferencia['texto_fases']} "
+                f"(clasificación: {cambio_preferencia['clasificacion_fases']})."
+            )
+    nota_sugerida = "\n".join(lineas_nota)
     return {
         "referencia": referencia,
         "ref": ref,
@@ -1201,6 +1238,8 @@ def _contexto_publicacion(job: Job, fila: int):
         "sugerido": sugerido,
         "responsables": responsables,
         "nota_sugerida": nota_sugerida,
+        "cambio_preferencia": cambio_preferencia,
+        "trabajo_anterior_cambio": trabajo_anterior_cambio,
         "supervisores_copia": review.supervisores_con_correo(),
     }
 
@@ -1239,6 +1278,8 @@ def revision_publicacion(job_id: str, fila: int):
                 sugerido=contexto["sugerido"],
                 responsables=contexto["responsables"],
                 nota_sugerida=contexto["nota_sugerida"],
+                cambio_preferencia=contexto["cambio_preferencia"],
+                trabajo_anterior_cambio=contexto["trabajo_anterior_cambio"],
                 supervisores_copia=contexto["supervisores_copia"],
                 volver=volver,
                 volver_etiqueta=volver_etiqueta,
@@ -2028,6 +2069,7 @@ CAMPOS_EVENTO_PANEL = (
     "analista_canonico",
     "atribucion_publicacion",
     "azimutal_gap",
+    "cambio_preferencia",
     "candidato_local",
     "color",
     "contexto",
@@ -2105,6 +2147,7 @@ DEFECTOS_EVENTO_PANEL.update(
     {
         "along_km": None,
         "atribucion_publicacion": None,
+        "cambio_preferencia": None,
         "candidato_local": None,
         "cruce_aplica": False,
         "cruce_no_preferente": False,

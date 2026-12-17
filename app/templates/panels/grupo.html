@@ -6,6 +6,7 @@
 {% block title %}{{ detalle.titulo }} · Paneles{% endblock %}
 
 {% from "components/atribucion.html" import atribucion_compacta, fecha_compacta with context %}
+{% from "components/cambio_preferencia.html" import cambio_compacto with context %}
 {% block content %}
 {% set etiquetas_tipo = {
   'no_publicado': 'No publicado',
@@ -397,6 +398,9 @@
             <td title="Analista probable del cruce">
               {% if evento.atribucion_publicacion %}
               {{ atribucion_compacta(evento.atribucion_publicacion) }}
+              {% if evento.cambio_preferencia %}
+              <div class="mt-1">{{ cambio_compacto(evento.cambio_preferencia) }}</div>
+              {% endif %}
               {% else %}
               {{ evento.analista or evento.analista_canonico or 'Sin responsable' }}
               {% endif %}
