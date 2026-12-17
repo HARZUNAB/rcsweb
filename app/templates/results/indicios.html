@@ -736,6 +736,12 @@
                     title="Se encontró en la extracción de {{ etiqueta_referencia }} del trabajo. No confirma que el evento siga publicado.">
                 Con cruce
               </span>
+              {% if fila.cruce_preferente and fila.cruce_preferencia and fila.cruce_preferencia.multiple %}
+              <span class="badge text-bg-success ms-1"
+                    title="Es la solución local que mejor coincide con el evento publicado: menor distancia y, en empate, menor Δt.">
+                {% if fila.cruce_preferencia.empate %}Preferente (empate){% else %}Solución preferente{% endif %}
+              </span>
+              {% endif %}
               {% if fila.cruce_no_preferente and fila.cruce_preferencia %}
               {% set mejor = fila.cruce_preferencia.mejor %}
               <div class="small text-warning-emphasis mt-1"

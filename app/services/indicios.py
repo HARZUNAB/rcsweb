@@ -389,7 +389,7 @@ def _indice_cruces_eventquery(workspace: Path, source_id: str) -> dict[str, list
     return resultado
 
 
-_CACHE_PREFERENCIAS: OrderedDict[tuple, dict] = OrderedDict()
+_CACHE_PREFERENCIAS: OrderedDict[tuple, tuple[dict, dict]] = OrderedDict()
 _CACHE_PREFERENCIAS_LOCK = threading.Lock()
 _CACHE_PREFERENCIAS_MAX = 16
 
@@ -448,14 +448,7 @@ def _resolver_evento_candidato(
     return _texto(evento.get("event_id")) if evento else ""
 
 
-def indice_preferencias_cruce(workspace: Path) -> dict:
-    """Candidato preferente por referencia Eventquery y por evento local.
-
-    Lee todas las atribuciones de fuentes locales no derivadas. Para cada
-    referencia elige la solución con menor distancia y, en empate, menor Δt.
-    Una solución es no preferente solo si otra tiene una puntuación estrictamente
-    mejor, de modo que los empates no se resuelven arbitrariamente.
-    """
+def _indice_preferencias_completo(workspace: Path) -> tuple[dict, dict]:
     workspace = Path(workspace)
     clave_cache = (str(workspace.resolve()), _firma_preferencias(workspace))
     with _CACHE_PREFERENCIAS_LOCK:
@@ -512,6 +505,7 @@ def indice_preferencias_cruce(workspace: Path) -> dict:
             continue
 
     indice: dict[tuple, dict] = {}
+    referencias: dict[str, dict] = {}
     cache_canonicos: dict[str, list[dict]] = {}
     for referencia, candidatos in grupos.items():
         mejor_puntaje = min(c["_puntaje"] for c in candidatos)
@@ -525,29 +519,95 @@ def indice_preferencias_cruce(workspace: Path) -> dict:
                 c["lon_local"] if c["lon_local"] is not None else float("inf"),
             ),
         )
-        mejor = ordenados[0]
-        mejor_salida = _candidato_limpio(mejor)
-        mejor_salida["evento_local"] = _resolver_evento_candidato(
-            workspace, mejor, cache_canonicos
-        )
-        for candidato in candidatos:
+        limpias = []
+        for candidato in ordenados:
+            salida = _candidato_limpio(candidato)
+            salida["evento_local"] = _resolver_evento_candidato(
+                workspace, candidato, cache_canonicos
+            )
+            limpias.append((candidato, salida))
+        preferentes = [
+            salida
+            for candidato, salida in limpias
+            if candidato["_puntaje"] <= mejor_puntaje
+        ]
+        otros = [
+            salida
+            for candidato, salida in limpias
+            if candidato["_puntaje"] > mejor_puntaje
+        ]
+        empate = len(preferentes) > 1
+        multiple = len(limpias) > 1
+        mejor = preferentes[0] if preferentes else limpias[0][1]
+        referencias[referencia] = {
+            "referencia": referencia,
+            "fecha_referencia": mejor.get("fecha_referencia", ""),
+            "total": len(limpias),
+            "multiple": multiple,
+            "empate": empate,
+            "preferente": mejor,
+            "preferentes": preferentes,
+            "otros": otros,
+        }
+        for candidato, salida in limpias:
             es_preferente = candidato["_puntaje"] <= mejor_puntaje
             info = {
                 "referencia": referencia,
                 "preferente": es_preferente,
-                "mejor": mejor_salida,
-                "actual": _candidato_limpio(candidato),
+                "multiple": multiple,
+                "empate": empate,
+                "mejor": mejor,
+                "preferentes": preferentes,
+                "otros": otros,
+                "actual": salida,
             }
             existente = indice.get(candidato["_clave_local"])
-            if existente is None or (not es_preferente and existente.get("preferente")):
+            if existente is None or (
+                not es_preferente and existente.get("preferente")
+            ):
                 indice[candidato["_clave_local"]] = info
 
+    resultado = (indice, referencias)
     with _CACHE_PREFERENCIAS_LOCK:
-        _CACHE_PREFERENCIAS[clave_cache] = indice
+        _CACHE_PREFERENCIAS[clave_cache] = resultado
         _CACHE_PREFERENCIAS.move_to_end(clave_cache)
         while len(_CACHE_PREFERENCIAS) > _CACHE_PREFERENCIAS_MAX:
             _CACHE_PREFERENCIAS.popitem(last=False)
-    return indice
+    return resultado
+
+
+def indice_preferencias_cruce(workspace: Path) -> dict:
+    """Candidato preferente por referencia Eventquery y por evento local.
+
+    Lee todas las atribuciones de fuentes locales no derivadas. Para cada
+    referencia elige la solución con menor distancia y, en empate, menor Δt.
+    Una solución es no preferente solo si otra tiene una puntuación estrictamente
+    mejor, de modo que los empates no se resuelven arbitrariamente.
+    """
+    return _indice_preferencias_completo(workspace)[0]
+
+
+def atribucion_referencias(workspace: Path) -> dict[str, dict]:
+    """Atribución estructurada por fila de Eventquery.
+
+    Devuelve para cada referencia la solución preferente, las soluciones que
+    también cruzan y si hay múltiples candidatos o empate.
+    """
+    return _indice_preferencias_completo(workspace)[1]
+
+
+def atribucion_referencia(
+    workspace: Path,
+    referencia,
+    *,
+    indice: dict | None = None,
+) -> dict | None:
+    """Atribución de una fila de Eventquery (clave ``n_fila_eventquery``)."""
+    if indice is None:
+        indice = atribucion_referencias(workspace)
+    if not indice:
+        return None
+    return indice.get(_texto(referencia))
 
 
 def preferencia_cruce_eventquery(

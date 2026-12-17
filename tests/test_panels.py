@@ -779,6 +779,58 @@ def _preparar_referencia_con_senal(job):
             escritor.writerow(fila)
 
 
+def test_panel_eventquery_destaca_solucion_preferente(
+    client, login, monkeypatch
+):
+    monkeypatch.setattr(
+        "app.blueprints.panels.availability.configurada", lambda: True
+    )
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    _preparar_referencia_con_senal(job)
+    workspace = ruta_workspace(job.id)
+    for fuente, analista, dt, dist in (
+        ("seiscomp", "eatl", "0.0", "0.5"),
+        ("seisan", "Jere", "2.0", "15.8"),
+    ):
+        ruta = workspace / "datos" / f"atribucion_{fuente}.csv"
+        with ruta.open(encoding="utf-8", newline="") as archivo:
+            lector = csv.DictReader(archivo)
+            campos = lector.fieldnames or []
+            filas = list(lector)
+        for fila in filas:
+            fila.update(
+                {"analista": analista, "dt_seg": dt, "dist_km": dist}
+            )
+        with ruta.open("w", encoding="utf-8", newline="") as archivo:
+            escritor = csv.DictWriter(archivo, fieldnames=campos)
+            escritor.writeheader()
+            escritor.writerows(filas)
+    login()
+
+    datos = _datos_panel(
+        client, job.id, {"dataset": "catalogo_eventquery"}
+    )
+    evento = datos["eventos"][0]
+    atribucion = evento["atribucion_publicacion"]
+    assert atribucion["multiple"] is True
+    assert atribucion["preferente"]["analista"] == "eatl"
+    assert [otro["analista"] for otro in atribucion["otros"]] == ["Jere"]
+    por_fuente = {
+        solucion["fuente"]: solucion
+        for solucion in evento["soluciones_senal"]
+    }
+    assert por_fuente["seiscomp"]["es_preferente"] is True
+    assert por_fuente["seisan"]["es_preferente"] is False
+
+    grupo = client.get(
+        f"/jobs/{job.id}/paneles/catalogo_eventquery/perfil/P001"
+    ).get_data(as_text=True)
+    assert "Preferente" in grupo
+    assert "También cruza" in grupo
+    assert "eatl" in grupo
+    assert "Jere" in grupo
+
+
 def test_eventquery_muestra_senales_de_sus_soluciones_locales(
     client, login, monkeypatch
 ):

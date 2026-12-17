@@ -5,6 +5,7 @@
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% block title %}Detalle · {{ tabla_config.titulo }}{% endblock %}
 
+{% from "components/atribucion.html" import atribucion_detalle with context %}
 {% block content %}
 {% set mapa_disponible = puntos_mapa|length > 0 %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
@@ -298,13 +299,25 @@
 </div>
 
 {% elif tabla == 'catalogos' %}
+{% if atribucion_publicacion %}
+<div class="card border-0 shadow-sm mb-3" id="atribucion-publicacion">
+  <div class="card-body">
+    <h2 class="h6 text-uppercase text-secondary mb-3">
+      Atribución del evento publicado
+    </h2>
+    {{ atribucion_detalle(atribucion_publicacion, etiqueta_referencia) }}
+  </div>
+</div>
+{% endif %}
 <div class="card border-0 shadow-sm mb-3">
   <div class="card-body">
     <h2 class="h6 text-uppercase text-secondary mb-3">Evento</h2>
     <dl class="row mb-0 small">
       {% for clave, titulo in campos_local %}
+      {% if not (clave == 'Analista probable' and atribucion_publicacion) %}
       <dt class="col-5 col-md-3 text-secondary fw-normal">{{ titulo }}</dt>
       <dd class="col-7 col-md-9">{{ fila.get(clave, '—') or '—' }}</dd>
+      {% endif %}
       {% endfor %}
     </dl>
   </div>
@@ -656,6 +669,21 @@
       </span>
       {% endif %}
     </div>
+
+    {% if preferencia_cruce and preferencia_cruce.preferente and preferencia_cruce.multiple %}
+    <div class="alert alert-success border small mb-3"
+         id="aviso-cruce-preferente" role="status">
+      <div class="fw-semibold mb-1">
+        Solución preferente del evento publicado{% if preferencia_cruce.empate %} (empate){% endif %}
+      </div>
+      <div>
+        Tu solución es la que mejor coincide con la referencia publicada
+        (menor distancia y, en empate, menor Δt). Las demás soluciones que
+        cruzan se muestran como alternativas y no cuentan como publicadas para
+        la prioridad.
+      </div>
+    </div>
+    {% endif %}
 
     {% if preferencia_cruce and not preferencia_cruce.preferente %}
     {% set actual = preferencia_cruce.actual %}

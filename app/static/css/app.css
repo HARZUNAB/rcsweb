@@ -1307,3 +1307,24 @@ footer {
   font-weight: 600;
   line-height: 1.2;
 }
+
+/* Atribución de una referencia publicada a soluciones locales. */
+.atribucion-publicacion-principal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  line-height: 1.25;
+}
+
+.atribucion-publicacion .atribucion-otro {
+  color: var(--bs-secondary-color);
+}
+
+.atribucion-tabla tr.atribucion-fila-preferente td {
+  background: var(--bs-success-bg-subtle);
+}
+
+.atribucion-tabla tr.atribucion-fila-preferente td:first-child {
+  box-shadow: inset 3px 0 0 var(--bs-success);
+}

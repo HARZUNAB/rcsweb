@@ -1566,6 +1566,15 @@ def test_preferencia_no_preferente_no_cuenta_como_publicado(tmp_path):
     assert preferencia["mejor"]["evento_local"] == "seiscomp:000022"
     assert preferencia["actual"]["dt_seg"] == 2.0
     assert preferencia["actual"]["dist_km"] == 15.793
+    assert preferencia["multiple"] is True
+    assert preferencia["empate"] is False
+    assert [s["analista"] for s in preferencia["preferentes"]] == ["eatl"]
+    assert [s["analista"] for s in preferencia["otros"]] == ["Jere"]
+
+    atribucion = indicios.atribucion_referencia(workspace, "7")
+    assert atribucion["multiple"] is True
+    assert atribucion["preferente"]["analista"] == "eatl"
+    assert [s["analista"] for s in atribucion["otros"]] == ["Jere"]
 
     preferida = indicios.preferencia_cruce_eventquery(
         workspace, "seiscomp", eatl

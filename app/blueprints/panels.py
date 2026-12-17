@@ -554,6 +554,7 @@ def _eventos_vista(
     puede_solicitar = tiene_permiso(current_user, "revisiones.crear")
     workspace_panel = ruta_workspace(job.id)
     indice_preferencias = indicios.indice_preferencias_cruce(workspace_panel)
+    atribuciones_referencias = indicios.atribucion_referencias(workspace_panel)
     vista = []
     for evento in eventos:
         origen = evento.get("origen") or {}
@@ -562,7 +563,9 @@ def _eventos_vista(
         indicio = None
         sin_cruce = None
         canonico = None
+        atribucion_publicacion = None
         if evento.get("es_referencia"):
+            atribucion_publicacion = atribuciones_referencias.get(str(fila))
             sin_cruce = por_referencia.get(str(fila))
         else:
             indicio = por_fecha.get(
@@ -588,6 +591,10 @@ def _eventos_vista(
         senal_evento_id = ""
         senal_fuente = ""
         if evento.get("es_referencia"):
+            pref_keys = {
+                (str(sol.get("fuente") or ""), str(sol.get("evento_local") or ""))
+                for sol in (atribucion_publicacion or {}).get("preferentes") or []
+            }
             for solucion in soluciones_referencia.get(str(fila)) or []:
                 local_id = str(solucion.get("evento_local") or "")
                 local_fuente = str(solucion.get("fuente") or "")
@@ -610,8 +617,15 @@ def _eventos_vista(
                         ),
                         "senal_evento_id": local_id,
                         "senal_fuente": local_fuente,
+                        "es_preferente": (
+                            local_fuente,
+                            local_id,
+                        ) in pref_keys,
                     }
                 )
+            soluciones_senal.sort(
+                key=lambda sol: not bool(sol.get("es_preferente"))
+            )
             datos = (
                 soluciones_senal[0]
                 if soluciones_senal
@@ -723,6 +737,7 @@ def _eventos_vista(
                 "senal_evento_id": senal_evento_id,
                 "senal_fuente": senal_fuente,
                 "soluciones_senal": soluciones_senal,
+                "atribucion_publicacion": atribucion_publicacion,
                 "analista_canonico": (canonico or {}).get("analyst", ""),
                 "prioridad": datos.get("prioridad", ""),
                 "cruce_eventquery": datos.get("cruce_eventquery", ""),
@@ -2011,12 +2026,16 @@ CAMPOS_EVENTO_PANEL = (
     "along_km",
     "analista",
     "analista_canonico",
+    "atribucion_publicacion",
     "azimutal_gap",
     "candidato_local",
     "color",
     "contexto",
     "cruce_aplica",
     "cruce_eventquery",
+    "cruce_no_preferente",
+    "cruce_preferencia",
+    "cruce_preferente",
     "es_referencia",
     "evento",
     "evento_id",
@@ -2085,8 +2104,12 @@ DEFECTOS_EVENTO_PANEL = {
 DEFECTOS_EVENTO_PANEL.update(
     {
         "along_km": None,
+        "atribucion_publicacion": None,
         "candidato_local": None,
         "cruce_aplica": False,
+        "cruce_no_preferente": False,
+        "cruce_preferencia": None,
+        "cruce_preferente": None,
         "es_referencia": False,
         "mina": None,
         "n_disponibles": None,

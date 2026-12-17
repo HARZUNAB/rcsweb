@@ -6,6 +6,7 @@
 {% from "components/miniaturas.html" import miniaturas_fila %}
 {% block title %}{{ tabla_config.titulo }} · Trabajo {{ job.id[:8] }}{% endblock %}
 
+{% from "components/atribucion.html" import atribucion_compacta with context %}
 {% block content %}
 {% include "results/_mapa_chile.svg" %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
@@ -296,6 +297,8 @@
               <td{% if clave in ('Fecha_Hora', 'fecha_hora', 'fecha_local', 'fecha_eventquery') %} class="col-fecha"{% endif %}>
                 {% if clave == 'revision' %}
                   {{ badge_revision(fila.get(clave, '')) }}
+                {% elif clave == 'Analista probable' and fila.get('_atribucion_publicacion') %}
+                  {{ atribucion_compacta(fila.get('_atribucion_publicacion')) }}
                 {% else %}
                   {{ fila.get(clave, '') }}
                 {% endif %}

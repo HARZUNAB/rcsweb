@@ -1,0 +1,81 @@
+{% macro _solucion_atribucion(sol) -%}
+{{ sol.analista or 'Sin analista' }}{% if sol.fuente_etiqueta or sol.fuente %} · {{ sol.fuente_etiqueta or sol.fuente }}{% endif %}
+{%- endmacro %}
+
+{% macro atribucion_compacta(atribucion) %}
+{% if atribucion and (atribucion.preferentes or atribucion.preferente or atribucion.otros) %}
+{% set preferentes = atribucion.preferentes or ([atribucion.preferente] if atribucion.preferente else []) %}
+{% set otros = atribucion.otros or [] %}
+<div class="atribucion-publicacion">
+  {% for sol in preferentes %}
+  <div class="atribucion-publicacion-principal">
+    <span class="badge text-bg-success">{{ 'Preferente (empate)' if atribucion.empate else 'Preferente' }}</span>
+    <span class="fw-semibold">{{ sol.analista or 'Sin analista' }}</span>
+    <span class="small text-secondary">{{ sol.fuente_etiqueta or sol.fuente }}</span>
+    <span class="small text-secondary text-nowrap d-block">
+      Δt {{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s
+      · {{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km
+      {% if sol.evento_local %}· {{ sol.evento_local }}{% endif %}
+    </span>
+  </div>
+  {% endfor %}
+  {% if otros %}
+  <div class="small text-secondary mt-1">
+    También cruza{{ '' if otros|length == 1 else 'n' }}:
+    {% for sol in otros %}
+    <span class="atribucion-otro" title="{{ sol.fuente_etiqueta or sol.fuente }}{% if sol.evento_local %} {{ sol.evento_local }}{% endif %} · Δt {{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s · {{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km">{{ sol.analista or 'Sin analista' }}</span>{% if not loop.last %}, {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<span class="text-secondary">Sin atribución preferente</span>
+{% endif %}
+{% endmacro %}
+
+{% macro atribucion_detalle(atribucion, etiqueta_referencia='Eventquery') %}
+{% if atribucion and (atribucion.preferentes or atribucion.preferente or atribucion.otros) %}
+{% set preferentes = atribucion.preferentes or ([atribucion.preferente] if atribucion.preferente else []) %}
+{% set otros = atribucion.otros or [] %}
+<div class="table-responsive">
+  <table class="table table-sm align-middle mb-0 atribucion-tabla">
+    <thead class="table-light">
+      <tr>
+        <th>Analista</th>
+        <th>Fuente / evento local</th>
+        <th class="text-end">Δt</th>
+        <th class="text-end">Distancia</th>
+        <th>Atribución</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for sol in preferentes %}
+      <tr class="atribucion-fila-preferente">
+        <td class="fw-semibold">{{ sol.analista or 'Sin analista' }}</td>
+        <td class="small">{{ sol.fuente_etiqueta or sol.fuente }}{% if sol.evento_local %} · {{ sol.evento_local }}{% endif %}</td>
+        <td class="text-end">{{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s</td>
+        <td class="text-end">{{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km</td>
+        <td><span class="badge text-bg-success">{{ 'Solución preferente (empate)' if atribucion.empate else 'Solución preferente' }}</span></td>
+      </tr>
+      {% endfor %}
+      {% for sol in otros %}
+      <tr>
+        <td>{{ sol.analista or 'Sin analista' }}</td>
+        <td class="small">{{ sol.fuente_etiqueta or sol.fuente }}{% if sol.evento_local %} · {{ sol.evento_local }}{% endif %}</td>
+        <td class="text-end">{{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s</td>
+        <td class="text-end">{{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km</td>
+        <td><span class="badge text-bg-light text-dark">También cruza</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="small text-secondary mt-2 mb-0">
+  La solución preferente es la de menor distancia y, en empate, menor Δt para
+  la referencia {{ etiqueta_referencia }}. Las demás soluciones también cruzan,
+  pero no se atribuyen como la publicación principal.
+</p>
+{% else %}
+<div class="estadistica-vacia">Sin atribución preferente para esta referencia.</div>
+{% endif %}
+{% endmacro %}

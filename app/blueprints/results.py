@@ -2576,6 +2576,11 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
     es_referencia = fuente_mapa == "publica" or fuentes_manifest.es_referencia(
         fuente_mapa
     )
+    atribuciones_referencia = (
+        indicios.atribucion_referencias(ruta_workspace(job.id))
+        if tabla == "catalogos" and es_referencia
+        else {}
+    )
     puede_ver_revisiones = tiene_permiso(current_user, "revisiones.ver")
     revisiones = {}
     revisiones_evento = {}
@@ -2596,6 +2601,11 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
             if clave is not None:
                 revisiones[clave] = info
     for fila in tabla_datos["filas"]:
+        fila["_atribucion_publicacion"] = (
+            atribuciones_referencia.get(str(fila.get("_fila")))
+            if tabla == "catalogos" and es_referencia
+            else None
+        )
         info_revision = None
         fuente_fila = str(fila.get("_fuente") or "")
         evento_fila = str(fila.get("_evento") or "")
@@ -4417,6 +4427,11 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         contexto["fila"], current_user
     ):
         abort(403)
+    atribucion_publicacion = None
+    if tabla == "catalogos" and fuentes_manifest.es_referencia(opcion):
+        atribucion_publicacion = indicios.atribucion_referencia(
+            ruta_workspace(job.id), fila
+        )
     revision_estaciones = revisar_fila(
         ruta_workspace(job.id),
         tabla,
@@ -4817,6 +4832,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         respaldo_local=respaldo_local,
         indicios_evento=indicios_evento,
         preferencia_cruce=preferencia_cruce,
+        atribucion_publicacion=atribucion_publicacion,
         origen_evento=origen_evento,
         origen_fases_evento=origen_fases_evento,
         revision_solicitud=revision_solicitud,

@@ -1240,6 +1240,10 @@ reglas de prioridad de un evento publicado. En el detalle del evento la
 advertencia indica explícitamente qué solución se atribuye a la publicación.
 Esta excepción de atribución no entrega acceso al detalle de eventos de otros
 analistas.
+Esta jerarquía se repite en Paneles, Resultados → Catálogos, Revisión de
+eventos y las fichas de evento: la solución preferente aparece destacada y las
+demás se muestran como **También cruza**, sin reemplazar la columna combinada
+de analistas usada por filtros y exportaciones.
 
 Junto a la prioridad se muestra el **motivo**:
 

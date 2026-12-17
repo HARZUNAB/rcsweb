@@ -688,6 +688,45 @@
     }
   }
 
+  function htmlAtribucionCompacta(atribucion) {
+    if (!atribucion) {
+      return "";
+    }
+    const preferentes = atribucion.preferentes || (atribucion.preferente ? [atribucion.preferente] : []);
+    const otros = atribucion.otros || [];
+    if (!preferentes.length && !otros.length) {
+      return '<span class="text-secondary">Sin atribución preferente</span>';
+    }
+    let html = '<div class="atribucion-publicacion">';
+    preferentes.forEach(function (sol) {
+      const etiqueta = atribucion.empate ? "Preferente (empate)" : "Preferente";
+      const dt = Number(sol.dt_seg || 0).toFixed(1);
+      const dist = Number(sol.dist_km || 0).toFixed(1);
+      html +=
+        '<div class="atribucion-publicacion-principal">' +
+        '<span class="badge text-bg-success">' + etiqueta + '</span>' +
+        '<span class="fw-semibold">' + esc(sol.analista || "Sin analista") + '</span>' +
+        '<span class="small text-secondary">' + esc(sol.fuente_etiqueta || sol.fuente || "") + '</span>' +
+        '<span class="small text-secondary text-nowrap d-block">Δt ' + dt + ' s · ' + dist + ' km' +
+        (sol.evento_local ? ' · ' + esc(sol.evento_local) : '') +
+        '</span></div>';
+    });
+    if (otros.length) {
+      const nombres = otros.map(function (sol) {
+        const titulo =
+          (sol.fuente_etiqueta || sol.fuente || "") +
+          (sol.evento_local ? " " + sol.evento_local : "") +
+          " · Δt " + Number(sol.dt_seg || 0).toFixed(1) +
+          " s · " + Number(sol.dist_km || 0).toFixed(1) + " km";
+        return '<span class="atribucion-otro" title="' + esc(titulo) + '">' +
+          esc(sol.analista || "Sin analista") + '</span>';
+      }).join(", ");
+      html += '<div class="small text-secondary mt-1">También cruza' +
+        (otros.length === 1 ? "" : "n") + ": " + nombres + '</div>';
+    }
+    return html + '</div>';
+  }
+
   function htmlEvento(evento) {
     const tipo = evento.tipo_observacion
       ? ETIQUETAS_TIPO[evento.tipo_observacion] || evento.tipo_observacion
@@ -727,7 +766,13 @@
         esc(evento.territorio) +
         "</dd>";
     }
-    if (evento.analista) {
+    if (evento.es_referencia && evento.atribucion_publicacion) {
+      html +=
+        '<dt class="col-5 text-secondary fw-normal">Atribución</dt>' +
+        '<dd class="col-7">' +
+        htmlAtribucionCompacta(evento.atribucion_publicacion) +
+        "</dd>";
+    } else if (evento.analista) {
       html +=
         '<dt class="col-5 text-secondary fw-normal">' +
         (evento.es_referencia ? "Analista probable" : "Analista") +
@@ -863,6 +908,13 @@
   }
 
   function celdaResponsable(evento) {
+    if (evento.es_referencia && evento.atribucion_publicacion) {
+      return (
+        '<td title="Atribución del evento publicado">' +
+        htmlAtribucionCompacta(evento.atribucion_publicacion) +
+        "</td>"
+      );
+    }
     return (
       '<td class="text-nowrap" title="Analista del evento local">' +
       esc(

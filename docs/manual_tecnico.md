@@ -1885,6 +1885,12 @@ también para trabajos antiguos; el generador de indicios lo aplica a trabajos
 nuevos. En el detalle del evento y en las celdas de cruce se muestra la
 advertencia con la solución preferente, su analista y sus métricas de Δt y
 distancia, sin enlazar al detalle de eventos de otro analista.
+La misma atribución estructurada se expone por referencia mediante
+`indicios.atribucion_referencias(workspace)` y se renderiza con el componente
+`app/templates/components/atribucion.html` en Paneles (listado, vista previa y
+modal de soluciones locales), Resultados → Catálogos, Revisión de eventos y la
+ficha de evento de Eventquery. El texto combinado `Analista probable` se
+conserva para filtros y exportaciones.
 
 `revision_prioritaria` es verdadero para **Alta** y **Media**. **Alta** es duda
 de localización: un evento publicado y sospechoso es Alta aunque sus fases sean

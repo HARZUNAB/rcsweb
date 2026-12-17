@@ -1447,3 +1447,75 @@ def test_tabla_no_actualizados_muestra_prioridad_y_solicitud(
     assert "Solicitud" in encabezados
     assert "Alta" in html
     assert sopa.select_one(".table-responsive.tabla-listado-scroll") is not None
+
+def test_catalogo_eventquery_destaca_atribucion_preferente(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    (workspace / "datos").mkdir(parents=True, exist_ok=True)
+    (workspace / "datos" / "eventquery.csv").write_text(
+        ",Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Referencia\n"
+        "0,2026-12-01 04:31:19,-30.470,-69.320,6.1,3.6,MLv,Prueba\n",
+        encoding="utf-8",
+    )
+    indice = json.loads(
+        (workspace / "resultados" / "indice.json").read_text()
+    )
+    indice["catalogos"]["eventquery"] = {
+        "archivo": "datos/eventquery.csv",
+        "filas": 1,
+    }
+    (workspace / "resultados" / "indice.json").write_text(
+        json.dumps(indice)
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000001",
+                "source_event_id": "",
+                "event_time": "2026-12-01 04:31:19",
+                "latitude": -30.47,
+                "longitude": -69.32,
+                "depth_km": 6.1,
+                "magnitude": 3.6,
+                "magnitude_type": "MLv",
+                "analyst": "",
+                "raw_index": 0,
+                "raw": {},
+            }
+        ],
+    )
+    (workspace / "datos" / "atribucion_seiscomp.csv").write_text(
+        "n_fila_eventquery,fecha_eventquery,lat_eventquery,lon_eventquery,"
+        "prof_eventquery,mag_eventquery,tipo_mag_eventquery,percibido,"
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,"
+        "analista,dt_seg,dlat,dlon,dist_km,n_candidatos,fuente\n"
+        "0,2026-12-01 04:31:19,-30.470,-69.320,6.1,3.6,MLv,N,"
+        "2026-12-01 04:31:19,-30.467,-69.316,6.1,3.6,MLv,"
+        "eatl,0.0,0.003,0.004,0.508,2,seiscomp\n"
+        "0,2026-12-01 04:31:19,-30.470,-69.320,6.1,3.6,MLv,N,"
+        "2026-12-01 04:31:21,-30.344,-69.396,153.7,4.0,MLv,"
+        "Jere,2.0,0.126,0.076,15.793,2,seiscomp\n",
+        encoding="utf-8",
+    )
+
+    html = client.get(
+        f"/jobs/{job.id}/catalogos",
+        query_string={"catalogo": "eventquery"},
+    ).get_data(as_text=True)
+    assert "Preferente" in html
+    assert "También cruza" in html
+    assert "eatl" in html
+    assert "Jere" in html
+
+    detalle = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/eventquery/0"
+    )
+    assert detalle.status_code == 200
+    detalle_html = detalle.get_data(as_text=True)
+    assert "Atribución del evento publicado" in detalle_html
+    assert "Solución preferente" in detalle_html
+    assert "También cruza" in detalle_html
+    assert "eatl" in detalle_html
+    assert "Jere" in detalle_html
