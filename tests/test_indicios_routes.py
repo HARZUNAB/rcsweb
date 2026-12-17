@@ -1902,6 +1902,49 @@ def test_informe_incluye_mina_cercana(app, tmp_path):
     assert resumen["Mina cercana"].startswith("Mina Test")
 
 
+def test_listado_marca_alerta_solo_en_sin_cruce_con_posible_relacion(
+    app, client, login
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    workspace = ruta_workspace(job.id)
+    (workspace / "datos" / "atribucion_seiscomp.csv").write_text(
+        "fecha_local,lat_local,lon_local\n"
+        "2020-01-01 00:00:00,10.0,10.0\n",
+        encoding="utf-8",
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000010",
+                "source_event_id": "",
+                "event_time": "2026-10-28 15:23:40",
+                "latitude": -52.857,
+                "longitude": -71.570,
+                "depth_km": 10.0,
+                "magnitude": 3.0,
+                "magnitude_type": "MLv",
+                "analyst": "",
+                "raw_index": 0,
+                "raw": {},
+            }
+        ],
+    )
+    indicios.generar_indicios(workspace, ["seiscomp"], job_id=job.id)
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={"fuente": "seiscomp", "alcance": "todos"},
+    ).get_data(as_text=True)
+
+    assert html.count('aria-label="Posible relación con un evento publicado"') == 1
+    assert html.count("pudo cambiar") == 2
+    assert "No se detectó una solución local similar en tiempo y espacio" in html
+
+
 def test_detalle_solicitud_muestra_mina_cercana(
     app, client, login, tmp_path
 ):

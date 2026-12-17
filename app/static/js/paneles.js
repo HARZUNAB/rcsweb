@@ -921,11 +921,24 @@
       );
     }
     if (evento.cruce_eventquery === "sin_cruce") {
+      const relacion = evento.posible_relacion_sin_cruce;
+      if (relacion) {
+        return (
+          '<td class="text-nowrap"><div class="cruce-atribucion-linea">' +
+          '<span class="badge text-bg-secondary" title="' +
+          esc(relacion.tooltip) +
+          '">Sin cruce</span>' +
+          '<span class="cruce-icono cruce-icono-alerta" title="' +
+          esc(relacion.tooltip) +
+          '" aria-label="Posible relación con un evento publicado">⚠</span>' +
+          "</div></td>"
+        );
+      }
       return (
         '<td class="text-nowrap"><span class="badge text-bg-secondary"' +
         ' title="No se encontró en la extracción de ' +
         esc(referencia) +
-        ' del trabajo. La solución local pudo cambiar y no estar actualizada en la publicación.">' +
+        ' del trabajo. No se detectó una solución local similar en tiempo y espacio.">' +
         "Sin cruce</span></td>"
       );
     }

@@ -1469,6 +1469,20 @@ def _filas_revision(workspace, fuente, usuario) -> list[dict]:
             fila.get("profundidad_km"),
         )
 
+    filas_sin_cruce = [
+        fila
+        for fila in filas
+        if str(fila.get("cruce_eventquery") or "") == "sin_cruce"
+    ]
+    if filas_sin_cruce:
+        relaciones = indicios.relaciones_sin_cruce_por_evento(workspace)
+        for fila in filas_sin_cruce:
+            clave = (
+                str(fila.get("fuente") or ""),
+                str(fila.get("evento") or ""),
+            )
+            fila["posible_relacion_sin_cruce"] = relaciones.get(clave)
+
     if usuario_restringido(usuario):
         filas = [fila for fila in filas if evento_visible(fila, usuario)]
     return filas

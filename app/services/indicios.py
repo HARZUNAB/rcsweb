@@ -2760,6 +2760,93 @@ def leer_detalle_cruce(workspace: Path) -> dict:
     return datos
 
 
+def relaciones_sin_cruce_por_evento(
+    workspace: Path,
+) -> dict[tuple[str, str], dict]:
+    """Posibles relaciones de eventos locales con un publicado sin cruce.
+
+    Reutiliza el cálculo de ``detalle_cruce`` para saber qué eventos locales
+    aparecen como candidato cercano o ampliado de una referencia Eventquery no
+    atribuida. Devuelve un mapa ``(fuente, evento_local) -> relación`` con el
+    texto listo para el tooltip de alerta.
+    """
+    datos = leer_detalle_cruce(Path(workspace))
+    relaciones: dict[tuple[str, str], dict] = {}
+    for item in (datos.get("sin_cruce") or {}).get("eventos") or []:
+        for campo, ampliado in (
+            ("candidato", False),
+            ("candidato_ampliado", True),
+        ):
+            candidato = item.get(campo)
+            if not isinstance(candidato, dict):
+                continue
+            fuente = _texto(candidato.get("fuente"))
+            evento_local = _texto(candidato.get("evento_local"))
+            if not fuente or not evento_local:
+                continue
+            clave = (fuente, evento_local)
+            dt = _numero(candidato.get("dt_seg"))
+            dist = _numero(candidato.get("dist_km"))
+            clasificacion = _texto(candidato.get("clasificacion"))
+            if ampliado:
+                nivel = "posible relación ampliada, fuera de 120 s / 50 km"
+            elif clasificacion == "compatible":
+                nivel = "candidato local compatible, pero sin cruce estricto"
+            else:
+                nivel = "candidato local cercano, fuera de los criterios de compatibilidad"
+            detalles = []
+            if dt is not None:
+                detalles.append(f"Δt {dt:.1f} s")
+            if dist is not None:
+                detalles.append(f"{dist:.1f} km")
+            medicion = f" ({' · '.join(detalles)}; {nivel})" if detalles else f" ({nivel})"
+            fecha_ref = _texto(item.get("fecha")) or "—"
+            tooltip = (
+                "No se encontró un cruce estricto con Eventquery. Existe una "
+                f"posible relación con el evento publicado del {fecha_ref}"
+                f"{medicion}. Verifique si la publicación pudo cambiar o no "
+                "haberse actualizado."
+            )
+            atribuido = candidato.get("atribuido_a") or {}
+            if atribuido.get("evento"):
+                tooltip += (
+                    f" El candidato local ya está atribuido a "
+                    f"{atribuido.get('evento')} "
+                    f"({atribuido.get('fecha') or 'fecha no disponible'})."
+                )
+            relacion = {
+                "referencia": _texto(item.get("fila")),
+                "evento_referencia": _texto(item.get("evento")),
+                "fecha_referencia": fecha_ref,
+                "fecha_local": _texto(candidato.get("fecha_local")),
+                "analista": _texto(candidato.get("analista")),
+                "fuente": fuente,
+                "evento_local": evento_local,
+                "dt_seg": dt,
+                "dist_km": dist,
+                "clasificacion": clasificacion,
+                "ampliado": ampliado,
+                "atribuido_a": atribuido or None,
+                "tooltip": tooltip,
+            }
+            existente = relaciones.get(clave)
+            if existente is not None:
+                anterior = (
+                    1 if existente.get("ampliado") else 0,
+                    existente.get("dt_seg") if existente.get("dt_seg") is not None else float("inf"),
+                    existente.get("dist_km") if existente.get("dist_km") is not None else float("inf"),
+                )
+                nueva = (
+                    1 if ampliado else 0,
+                    dt if dt is not None else float("inf"),
+                    dist if dist is not None else float("inf"),
+                )
+                if anterior <= nueva:
+                    continue
+            relaciones[clave] = relacion
+    return relaciones
+
+
 def leer_indicios(workspace: Path, source_id: str) -> list[dict]:
     ruta = ruta_eventos(workspace, source_id)
     if not ruta.is_file():

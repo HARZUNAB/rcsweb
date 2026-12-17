@@ -818,8 +818,26 @@ def _eventos_vista(
                 ),
                 "sin_cruce": bool(sin_cruce),
                 "candidato_local": (sin_cruce or {}).get("candidato"),
+                "posible_relacion_sin_cruce": None,
             }
         )
+    if any(
+        not evento.get("es_referencia")
+        and evento.get("cruce_eventquery") == "sin_cruce"
+        for evento in vista
+    ):
+        relaciones = indicios.relaciones_sin_cruce_por_evento(workspace_panel)
+        for evento in vista:
+            if (
+                evento.get("es_referencia")
+                or evento.get("cruce_eventquery") != "sin_cruce"
+            ):
+                continue
+            clave = (
+                str(evento.get("fuente") or ""),
+                str(evento.get("evento_id") or evento.get("evento") or ""),
+            )
+            evento["posible_relacion_sin_cruce"] = relaciones.get(clave)
     return vista
 
 
@@ -2116,6 +2134,7 @@ CAMPOS_EVENTO_PANEL = (
     "picks_senal_solo_s_n",
     "picks_sin_picar",
     "picks_total",
+    "posible_relacion_sin_cruce",
     "prioridad",
     "prof",
     "residual_mediana",
@@ -2169,6 +2188,7 @@ DEFECTOS_EVENTO_PANEL.update(
         "picks_sin_picar": 0,
         "picks_total": 0,
         "revision_info": None,
+        "posible_relacion_sin_cruce": None,
         "senal_pendiente": False,
         "sin_cruce": False,
         "soluciones_senal": [],

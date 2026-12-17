@@ -380,10 +380,23 @@
                 </div>
                 {% endif %}
               {% elif evento.cruce_eventquery == 'sin_cruce' %}
+                {% set relacion = evento.posible_relacion_sin_cruce %}
+                {% if relacion %}
+                <div class="cruce-atribucion-linea">
+                  <span class="badge text-bg-secondary"
+                        title="{{ relacion.tooltip }}">
+                    Sin cruce
+                  </span>
+                  <span class="cruce-icono cruce-icono-alerta"
+                        title="{{ relacion.tooltip }}"
+                        aria-label="Posible relación con un evento publicado">⚠</span>
+                </div>
+                {% else %}
                 <span class="badge text-bg-secondary"
-                      title="No se encontró en la extracción de {{ datos.etiqueta_referencia }} del trabajo. La solución local pudo cambiar y no estar actualizada en la publicación.">
+                      title="No se encontró en la extracción de {{ datos.etiqueta_referencia }} del trabajo. No se detectó una solución local similar en tiempo y espacio.">
                   Sin cruce
                 </span>
+                {% endif %}
               {% else %}
                 <span class="badge text-bg-light text-dark"
                       title="No se pudo evaluar el cruce con {{ datos.etiqueta_referencia }}.">

@@ -1300,6 +1300,14 @@ hora completas, la fecha local de la solución preferente, Δt y distancia. En
 enlaces directos; así se identifican los eventos que tienen alternativa pero no
 aparecen en un cruce preferente.
 
+Un evento **Sin cruce** sin una solución local similar en tiempo y espacio no
+muestra advertencia de publicación desactualizada. Si existe una posible
+relación con un evento publicado dentro de las ventanas de **Posible relación**,
+la celda agrega un símbolo de alerta `⚠` y el tooltip explica la posible
+relación: fecha del evento publicado, Δt, distancia, si es un candidato cercano
+o una relación ampliada y, cuando corresponde, si el candidato local ya está
+atribuido a otra referencia. El mismo aviso se usa en Paneles.
+
 Sobre la tabla hay un interruptor **Mostrar miniaturas de perfil y planta**.
 Cada fila también permite abrir solo sus miniaturas con **Ver miniaturas**.
 Se cargan al activarlas, no al abrir la página. Es el mismo componente que usan
@@ -1841,6 +1849,11 @@ Esa relación:
 - no cambia la clasificación de No actualizado;
 - se muestra como sugerencia para revisión manual;
 - indica Δt, distancia y si el evento local ya está atribuido a otra referencia.
+
+En el listado de **Revisión de eventos** y en **Paneles**, la columna
+**Cruce / pub.** reutiliza esta relación: solo los eventos locales que aparecen
+como candidato o posible relación muestran el símbolo `⚠` y el tooltip con el
+aviso; el resto de los **Sin cruce** queda sin esa sugerencia.
 
 Al pulsar **Solicitar revisión**, el formulario de publicación muestra el
 antecedente y advierte que la fuente local puede tener orígenes alternativos no

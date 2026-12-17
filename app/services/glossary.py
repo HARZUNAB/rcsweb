@@ -72,7 +72,10 @@ TERMINOS = {
         "texto": (
             "La solución local no encontró un evento equivalente en la fuente "
             "de referencia. No confirma que el evento no esté publicado: solo "
-            "que no se pudo establecer el cruce."
+            "que no se pudo establecer el cruce. Si además existe una posible "
+            "relación con un evento publicado en tiempo y espacio, la celda "
+            "muestra una alerta con el detalle; si no existe, no sugiere que "
+            "la publicación esté desactualizada."
         ),
     },
     "sin_evaluar": {

@@ -1161,6 +1161,50 @@ def test_sin_cruce_sugiere_candidato_fuera_de_ventana_estricta(tmp_path):
     assert evento["motivo"] == ""
 
 
+def test_relacion_sin_cruce_genera_tooltip_solo_para_candidato(tmp_path):
+    workspace = tmp_path / "ws"
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "eventquery"),
+        [
+            _evento_canonico(
+                "eventquery",
+                "eventquery:000005",
+                "2026-11-03 11:51:23",
+                -22.59,
+                -68.8,
+                5,
+            )
+        ],
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"),
+        [
+            _evento_canonico(
+                "seiscomp",
+                "seiscomp:000007",
+                "2026-11-03 11:51:27",
+                -22.59,
+                -68.8,
+                7,
+            )
+        ],
+    )
+    _atribucion_extra(workspace, "atribucion_seiscomp.csv", [])
+
+    relaciones = indicios.relaciones_sin_cruce_por_evento(workspace)
+
+    assert list(relaciones) == [("seiscomp", "seiscomp:000007")]
+    relacion = relaciones[("seiscomp", "seiscomp:000007")]
+    assert relacion["ampliado"] is False
+    assert relacion["clasificacion"] == "compatible"
+    assert relacion["dt_seg"] == 4.0
+    assert "No se encontró un cruce estricto con Eventquery" in relacion["tooltip"]
+    assert "posible relación con el evento publicado" in relacion["tooltip"]
+    assert "Δt 4.0 s" in relacion["tooltip"]
+    assert "candidato local compatible" in relacion["tooltip"]
+    assert "pudo cambiar" in relacion["tooltip"]
+
+
 def test_sin_cruce_omite_candidato_fuera_de_ventana_ampliada(tmp_path):
     workspace = tmp_path / "ws"
     canonical.escribir_registros(

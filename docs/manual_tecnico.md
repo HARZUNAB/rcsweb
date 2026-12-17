@@ -2501,6 +2501,15 @@ final de `generar_indicios` y
 también de forma perezosa la primera vez que se abre el detalle de un trabajo
 anterior. Leerlo cuesta ~0.1 ms; recalcular, ~40–55 ms.
 
+`indicios.relaciones_sin_cruce_por_evento()` invierte ese mismo cálculo para
+obtener un mapa `(fuente, evento_local) -> relación` con el tooltip de alerta.
+`results._filas_revision` y `panels._eventos_vista` agregan el campo
+`posible_relacion_sin_cruce` solo a las filas locales con `cruce_eventquery` =
+`sin_cruce`; las plantillas de Revisión y Paneles (y `paneles.js`) muestran el
+símbolo `⚠` y el tooltip únicamente cuando ese campo existe. El resto de los
+`Sin cruce` conserva un tooltip neutro sin sugerir una publicación
+desactualizada.
+
 `jobs._contexto_detalle` lo carga solo para usuarios con `trabajos.todos` y usa
 `extras.total` y `sin_cruce.total` para los conteos de la tarjeta, de modo que
 los números y las tablas siempre coinciden. La plantilla `jobs/_page.html`
