@@ -707,7 +707,9 @@
         '<span class="badge text-bg-success">' + etiqueta + '</span>' +
         '<span class="fw-semibold">' + esc(sol.analista || "Sin analista") + '</span>' +
         '<span class="small text-secondary">' + esc(sol.fuente_etiqueta || sol.fuente || "") + '</span>' +
-        '<span class="small text-secondary text-nowrap d-block">Δt ' + dt + ' s · ' + dist + ' km' +
+        '<span class="small text-secondary text-nowrap d-block">' +
+        (sol.fecha_local ? esc(sol.fecha_local) + ' · ' : '') +
+        'Δt ' + dt + ' s · ' + dist + ' km' +
         (sol.evento_local ? ' · ' + esc(sol.evento_local) : '') +
         '</span></div>';
     });
@@ -716,8 +718,10 @@
         const titulo =
           (sol.fuente_etiqueta || sol.fuente || "") +
           (sol.evento_local ? " " + sol.evento_local : "") +
+          (sol.fecha_local ? " · " + sol.fecha_local : "") +
           " · Δt " + Number(sol.dt_seg || 0).toFixed(1) +
-          " s · " + Number(sol.dist_km || 0).toFixed(1) + " km";
+          " s · " + Number(sol.dist_km || 0).toFixed(1) + " km" +
+          (sol.fecha_referencia ? " · Publicado: " + sol.fecha_referencia : "");
         return '<span class="atribucion-otro" title="' + esc(titulo) + '">' +
           esc(sol.analista || "Sin analista") + '</span>';
       }).join(", ");
@@ -850,11 +854,17 @@
           ' title="Otra solución local se ajusta mejor al evento publicado. La coincidencia publicada se atribuye a esa solución; este cruce no cuenta como publicado para la prioridad.">' +
           "Otra más cercana: " +
           esc(mejor.analista || "sin analista") +
+          (mejor.fecha_local ? " · " + esc(mejor.fecha_local) : "") +
           " · Δt " +
           dt +
           " s · " +
           dist +
-          " km</div>";
+          " km</div>" +
+          (mejor.fecha_referencia
+            ? '<div class="small text-secondary">Publicado: ' +
+              esc(mejor.fecha_referencia) +
+              "</div>"
+            : "");
       }
       return (
         '<td class="text-nowrap"><span class="badge text-bg-primary"' +

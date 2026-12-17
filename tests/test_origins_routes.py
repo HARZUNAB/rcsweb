@@ -640,7 +640,7 @@ def test_revision_filtra_soluciones_alternativas_por_estado_de_cruce(
     sin = client.get(base + "&cruce=sin_cruce").get_data(as_text=True)
     assert "Alt. +4 fases" in con
     assert "Alt. +4 fases" not in sin
-    assert "Con cruce (1)" in con
+    assert "Con cruce preferente (1)" in con
 
 
 def test_detalle_muestra_fases_p_s_por_estacion(client, login):

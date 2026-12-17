@@ -1891,6 +1891,10 @@ La misma atribución estructurada se expone por referencia mediante
 modal de soluciones locales), Resultados → Catálogos, Revisión de eventos y la
 ficha de evento de Eventquery. El texto combinado `Analista probable` se
 conserva para filtros y exportaciones.
+En Revisión de eventos, el parámetro `cruce` acepta además
+`con_cruce_preferente` y `con_cruce_no_preferente`; `con_cruce` mantiene el
+comportamiento anterior de mostrar todos los cruces. Los avisos incluyen
+`fecha_referencia` (fila publicada) y `fecha_local` (solución candidata).
 
 `revision_prioritaria` es verdadero para **Alta** y **Media**. **Alta** es duda
 de localización: un evento publicado y sospechoso es Alta aunque sus fases sean

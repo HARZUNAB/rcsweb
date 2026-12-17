@@ -13,7 +13,7 @@
     <span class="fw-semibold">{{ sol.analista or 'Sin analista' }}</span>
     <span class="small text-secondary">{{ sol.fuente_etiqueta or sol.fuente }}</span>
     <span class="small text-secondary text-nowrap d-block">
-      Δt {{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s
+      {% if sol.fecha_local %}{{ sol.fecha_local }} · {% endif %}Δt {{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s
       · {{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km
       {% if sol.evento_local %}· {{ sol.evento_local }}{% endif %}
     </span>
@@ -23,7 +23,7 @@
   <div class="small text-secondary mt-1">
     También cruza{{ '' if otros|length == 1 else 'n' }}:
     {% for sol in otros %}
-    <span class="atribucion-otro" title="{{ sol.fuente_etiqueta or sol.fuente }}{% if sol.evento_local %} {{ sol.evento_local }}{% endif %} · Δt {{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s · {{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km">{{ sol.analista or 'Sin analista' }}</span>{% if not loop.last %}, {% endif %}
+    <span class="atribucion-otro" title="{{ sol.fuente_etiqueta or sol.fuente }}{% if sol.evento_local %} {{ sol.evento_local }}{% endif %} · {{ sol.fecha_local or 'fecha local —' }} · Δt {{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s · {{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km · Referencia publicada: {{ sol.fecha_referencia or '—' }}">{{ sol.analista or 'Sin analista' }}</span>{% if not loop.last %}, {% endif %}
     {% endfor %}
   </div>
   {% endif %}
@@ -37,12 +37,19 @@
 {% if atribucion and (atribucion.preferentes or atribucion.preferente or atribucion.otros) %}
 {% set preferentes = atribucion.preferentes or ([atribucion.preferente] if atribucion.preferente else []) %}
 {% set otros = atribucion.otros or [] %}
+{% set ref_fecha = (atribucion.preferente or preferentes[0]).fecha_referencia if (atribucion.preferente or preferentes) else '' %}
+{% if ref_fecha %}
+<div class="small text-secondary mb-2">
+  Evento publicado de referencia: <strong>{{ ref_fecha }}</strong>
+</div>
+{% endif %}
 <div class="table-responsive">
   <table class="table table-sm align-middle mb-0 atribucion-tabla">
     <thead class="table-light">
       <tr>
         <th>Analista</th>
         <th>Fuente / evento local</th>
+        <th>Fecha local</th>
         <th class="text-end">Δt</th>
         <th class="text-end">Distancia</th>
         <th>Atribución</th>
@@ -53,6 +60,7 @@
       <tr class="atribucion-fila-preferente">
         <td class="fw-semibold">{{ sol.analista or 'Sin analista' }}</td>
         <td class="small">{{ sol.fuente_etiqueta or sol.fuente }}{% if sol.evento_local %} · {{ sol.evento_local }}{% endif %}</td>
+        <td class="small text-nowrap">{{ sol.fecha_local or '—' }}</td>
         <td class="text-end">{{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s</td>
         <td class="text-end">{{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km</td>
         <td><span class="badge text-bg-success">{{ 'Solución preferente (empate)' if atribucion.empate else 'Solución preferente' }}</span></td>
@@ -62,6 +70,7 @@
       <tr>
         <td>{{ sol.analista or 'Sin analista' }}</td>
         <td class="small">{{ sol.fuente_etiqueta or sol.fuente }}{% if sol.evento_local %} · {{ sol.evento_local }}{% endif %}</td>
+        <td class="small text-nowrap">{{ sol.fecha_local or '—' }}</td>
         <td class="text-end">{{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s</td>
         <td class="text-end">{{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km</td>
         <td><span class="badge text-bg-light text-dark">También cruza</span></td>

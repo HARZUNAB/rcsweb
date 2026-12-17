@@ -90,7 +90,10 @@
       <div class="card-body">
         <div class="text-secondary small text-uppercase">Con cruce en esta vista</div>
         <div class="fs-3 fw-semibold">{{ info_fuente.con_cruce_eventquery or 0 }}</div>
-        <div class="small text-secondary">soluciones locales que cruzan con {{ etiqueta_referencia }}</div>
+        <div class="small text-secondary">
+          {{ info_fuente.get('con_cruce_preferente', 0) }} preferentes ·
+          {{ info_fuente.get('con_cruce_no_preferente', 0) }} no preferentes
+        </div>
       </div>
     </div>
   </div>
@@ -229,9 +232,13 @@
      href="{{ url_cruce('') }}">
     Todas ({{ conteos_cruce.con_cruce + conteos_cruce.sin_cruce + conteos_cruce.sin_evaluar }})
   </a>
-  <a class="btn btn-sm {% if cruce_filtro == 'con_cruce' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
-     href="{{ url_cruce('con_cruce') }}">
-    Con cruce ({{ conteos_cruce.con_cruce }})
+  <a class="btn btn-sm {% if cruce_filtro == 'con_cruce_preferente' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+     href="{{ url_cruce('con_cruce_preferente') }}">
+    Con cruce preferente ({{ conteos_cruce.con_cruce_preferente }})
+  </a>
+  <a class="btn btn-sm {% if cruce_filtro == 'con_cruce_no_preferente' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+     href="{{ url_cruce('con_cruce_no_preferente') }}">
+    Con cruce no preferente ({{ conteos_cruce.con_cruce_no_preferente }})
   </a>
   <a class="btn btn-sm {% if cruce_filtro == 'sin_cruce' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
      href="{{ url_cruce('sin_cruce') }}">
@@ -281,7 +288,9 @@
       <label class="form-label small text-secondary mb-1" for="filtro-cruce">Cruce / pub.</label>
       <select class="form-select form-select-sm" id="filtro-cruce" name="cruce">
         <option value="" {% if not cruce_filtro %}selected{% endif %}>Todas</option>
-        <option value="con_cruce" {% if cruce_filtro == 'con_cruce' %}selected{% endif %}>Con cruce</option>
+        <option value="con_cruce" {% if cruce_filtro == 'con_cruce' %}selected{% endif %}>Con cruce (todos)</option>
+        <option value="con_cruce_preferente" {% if cruce_filtro == 'con_cruce_preferente' %}selected{% endif %}>Con cruce preferente</option>
+        <option value="con_cruce_no_preferente" {% if cruce_filtro == 'con_cruce_no_preferente' %}selected{% endif %}>Con cruce no preferente</option>
         <option value="sin_cruce" {% if cruce_filtro == 'sin_cruce' %}selected{% endif %}>Sin cruce</option>
         <option value="sin_evaluar" {% if cruce_filtro == 'sin_evaluar' %}selected{% endif %}>Sin evaluar</option>
       </select>
@@ -737,19 +746,27 @@
                 Con cruce
               </span>
               {% if fila.cruce_preferente and fila.cruce_preferencia and fila.cruce_preferencia.multiple %}
+              {% set pref = fila.cruce_preferencia.mejor %}
               <span class="badge text-bg-success ms-1"
-                    title="Es la solución local que mejor coincide con el evento publicado: menor distancia y, en empate, menor Δt.">
+                    title="Es la solución local que mejor coincide con el evento publicado: menor distancia y, en empate, menor Δt. Referencia publicada: {{ pref.fecha_referencia or '—' }}">
                 {% if fila.cruce_preferencia.empate %}Preferente (empate){% else %}Solución preferente{% endif %}
               </span>
+              <div class="small text-secondary mt-1">
+                Publicado: {{ pref.fecha_referencia or '—' }}
+              </div>
               {% endif %}
               {% if fila.cruce_no_preferente and fila.cruce_preferencia %}
               {% set mejor = fila.cruce_preferencia.mejor %}
               <div class="small text-warning-emphasis mt-1"
-                   title="Otra solución local se ajusta mejor al evento publicado. La coincidencia publicada se atribuye a esa solución; este cruce no cuenta como publicado para la prioridad.">
+                   title="Otra solución local se ajusta mejor al evento publicado. La coincidencia publicada se atribuye a esa solución; este cruce no cuenta como publicado para la prioridad. Referencia publicada: {{ mejor.fecha_referencia or '—' }}">
                 Otra más cercana:
                 {{ mejor.analista or 'sin analista' }}
+                · {{ mejor.fecha_local or '—' }}
                 · Δt {{ '%.1f'|format(mejor.dt_seg if mejor.dt_seg is not none else 0) }} s
                 · {{ '%.1f'|format(mejor.dist_km if mejor.dist_km is not none else 0) }} km
+              </div>
+              <div class="small text-secondary">
+                Publicado: {{ mejor.fecha_referencia or '—' }}
               </div>
               {% endif %}
               {% elif fila.cruce_eventquery == 'sin_cruce' %}

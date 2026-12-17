@@ -677,7 +677,8 @@
         Solución preferente del evento publicado{% if preferencia_cruce.empate %} (empate){% endif %}
       </div>
       <div>
-        Tu solución es la que mejor coincide con la referencia publicada
+        Tu solución es la que mejor coincide con el evento publicado del
+        <strong>{{ preferencia_cruce.mejor.fecha_referencia or '—' }}</strong>
         (menor distancia y, en empate, menor Δt). Las demás soluciones que
         cruzan se muestran como alternativas y no cuentan como publicadas para
         la prioridad.
@@ -694,11 +695,12 @@
         Cruce no preferente con {{ etiqueta_referencia }}
       </div>
       <div>
-        Tu solución cruza con la referencia publicada, pero otra solución local
-        se ajusta mejor. La coincidencia publicada se atribuye a
+        Tu solución cruza con el evento publicado del
+        <strong>{{ mejor.fecha_referencia or '—' }}</strong>, pero otra solución
+        local se ajusta mejor. La coincidencia publicada se atribuye a
         <strong>{{ mejor.analista or 'un analista sin identificar' }}</strong>
         ({{ mejor.fuente_etiqueta or mejor.fuente }}{% if mejor.evento_local %}
-        {{ mejor.evento_local }}{% endif %}):
+        {{ mejor.evento_local }}{% endif %}, {{ mejor.fecha_local or '—' }}):
         Δt {{ '%.1f'|format(mejor.dt_seg if mejor.dt_seg is not none else 0) }} s
         · distancia
         {{ '%.1f'|format(mejor.dist_km if mejor.dist_km is not none else 0) }} km.

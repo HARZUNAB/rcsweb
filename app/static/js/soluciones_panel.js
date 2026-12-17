@@ -62,6 +62,7 @@
       (solucion.fuente_etiqueta || solucion.fuente || "Solución") +
       " · " +
       (solucion.evento_local || "—") +
+      (solucion.fecha_local ? " · " + solucion.fecha_local : "") +
       (solucion.es_preferente ? " · Preferente" : "");
     var subtitulo = document.createElement("div");
     subtitulo.className = "small text-secondary";

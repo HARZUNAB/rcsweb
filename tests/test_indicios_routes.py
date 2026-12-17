@@ -2086,3 +2086,29 @@ def test_analista_ve_advertencia_de_solucion_preferente_ajena(app, client):
     ).get_data(as_text=True)
     assert "seiscomp:000022" in admin_html
     assert "Otra más cercana" in admin_html
+    assert "Con cruce preferente" in admin_html
+    assert "Con cruce no preferente" in admin_html
+    assert "Publicado: 2026-12-01 04:31:19" in admin_html
+
+    solo_preferente = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={
+            "fuente": "seiscomp",
+            "alcance": "todos",
+            "cruce": "con_cruce_preferente",
+        },
+    ).get_data(as_text=True)
+    assert "seiscomp:000022" in solo_preferente
+    assert "seiscomp:000023" not in solo_preferente
+
+    solo_no_preferente = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={
+            "fuente": "seiscomp",
+            "alcance": "todos",
+            "cruce": "con_cruce_no_preferente",
+        },
+    ).get_data(as_text=True)
+    assert "seiscomp:000023" in solo_no_preferente
+    assert "seiscomp:000022" not in solo_no_preferente
+    assert "Publicado: 2026-12-01 04:31:19" in solo_no_preferente

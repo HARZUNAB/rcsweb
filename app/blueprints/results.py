@@ -1617,6 +1617,18 @@ def indicios_eventos(job_id: str):
     info_fuente["con_cruce_eventquery"] = sum(
         1 for fila in filas if fila.get("cruce_eventquery") == "con_cruce"
     )
+    info_fuente["con_cruce_preferente"] = sum(
+        1
+        for fila in filas
+        if fila.get("cruce_eventquery") == "con_cruce"
+        and fila.get("cruce_preferente") is True
+    )
+    info_fuente["con_cruce_no_preferente"] = sum(
+        1
+        for fila in filas
+        if fila.get("cruce_eventquery") == "con_cruce"
+        and fila.get("cruce_no_preferente")
+    )
     info_fuente["picks_eventos"] = sum(
         1 for fila in filas if fila.get("picks_total")
     )
@@ -1643,7 +1655,14 @@ def indicios_eventos(job_id: str):
     if filtro_senal not in FILTROS_SENAL:
         filtro_senal = ""
     cruce_filtro = request.args.get("cruce", "").strip()
-    if cruce_filtro not in ("", "con_cruce", "sin_cruce", "sin_evaluar"):
+    if cruce_filtro not in (
+        "",
+        "con_cruce",
+        "con_cruce_preferente",
+        "con_cruce_no_preferente",
+        "sin_cruce",
+        "sin_evaluar",
+    ):
         cruce_filtro = ""
 
     if alcance == "prioritarios":
@@ -1688,13 +1707,34 @@ def indicios_eventos(job_id: str):
             return valor
         return "sin_evaluar"
 
-    conteos_cruce = {"con_cruce": 0, "sin_cruce": 0, "sin_evaluar": 0}
+    conteos_cruce = {
+        "con_cruce": 0,
+        "con_cruce_preferente": 0,
+        "con_cruce_no_preferente": 0,
+        "sin_cruce": 0,
+        "sin_evaluar": 0,
+    }
     for fila in filas:
-        conteos_cruce[_estado_cruce(fila)] += 1
+        estado = _estado_cruce(fila)
+        conteos_cruce[estado] += 1
+        if estado == "con_cruce":
+            if fila.get("cruce_preferente") is True:
+                conteos_cruce["con_cruce_preferente"] += 1
+            elif fila.get("cruce_no_preferente"):
+                conteos_cruce["con_cruce_no_preferente"] += 1
+
+    def _coincide_cruce(fila: dict) -> bool:
+        estado = _estado_cruce(fila)
+        if cruce_filtro == "con_cruce_preferente":
+            return estado == "con_cruce" and fila.get("cruce_preferente") is True
+        if cruce_filtro == "con_cruce_no_preferente":
+            return estado == "con_cruce" and bool(
+                fila.get("cruce_no_preferente")
+            )
+        return not cruce_filtro or estado == cruce_filtro
+
     if cruce_filtro:
-        filas = [
-            fila for fila in filas if _estado_cruce(fila) == cruce_filtro
-        ]
+        filas = [fila for fila in filas if _coincide_cruce(fila)]
     if sort:
         _ordenar_revision_columna(filas, sort, direccion)
     info_fuente["senal_pendientes"] = senal_pendientes

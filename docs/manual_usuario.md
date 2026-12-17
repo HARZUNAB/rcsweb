@@ -1261,11 +1261,15 @@ La selección para revisión se conserva entre páginas y la solicitud incluye
 todos los eventos marcados aunque estén en otra página. La barra horizontal
 superior y la cabecera quedan fijas al recorrer la página.
 
-El filtro **Cruce / pub.** permite elegir **Todas**, **Con cruce**,
-**Sin cruce** o **Sin evaluar** y se combina con el alcance, la búsqueda, el
-analista y la paginación. En **Soluciones alternativas** se muestra además el
-conteo por estado de cruce con enlaces directos; así se identifican los eventos
-que tienen alternativa pero no aparecen en **Con cruce**.
+El filtro **Cruce / pub.** permite elegir **Todas**, **Con cruce (todos)**,
+**Con cruce preferente**, **Con cruce no preferente**, **Sin cruce** o
+**Sin evaluar** y se combina con el alcance, la búsqueda, el analista y la
+paginación. El resumen separa las soluciones preferentes de las no preferentes.
+Al activar una fila no preferente se muestran la solución preferente, su
+analista, la fecha y hora del evento publicado y su fecha local. En
+**Soluciones alternativas** se muestra además el conteo por estado de cruce con
+enlaces directos; así se identifican los eventos que tienen alternativa pero no
+aparecen en un cruce preferente.
 
 Sobre la tabla hay un interruptor **Mostrar miniaturas de perfil y planta**.
 Cada fila también permite abrir solo sus miniaturas con **Ver miniaturas**.
