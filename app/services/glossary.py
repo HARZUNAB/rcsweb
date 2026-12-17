@@ -36,8 +36,11 @@ TERMINOS = {
         "texto": (
             "Cuando varias soluciones locales cruzan con el mismo evento "
             "publicado, es la que tiene menor distancia epicentral y, en "
-            "empate, menor diferencia de tiempo. Solo la solución preferente "
-            "cuenta como publicada para calcular la prioridad."
+            "empate, menor diferencia de tiempo. La comparación considera "
+            "todas las fuentes locales: si la única alternativa está en otra "
+            "fuente, el listado lo indica como «Preferente sobre Seisan» o la "
+            "fuente correspondiente. Solo la solución preferente cuenta como "
+            "publicada para calcular la prioridad."
         ),
     },
     "cruce_no_preferente": {
@@ -45,8 +48,9 @@ TERMINOS = {
         "texto": (
             "Solución local que cruza con Eventquery pero no es la solución "
             "preferente de esa referencia. Conserva el estado Con cruce y "
-            "muestra una advertencia con la solución que se ajusta mejor, pero "
-            "no habilita la prioridad de evento publicado."
+            "muestra una advertencia con la solución que se ajusta mejor, "
+            "incluida su fuente cuando es distinta, pero no habilita la "
+            "prioridad de evento publicado."
         ),
     },
     "cambio_preferente": {

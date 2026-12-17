@@ -541,6 +541,60 @@ def _resumen_fases_candidato(evento: dict, arribos: list[dict]) -> dict:
     return resultado
 
 
+def _anotar_preferencia_fuentes(info: dict, fuente_actual: str) -> None:
+    """Agrega contexto de fuentes para explicar la preferencia en listados."""
+    candidatos = list(info.get("preferentes") or []) + list(
+        info.get("otros") or []
+    )
+    misma_fuente = [
+        candidato
+        for candidato in candidatos
+        if _texto(candidato.get("fuente")) == _texto(fuente_actual)
+    ]
+    otras_fuentes = [
+        candidato
+        for candidato in candidatos
+        if _texto(candidato.get("fuente")) != _texto(fuente_actual)
+    ]
+    etiquetas = []
+    for candidato in otras_fuentes:
+        etiqueta = _texto(
+            candidato.get("fuente_etiqueta") or candidato.get("fuente")
+        )
+        if etiqueta and etiqueta not in etiquetas:
+            etiquetas.append(etiqueta)
+    fragmentos = []
+    for candidato in otras_fuentes:
+        etiqueta = _texto(
+            candidato.get("fuente_etiqueta") or candidato.get("fuente")
+        ) or "otra fuente"
+        partes = [etiqueta]
+        if candidato.get("evento_local"):
+            partes.append(_texto(candidato.get("evento_local")))
+        if candidato.get("analista"):
+            partes.append(_texto(candidato.get("analista")))
+        dt = _numero(candidato.get("dt_seg"))
+        dist = _numero(candidato.get("dist_km"))
+        if dt is not None:
+            partes.append(f"Δt {dt:.1f} s")
+        if dist is not None:
+            partes.append(f"{dist:.1f} km")
+        fragmentos.append(" · ".join(partes))
+    info["misma_fuente_multiple"] = len(misma_fuente) > 1
+    info["otras_fuentes"] = otras_fuentes
+    info["fuentes_alternativas"] = etiquetas
+    info["preferente_sobre_otras_fuentes"] = bool(
+        info.get("preferente")
+        and not info["misma_fuente_multiple"]
+        and otras_fuentes
+    )
+    info["tooltip_otras_fuentes"] = (
+        "También cruza: " + "; ".join(fragmentos)
+        if fragmentos
+        else ""
+    )
+
+
 def _indice_preferencias_completo(workspace: Path) -> tuple[dict, dict]:
     workspace = Path(workspace)
     clave_cache = (str(workspace.resolve()), _firma_preferencias(workspace))
@@ -702,6 +756,9 @@ def _indice_preferencias_completo(workspace: Path) -> tuple[dict, dict]:
                 "otros": otros,
                 "actual": salida,
             }
+            _anotar_preferencia_fuentes(
+                info, _texto(salida.get("fuente"))
+            )
             existente = indice.get(candidato["_clave_local"])
             if existente is None or (
                 not es_preferente and existente.get("preferente")

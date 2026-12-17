@@ -1529,6 +1529,91 @@ def test_indice_cruces_eventquery_se_cachea_y_actualiza(tmp_path):
     assert "2026-01-02 00:00:00" in segundo
     assert "2026-01-01 00:00:00" not in segundo
 
+def test_preferencia_indica_cuando_la_alternativa_es_de_otra_fuente(tmp_path):
+    workspace = tmp_path / "job"
+    seiscomp = _evento(
+        event_id="seiscomp:000022",
+        source_event_id="csn_sc62026xmsjy",
+        event_time="2026-12-14 21:11:55",
+        latitude=-30.104,
+        longitude=-71.181,
+        analyst="mdur",
+        raw_index=22,
+    )
+    seisan = _evento(
+        source_id="seisan",
+        event_id="seisan:000005",
+        source_event_id="seisan-5",
+        event_time="2026-12-14 21:11:56",
+        latitude=-30.126,
+        longitude=-71.257,
+        analyst="mdur",
+        raw_index=5,
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"), [seiscomp]
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"), [seisan]
+    )
+    _atribucion_extra(
+        workspace,
+        "atribucion_seiscomp.csv",
+        [
+            {
+                "n_fila_eventquery": "500",
+                "fecha_eventquery": "2026-12-14 21:11:55",
+                "lat_eventquery": "-30.100",
+                "lon_eventquery": "-71.180",
+                "fecha_local": "2026-12-14 21:11:55",
+                "lat_local": "-30.104",
+                "lon_local": "-71.181",
+                "analista": "mdur",
+                "dt_seg": "0.0",
+                "dist_km": "0.455",
+                "fuente": "seiscomp",
+            }
+        ],
+    )
+    _atribucion_extra(
+        workspace,
+        "atribucion_seisan.csv",
+        [
+            {
+                "n_fila_eventquery": "500",
+                "fecha_eventquery": "2026-12-14 21:11:55",
+                "lat_eventquery": "-30.100",
+                "lon_eventquery": "-71.180",
+                "fecha_local": "2026-12-14  21:11:56",
+                "lat_local": "-30.126",
+                "lon_local": "-71.257",
+                "analista": "mdur",
+                "dt_seg": "1.0",
+                "dist_km": "7.951",
+                "fuente": "seisan",
+            }
+        ],
+    )
+
+    preferencia = indicios.preferencia_cruce_eventquery(
+        workspace, "seiscomp", seiscomp
+    )
+    assert preferencia["preferente"] is True
+    assert preferencia["multiple"] is True
+    assert preferencia["misma_fuente_multiple"] is False
+    assert preferencia["preferente_sobre_otras_fuentes"] is True
+    assert preferencia["fuentes_alternativas"] == ["Seisan"]
+    assert "También cruza: Seisan" in preferencia["tooltip_otras_fuentes"]
+    assert "seisan:000005" in preferencia["tooltip_otras_fuentes"]
+
+    no_preferente = indicios.preferencia_cruce_eventquery(
+        workspace, "seisan", seisan
+    )
+    assert no_preferente["preferente"] is False
+    assert no_preferente["mejor"]["fuente"] == "seiscomp"
+    assert no_preferente["preferente_sobre_otras_fuentes"] is False
+
+
 def test_preferencia_no_preferente_no_cuenta_como_publicado(tmp_path):
     workspace = tmp_path / "job"
     datos = workspace / "datos"

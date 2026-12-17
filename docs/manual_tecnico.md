@@ -2506,6 +2506,13 @@ final de `generar_indicios` y
 también de forma perezosa la primera vez que se abre el detalle de un trabajo
 anterior. Leerlo cuesta ~0.1 ms; recalcular, ~40–55 ms.
 
+La información de preferencia por candidato agrega `misma_fuente_multiple`,
+`otras_fuentes`, `fuentes_alternativas`, `preferente_sobre_otras_fuentes` y
+`tooltip_otras_fuentes`. La preferencia sigue siendo global entre fuentes
+locales; cuando la contraparte está en otra fuente, Revisión y Paneles muestran
+«Preferente sobre <fuente>» y el tooltip con el candidato alternativo, sin
+mezclar filas de fuentes distintas en la tabla.
+
 `indicios.relaciones_sin_cruce_por_evento()` invierte ese mismo cálculo para
 obtener un mapa `(fuente, evento_local) -> relación` con el tooltip de alerta.
 `results._filas_revision` y `panels._eventos_vista` agregan el campo

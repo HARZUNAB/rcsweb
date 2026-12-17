@@ -765,15 +765,21 @@
               </div>
               {% if fila.cruce_preferente and fila.cruce_preferencia and fila.cruce_preferencia.multiple %}
               {% set pref = fila.cruce_preferencia.mejor %}
+              {% set pref_info = fila.cruce_preferencia %}
               <div class="cruce-atribucion-detalle"
-                   title="Solución preferente: {{ pref.analista or 'sin analista' }} · {{ pref.fuente_etiqueta or pref.fuente or '' }} · {{ pref.fecha_local or '—' }} · Δt {{ '%.1f'|format(pref.dt_seg if pref.dt_seg is not none else 0) }} s · {{ '%.1f'|format(pref.dist_km if pref.dist_km is not none else 0) }} km · Publicado: {{ pref.fecha_referencia or '—' }}">
+                   title="Solución preferente: {{ pref.analista or 'sin analista' }} · {{ pref.fuente_etiqueta or pref.fuente or '' }} · {{ pref.fecha_local or '—' }} · Δt {{ '%.1f'|format(pref.dt_seg if pref.dt_seg is not none else 0) }} s · {{ '%.1f'|format(pref.dist_km if pref.dist_km is not none else 0) }} km · Publicado: {{ pref.fecha_referencia or '—' }}{% if pref_info.tooltip_otras_fuentes %} · {{ pref_info.tooltip_otras_fuentes }}{% endif %}">
+                {% if pref_info.preferente_sobre_otras_fuentes and pref_info.fuentes_alternativas %}
+                Preferente sobre {{ pref_info.fuentes_alternativas|join(', ') }} · {{ fecha_compacta(pref.fecha_referencia) }}
+                {% else %}
                 Preferente · {{ fecha_compacta(pref.fecha_referencia) }}
+                {% endif %}
               </div>
               {% elif fila.cruce_no_preferente and fila.cruce_preferencia %}
               {% set mejor = fila.cruce_preferencia.mejor %}
+              {% set pref_info = fila.cruce_preferencia %}
               <div class="cruce-atribucion-detalle"
-                   title="Cruce no preferente. Solución preferente: {{ mejor.analista or 'sin analista' }} · {{ mejor.fecha_local or '—' }} · Δt {{ '%.1f'|format(mejor.dt_seg if mejor.dt_seg is not none else 0) }} s · {{ '%.1f'|format(mejor.dist_km if mejor.dist_km is not none else 0) }} km · Publicado: {{ mejor.fecha_referencia or '—' }}">
-                Preferente: {{ mejor.analista or 'sin analista' }} · {{ fecha_compacta(mejor.fecha_referencia) }}
+                   title="Cruce no preferente. Solución preferente: {{ mejor.analista or 'sin analista' }} · {{ mejor.fuente_etiqueta or mejor.fuente or '' }} · {{ mejor.fecha_local or '—' }} · Δt {{ '%.1f'|format(mejor.dt_seg if mejor.dt_seg is not none else 0) }} s · {{ '%.1f'|format(mejor.dist_km if mejor.dist_km is not none else 0) }} km · Publicado: {{ mejor.fecha_referencia or '—' }}{% if pref_info.tooltip_otras_fuentes %} · {{ pref_info.tooltip_otras_fuentes }}{% endif %}">
+                Preferente: {{ mejor.analista or 'sin analista' }}{% if mejor.fuente and mejor.fuente != fila.fuente %} · {{ mejor.fuente_etiqueta or mejor.fuente }}{% endif %} · {{ fecha_compacta(mejor.fecha_referencia) }}
               </div>
               {% endif %}
               {% elif fila.cruce_eventquery == 'sin_cruce' %}

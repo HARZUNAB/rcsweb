@@ -879,36 +879,59 @@
         evento.cruce_preferencia &&
         evento.cruce_preferencia.multiple
       ) {
-        const pref = evento.cruce_preferencia.mejor || {};
+        const prefInfo = evento.cruce_preferencia;
+        const pref = prefInfo.mejor || {};
+        const extraFuentes = prefInfo.tooltip_otras_fuentes
+          ? " · " + prefInfo.tooltip_otras_fuentes
+          : "";
         const titulo =
           "Solución preferente: " + (pref.analista || "sin analista") +
           " · " + (pref.fecha_local || "—") +
           " · Δt " + Number(pref.dt_seg || 0).toFixed(1) + " s" +
           " · " + Number(pref.dist_km || 0).toFixed(1) + " km" +
-          " · Publicado: " + (pref.fecha_referencia || "—");
+          " · Publicado: " + (pref.fecha_referencia || "—") +
+          extraFuentes;
         icono =
           '<span class="cruce-icono cruce-icono-preferente"' +
           ' title="Solución preferente del evento publicado. Menor distancia y, en empate, menor Δt."' +
           ' aria-label="Solución preferente">✓</span>';
+        const etiquetaPreferente =
+          prefInfo.preferente_sobre_otras_fuentes &&
+          prefInfo.fuentes_alternativas &&
+          prefInfo.fuentes_alternativas.length
+            ? "Preferente sobre " + prefInfo.fuentes_alternativas.join(", ")
+            : "Preferente";
         detalle =
           '<div class="cruce-atribucion-detalle" title="' + esc(titulo) + '">' +
-          "Preferente · " + esc(fechaCorta(pref.fecha_referencia)) + "</div>";
+          esc(etiquetaPreferente) + " · " +
+          esc(fechaCorta(pref.fecha_referencia)) + "</div>";
       } else if (evento.cruce_no_preferente && evento.cruce_preferencia) {
-        const mejor = evento.cruce_preferencia.mejor || {};
+        const prefInfo = evento.cruce_preferencia;
+        const mejor = prefInfo.mejor || {};
+        const extraFuentes = prefInfo.tooltip_otras_fuentes
+          ? " · " + prefInfo.tooltip_otras_fuentes
+          : "";
         const titulo =
           "Cruce no preferente. Solución preferente: " +
           (mejor.analista || "sin analista") +
+          " · " + (mejor.fuente_etiqueta || mejor.fuente || "") +
           " · " + (mejor.fecha_local || "—") +
           " · Δt " + Number(mejor.dt_seg || 0).toFixed(1) + " s" +
           " · " + Number(mejor.dist_km || 0).toFixed(1) + " km" +
-          " · Publicado: " + (mejor.fecha_referencia || "—");
+          " · Publicado: " + (mejor.fecha_referencia || "—") +
+          extraFuentes;
         icono =
           '<span class="cruce-icono cruce-icono-alerta"' +
           ' title="Cruza con el evento publicado, pero existe otra solución preferente."' +
           ' aria-label="Cruce no preferente">⚠</span>';
+        const fuenteMejor =
+          mejor.fuente && mejor.fuente !== evento.fuente
+            ? " · " + (mejor.fuente_etiqueta || mejor.fuente)
+            : "";
         detalle =
           '<div class="cruce-atribucion-detalle" title="' + esc(titulo) + '">' +
           "Preferente: " + esc(mejor.analista || "sin analista") +
+          esc(fuenteMejor) +
           " · " + esc(fechaCorta(mejor.fecha_referencia)) + "</div>";
       }
       return (

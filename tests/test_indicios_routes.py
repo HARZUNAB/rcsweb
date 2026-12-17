@@ -1904,6 +1904,119 @@ def test_informe_incluye_mina_cercana(app, tmp_path):
     assert resumen["Mina cercana"].startswith("Mina Test")
 
 
+def test_listado_indica_preferente_sobre_otra_fuente(app, client, login):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    workspace = ruta_workspace(job.id)
+    evento = _evento(
+        "mdur",
+        event_id="seiscomp:000001",
+        source_event_id="csn_sc62026vdkls",
+        raw_index=0,
+    )
+    evento.update(
+        {
+            "event_time": "2026-12-14 21:11:55",
+            "latitude": -30.104,
+            "longitude": -71.181,
+        }
+    )
+    seisan = {
+        **evento,
+        "source_id": "seisan",
+        "event_id": "seisan:000005",
+        "source_event_id": "seisan-5",
+        "event_time": "2026-12-14 21:11:56",
+        "latitude": -30.126,
+        "longitude": -71.257,
+        "raw_index": 5,
+    }
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seiscomp"), [evento]
+    )
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"), [seisan]
+    )
+    arribos = [
+        _arribo(
+            "seiscomp:000001",
+            f"S{indice}",
+            -29.8 + 0.2 * indice,
+            -71.181,
+            f"2026-12-14 21:16:{10 + indice:02d}",
+            240.0 - indice * 10,
+        )
+        for indice in range(5)
+    ]
+    canonical.escribir_registros(
+        canonical.ruta_arribos(workspace, "seiscomp"), arribos
+    )
+    columnas = [
+        "n_fila_eventquery",
+        "fecha_eventquery",
+        "lat_eventquery",
+        "lon_eventquery",
+        "fecha_local",
+        "lat_local",
+        "lon_local",
+        "analista",
+        "dt_seg",
+        "dist_km",
+        "fuente",
+    ]
+    for fuente, fila in (
+        (
+            "seiscomp",
+            {
+                "n_fila_eventquery": "500",
+                "fecha_eventquery": "2026-12-14 21:11:55",
+                "lat_eventquery": "-30.100",
+                "lon_eventquery": "-71.180",
+                "fecha_local": "2026-12-14 21:11:55",
+                "lat_local": "-30.104",
+                "lon_local": "-71.181",
+                "analista": "mdur",
+                "dt_seg": "0.0",
+                "dist_km": "0.455",
+                "fuente": "seiscomp",
+            },
+        ),
+        (
+            "seisan",
+            {
+                "n_fila_eventquery": "500",
+                "fecha_eventquery": "2026-12-14 21:11:55",
+                "lat_eventquery": "-30.100",
+                "lon_eventquery": "-71.180",
+                "fecha_local": "2026-12-14  21:11:56",
+                "lat_local": "-30.126",
+                "lon_local": "-71.257",
+                "analista": "mdur",
+                "dt_seg": "1.0",
+                "dist_km": "7.951",
+                "fuente": "seisan",
+            },
+        ),
+    ):
+        with (workspace / "datos" / f"atribucion_{fuente}.csv").open(
+            "w", encoding="utf-8", newline=""
+        ) as archivo:
+            escritor = csv.DictWriter(archivo, fieldnames=columnas)
+            escritor.writeheader()
+            escritor.writerow(fila)
+    indicios.generar_indicios(workspace, ["seiscomp"], job_id=job.id)
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/indicios",
+        query_string={"fuente": "seiscomp", "alcance": "todos"},
+    ).get_data(as_text=True)
+
+    assert "Preferente sobre Seisan" in html
+    assert "También cruza: Seisan" in html
+    assert "seisan:000005" in html
+
+
 def test_listado_marca_alerta_solo_en_sin_cruce_con_posible_relacion(
     app, client, login
 ):

@@ -1305,6 +1305,14 @@ hora completas, la fecha local de la solución preferente, Δt y distancia. En
 enlaces directos; así se identifican los eventos que tienen alternativa pero no
 aparecen en un cruce preferente.
 
+La preferencia se calcula entre todas las fuentes locales. Si la única
+alternativa del evento publicado está en otra fuente, el listado por fuente no
+puede mostrar ambas filas juntas; en ese caso la celda indica **Preferente
+sobre Seisán** (o la fuente correspondiente) y el tooltip muestra la solución
+alternativa con su evento local, analista, Δt y distancia. En la fila no
+preferente se indica **Preferente: analista · fuente · fecha/hora** cuando la
+solución preferente proviene de otra fuente.
+
 Un evento **Sin cruce** sin una solución local similar en tiempo y espacio no
 muestra advertencia de publicación desactualizada. Si existe una posible
 relación con un evento publicado dentro de las ventanas de **Posible relación**,
