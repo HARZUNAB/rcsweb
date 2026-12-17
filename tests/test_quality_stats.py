@@ -222,6 +222,11 @@ def test_estadisticas_calcula_resumen_tiempos_y_reincidencia(app):
     assert tiempos["promedio"] == 216000.0
     assert tiempos["mediana"] == 216000.0
     assert round(tiempos["p90"], 1) == 250560.0
+    assert len(datos["histogramas"]["verificacion"]) == 6
+    assert sum(
+        fila["cantidad"]
+        for fila in datos["histogramas"]["verificacion"]
+    ) == 2
 
     observados = {
         fila["clave"]: fila["cantidad"]
@@ -298,6 +303,57 @@ def test_estadisticas_filtran_por_fuente_analista_revisor_y_estado(app):
     }
 
 
+def test_ruta_seguimiento_usa_graficos_con_datos_suficientes(
+    app, client, monkeypatch
+):
+    _preparar_datos()
+    datos = quality_stats.estadisticas()
+    datos["tiempos"] = {
+        "verificacion": {
+            "n": 6,
+            "promedio": 3600.0,
+            "mediana": 3600.0,
+            "p90": 7200.0,
+        }
+    }
+    datos["tendencia"] = [
+        {
+            "periodo": "2026-03",
+            "episodios": 2,
+            "confirmados": 1,
+            "discrepancias": 1,
+            "pendientes": 0,
+        },
+        {
+            "periodo": "2026-02",
+            "episodios": 2,
+            "confirmados": 1,
+            "discrepancias": 0,
+            "pendientes": 1,
+        },
+        {
+            "periodo": "2026-01",
+            "episodios": 2,
+            "confirmados": 1,
+            "discrepancias": 0,
+            "pendientes": 1,
+        },
+    ]
+    monkeypatch.setattr(
+        "app.blueprints.revisiones.quality_stats.estadisticas",
+        lambda **_kwargs: datos,
+    )
+    _login(client, "supervisor-seg")
+
+    html = client.get("/revisiones/seguimiento").get_data(as_text=True)
+
+    assert 'id="grafico-tendencia-calidad"' in html
+    assert 'id="grafico-verificacion"' in html
+    assert "plotly.min.js" in html
+    assert "revisiones_estadisticas.js" in html
+    assert "estadistica-evolucion" not in html
+
+
 def test_ruta_seguimiento_solo_supervisores(app, client):
     _preparar_datos()
 
@@ -311,6 +367,14 @@ def test_ruta_seguimiento_solo_supervisores(app, client):
     assert "¿Qué significan estos indicadores?" in html
     assert "Reincidencia" in html
     assert "eventquery:000293" in html
+    assert "estadistica-distribucion" in html
+    assert "estadistica-evolucion" in html
+    assert "estadistica-tiempo-resumen" in html
+    assert "calidad-estadisticas-datos" in html
+    assert "revisiones_estadisticas.js" in html
+    assert "grafico-tendencia-calidad" not in html
+    assert "grafico-verificacion" not in html
+    assert "plotly.min.js" not in html
     indice = client.get("/revisiones").get_data(as_text=True)
     assert "/revisiones/seguimiento" in indice
 

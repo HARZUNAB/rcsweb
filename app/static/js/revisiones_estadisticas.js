@@ -1,17 +1,15 @@
-// Gráficos compactos de Estadísticas de revisión.
+// Gráficos adaptativos de Estadísticas de revisión y Seguimiento de calidad.
 (function () {
   "use strict";
 
-  var datosEl = document.getElementById("estadisticas-datos");
-  if (!datosEl) {
-    return;
-  }
-  var datos = {};
-  try {
-    datos = JSON.parse(datosEl.textContent || "{}");
-  } catch (error) {
-    datos = {};
-  }
+  var COLORES = {
+    info: "#0d6efd",
+    primary: "#0d6efd",
+    success: "#198754",
+    warning: "#ffc107",
+    danger: "#dc3545",
+    secondary: "#6c757d",
+  };
   var config = {
     responsive: true,
     displaylogo: false,
@@ -19,6 +17,31 @@
   };
   var fuente = { size: 11 };
   var grilla = "#e9ecef";
+  var IDS_GRAFICO = [
+    "grafico-tendencia",
+    "grafico-aceptacion",
+    "grafico-resolucion",
+    "grafico-tendencia-calidad",
+    "grafico-verificacion",
+  ];
+
+  function leerDatos(id) {
+    var nodo = document.getElementById(id);
+    if (!nodo) {
+      return null;
+    }
+    try {
+      return JSON.parse(nodo.textContent || "{}");
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function nodosGrafico() {
+    return IDS_GRAFICO.map(function (id) {
+      return document.getElementById(id);
+    }).filter(Boolean);
+  }
 
   function sinDatos(id, mensaje) {
     var nodo = document.getElementById(id);
@@ -26,23 +49,21 @@
       return;
     }
     nodo.innerHTML =
-      '<div class="text-secondary small py-5 text-center">' +
+      '<div class="estadistica-vacia">' +
       (mensaje || "Sin datos para los filtros seleccionados.") +
       "</div>";
   }
 
   function plotlyDisponible() {
+    var nodos = nodosGrafico();
+    if (!nodos.length) {
+      return false;
+    }
     if (window.Plotly) {
       return true;
     }
-    [
-      "grafico-tendencia",
-      "grafico-motivos",
-      "grafico-analistas",
-      "grafico-aceptacion",
-      "grafico-resolucion",
-    ].forEach(function (id) {
-      sinDatos(id, "No se pudo cargar el motor de gráficos.");
+    nodos.forEach(function (nodo) {
+      sinDatos(nodo.id, "No se pudo cargar el motor de gráficos.");
     });
     return false;
   }
@@ -55,27 +76,31 @@
         plot_bgcolor: "#ffffff",
         font: fuente,
         hovermode: "closest",
-        xaxis: { gridcolor: grilla, zeroline: false },
-        yaxis: { gridcolor: grilla, zeroline: false },
+        xaxis: { gridcolor: grilla, zeroline: false, automargin: true },
+        yaxis: {
+          gridcolor: grilla,
+          zeroline: false,
+          rangemode: "tozero",
+          tickformat: "d",
+          automargin: true,
+        },
       },
       extra || {}
     );
   }
 
-  function dibujarTendencia() {
-    var filas = (datos.tendencia || []).slice().reverse();
+  function dibujarTendencia(id, filas, series, tituloEje) {
+    if (!document.getElementById(id)) {
+      return;
+    }
+    filas = (filas || []).slice().reverse();
     if (!filas.length) {
-      sinDatos("grafico-tendencia", "Sin datos en el período.");
+      sinDatos(id, "Sin datos en el período.");
       return;
     }
     var periodos = filas.map(function (fila) {
       return fila.periodo;
     });
-    var series = [
-      { campo: "notificadas", nombre: "Notificadas", color: "#0d6efd" },
-      { campo: "aceptadas", nombre: "Aceptadas", color: "#198754" },
-      { campo: "cerradas", nombre: "Cerradas", color: "#6c757d" },
-    ];
     var trazas = series.map(function (serie) {
       return {
         type: "bar",
@@ -84,80 +109,42 @@
         y: filas.map(function (fila) {
           return Number(fila[serie.campo] || 0);
         }),
-        marker: { color: serie.color },
+        marker: { color: COLORES[serie.color] || COLORES.info },
         hovertemplate:
-          "%{x}<br>" +
-          serie.nombre +
-          ": %{y}<extra></extra>",
+          "%{x}<br>" + serie.nombre + ": %{y}<extra></extra>",
       };
     });
     window.Plotly.newPlot(
-      "grafico-tendencia",
+      id,
       trazas,
       layoutBase({
         barmode: "group",
-        bargap: 0.2,
+        bargap: 0.24,
         legend: {
           orientation: "h",
           x: 0,
-          y: 1.08,
+          y: 1.1,
           xanchor: "left",
           yanchor: "bottom",
         },
-        margin: { l: 44, r: 14, t: 28, b: 36 },
+        margin: { l: 44, r: 14, t: 32, b: 36 },
         yaxis: {
-          title: "Solicitudes",
+          title: tituloEje || "Cantidad",
           gridcolor: grilla,
           zeroline: false,
           rangemode: "tozero",
+          tickformat: "d",
+          automargin: true,
         },
-      }),
-      config
-    );
-  }
-
-  function dibujarMotivos() {
-    var filas = (datos.por_motivo || []).slice(0, 8).reverse();
-    if (!filas.length) {
-      sinDatos("grafico-motivos");
-      return;
-    }
-    var etiquetas = filas.map(function (fila) {
-      return fila.etiqueta;
-    });
-    var valores = filas.map(function (fila) {
-      return Number(fila.eventos || 0);
-    });
-    window.Plotly.newPlot(
-      "grafico-motivos",
-      [
-        {
-          type: "bar",
-          orientation: "h",
-          x: valores,
-          y: etiquetas,
-          text: valores.map(String),
-          textposition: "auto",
-          marker: { color: "#0d6efd" },
-          hovertemplate:
-            "%{y}<br>Eventos: %{x}<extra></extra>",
-        },
-      ],
-      layoutBase({
-        margin: { l: 150, r: 18, t: 8, b: 32 },
-        xaxis: {
-          title: "Eventos",
-          gridcolor: grilla,
-          zeroline: false,
-          rangemode: "tozero",
-        },
-        yaxis: { gridcolor: grilla, zeroline: false },
       }),
       config
     );
   }
 
   function dibujarHistograma(id, filas, tituloVacio) {
+    if (!document.getElementById(id)) {
+      return;
+    }
     var total = (filas || []).reduce(function (suma, fila) {
       return suma + Number(fila.cantidad || 0);
     }, 0);
@@ -180,97 +167,82 @@
           y: valores,
           text: valores.map(String),
           textposition: "auto",
-          marker: { color: "#0d6efd" },
-          hovertemplate:
-            "%{x}<br>Solicitudes: %{y}<extra></extra>",
+          marker: { color: COLORES.info },
+          hovertemplate: "%{x}<br>Cantidad: %{y}<extra></extra>",
         },
       ],
       layoutBase({
-        margin: { l: 42, r: 12, t: 8, b: 34 },
-        bargap: 0.18,
-        xaxis: { gridcolor: grilla, zeroline: false },
+        margin: { l: 42, r: 12, t: 8, b: 38 },
+        bargap: 0.2,
+        xaxis: { gridcolor: grilla, zeroline: false, automargin: true },
         yaxis: {
-          title: "Solicitudes",
+          title: "Cantidad",
           gridcolor: grilla,
           zeroline: false,
           rangemode: "tozero",
+          tickformat: "d",
+          automargin: true,
         },
       }),
       config
     );
   }
 
-  function dibujarAnalistas() {
-    var filas = (datos.por_analista || []).slice(0, 10).reverse();
-    if (!filas.length) {
-      sinDatos("grafico-analistas");
+  function dibujarRevision() {
+    var datos = leerDatos("estadisticas-datos");
+    if (!datos) {
       return;
     }
-    var nombres = filas.map(function (fila) {
-      return fila.analista;
-    });
-    var segmentos = [
-      { campo: "borradores", nombre: "Borradores", color: "#adb5bd" },
-      { campo: "notificadas", nombre: "Pendientes", color: "#ffc107" },
-      { campo: "en_proceso", nombre: "En proceso", color: "#0d6efd" },
-      { campo: "cerradas", nombre: "Cerradas", color: "#198754" },
-    ];
-    var trazas = segmentos.map(function (segmento) {
-      return {
-        type: "bar",
-        orientation: "h",
-        name: segmento.nombre,
-        y: nombres,
-        x: filas.map(function (fila) {
-          return Number(fila[segmento.campo] || 0);
-        }),
-        marker: { color: segmento.color },
-        hovertemplate:
-          "%{y}<br>" +
-          segmento.nombre +
-          ": %{x}<extra></extra>",
-      };
-    });
-    window.Plotly.newPlot(
-      "grafico-analistas",
-      trazas,
-      layoutBase({
-        barmode: "stack",
-        margin: { l: 110, r: 14, t: 28, b: 32 },
-        legend: {
-          orientation: "h",
-          x: 0,
-          y: 1.1,
-          xanchor: "left",
-          yanchor: "bottom",
-        },
-        xaxis: {
-          title: "Solicitudes",
-          gridcolor: grilla,
-          zeroline: false,
-          rangemode: "tozero",
-        },
-        yaxis: { gridcolor: grilla, zeroline: false },
-      }),
-      config
+    var histogramas = datos.histogramas || {};
+    dibujarTendencia(
+      "grafico-tendencia",
+      datos.tendencia || [],
+      [
+        { campo: "notificadas", nombre: "Notificadas", color: "info" },
+        { campo: "aceptadas", nombre: "Aceptadas", color: "success" },
+        { campo: "cerradas", nombre: "Cerradas", color: "secondary" },
+      ],
+      "Solicitudes"
+    );
+    dibujarHistograma(
+      "grafico-aceptacion",
+      histogramas.aceptacion,
+      "Sin tiempos de aceptación."
+    );
+    dibujarHistograma(
+      "grafico-resolucion",
+      histogramas.resolucion,
+      "Sin tiempos de resolución."
+    );
+  }
+
+  function dibujarCalidad() {
+    var datos = leerDatos("calidad-estadisticas-datos");
+    if (!datos) {
+      return;
+    }
+    var histogramas = datos.histogramas || {};
+    dibujarTendencia(
+      "grafico-tendencia-calidad",
+      datos.tendencia || [],
+      [
+        { campo: "episodios", nombre: "Episodios", color: "info" },
+        { campo: "confirmados", nombre: "Confirmados", color: "success" },
+        { campo: "discrepancias", nombre: "Discrepancias", color: "danger" },
+        { campo: "pendientes", nombre: "Pendientes", color: "warning" },
+      ],
+      "Episodios"
+    );
+    dibujarHistograma(
+      "grafico-verificacion",
+      histogramas.verificacion,
+      "Sin tiempos de verificación."
     );
   }
 
   if (!plotlyDisponible()) {
     return;
   }
-  var histogramas = datos.histogramas || {};
-  dibujarTendencia();
-  dibujarMotivos();
-  dibujarHistograma(
-    "grafico-aceptacion",
-    histogramas.aceptacion,
-    "Sin tiempos de aceptación."
-  );
-  dibujarHistograma(
-    "grafico-resolucion",
-    histogramas.resolucion,
-    "Sin tiempos de resolución."
-  );
-  dibujarAnalistas();
+  dibujarRevision();
+  dibujarCalidad();
 })();

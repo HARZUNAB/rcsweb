@@ -961,7 +961,11 @@ episodios y muestra el total disponible.
 El panel histórico está en `GET /revisiones/seguimiento`
 (`app/services/quality_stats.py`), disponible solo con rol `supervisor`. Filtra
 por rango de fechas, fuente, analista original, revisor, estado del episodio y
-agrupación temporal. Muestra:
+agrupación temporal. Usa los mismos componentes visuales adaptativos:
+`barra_distribucion` para estado de episodios, estado observado y verificación;
+`evolucion_compacta` o Plotly para la tendencia según la cantidad de períodos;
+y `resumen_tiempo` o histograma para el tiempo hasta verificación. El cálculo
+agrega `histogramas.verificacion` con los mismos buckets de tiempos. Muestra:
 
 - resumen de casos, episodios, confirmados, discrepancias, pendientes,
   observaciones, tasa de confirmación y tasa de discrepancia;
@@ -2603,13 +2607,21 @@ estado y agrupación (`mes`/`semana`), y calcula en Python:
 `12 h–1 d`, `1–3 d`, `> 3 d`) y porcentajes.
 
 La plantilla `app/templates/revisiones/estadisticas.html` presenta el resumen,
-las tablas, los filtros y los contenedores de gráficos; incrusta los datos en
-`#estadisticas-datos` y carga `revisiones_estadisticas.js` junto con
-`plotly.min.js` solo en esta vista. El JS dibuja evolución temporal, motivos,
-histogramas de tiempos y carga por analista con `Plotly.newPlot` en modo
-responsive y sin barra de herramientas. `opciones_filtros()` arma los
-selectores con las solicitudes visibles. No requiere migraciones ni cambios en
-los modelos.
+las tablas, los filtros y los gráficos adaptativos. Los componentes compartidos
+viven en `app/templates/components/estadisticas.html`: `barra_distribucion`
+para estados y tipos, `ranking_barras` para motivos y carga por analista,
+`evolucion_compacta` para menos de 3 períodos y `resumen_tiempo` para menos de 6
+muestras. Sus estilos están en `app/static/css/app.css` con el prefijo
+`.estadistica-`.
+
+Con datos suficientes, la plantilla incrusta `#estadisticas-datos` y carga
+`plotly.min.js` solo cuando hay algún gráfico Plotly. El JS compartido
+`app/static/js/revisiones_estadisticas.js` dibuja la evolución temporal y los
+histogramas de aceptación y resolución con `Plotly.newPlot` en modo responsive;
+también procesa `#calidad-estadisticas-datos` en Seguimiento de calidad. Si no
+hay contenedores de gráfico no carga Plotly y el JS no hace nada.
+`opciones_filtros()` arma los selectores con las solicitudes visibles. No
+requiere migraciones ni cambios en los modelos.
 
 La eliminación usa `POST /revisiones/<id>/eliminar` con `revisiones.eliminar`.
 El detalle calcula `puede_eliminar` y solo entonces muestra el botón y el modal

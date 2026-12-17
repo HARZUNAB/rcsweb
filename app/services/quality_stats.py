@@ -525,6 +525,9 @@ def estadisticas(
         "tiempos": {
             "verificacion": _resumen_tiempos(tiempos),
         },
+        "histogramas": {
+            "verificacion": review_stats._histograma_tiempos(tiempos),
+        },
         "por_estado": _por_estado_episodio(episodios),
         "por_observado": _por_observacion(
             episodios, "observed_status"

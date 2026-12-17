@@ -1454,11 +1454,17 @@ El panel muestra:
 - eventos actualizados, despublicados, con URL o con observación;
 - tendencia por mes o semana.
 
-El panel incluye además gráficos compactos: evolución temporal, motivos más
-frecuentes, histogramas de tiempo de aceptación y resolución, y carga por
-analista. Se puede filtrar por rango de fechas, trabajo, analista, creador,
-fuente, tipo y estado. Los borradores sin enviar no participan en los tiempos
-de respuesta.
+El panel usa un mismo estilo visual adaptado al volumen de datos:
+
+- las distribuciones por estado y tipo, los motivos frecuentes y la carga por
+  analista se muestran con barras horizontales compactas y valores visibles;
+- la evolución temporal usa un gráfico de barras cuando hay al menos 3
+  períodos; con menos, muestra un resumen compacto por período;
+- los tiempos de aceptación y resolución muestran un histograma solo desde 6
+  muestras; con menos, presentan `n`, mediana y P90 en una tarjeta compacta.
+
+Se puede filtrar por rango de fechas, trabajo, analista, creador, fuente, tipo y
+estado. Los borradores sin enviar no participan en los tiempos de respuesta.
 
 Los supervisores también ven el botón **Historial** en Revisiones y en el
 detalle de cada solicitud. Muestra la trazabilidad de las acciones del ciclo de
@@ -1472,9 +1478,12 @@ Junto a **Estadísticas** e **Historial**, el supervisor dispone del botón
 **Seguimiento**. Ese panel resume el resultado posterior de las solicitudes:
 casos y episodios, confirmados, discrepancias, pendientes, tasa de
 confirmación, tiempo hasta la verificación y reincidencia por fuente, analista
-original, revisor y motivo del evento. También lista los casos reincidentes y
-la tendencia por mes o semana, con filtros de fecha, fuente, analista, revisor,
-estado y agrupación.
+original, revisor y motivo del evento. Las distribuciones de estado y
+verificación se presentan con barras segmentadas compactas, y la evolución
+temporal y el tiempo hasta verificación usan el mismo criterio adaptativo que
+**Estadísticas**: resumen compacto con pocos datos y gráfico con datos
+suficientes. También lista los casos reincidentes y la tendencia por mes o
+semana, con filtros de fecha, fuente, analista, revisor, estado y agrupación.
 
 En el detalle de un trabajo, los supervisores ven **Solicitudes anteriores
 relacionadas**: solicitudes cerradas cuyos eventos caen dentro del período del

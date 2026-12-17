@@ -1,0 +1,131 @@
+{% macro clase_estado(clave) -%}
+{%- set valor = (clave or '')|string|lower -%}
+{%- if valor in ('confirmado', 'cerrada', 'actualizado', 'sin_cambios', 'success') -%}
+estadistica-color-success
+{%- elif valor in ('discrepancia', 'despublicado', 'danger', 'error') -%}
+estadistica-color-danger
+{%- elif valor in ('pendiente', 'pendiente_verificacion', 'notificada', 'warning') -%}
+estadistica-color-warning
+{%- elif valor in ('en_proceso', 'proceso', 'abierto', 'borrador', 'primary', 'info') -%}
+estadistica-color-info
+{%- else -%}
+estadistica-color-secondary
+{%- endif -%}
+{%- endmacro %}
+
+{% macro barra_distribucion(filas, campo='cantidad', vacio='Sin datos para mostrar.') %}
+{% set ns = namespace(total=0) %}
+{% for fila in filas %}{% set ns.total = ns.total + (fila[campo] or 0) %}{% endfor %}
+{% if ns.total > 0 %}
+<div class="estadistica-distribucion">
+  <div class="estadistica-barra" role="img" aria-label="Distribución de {{ filas|length }} categorías">
+    {% for fila in filas %}
+    {% set cantidad = fila[campo] or 0 %}
+    {% if cantidad > 0 %}
+    {% set pct = cantidad * 100 / ns.total %}
+    <span class="estadistica-segmento {{ clase_estado(fila.get('clave', fila.get('etiqueta'))) }}"
+          style="width: {{ '%.2f'|format(pct) }}%"
+          title="{{ fila.etiqueta }}: {{ cantidad }} ({{ '%.1f'|format(pct) }}%)"></span>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <div class="estadistica-leyenda">
+    {% for fila in filas %}
+    {% set cantidad = fila[campo] or 0 %}
+    {% if cantidad > 0 %}
+    {% set pct = cantidad * 100 / ns.total %}
+    <div class="estadistica-leyenda-item">
+      <span class="estadistica-punto {{ clase_estado(fila.get('clave', fila.get('etiqueta'))) }}"></span>
+      <span class="estadistica-leyenda-etiqueta">{{ fila.etiqueta }}</span>
+      <span class="estadistica-leyenda-valor">{{ cantidad }} · {{ '%.1f'|format(pct) }}%</span>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<div class="estadistica-vacia">{{ vacio }}</div>
+{% endif %}
+{% endmacro %}
+
+{% macro ranking_barras(filas, campo, limite=8, vacio='Sin datos para mostrar.') %}
+{% set ns = namespace(total=0) %}
+{% for fila in filas %}{% set ns.total = ns.total + (fila[campo] or 0) %}{% endfor %}
+{% if ns.total > 0 %}
+<div class="estadistica-ranking">
+  {% for fila in filas[:limite] %}
+  {% set cantidad = fila[campo] or 0 %}
+  {% set pct = (cantidad * 100 / ns.total) if ns.total else 0 %}
+  <div class="estadistica-ranking-fila">
+    <div class="estadistica-ranking-cabecera">
+      <span class="estadistica-ranking-etiqueta" title="{{ fila.etiqueta }}">{{ fila.etiqueta }}</span>
+      <span class="estadistica-ranking-valor">{{ cantidad }} · {{ '%.1f'|format(pct) }}%</span>
+    </div>
+    <div class="estadistica-ranking-track">
+      <span class="estadistica-ranking-fill" style="width: {{ '%.2f'|format(pct) }}%"></span>
+    </div>
+  </div>
+  {% endfor %}
+  {% if filas|length > limite %}
+  <div class="small text-secondary">Mostrando {{ limite }} de {{ filas|length }} categorías.</div>
+  {% endif %}
+</div>
+{% else %}
+<div class="estadistica-vacia">{{ vacio }}</div>
+{% endif %}
+{% endmacro %}
+
+{% macro evolucion_compacta(filas, series, vacio='Sin datos en el período.') %}
+{% if filas %}
+{% set ns = namespace(maximo=1) %}
+{% for fila in filas %}
+{% for serie in series %}
+{% set ns.maximo = [ns.maximo, fila[serie[1]] or 0]|max %}
+{% endfor %}
+{% endfor %}
+<div class="estadistica-evolucion">
+  {% for fila in filas %}
+  <div class="estadistica-evolucion-periodo">
+    <div class="estadistica-evolucion-cabecera">
+      <span class="fw-semibold small">{{ fila.periodo }}</span>
+    </div>
+    {% for etiqueta, campo, color in series %}
+    {% set cantidad = fila[campo] or 0 %}
+    <div class="estadistica-evolucion-serie">
+      <span class="estadistica-evolucion-etiqueta">{{ etiqueta }}</span>
+      <span class="estadistica-evolucion-track">
+        <span class="estadistica-evolucion-fill estadistica-color-{{ color }}"
+              style="width: {{ '%.2f'|format(cantidad * 100 / ns.maximo) }}%"></span>
+      </span>
+      <span class="estadistica-evolucion-valor">{{ cantidad }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="estadistica-vacia">{{ vacio }}</div>
+{% endif %}
+{% endmacro %}
+
+{% macro resumen_tiempo(t, minimo=6) %}
+{% set n = (t.n if t else 0) or 0 %}
+<div class="estadistica-tiempo-resumen">
+  <div class="estadistica-tiempo-dato">
+    <span class="estadistica-tiempo-valor">{{ n }}</span>
+    <span class="small text-secondary">muestra{{ '' if n == 1 else 's' }}</span>
+  </div>
+  <div class="estadistica-tiempo-dato">
+    <span class="estadistica-tiempo-valor">{{ formato_duracion(t.mediana) if t else '—' }}</span>
+    <span class="small text-secondary">mediana</span>
+  </div>
+  <div class="estadistica-tiempo-dato">
+    <span class="estadistica-tiempo-valor">{{ formato_duracion(t.p90) if t else '—' }}</span>
+    <span class="small text-secondary">P90</span>
+  </div>
+  <div class="small text-secondary mt-2">
+    Con menos de {{ minimo }} muestras no se dibuja histograma; se muestran
+    los valores resumidos.
+  </div>
+</div>
+{% endmacro %}

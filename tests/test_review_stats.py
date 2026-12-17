@@ -348,13 +348,14 @@ def test_ruta_estadisticas_solo_para_supervisores(client):
     html = respuesta.get_data(as_text=True)
     assert "Estadísticas de revisión" in html
     assert "Tiempos de respuesta" in html
-    assert "grafico-tendencia" in html
-    assert "grafico-motivos" in html
-    assert "grafico-aceptacion" in html
-    assert "grafico-resolucion" in html
+    assert "estadistica-vacia" in html
+    assert "grafico-tendencia" not in html
+    assert "grafico-motivos" not in html
+    assert "grafico-aceptacion" not in html
+    assert "grafico-resolucion" not in html
     assert "estadisticas-datos" in html
     assert "revisiones_estadisticas.js" in html
-    assert "plotly.min.js" in html
+    assert "plotly.min.js" not in html
     index = client.get("/revisiones").get_data(as_text=True)
     assert "/revisiones/estadisticas" in index
 
@@ -385,6 +386,9 @@ def test_ruta_estadisticas_aplica_filtros_y_motivos(client):
     assert respuesta.status_code == 200
     assert "Revisión de publicación" in html
     assert "Publicación" in html
+    assert "estadistica-distribucion" in html
+    assert "estadistica-ranking" in html
+    assert "estadistica-evolucion" in html
 
     vacia = client.get(
         "/revisiones/estadisticas",
@@ -394,3 +398,38 @@ def test_ruta_estadisticas_aplica_filtros_y_motivos(client):
     assert "No hay solicitudes para los filtros seleccionados" in (
         vacia.get_data(as_text=True)
     )
+
+
+def test_estadisticas_usa_graficos_con_datos_suficientes(client):
+    job = _job()
+    admin = User.query.filter_by(username="tester").one()
+    _usuario("supervisor-graf", "supervisor")
+    analista = _usuario("analista-graf", "analista")
+    for indice in range(6):
+        mes = indice % 3
+        base = datetime(2026, 1 + mes, 1, 10, tzinfo=UTC)
+        _solicitud(
+            job,
+            admin,
+            analista,
+            estado="cerrada",
+            notified_at=base,
+            accepted_at=base + timedelta(hours=1),
+            closed_at=base + timedelta(hours=3),
+            evento={
+                "event_id": f"eventquery:{indice}",
+                "motive": "fase",
+                "priority": "Alta",
+            },
+        )
+    _login(client, "supervisor-graf")
+
+    html = client.get("/revisiones/estadisticas").get_data(as_text=True)
+
+    assert 'id="grafico-tendencia"' in html
+    assert 'id="grafico-aceptacion"' in html
+    assert 'id="grafico-resolucion"' in html
+    assert "grafico-motivos" not in html
+    assert "grafico-analistas" not in html
+    assert "plotly.min.js" in html
+    assert "estadistica-ranking" in html

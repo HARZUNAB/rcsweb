@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/estadisticas.html" import barra_distribucion, ranking_barras, evolucion_compacta, resumen_tiempo with context %}
 {% block title %}Estadísticas de revisión · RCS Web{% endblock %}
 
 {% block content %}
@@ -210,13 +211,46 @@
 </div>
 
 <div class="row g-3 mb-3">
+  <div class="col-12 col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 text-uppercase text-secondary mb-3">
+          Estado de solicitudes
+        </h2>
+        {{ barra_distribucion(datos.por_estado, 'solicitudes') }}
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 text-uppercase text-secondary mb-3">
+          Tipos de solicitud
+        </h2>
+        {{ barra_distribucion(datos.por_kind, 'solicitudes') }}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% set tendencia_reciente = datos.tendencia|reverse|list %}
+
+<div class="row g-3 mb-3">
   <div class="col-12 col-xl-7">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <h2 class="h6 text-uppercase text-secondary mb-3">
           Evolución temporal
         </h2>
+        {% if tendencia_reciente|length >= 3 %}
         <div id="grafico-tendencia" style="height: 280px;"></div>
+        {% else %}
+        {{ evolucion_compacta(tendencia_reciente, [
+          ('Notificadas', 'notificadas', 'info'),
+          ('Aceptadas', 'aceptadas', 'success'),
+          ('Cerradas', 'cerradas', 'secondary')
+        ]) }}
+        {% endif %}
       </div>
     </div>
   </div>
@@ -226,7 +260,7 @@
         <h2 class="h6 text-uppercase text-secondary mb-3">
           Motivos más frecuentes
         </h2>
-        <div id="grafico-motivos" style="height: 280px;"></div>
+        {{ ranking_barras(datos.por_motivo, 'eventos', 8, 'Sin motivos registrados.') }}
       </div>
     </div>
   </div>
@@ -242,13 +276,23 @@
         <div class="small fw-semibold text-secondary mb-1">
           Tiempo de aceptación
         </div>
+        {% set tiempo_aceptacion = datos.resumen.aceptacion or {} %}
+        {% if (tiempo_aceptacion.n or 0) >= 6 %}
         <div id="grafico-aceptacion" style="height: 240px;"></div>
+        {% else %}
+        {{ resumen_tiempo(tiempo_aceptacion) }}
+        {% endif %}
       </div>
       <div class="col-12 col-lg-6">
         <div class="small fw-semibold text-secondary mb-1">
           Tiempo de resolución
         </div>
+        {% set tiempo_resolucion = datos.resumen.resolucion or {} %}
+        {% if (tiempo_resolucion.n or 0) >= 6 %}
         <div id="grafico-resolucion" style="height: 240px;"></div>
+        {% else %}
+        {{ resumen_tiempo(tiempo_resolucion) }}
+        {% endif %}
       </div>
     </div>
   </div>
@@ -304,8 +348,9 @@
           Carga por analista asignado
         </h2>
         {% if datos.por_analista %}
-        <div id="grafico-analistas" style="height: 240px;"
-             class="mb-3"></div>
+        <div class="mb-3">
+          {{ ranking_barras(datos.por_analista, 'solicitudes', 10) }}
+        </div>
         <div class="table-responsive">
           <table class="table table-sm table-hover align-middle mb-0">
             <thead class="table-light">
@@ -600,6 +645,11 @@
 {% endblock %}
 
 {% block scripts %}
+{% set necesita_plotly = (datos.tendencia|length) >= 3
+  or ((datos.resumen.aceptacion or {}).n or 0) >= 6
+  or ((datos.resumen.resolucion or {}).n or 0) >= 6 %}
+{% if necesita_plotly %}
 <script src="{{ url_for('static', filename='vendor/plotly/plotly.min.js') }}"></script>
+{% endif %}
 <script src="{{ url_for('static', filename='js/revisiones_estadisticas.js') }}"></script>
 {% endblock %}
