@@ -9,7 +9,6 @@
 {% from "components/cambio_preferencia.html" import cambio_compacto with context %}
 {% block content %}
 {% set etiquetas_tipo = {
-  'no_publicado': 'No publicado',
   'no_actualizado': 'No actualizado',
   'repetido': 'Repetido',
 } %}
@@ -196,12 +195,12 @@
 {% endif %}
 
 {{ ayuda_panel("¿Qué significan estos términos?", [
-  "solucion_sospechosa", "no_publicados", "no_actualizados", "repetidos",
-  "cobertura"
+  "cruce_preferente", "cruce_no_preferente", "solucion_sospechosa",
+  "no_actualizados", "repetidos", "cobertura"
 ]) }}
 
 <div class="row g-3 mb-3">
-  <div class="col-6 col-lg-3">
+  <div class="col-6 {% if mostrar_filtros %}col-lg-4{% else %}col-lg-3{% endif %}">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">Eventos</div>
@@ -210,15 +209,7 @@
     </div>
   </div>
   {% if mostrar_filtros %}
-  <div class="col-6 col-lg-3">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-body">
-        <div class="text-secondary small text-uppercase">No publicados</div>
-        <div class="fs-3 fw-semibold">{{ datos.resumen.no_publicados }}</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-lg-3">
+  <div class="col-6 col-lg-4">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">No actualizados</div>
@@ -226,7 +217,7 @@
       </div>
     </div>
   </div>
-  <div class="col-6 col-lg-3">
+  <div class="col-6 col-lg-4">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body">
         <div class="text-secondary small text-uppercase">Repetidos</div>
@@ -572,7 +563,6 @@
   }
   const etiquetasFuente = {{ (etiquetas_fuente|default({}))|tojson }};
   const etiquetasTipo = {
-    no_publicado: "No publicado",
     no_actualizado: "No actualizado",
     repetido: "Repetido",
   };

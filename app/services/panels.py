@@ -41,7 +41,6 @@ TERRITORIOS = {
 TERRITORIOS_ORDEN = ("Nacional", "Insular", "Antártico", "Otros")
 
 TIPOS = {
-    "no_publicado": "No publicado",
     "no_actualizado": "No actualizado",
     "repetido": "Repetido",
 }
@@ -182,43 +181,6 @@ def _eventos_catalogo(workspace: Path, catalogo: str) -> tuple[str, list[dict]]:
             eventos.append(evento)
     etiqueta = etiqueta_fuente(catalogo)
     return f"Catálogo {etiqueta}", eventos
-
-
-def _eventos_no_publicados(workspace: Path) -> list[dict]:
-    eventos = []
-    for definicion in fuentes_manifest.locales():
-        fuente = definicion.id
-        ruta = workspace / "resultados" / f"no_publicados_{fuente}.csv"
-        eventos_canonicos = canonical.leer_canonico(workspace, fuente)
-        for indice_fila, fila in enumerate(_leer_csv(ruta)):
-            evento = _evento(
-                fila,
-                fuente=fuente,
-                fecha="Fecha_Hora",
-                lat="Latitud",
-                lon="Longitud",
-                prof="Prof.",
-                mag="Mag.",
-                tipo="Tipo_mag.",
-                analista="Analista",
-                tipo_observacion="no_publicado",
-                origen={
-                    "tabla": "no_publicados",
-                    "opcion": fuente,
-                    "fila": indice_fila,
-                },
-            )
-            if evento is not None:
-                evento["id"] = f"np-{fuente}-{indice_fila}"
-                canonico = resolver_evento_en(
-                    eventos_canonicos, "no_publicados", fila
-                )
-                evento["evento"] = _texto((canonico or {}).get("event_id"))
-                evento["id_evento_fuente"] = _texto(
-                    (canonico or {}).get("source_event_id")
-                )
-                eventos.append(evento)
-    return eventos
 
 
 def _eventos_no_actualizados(workspace: Path) -> list[dict]:
@@ -450,9 +412,6 @@ def _resumen_perfil(perfil_id: str, eventos: list[dict]) -> dict:
         "eventos": len(eventos),
         "lat": sum(lats) / len(lats) if lats else None,
         "lon": sum(lons) / len(lons) if lons else None,
-        "no_publicados": sum(
-            1 for e in eventos if e.get("tipo_observacion") == "no_publicado"
-        ),
         "no_actualizados": sum(
             1 for e in eventos if e.get("tipo_observacion") == "no_actualizado"
         ),
@@ -486,9 +445,6 @@ def _resumen_territorio(nombre: str, eventos: list[dict]) -> dict:
         "lat": sum(lats) / len(lats) if lats else None,
         "lon": sum(lons) / len(lons) if lons else None,
         "sospechosos": sum(1 for e in eventos if e.get("sospechoso")),
-        "no_publicados": sum(
-            1 for e in eventos if e.get("tipo_observacion") == "no_publicado"
-        ),
         "no_actualizados": sum(
             1 for e in eventos if e.get("tipo_observacion") == "no_actualizado"
         ),
@@ -609,8 +565,6 @@ def _archivos_fuente(workspace: Path, dataset: str) -> list[Path]:
         return []
     if dataset == "observaciones":
         return sorted(
-            (workspace / "resultados").glob("no_publicados_*.csv")
-        ) + sorted(
             (workspace / "resultados").glob("no_actualizados_*.csv")
         ) + sorted(
             (workspace / "resultados").glob("repetidos_*.csv")
@@ -619,7 +573,7 @@ def _archivos_fuente(workspace: Path, dataset: str) -> list[Path]:
 
 
 def _fingerprint(workspace: Path, dataset: str) -> str:
-    partes = ["v10", dataset]
+    partes = ["v11", dataset]
     for ruta in _archivos_fuente(workspace, dataset):
         try:
             estado = ruta.stat()
@@ -666,8 +620,7 @@ def cargar(workspace: Path, dataset: str) -> dict:
     elif dataset == "observaciones":
         titulo = "Resultados"
         eventos = (
-            _eventos_no_publicados(workspace)
-            + _eventos_no_actualizados(workspace)
+            _eventos_no_actualizados(workspace)
             + _eventos_repetidos(workspace)
         )
     else:
@@ -831,7 +784,6 @@ def resumen_grupo_png(
     )
     if dataset == "observaciones":
         conteos = (
-            f"No publicados: {resumen.get('no_publicados', 0)} | "
             f"No actualizados: {resumen.get('no_actualizados', 0)} | "
             f"Repetidos: {resumen.get('repetidos', 0)} | "
             f"Sospechosos: {resumen.get('sospechosos', 0)}"
@@ -944,7 +896,7 @@ def datasets_disponibles(workspace: Path) -> list[dict]:
     """Datasets que tienen datos en el trabajo, para el selector."""
     indice = cargar_indice(workspace)
     resultados = workspace / "resultados"
-    hay_observaciones = any(resultados.glob("no_publicados_*.csv")) or any(
+    hay_observaciones = any(
         resultados.glob("no_actualizados_*.csv")
     ) or any(resultados.glob("repetidos_*.csv"))
     opciones = []

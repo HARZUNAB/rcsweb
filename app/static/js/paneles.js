@@ -203,13 +203,11 @@
   }
 
   const COLORES_TIPO = {
-    no_publicado: "#dc3545",
     no_actualizado: "#fd7e14",
     repetido: "#6f42c1",
     "": "#0d6efd",
   };
   const ETIQUETAS_TIPO = {
-    no_publicado: "No publicado",
     no_actualizado: "No actualizado",
     repetido: "Repetido",
   };
@@ -381,7 +379,6 @@
     const resumen = {
       eventos: 0,
       con_cruce: 0,
-      no_publicados: 0,
       no_actualizados: 0,
       repetidos: 0,
       sospechosos: 0,
@@ -394,9 +391,7 @@
       if (evento.cruce_eventquery === "con_cruce") {
         resumen.con_cruce += 1;
       }
-      if (evento.tipo_observacion === "no_publicado") {
-        resumen.no_publicados += 1;
-      } else if (evento.tipo_observacion === "no_actualizado") {
+      if (evento.tipo_observacion === "no_actualizado") {
         resumen.no_actualizados += 1;
       } else if (evento.tipo_observacion === "repetido") {
         resumen.repetidos += 1;
@@ -726,10 +721,14 @@
     if (!preferentes.length && !otros.length) {
       return '<span class="text-secondary">Sin atribución preferente</span>';
     }
+    const multiple =
+      Boolean(atribucion.multiple) || preferentes.length + otros.length > 1;
     const partesTitulo = [];
     preferentes.forEach(function (sol) {
       partesTitulo.push(
-        "Preferente: " + (sol.analista || "Sin analista") +
+        (multiple ? "Preferente: " : "Solución local única: ") +
+        (sol.analista || "Sin analista") +
+        (sol.fuente_etiqueta || sol.fuente ? " · " + (sol.fuente_etiqueta || sol.fuente) : "") +
         (sol.fecha_local ? " · " + sol.fecha_local : "") +
         " · Δt " + Number(sol.dt_seg || 0).toFixed(1) + " s" +
         " · " + Number(sol.dist_km || 0).toFixed(1) + " km" +
@@ -739,6 +738,7 @@
     otros.forEach(function (sol) {
       partesTitulo.push(
         "También cruza: " + (sol.analista || "Sin analista") +
+        (sol.fuente_etiqueta || sol.fuente ? " · " + (sol.fuente_etiqueta || sol.fuente) : "") +
         (sol.fecha_local ? " · " + sol.fecha_local : "") +
         " · Δt " + Number(sol.dt_seg || 0).toFixed(1) + " s" +
         " · " + Number(sol.dist_km || 0).toFixed(1) + " km"
@@ -747,13 +747,22 @@
     let html = '<div class="atribucion-publicacion-linea" title="' +
       esc(partesTitulo.join("; ")) + '">';
     preferentes.forEach(function (sol) {
-      html += '<span class="badge text-bg-success me-1">' +
-        (atribucion.empate ? "Preferente (empate)" : "Preferente") + '</span>' +
-        '<span class="fw-semibold">' + esc(sol.analista || "Sin analista") + '</span>';
+      if (multiple) {
+        html += '<span class="badge text-bg-success me-1">' +
+          (atribucion.empate ? "Preferente (empate)" : "Preferente") + '</span>';
+      }
+      html += '<span class="fw-semibold">' + esc(sol.analista || "Sin analista") + '</span>';
+      if (sol.fuente_etiqueta || sol.fuente) {
+        html += ' <span class="text-secondary small">· ' +
+          esc(sol.fuente_etiqueta || sol.fuente) + '</span>';
+      }
     });
     if (otros.length) {
       html += ' <span class="text-secondary">·</span> <span class="text-secondary">' +
-        esc(otros.map(function (sol) { return sol.analista || "Sin analista"; }).join(", ")) +
+        esc(otros.map(function (sol) {
+          return (sol.analista || "Sin analista") +
+            (sol.fuente_etiqueta || sol.fuente ? " · " + (sol.fuente_etiqueta || sol.fuente) : "");
+        }).join(", ")) +
         '</span>';
     }
     return html + '</div>' + htmlCambioPreferente(cambio);

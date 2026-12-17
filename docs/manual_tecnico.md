@@ -4173,6 +4173,11 @@ distingue percibidos o si al menos un evento trae el campo. El índice muestra
 perfiles y territorios, y el detalle del grupo agrega **Percibido** por evento y
 en el CSV. Si `muestra_percibidos` es falso, esas columnas y el total no se
 renderizan, para no sugerir que la fuente informa percepción cuando no lo hace.
+El dataset `observaciones` de Paneles combina solo `no_actualizados_*.csv` y
+`repetidos_*.csv`. El tipo legacy `no_publicado` ya no se carga en Paneles: los
+eventos locales sin cruce se ven en los catálogos locales, Revisión y la columna
+**Cruce / pub.**, no como un tipo de observación. La caché sube a `v11`.
+
 La caché de Paneles sube a `v8` para invalidar resúmenes anteriores sin estos
 campos.
 

@@ -44,13 +44,13 @@ TERMINOS = {
         ),
     },
     "cruce_no_preferente": {
-        "titulo": "Cruce no preferente",
+        "titulo": "Solución no preferente",
         "texto": (
-            "Solución local que cruza con Eventquery pero no es la solución "
-            "preferente de esa referencia. Conserva el estado Con cruce y "
-            "muestra una advertencia con la solución que se ajusta mejor, "
-            "incluida su fuente cuando es distinta, pero no habilita la "
-            "prioridad de evento publicado."
+            "También llamada cruce no preferente. Es una solución local que "
+            "cruza con Eventquery pero no es la solución preferente de esa "
+            "referencia. Conserva el estado Con cruce y muestra una advertencia "
+            "con la solución que se ajusta mejor, incluida su fuente cuando es "
+            "distinta, pero no habilita la prioridad de evento publicado."
         ),
     },
     "cambio_preferente": {

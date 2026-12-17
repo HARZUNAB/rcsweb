@@ -59,9 +59,8 @@ from ..services.workspace import ruta_workspace
 
 panels_bp = Blueprint("panels", __name__)
 
-TIPOS_VALIDOS = {"", "no_publicado", "no_actualizado", "repetido"}
+TIPOS_VALIDOS = {"", "no_actualizado", "repetido"}
 TIPOS_PLURAL = {
-    "no_publicado": "No publicados",
     "no_actualizado": "No actualizados",
     "repetido": "Repetidos",
 }

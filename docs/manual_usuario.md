@@ -1691,6 +1691,9 @@ perfil, por territorio.
 ![Paneles sismotectónicos](img/paneles.png)
 
 - **Fuente** y **Tipo** filtran los grupos, la planta, el perfil y el listado.
+  En la pestaña **Resultados**, **Tipo** clasifica las observaciones como
+  **No actualizado** o **Repetido**; los eventos sin cruce no tienen un tipo de
+  observación propio: su estado se muestra en la columna **Cruce / pub.**.
   Una pestaña con cero eventos se puede abrir y muestra el aviso
   correspondiente.
 - Los eventos del panel y las series de topografía/slab del perfil se cargan
@@ -1730,8 +1733,8 @@ perfil, por territorio.
 - **Ir al listado** lleva a la tabla de eventos del grupo.
 - **Descargar** permite bajar todo, lo filtrado o lo seleccionado.
 - **PNG del grupo**: identifica el perfil o territorio, la fuente y los filtros
-  aplicados, y muestra los conteos de No publicados, No actualizados y
-  Repetidos. No incluye el listado de eventos dentro de la imagen.
+  aplicados, y muestra los conteos de No actualizados y Repetidos cuando
+  corresponde. No incluye el listado de eventos dentro de la imagen.
 
 ![Detalle de un grupo de Paneles](img/paneles_grupo.png)
 

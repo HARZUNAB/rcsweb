@@ -114,9 +114,10 @@ def test_paneles_usa_fuentes_locales_del_manifiesto(
     workspace = ruta_workspace(job.id)
     resultados = workspace / "resultados"
     resultados.mkdir(parents=True, exist_ok=True)
-    (resultados / "no_publicados_local_a.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,ana\n",
+    (resultados / "no_actualizados_local_a.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,"
+        "tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,,,ana\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(

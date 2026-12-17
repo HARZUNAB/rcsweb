@@ -226,7 +226,7 @@ def test_panel_observaciones_deduplica_repetidos(app, monkeypatch):
     )
     (resultados / "no_actualizados_seiscomp.csv").write_text(
         "fecha_local,lat_local,lon_local,prof_local,mag_local,"
-        "tipo_mag_local,revision,publicacion_probable\n"
+        "tipo_mag_local,revision,publicacion_probable,analista\n"
         "2026-10-02 00:00:00,-31.0,-71.5,20.0,4.0,ML,Alta,Esta fuente\n",
         encoding="utf-8",
     )
@@ -244,9 +244,9 @@ def test_panel_observaciones_deduplica_repetidos(app, monkeypatch):
 
     datos = panels.cargar(workspace, "observaciones")
 
-    assert datos["total"] == 4  # 1 no publicado + 1 no actualizado + 2 repetidos únicos
+    assert datos["total"] == 3  # 1 no actualizado + 2 repetidos; no_publicados se ignora
     tipos = [evento["tipo_observacion"] for evento in datos["eventos"]]
-    assert tipos.count("no_publicado") == 1
+    assert tipos.count("no_publicado") == 0
     assert tipos.count("no_actualizado") == 1
     assert tipos.count("repetido") == 2
     repetido = next(e for e in datos["eventos"] if e["tipo_observacion"] == "repetido")
@@ -259,9 +259,9 @@ def test_ruta_paneles_renderiza_el_resumen(client, login, monkeypatch):
     workspace = ruta_workspace(job.id)
     resultados = workspace / "resultados"
     resultados.mkdir(parents=True, exist_ok=True)
-    (resultados / "no_publicados_seisan.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,ana\n",
+    (resultados / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,,,ana\n",
         encoding="utf-8",
     )
     login()
@@ -300,12 +300,14 @@ def test_ruta_paneles_renderiza_el_resumen(client, login, monkeypatch):
     assert 'data-url-datos=' in html
     assert 'id="panel-datos"' not in html
     assert '"slab_lon"' in html
+    assert "Solución preferente" in html
+    assert "Solución no preferente" in html
     datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
     assert datos["titulo"] == "Resultados"
     assert datos["eventos"][0]["lat"] == -30.0
-    assert datos["eventos"][0]["tipo_observacion"] == "no_publicado"
+    assert datos["eventos"][0]["tipo_observacion"] == "no_actualizado"
     assert (
-        "/resultados/no_publicados/seisan/0/revisar"
+        "/resultados/no_actualizados/seisan/0/revisar"
         in datos["eventos"][0]["revision_url"]
     )
 
@@ -317,9 +319,9 @@ def test_paneles_carga_datos_compactos_aparte_y_con_gzip(
     job = _job()
     workspace = ruta_workspace(job.id)
     (workspace / "resultados").mkdir(parents=True, exist_ok=True)
-    (workspace / "resultados" / "no_publicados_seisan.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,ana\n",
+    (workspace / "resultados" / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,,,ana\n",
         encoding="utf-8",
     )
     login()
@@ -348,7 +350,7 @@ def test_paneles_carga_datos_compactos_aparte_y_con_gzip(
     assert len(payload["eventos"][0]) < len(payload["campos_evento"]) * 2
     evento = _decodificar_datos_panel(payload)["eventos"][0]
     assert evento["fuente"] in ("seisan", "seiscomp")
-    assert evento["tipo_observacion"] == "no_publicado"
+    assert evento["tipo_observacion"] == "no_actualizado"
 
     grafico = client.get(
         f"/jobs/{job.id}/paneles/perfil/P001/grafico",
@@ -370,7 +372,7 @@ def test_filtrar_recalcula_resumenes():
             "lat": -30.0,
             "lon": -71.0,
             "along_km": 50.0,
-            "tipo_observacion": "no_publicado",
+            "tipo_observacion": "no_actualizado",
             "fuente": "seisan",
             "sospechoso": True,
             "revision": "",
@@ -381,7 +383,7 @@ def test_filtrar_recalcula_resumenes():
             "lat": -31.0,
             "lon": -71.5,
             "along_km": 60.0,
-            "tipo_observacion": "no_actualizado",
+            "tipo_observacion": "repetido",
             "fuente": "seiscomp",
             "sospechoso": False,
             "revision": "Alta",
@@ -392,7 +394,7 @@ def test_filtrar_recalcula_resumenes():
             "lat": -40.0,
             "lon": -100.0,
             "along_km": None,
-            "tipo_observacion": "no_publicado",
+            "tipo_observacion": "no_actualizado",
             "fuente": "seiscomp",
             "sospechoso": False,
             "revision": "",
@@ -400,33 +402,32 @@ def test_filtrar_recalcula_resumenes():
     ]
     datos = {"eventos": eventos, "total": 3, "perfiles": [], "territorios": []}
 
-    filtrado = panels.filtrar(datos, "no_publicado", "seiscomp")
+    filtrado = panels.filtrar(datos, "no_actualizado", "seiscomp")
 
     assert filtrado["total"] == 1
     assert filtrado["con_perfil"] == 0
     assert filtrado["sin_perfil"] == 1
     assert filtrado["perfiles"] == []
     assert filtrado["territorios"][0]["nombre"] == "Nacional"
-    assert filtrado["territorios"][0]["no_publicados"] == 1
+    assert filtrado["territorios"][0]["no_actualizados"] == 1
     assert len(filtrado["eventos"]) == 1
     assert filtrado["eventos"][0]["fuente"] == "seiscomp"
 
 
 def test_conteos_por_tipo_y_fuente():
     eventos = [
-        {"tipo_observacion": "no_publicado", "fuente": "seisan"},
-        {"tipo_observacion": "no_publicado", "fuente": "seiscomp"},
+        {"tipo_observacion": "no_actualizado", "fuente": "seisan"},
         {"tipo_observacion": "no_actualizado", "fuente": "seiscomp"},
+        {"tipo_observacion": "repetido", "fuente": "seiscomp"},
     ]
 
     conteos = panels.conteos({"eventos": eventos})
 
     assert conteos["tipos"] == {
-        "no_publicado": 2,
-        "no_actualizado": 1,
-        "repetido": 0,
+        "no_actualizado": 2,
+        "repetido": 1,
     }
-    assert conteos["fuentes_por_tipo"]["no_publicado"] == {
+    assert conteos["fuentes_por_tipo"]["no_actualizado"] == {
         "seisan": 1,
         "seiscomp": 1,
     }
@@ -439,14 +440,14 @@ def test_ruta_paneles_filtra_por_tipo_y_fuente(client, login, monkeypatch):
     workspace = ruta_workspace(job.id)
     resultados = workspace / "resultados"
     resultados.mkdir(parents=True, exist_ok=True)
-    (resultados / "no_publicados_seisan.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,ana\n",
+    (resultados / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,,,ana\n",
         encoding="utf-8",
     )
-    (resultados / "no_publicados_seiscomp.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-02 00:00:00,-31.0,-71.5,20.0,3.5,ML,beto\n",
+    (resultados / "no_actualizados_seiscomp.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-02 00:00:00,-31.0,-71.5,20.0,3.5,ML,,,beto\n",
         encoding="utf-8",
     )
     login()
@@ -455,7 +456,7 @@ def test_ruta_paneles_filtra_por_tipo_y_fuente(client, login, monkeypatch):
         f"/jobs/{job.id}/paneles",
         query_string={
             "dataset": "observaciones",
-            "tipo": "no_publicado",
+            "tipo": "no_actualizado",
             "fuente": "seiscomp",
         },
     )
@@ -481,13 +482,13 @@ def test_ruta_paneles_filtra_por_tipo_y_fuente(client, login, monkeypatch):
         job.id,
         {
             "dataset": "observaciones",
-            "tipo": "no_publicado",
+            "tipo": "no_actualizado",
             "fuente": "seiscomp",
         },
     )
     assert datos["total"] == 1
     assert datos["eventos"][0]["fuente"] == "seiscomp"
-    assert datos["eventos"][0]["tipo_observacion"] == "no_publicado"
+    assert datos["eventos"][0]["tipo_observacion"] == "no_actualizado"
 
 
 def test_ruta_paneles_cuenta_tipos_para_la_fuente(client, login, monkeypatch):
@@ -496,14 +497,14 @@ def test_ruta_paneles_cuenta_tipos_para_la_fuente(client, login, monkeypatch):
     workspace = ruta_workspace(job.id)
     resultados = workspace / "resultados"
     resultados.mkdir(parents=True, exist_ok=True)
-    (resultados / "no_publicados_seisan.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,ana\n",
+    (resultados / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,,,ana\n",
         encoding="utf-8",
     )
-    (resultados / "no_publicados_seiscomp.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-02 00:00:00,-31.0,-71.5,20.0,3.5,ML,beto\n",
+    (resultados / "no_actualizados_seiscomp.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-02 00:00:00,-31.0,-71.5,20.0,3.5,ML,,,beto\n",
         encoding="utf-8",
     )
     login()
@@ -570,9 +571,9 @@ def test_panel_evento_de_otro_pais_va_a_otros(app, monkeypatch):
     workspace = ruta_workspace(job.id)
     resultados = workspace / "resultados"
     resultados.mkdir(parents=True, exist_ok=True)
-    (resultados / "no_publicados_seisan.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-01 00:00:00,-40.0,-100.0,30.0,3.0,ML,ana\n",
+    (resultados / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-01 00:00:00,-40.0,-100.0,30.0,3.0,ML,,,ana\n",
         encoding="utf-8",
     )
 
@@ -1042,9 +1043,9 @@ def test_ruta_paneles_eventquery_no_es_fuente_de_observaciones(client, login, mo
     workspace = ruta_workspace(job.id)
     resultados = workspace / "resultados"
     resultados.mkdir(parents=True, exist_ok=True)
-    (resultados / "no_publicados_seisan.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,ana\n",
+    (resultados / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,,,ana\n",
         encoding="utf-8",
     )
     login()
@@ -1066,9 +1067,9 @@ def test_ruta_paneles_tipo_sin_eventos_es_clickeable(client, login, monkeypatch)
     workspace = ruta_workspace(job.id)
     resultados = workspace / "resultados"
     resultados.mkdir(parents=True, exist_ok=True)
-    (resultados / "no_publicados_seisan.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,ana\n",
+    (resultados / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,,,ana\n",
         encoding="utf-8",
     )
     login()
@@ -1089,10 +1090,10 @@ def _panel_con_perfil_y_territorio(monkeypatch):
     workspace = ruta_workspace(job.id)
     resultados = workspace / "resultados"
     resultados.mkdir(parents=True, exist_ok=True)
-    (resultados / "no_publicados_seisan.csv").write_text(
-        "Fecha_Hora,Latitud,Longitud,Prof.,Mag.,Tipo_mag.,Analista\n"
-        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,ana\n"
-        "2026-10-02 00:00:00,-40.0,-100.0,20.0,3.5,ML,beto\n",
+    (resultados / "no_actualizados_seisan.csv").write_text(
+        "fecha_local,lat_local,lon_local,prof_local,mag_local,tipo_mag_local,revision,publicacion_probable,analista\n"
+        "2026-10-01 00:00:00,-30.0,-71.0,30.0,3.0,ML,,,ana\n"
+        "2026-10-02 00:00:00,-40.0,-100.0,20.0,3.5,ML,,,beto\n",
         encoding="utf-8",
     )
     return job
@@ -1221,7 +1222,7 @@ def test_grupo_eventos_distingue_perfil_y_territorio():
             "lat": -30.0,
             "lon": -71.0,
             "along_km": 50.0,
-            "tipo_observacion": "no_publicado",
+            "tipo_observacion": "no_actualizado",
             "sospechoso": False,
             "revision": "",
         },
@@ -1232,7 +1233,7 @@ def test_grupo_eventos_distingue_perfil_y_territorio():
             "lat": -40.0,
             "lon": -100.0,
             "along_km": None,
-            "tipo_observacion": "no_publicado",
+            "tipo_observacion": "no_actualizado",
             "sospechoso": True,
             "revision": "",
         },
@@ -1255,7 +1256,6 @@ def test_resumen_grupo_png_identifica_fuente_filtros_y_conteos():
         "titulo": "Perfil P001",
         "eventos": [{"id": "p1"}],
         "resumen": {
-            "no_publicados": 3,
             "no_actualizados": 2,
             "repetidos": 1,
             "sospechosos": 4,
@@ -1265,18 +1265,15 @@ def test_resumen_grupo_png_identifica_fuente_filtros_y_conteos():
         detalle,
         dataset="observaciones",
         dataset_titulo="Resultados",
-        tipo_titulo="No publicados",
+        tipo_titulo="No actualizados",
         fuente_titulo="Seisan",
         job_id="job1",
     )
 
     assert resumen["filas"] == []
     assert resumen["titulo"] == "Perfil P001 · 1 evento"
-    assert "Resultados · Fuente: Seisan · Tipo: No publicados" in resumen["subtitulo"]
-    assert (
-        "No publicados: 3 | No actualizados: 2 | Repetidos: 1 | "
-        "Sospechosos: 4"
-    ) in resumen["subtitulo"]
+    assert "Resultados · Fuente: Seisan · Tipo: No actualizados" in resumen["subtitulo"]
+    assert "No actualizados: 2 | Repetidos: 1 | Sospechosos: 4" in resumen["subtitulo"]
     assert "job1" in resumen["pie"]
 
 
@@ -1297,7 +1294,7 @@ def test_resumen_grupo_png_catalogo_no_muestra_conteos_por_tipo():
 
     assert resumen["filas"] == []
     assert resumen["subtitulo"] == ["Catálogo SeisComp · Fuente: SeisComp"]
-    assert not any("No publicados" in linea for linea in resumen["subtitulo"])
+    assert not any("No actualizados" in linea for linea in resumen["subtitulo"])
 
 
 def test_indice_paneles_agrega_columna_ver(client, login, monkeypatch):
@@ -1308,7 +1305,7 @@ def test_indice_paneles_agrega_columna_ver(client, login, monkeypatch):
         f"/jobs/{job.id}/paneles",
         query_string={
             "dataset": "observaciones",
-            "tipo": "no_publicado",
+            "tipo": "no_actualizado",
             "fuente": "seisan",
         },
     ).get_data(as_text=True)
@@ -1317,7 +1314,7 @@ def test_indice_paneles_agrega_columna_ver(client, login, monkeypatch):
     assert "data-ver-grupo" in html
     assert f"/jobs/{job.id}/paneles/observaciones/perfil/P001" in html
     assert f"/jobs/{job.id}/paneles/observaciones/territorio/Otros" in html
-    assert "tipo=no_publicado" in html
+    assert "tipo=no_actualizado" in html
     assert "fuente=seisan" in html
     assert "lista_mapa.js" in html
     assert "data-lista-mapa" in html
@@ -1484,7 +1481,7 @@ def test_resumir_visibles_conserva_grupos_vacios_y_cuenta_cruce():
             "lat": -30.0,
             "lon": -71.0,
             "along_km": 50.0,
-            "tipo_observacion": "no_publicado",
+            "tipo_observacion": "no_actualizado",
             "revision": "Alta",
             "sospechoso": False,
             "cruce_eventquery": "con_cruce",
@@ -2075,7 +2072,7 @@ def test_ruta_png_grupo_no_incluye_filas_de_eventos(client, login, monkeypatch):
 
     respuesta = client.get(
         f"/jobs/{job.id}/paneles/observaciones/perfil/P001/mapa.png",
-        query_string={"tipo": "no_publicado", "fuente": "seisan"},
+        query_string={"tipo": "no_actualizado", "fuente": "seisan"},
     )
 
     assert respuesta.status_code == 200
@@ -2083,10 +2080,10 @@ def test_ruta_png_grupo_no_incluye_filas_de_eventos(client, login, monkeypatch):
     assert capturado["modo"] == "auto"
     assert capturado["resumen"]["filas"] == []
     assert "Fuente: Seisan" in capturado["resumen"]["subtitulo"][0]
-    assert "Tipo: No publicados" in capturado["resumen"]["subtitulo"][0]
-    assert "No publicados: 1" in capturado["resumen"]["subtitulo"][1]
+    assert "Tipo: No actualizados" in capturado["resumen"]["subtitulo"][0]
+    assert "No actualizados: 1" in capturado["resumen"]["subtitulo"][1]
     assert capturado["eventos"][0]["latitud"] == -30.0
-    assert "no_publicado" in capturado["cache_key"]
+    assert "no_actualizado" in capturado["cache_key"]
 
 
 def test_ruta_png_grupo_territorio_fuerza_planta(client, login, monkeypatch):

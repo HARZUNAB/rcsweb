@@ -8,6 +8,8 @@ from app.services import glossary
 def test_glosario_tiene_los_terminos_clave():
     claves = {
         "cruce_eventquery",
+        "cruce_preferente",
+        "cruce_no_preferente",
         "cobertura_debil",
         "indicio_debil",
         "residual_extremo",
@@ -74,6 +76,8 @@ def test_pagina_ayuda_lista_el_glosario(client, login):
     assert "Indicio débil" in html
     assert "Residual extremo" in html
     assert "Cruce con la referencia" in html
+    assert "Solución preferente" in html
+    assert "Solución no preferente" in html
     assert "Fase fuerte" in html
     assert "Residual temporal" in html
     assert "Parámetros actualizados" in html

@@ -33,7 +33,8 @@
 </div>
 
 {{ ayuda_panel("¿Qué significan estos términos?", [
-  "solucion_sospechosa", "no_publicados", "cobertura"
+  "cruce_preferente", "cruce_no_preferente", "solucion_sospechosa",
+  "no_actualizados", "repetidos", "cobertura"
 ]) }}
 
 {% if opciones|length > 1 %}
@@ -248,7 +249,6 @@
                 <th class="text-end text-nowrap" title="Eventos que coinciden con {{ datos.etiqueta_referencia }}">Cruce</th>
                 {% endif %}
                 {% if dataset == 'observaciones' %}
-                <th class="text-end text-nowrap">No pub.</th>
                 <th class="text-end text-nowrap">No act.</th>
                 <th class="text-end text-nowrap">Rep.</th>
                 {% endif %}
@@ -276,7 +276,6 @@
                 <td class="text-end" data-campo="con_cruce">{{ perfil.visibles.con_cruce }}</td>
                 {% endif %}
                 {% if dataset == 'observaciones' %}
-                <td class="text-end" data-campo="no_publicados">{{ perfil.visibles.no_publicados }}</td>
                 <td class="text-end" data-campo="no_actualizados">{{ perfil.visibles.no_actualizados }}</td>
                 <td class="text-end" data-campo="repetidos">{{ perfil.visibles.repetidos }}</td>
                 {% endif %}
@@ -325,7 +324,6 @@
                 <th class="text-end text-nowrap" title="Eventos que coinciden con {{ datos.etiqueta_referencia }}">Cruce</th>
                 {% endif %}
                 {% if dataset == 'observaciones' %}
-                <th class="text-end text-nowrap">No pub.</th>
                 <th class="text-end text-nowrap">No act.</th>
                 <th class="text-end text-nowrap">Rep.</th>
                 {% endif %}
@@ -349,7 +347,6 @@
                 <td class="text-end" data-campo="con_cruce">{{ territorio.visibles.con_cruce }}</td>
                 {% endif %}
                 {% if dataset == 'observaciones' %}
-                <td class="text-end" data-campo="no_publicados">{{ territorio.visibles.no_publicados }}</td>
                 <td class="text-end" data-campo="no_actualizados">{{ territorio.visibles.no_actualizados }}</td>
                 <td class="text-end" data-campo="repetidos">{{ territorio.visibles.repetidos }}</td>
                 {% endif %}

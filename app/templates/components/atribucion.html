@@ -15,22 +15,28 @@
 {% if atribucion and (atribucion.preferentes or atribucion.preferente or atribucion.otros) %}
 {% set preferentes = atribucion.preferentes or ([atribucion.preferente] if atribucion.preferente else []) %}
 {% set otros = atribucion.otros or [] %}
+{% set multiple = atribucion.multiple if atribucion.multiple is defined else ((preferentes|length) + (otros|length) > 1) %}
 {% set ns = namespace(titulo='') %}
 {% for sol in preferentes %}
-{% set ns.titulo = ns.titulo ~ ('; ' if ns.titulo else '') ~ 'Preferente: ' ~ (sol.analista or 'Sin analista') ~ ' · ' ~ (sol.fuente_etiqueta or sol.fuente or '') ~ ' · ' ~ (sol.fecha_local or '—') ~ ' · Δt ' ~ ('%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0)) ~ ' s · ' ~ ('%.1f'|format(sol.dist_km if sol.dist_km is not none else 0)) ~ ' km · Publicado: ' ~ (sol.fecha_referencia or '—') %}
+{% set ns.titulo = ns.titulo ~ ('; ' if ns.titulo else '') ~ (('Preferente: ' if multiple else 'Solución local única: ')) ~ (sol.analista or 'Sin analista') ~ ' · ' ~ (sol.fuente_etiqueta or sol.fuente or '') ~ ' · ' ~ (sol.fecha_local or '—') ~ ' · Δt ' ~ ('%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0)) ~ ' s · ' ~ ('%.1f'|format(sol.dist_km if sol.dist_km is not none else 0)) ~ ' km · Publicado: ' ~ (sol.fecha_referencia or '—') %}
 {% endfor %}
 {% for sol in otros %}
-{% set ns.titulo = ns.titulo ~ ('; ' if ns.titulo else '') ~ 'También cruza: ' ~ (sol.analista or 'Sin analista') ~ ' · ' ~ (sol.fecha_local or '—') ~ ' · Δt ' ~ ('%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0)) ~ ' s · ' ~ ('%.1f'|format(sol.dist_km if sol.dist_km is not none else 0)) ~ ' km' %}
+{% set ns.titulo = ns.titulo ~ ('; ' if ns.titulo else '') ~ 'También cruza: ' ~ (sol.analista or 'Sin analista') ~ ' · ' ~ (sol.fuente_etiqueta or sol.fuente or '') ~ ' · ' ~ (sol.fecha_local or '—') ~ ' · Δt ' ~ ('%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0)) ~ ' s · ' ~ ('%.1f'|format(sol.dist_km if sol.dist_km is not none else 0)) ~ ' km' %}
 {% endfor %}
 <div class="atribucion-publicacion atribucion-publicacion-linea" title="{{ ns.titulo }}">
   {% for sol in preferentes %}
+  {% if multiple %}
   <span class="badge text-bg-success">{{ 'Preferente (empate)' if atribucion.empate else 'Preferente' }}</span>
-  <span class="fw-semibold">{{ sol.analista or 'Sin analista' }}</span>{% if not loop.last %}, {% endif %}
+  {% endif %}
+  <span class="fw-semibold">{{ sol.analista or 'Sin analista' }}</span>
+  {% if sol.fuente_etiqueta or sol.fuente %}
+  <span class="text-secondary small">· {{ sol.fuente_etiqueta or sol.fuente }}</span>
+  {% endif %}{% if not loop.last %}, {% endif %}
   {% endfor %}
   {% if otros %}
   <span class="text-secondary">·</span>
   <span class="text-secondary">
-    {% for sol in otros %}{{ sol.analista or 'Sin analista' }}{% if not loop.last %}, {% endif %}{% endfor %}
+    {% for sol in otros %}{{ sol.analista or 'Sin analista' }}{% if sol.fuente_etiqueta or sol.fuente %} · {{ sol.fuente_etiqueta or sol.fuente }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
   </span>
   {% endif %}
 </div>
@@ -43,6 +49,7 @@
 {% if atribucion and (atribucion.preferentes or atribucion.preferente or atribucion.otros) %}
 {% set preferentes = atribucion.preferentes or ([atribucion.preferente] if atribucion.preferente else []) %}
 {% set otros = atribucion.otros or [] %}
+{% set multiple = atribucion.multiple if atribucion.multiple is defined else ((preferentes|length) + (otros|length) > 1) %}
 {% set ref_fecha = (atribucion.preferente or preferentes[0]).fecha_referencia if (atribucion.preferente or preferentes) else '' %}
 {% if ref_fecha %}
 <div class="small text-secondary mb-2">
@@ -69,7 +76,13 @@
         <td class="small text-nowrap">{{ sol.fecha_local or '—' }}</td>
         <td class="text-end">{{ '%.1f'|format(sol.dt_seg if sol.dt_seg is not none else 0) }} s</td>
         <td class="text-end">{{ '%.1f'|format(sol.dist_km if sol.dist_km is not none else 0) }} km</td>
-        <td><span class="badge text-bg-success">{{ 'Solución preferente (empate)' if atribucion.empate else 'Solución preferente' }}</span></td>
+        <td>
+          {% if multiple %}
+          <span class="badge text-bg-success">{{ 'Solución preferente (empate)' if atribucion.empate else 'Solución preferente' }}</span>
+          {% else %}
+          <span class="badge text-bg-light text-dark">Única solución local</span>
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
       {% for sol in otros %}
@@ -86,9 +99,14 @@
   </table>
 </div>
 <p class="small text-secondary mt-2 mb-0">
+  {% if multiple %}
   La solución preferente es la de menor distancia y, en empate, menor Δt para
   la referencia {{ etiqueta_referencia }}. Las demás soluciones también cruzan,
   pero no se atribuyen como la publicación principal.
+  {% else %}
+  Solo hay una solución local que cruza con la referencia {{ etiqueta_referencia }};
+  no hay alternativas para comparar.
+  {% endif %}
 </p>
 {% else %}
 <div class="estadistica-vacia">Sin atribución preferente para esta referencia.</div>
