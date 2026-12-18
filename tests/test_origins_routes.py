@@ -472,8 +472,8 @@ def test_detalle_muestra_soluciones_del_evento(client, login):
     assert "Soluciones del evento" in html
     assert "¿Cómo se define la solución alternativa?" in html
     assert "¿Cómo se define una solución con más datos?" not in html
-    assert "se elige por mayor cantidad de fases usadas" in html
-    assert "se resalta en amarillo" in html
+    assert "elegido por más fases usadas" in html
+    assert "Se avisa en amarillo" in html
     assert "Origin/alternativa" in html
     assert "2026-10-01 00:00:05" in html
     assert "-30.200" in html

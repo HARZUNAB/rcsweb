@@ -245,17 +245,10 @@ TERMINOS = {
     "origen_alternativo": {
         "titulo": "Solución alternativa",
         "texto": (
-            "Otro origen del mismo evento. La alternativa de referencia se "
-            "elige por mayor cantidad de fases usadas, luego por más "
-            "estaciones usadas y luego por menor RMS. Si usa estrictamente "
-            "más fases que la solución preferida, se resalta en amarillo y "
-            "se avisa para evaluar una revisión; si no, se muestra en "
-            "naranja solo como comparación. La app no reemplaza la solución "
-            "preferida ni cambia la publicación. En Revisión, el botón que "
-            "abre la comparación distingue si la alternativa con más fases "
-            "es manual, mixta o automática. La magnitud mostrada es la "
-            "reportada por la fuente de soluciones; su confiabilidad la "
-            "evalúa el analista."
+            "Otro origen del mismo evento, elegido por más fases usadas, luego "
+            "por más estaciones y por menor RMS. Se avisa en amarillo solo si "
+            "supera estrictamente en fases a la preferida; si no, queda en "
+            "naranja como comparación."
         ),
     },
     "cobertura_fuerte": {

@@ -70,9 +70,10 @@ def test_termino_solucion_alternativa_explica_el_criterio():
     dato = glossary.definicion("origen_alternativo")
     assert dato is not None
     assert dato["titulo"] == "Solución alternativa"
-    assert "mayor cantidad de fases usadas" in dato["texto"]
-    assert "estrictamente más fases" in dato["texto"]
-    assert "no reemplaza la solución preferida" in dato["texto"]
+    assert "elegido por más fases usadas" in dato["texto"]
+    assert "supera estrictamente en fases" in dato["texto"]
+    assert "naranja como comparación" in dato["texto"]
+    assert "reemplaza" not in dato["texto"]
 
 
 def test_pagina_ayuda_lista_el_glosario(client, login):
