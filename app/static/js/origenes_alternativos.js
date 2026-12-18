@@ -121,17 +121,14 @@
     return td;
   }
 
-  function resumenOrigenHtml(origen, titulo, marcadorClase) {
+  function resumenOrigenHtml(origen, titulo) {
     const resumen = (origen && origen.resumen_fases) || {};
     const porFase = resumen.por_fase || {};
     const p = porFase.P || {};
     const s = porFase.S || {};
     return (
       '<div class="border rounded p-2 small h-100">' +
-      '<div class="fw-semibold d-flex align-items-center gap-2">' +
-      '<span class="marcador-solucion ' +
-      marcadorClase +
-      '" aria-hidden="true"></span>' +
+      '<div class="fw-semibold">' +
       titulo +
       "</div>" +
       '<div class="text-secondary mb-1">' +
@@ -284,11 +281,6 @@
     marcarAlternativaActiva(
       detalleFases.preferida ? seleccionada.origin_id : ""
     );
-    const esAlternativaMejor = Boolean(
-      detalleFases.tiene_alternativa_mejor &&
-        detalleFases.mejor_alternativa &&
-        seleccionada.origin_id === detalleFases.mejor_alternativa.origin_id
-    );
     const seccion = document.createElement("div");
     seccion.className = "origenes-fases-seccion";
     const cabecera = document.createElement("div");
@@ -325,19 +317,9 @@
     resumen.className = "row g-2 mb-2";
     resumen.innerHTML =
       '<div class="col-md-6">' +
-      resumenOrigenHtml(
-        detalleFases.preferida,
-        "Solución preferida",
-        "marcador-preferida"
-      ) +
+      resumenOrigenHtml(detalleFases.preferida, "Solución preferida") +
       '</div><div class="col-md-6">' +
-      resumenOrigenHtml(
-        seleccionada,
-        "Solución alternativa",
-        esAlternativaMejor
-          ? "marcador-alternativa-mejor"
-          : "marcador-alternativa"
-      ) +
+      resumenOrigenHtml(seleccionada, "Solución alternativa") +
       "</div>";
     seccion.appendChild(resumen);
     const contenedor = document.createElement("div");
@@ -405,19 +387,9 @@
   function crearTarjetaResumen(titulo, origen, clase, extra) {
     const caja = document.createElement("div");
     caja.className = "resumen-solucion " + clase;
-    const clases = String(clase || "").split(/\s+/);
-    const marcadorClase = clases.includes("preferida")
-      ? "marcador-preferida"
-      : clases.includes("alternativa-mejor")
-        ? "marcador-alternativa-mejor"
-        : "marcador-alternativa";
     const rotulo = document.createElement("div");
     rotulo.className = "resumen-solucion-titulo";
-    const marcador = document.createElement("span");
-    marcador.className = "marcador-solucion " + marcadorClase;
-    marcador.setAttribute("aria-hidden", "true");
-    rotulo.appendChild(marcador);
-    rotulo.appendChild(document.createTextNode(titulo));
+    rotulo.textContent = titulo;
     caja.appendChild(rotulo);
     if (!origen) {
       const vacio = document.createElement("div");
@@ -509,34 +481,21 @@
     tr.dataset.origenId = String(item.origin_id || "");
 
     const tdSolucion = document.createElement("td");
-    const filaOrigen = document.createElement("div");
-    filaOrigen.className = "origen-identificador";
-    const marcador = document.createElement("span");
-    marcador.className =
-      "marcador-solucion " +
-      (item.is_preferred
-        ? "marcador-preferida"
-        : esMejor
-          ? "marcador-alternativa-mejor"
-          : "marcador-alternativa");
-    marcador.setAttribute("aria-hidden", "true");
     const identificador = document.createElement("div");
     identificador.className = "origen-id";
     identificador.textContent = texto(item.origin_id);
     identificador.title = texto(item.origin_id);
-    filaOrigen.appendChild(marcador);
-    filaOrigen.appendChild(identificador);
-    tdSolucion.appendChild(filaOrigen);
+    tdSolucion.appendChild(identificador);
     const etiquetas = document.createElement("div");
     etiquetas.className = "d-flex flex-wrap gap-1 mt-1";
     etiquetas.appendChild(
       crearBadge(
         item.is_preferred ? "Preferida" : "Alternativa",
         item.is_preferred
-          ? "text-bg-primary"
+          ? "badge-solucion badge-solucion-preferida"
           : esMejor
-            ? "text-bg-warning text-dark"
-            : "badge-alternativa"
+            ? "badge-solucion badge-solucion-alternativa-mejor"
+            : "badge-solucion badge-solucion-alternativa"
       )
     );
     const modo = normalizarModo(item.evaluation_mode);

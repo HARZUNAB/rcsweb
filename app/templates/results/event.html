@@ -469,13 +469,9 @@
             {% set _ = filas_origen.append(alternativa) %}
           {% endfor %}
           {% for item in filas_origen %}
-          <tr class="{% if item.is_preferred %}table-primary{% elif origen_evento.preferida and origen_evento.mejor_alternativa and item.origin_id == origen_evento.mejor_alternativa.origin_id %}fila-alternativa-referencia{% if origen_evento.tiene_alternativa_mejor %} table-warning{% endif %}{% endif %}"
+          <tr class="{% if item.is_preferred %}fila-preferida{% elif origen_evento.preferida and origen_evento.mejor_alternativa and item.origin_id == origen_evento.mejor_alternativa.origin_id %}fila-alternativa-referencia{% if origen_evento.tiene_alternativa_mejor %} fila-alternativa-mejor{% endif %}{% endif %}"
               data-origen-id="{{ item.origin_id }}">
-            {% set es_mejor_alternativa = origen_evento.mejor_alternativa and origen_evento.tiene_alternativa_mejor and item.origin_id == origen_evento.mejor_alternativa.origin_id %}
-            <td class="small">
-              <span class="marcador-solucion {% if item.is_preferred %}marcador-preferida{% elif es_mejor_alternativa %}marcador-alternativa-mejor{% else %}marcador-alternativa{% endif %} me-1"
-                    aria-hidden="true"></span>{{ item.origin_id }}
-            </td>
+            <td class="small">{{ item.origin_id }}</td>
             <td>{% if item.is_preferred %}<strong>Sí</strong>{% else %}No{% endif %}</td>
             <td class="small text-nowrap col-fecha">{{ item.event_time or '—' }}</td>
             <td class="text-end text-nowrap">

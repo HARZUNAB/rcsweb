@@ -1228,13 +1228,13 @@ con zoom/pan nativos; lo usan el modal de `origenes_alternativos.js` y la
 tarjeta **Soluciones del evento** del detalle. La alternativa dibujada es
 `mejor_alternativa`, exista o no mejora de fases. El listado del detalle y el
 modal resaltan siempre esa alternativa de referencia; `tiene_alternativa_mejor`
-solo controla el aviso y el resaltado amarillo cuando aporta más fases. La
-alternativa normal se muestra en naranja (`#fd7e14`) y la alternativa con más
-fases en amarillo (`#ffc107`) en el punto del mapa, la leyenda, la tarjeta del
-modal y la fila del listado. Las clases `.marcador-preferida`,
-`.marcador-alternativa` y `.marcador-alternativa-mejor` dibujan el mismo
-símbolo (círculo o rombo) en listados y leyendas; el fondo de la fila conserva
-un tinte suave del color. El
+solo controla el aviso cuando aporta más fases. Los colores suaves de fila,
+badges, tarjetas y relleno de los puntos son `#eef4fa` para la preferida,
+`#fff1e6` para la alternativa normal y `#fff8e1` para la alternativa con más
+fases; los bordes usan `#0d6efd`, `#fd7e14` y `#e0a800`. Las clases
+`.badge-solucion-*` y las filas `.fila-preferida`,
+`.fila-alternativa-referencia` y `.fila-alternativa-mejor` comparten esos
+colores en el detalle y en el modal. El
 encuadre inicial de planta
 usa los mismos mínimos que `mapa_detalle.js`: `SPAN_MIN_LAT_PLOTLY = 5.0`,
 `SPAN_MIN_LON = 8.0` y `FACTOR_SPAN = 1.2`, de modo que los pares cercanos

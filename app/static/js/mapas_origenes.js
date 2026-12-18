@@ -8,9 +8,12 @@
   const SPAN_MIN_LAT_PLOTLY = 5.0;
   const SPAN_MIN_LON = 8.0;
   const FACTOR_SPAN = 1.2;
-  const COLOR_PREFERIDA = "#0d6efd";
-  const COLOR_ALTERNATIVA = "#fd7e14";
-  const COLOR_ALTERNATIVA_MEJOR = "#ffc107";
+  const COLOR_FONDO_PREFERIDA = "#eef4fa";
+  const COLOR_BORDE_PREFERIDA = "#0d6efd";
+  const COLOR_FONDO_ALTERNATIVA = "#fff1e6";
+  const COLOR_BORDE_ALTERNATIVA = "#fd7e14";
+  const COLOR_FONDO_ALTERNATIVA_MEJOR = "#fff8e1";
+  const COLOR_BORDE_ALTERNATIVA_MEJOR = "#e0a800";
 
   let promesaPlotly = null;
 
@@ -135,7 +138,7 @@
     return lineas.join("<br>");
   }
 
-  function trazaPunto(origen, etiqueta, color, symbol) {
+  function trazaPunto(origen, etiqueta, colorFondo, colorBorde, symbol) {
     const p = puntoMapa(origen, etiqueta);
     return {
       type: "scattergeo",
@@ -147,16 +150,16 @@
       hovertemplate: "%{text}<extra></extra>",
       marker: {
         size: 15,
-        color: color,
+        color: colorFondo,
         symbol: symbol,
-        line: { color: "#ffffff", width: 2 },
+        line: { color: colorBorde, width: 3 },
       },
       showlegend: true,
       legendgroup: etiqueta,
     };
   }
 
-  function trazaPuntoPerfil(origen, etiqueta, color, symbol) {
+  function trazaPuntoPerfil(origen, etiqueta, colorFondo, colorBorde, symbol) {
     const p = puntoMapa(origen, etiqueta);
     const valido = p.along_km !== null && p.prof !== null;
     return {
@@ -169,9 +172,9 @@
       hovertemplate: "%{text}<extra></extra>",
       marker: {
         size: 15,
-        color: color,
+        color: colorFondo,
         symbol: symbol,
-        line: { color: "#ffffff", width: 2 },
+        line: { color: colorBorde, width: 3 },
       },
       showlegend: true,
       legendgroup: etiqueta,
@@ -337,7 +340,13 @@
     };
   }
 
-  function trazasPerfil(perfil, preferida, alternativa, colorAlternativa) {
+  function trazasPerfil(
+    perfil,
+    preferida,
+    alternativa,
+    fondoAlternativa,
+    bordeAlternativa
+  ) {
     const trazas = [];
     if (perfil && (perfil.topo_p || []).length) {
       trazas.push({
@@ -372,10 +381,22 @@
       });
     }
     trazas.push(
-      trazaPuntoPerfil(preferida, "Preferida", COLOR_PREFERIDA, "circle")
+      trazaPuntoPerfil(
+        preferida,
+        "Preferida",
+        COLOR_FONDO_PREFERIDA,
+        COLOR_BORDE_PREFERIDA,
+        "circle"
+      )
     );
     trazas.push(
-      trazaPuntoPerfil(alternativa, "Alternativa", colorAlternativa, "diamond")
+      trazaPuntoPerfil(
+        alternativa,
+        "Alternativa",
+        fondoAlternativa,
+        bordeAlternativa,
+        "diamond"
+      )
     );
     return trazas;
   }
@@ -409,21 +430,15 @@
     }
     const p1 = puntoMapa(preferida, "Preferida");
     const p2 = puntoMapa(alternativa, "Alternativa");
-    const marcadorAlternativa =
-      '<span class="marcador-solucion ' +
-      (esMejor ? "marcador-alternativa-mejor" : "marcador-alternativa") +
-      ' ms-2 me-1" aria-hidden="true"></span>';
     const badgeAlternativa = esMejor
-      ? '<span class="badge text-bg-warning text-dark me-1">Alternativa</span>'
-      : '<span class="badge badge-alternativa me-1">Alternativa</span>';
+      ? '<span class="badge badge-solucion badge-solucion-alternativa-mejor ms-2 me-1">Alternativa</span>'
+      : '<span class="badge badge-solucion badge-solucion-alternativa ms-2 me-1">Alternativa</span>';
     resumen.innerHTML =
-      '<span class="marcador-solucion marcador-preferida me-1" aria-hidden="true"></span>' +
-      '<span class="badge text-bg-primary me-1">Preferida</span>' +
+      '<span class="badge badge-solucion badge-solucion-preferida me-1">Preferida</span>' +
       escapar(p1.origin_id || "—") +
       ' <span class="text-secondary">· ' +
       escapar(p1.fases === null ? "—" : p1.fases) +
       " fases</span>" +
-      marcadorAlternativa +
       badgeAlternativa +
       escapar(p2.origin_id || "—") +
       ' <span class="text-secondary">· ' +
@@ -481,9 +496,12 @@
         datos.mejor_alternativa &&
         seleccionada.origin_id === datos.mejor_alternativa.origin_id
     );
-    const colorAlternativa = esAlternativaMejor
-      ? COLOR_ALTERNATIVA_MEJOR
-      : COLOR_ALTERNATIVA;
+    const fondoAlternativa = esAlternativaMejor
+      ? COLOR_FONDO_ALTERNATIVA_MEJOR
+      : COLOR_FONDO_ALTERNATIVA;
+    const bordeAlternativa = esAlternativaMejor
+      ? COLOR_BORDE_ALTERNATIVA_MEJOR
+      : COLOR_BORDE_ALTERNATIVA;
     const partes = crearContenedor(contenedor);
     actualizarResumen(
       partes.resumen,
@@ -502,13 +520,20 @@
           trazasPlanta.push(linea);
         }
         trazasPlanta.push(
-          trazaPunto(preferida, "Preferida", COLOR_PREFERIDA, "circle")
+          trazaPunto(
+            preferida,
+            "Preferida",
+            COLOR_FONDO_PREFERIDA,
+            COLOR_BORDE_PREFERIDA,
+            "circle"
+          )
         );
         trazasPlanta.push(
           trazaPunto(
             seleccionada,
             "Alternativa",
-            colorAlternativa,
+            fondoAlternativa,
+            bordeAlternativa,
             "diamond"
           )
         );
@@ -529,7 +554,8 @@
             datos.perfil_mapa,
             preferida,
             seleccionada,
-            colorAlternativa
+            fondoAlternativa,
+            bordeAlternativa
           );
           const layout = layoutPerfil(
             datos.perfil_mapa,

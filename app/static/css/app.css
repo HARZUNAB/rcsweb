@@ -1042,21 +1042,21 @@ footer {
 }
 
 .resumen-solucion.preferida {
-  border-left: 4px solid var(--bs-primary);
+  border-left: 4px solid #0d6efd;
+  background-color: #eef4fa;
 }
 
 .resumen-solucion.alternativa {
   border-left: 4px solid #fd7e14;
+  background-color: #fff1e6;
 }
 
 .resumen-solucion.alternativa.alternativa-mejor {
-  border-left-color: #ffc107;
+  border-left-color: #e0a800;
+  background-color: #fff8e1;
 }
 
 .resumen-solucion-titulo {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -1087,55 +1087,37 @@ footer {
   font-weight: 600;
 }
 
-.badge-alternativa {
-  background-color: #fd7e14;
-  color: #212529;
+.badge-solucion {
+  border: 1px solid transparent;
 }
 
-.marcador-solucion {
-  display: inline-block;
-  flex: 0 0 auto;
-  width: 0.65rem;
-  height: 0.65rem;
-  vertical-align: middle;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+.badge-solucion-preferida {
+  background-color: #eef4fa;
+  border-color: #0d6efd;
+  color: #084298;
 }
 
-.marcador-preferida {
-  border-radius: 50%;
-  background-color: #0d6efd;
-}
-
-.marcador-alternativa {
-  background-color: #fd7e14;
-  transform: rotate(45deg);
-}
-
-.marcador-alternativa-mejor {
-  background-color: #ffc107;
-  transform: rotate(45deg);
-}
-
-.origen-identificador {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
-}
-
-.origen-identificador .origen-id {
-  min-width: 0;
-}
-
-tr.fila-alternativa-referencia:not(.fila-alternativa-mejor):not(.table-warning) > * {
+.badge-solucion-alternativa {
   background-color: #fff1e6;
+  border-color: #fd7e14;
+  color: #7a3b00;
 }
 
-.tabla-origenes tr.fila-preferida > * {
+.badge-solucion-alternativa-mejor {
+  background-color: #fff8e1;
+  border-color: #e0a800;
+  color: #664d03;
+}
+
+.table tr.fila-preferida > * {
   background-color: #eef4fa;
 }
 
-.tabla-origenes tr.fila-alternativa-mejor > * {
+.table tr.fila-alternativa-referencia > * {
+  background-color: #fff1e6;
+}
+
+.table tr.fila-alternativa-mejor > * {
   background-color: #fff8e1;
 }
 

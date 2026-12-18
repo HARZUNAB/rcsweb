@@ -481,10 +481,13 @@ def test_detalle_muestra_soluciones_del_evento(client, login):
     assert "mapas_origenes.js" in html
     fila_preferida = _fila_detalle_origen(html, "Origin/preferida")
     fila_alternativa = _fila_detalle_origen(html, "Origin/alternativa")
-    assert "marcador-preferida" in fila_preferida
+    assert "fila-preferida" in fila_preferida
+    assert "table-primary" not in fila_preferida
+    assert "marcador" not in fila_preferida
     assert "fila-alternativa-referencia" in fila_alternativa
-    assert "marcador-alternativa-mejor" in fila_alternativa
-    assert "table-warning" in fila_alternativa
+    assert "fila-alternativa-mejor" in fila_alternativa
+    assert "table-warning" not in fila_alternativa
+    assert "marcador" not in fila_alternativa
 
 
 def test_detalle_resalta_alternativa_sin_mejora_en_fases(client, login):
@@ -499,14 +502,15 @@ def test_detalle_resalta_alternativa_sin_mejora_en_fases(client, login):
     assert "Sin alternativa con más fases" in html
     assert "La solución preferida usa" not in html
     fila_preferida = _fila_detalle_origen(html, "Origin/preferida")
-    assert "table-primary" in fila_preferida
-    assert "marcador-preferida" in fila_preferida
+    assert "fila-preferida" in fila_preferida
+    assert "table-primary" not in fila_preferida
+    assert "marcador" not in fila_preferida
     assert "fila-alternativa-referencia" not in fila_preferida
     fila_alternativa = _fila_detalle_origen(html, "Origin/alternativa")
     assert "fila-alternativa-referencia" in fila_alternativa
-    assert "marcador-alternativa" in fila_alternativa
-    assert "marcador-alternativa-mejor" not in fila_alternativa
+    assert "fila-alternativa-mejor" not in fila_alternativa
     assert "table-warning" not in fila_alternativa
+    assert "marcador" not in fila_alternativa
     datos = _datos_mapas_origenes(html)
     assert datos["tiene_alternativa_mejor"] is False
     assert datos["delta_fases"] == -4
