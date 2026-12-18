@@ -610,6 +610,71 @@ def test_detalle_muestra_revision_y_descarga(client, login, app):
     assert "Indicio (actividad)" in texto_sin
 
 
+def test_detalle_resume_senal_sin_lista_corrida(
+    client, login, app, monkeypatch
+):
+    app.config["RCS_DISPONIBILIDAD_URL"] = "http://sidecar:8010"
+    job = _job_con_revision(app)
+    login()
+
+    class ResultadoSenal:
+        estado = "analizado"
+        senal_n = 2
+        senal_estaciones = "C1.B01I (1-10,2-15); C1.A (1-5,1-10)"
+        analizado_en = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
+        detalle = {
+            "candidatas": 4,
+            "candidatas_labels": ["C1.A", "C1.B01I", "C1.B02", "C1.B03"],
+            "claras": {
+                "C1.A": ["1-5", "1-10"],
+                "C1.B01I": ["1-10", "2-15"],
+            },
+            "solo_p": {
+                "C1.B02": {"bandas": ["1-10"], "motivo": "Sin S"}
+            },
+            "solo_s": {
+                "C1.B03": {"bandas": ["2-15"], "motivo": "Sin P"}
+            },
+            "debiles": {},
+            "dudosas": {},
+            "distancias": {
+                "C1.A": 12.0,
+                "C1.B01I": 20.0,
+                "C1.B02": 30.0,
+                "C1.B03": 40.0,
+            },
+            "origenes": {
+                "C1.A": "sin_picar",
+                "C1.B01I": "sin_picar",
+                "C1.B02": "sin_picar",
+                "C1.B03": "sin_picar",
+            },
+            "metricas": {},
+            "s_verificada": True,
+        }
+
+    monkeypatch.setattr(
+        "app.services.picks_signal.resultado_evento",
+        lambda *args, **kwargs: ResultadoSenal(),
+    )
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/no_publicados/seiscomp/0"
+    ).get_data(as_text=True)
+
+    assert "Señal de estaciones sin aportar" in html
+    assert 'class="badge text-bg-success">2 P+S</span>' in html
+    assert 'class="badge text-bg-warning text-dark">1 solo P</span>' in html
+    assert 'class="badge text-bg-info text-dark">1 solo S</span>' in html
+    assert "Verificación P+S activa" in html
+    assert "Ver detalle por estación" in html
+    assert "Ver estaciones con señal" not in html
+    assert "C1.B01I (1-10,2-15); C1.A (1-5,1-10)" not in html
+    assert "C1.A" in html
+    assert "C1.B01I" in html
+    assert "Actualizado 2026-10-01 12:00" in html
+
+
 def _json_embebido(html: str, id_elemento: str):
     patron = re.compile(
         r'<script type="application/json"\s+id="'

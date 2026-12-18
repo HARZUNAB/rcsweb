@@ -860,45 +860,43 @@
 
     {% set senal_estaciones = revision_estaciones.senal %}
     <div class="alert alert-light border small py-2 mb-3" role="status">
-      <strong>Señal de estaciones sin aportar:</strong>
-      {% if senal_estaciones %}
-        {% if senal_estaciones.estado == 'pendiente' %}
-          pendiente de análisis.
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <strong>Señal de estaciones sin aportar</strong>
+        {% if senal_estaciones %}
+          {% if senal_estaciones.estado == 'pendiente' %}
+            <span class="text-secondary">pendiente de análisis.</span>
+          {% else %}
+            {% if senal_estaciones.n %}
+              <span class="badge text-bg-success">{{ senal_estaciones.n }} P+S</span>
+            {% endif %}
+            {% if senal_estaciones.solo_p_n %}
+              <span class="badge text-bg-warning text-dark">{{ senal_estaciones.solo_p_n }} solo P</span>
+            {% endif %}
+            {% if senal_estaciones.solo_s_n %}
+              <span class="badge text-bg-info text-dark">{{ senal_estaciones.solo_s_n }} solo S</span>
+            {% endif %}
+            {% if senal_estaciones.debiles_n %}
+              <span class="badge text-bg-secondary">
+                {{ senal_estaciones.debiles_n }} débil{{ '' if senal_estaciones.debiles_n == 1 else 'es' }}
+              </span>
+            {% endif %}
+            {% if senal_estaciones.estado == 'sin_datos' %}
+              <span class="text-secondary">sin datos.</span>
+            {% elif senal_estaciones.estado == 'sin_candidatas' %}
+              <span class="text-secondary">sin candidatas.</span>
+            {% elif not senal_estaciones.n and not senal_estaciones.solo_p_n and not senal_estaciones.solo_s_n and not senal_estaciones.debiles_n %}
+              <span class="text-secondary">sin señal clara.</span>
+            {% endif %}
+          {% endif %}
         {% else %}
-          {% if senal_estaciones.n %}
-            {{ senal_estaciones.n }} P+S
-          {% endif %}
-          {% if senal_estaciones.solo_p_n %}
-            {% if senal_estaciones.n %} · {% endif %}
-            {{ senal_estaciones.solo_p_n }} solo P
-          {% endif %}
-          {% if senal_estaciones.solo_s_n %}
-            {% if senal_estaciones.n or senal_estaciones.solo_p_n %} · {% endif %}
-            {{ senal_estaciones.solo_s_n }} solo S
-          {% endif %}
-          {% if senal_estaciones.debiles_n %}
-            {% if senal_estaciones.n or senal_estaciones.solo_p_n or senal_estaciones.solo_s_n %} · {% endif %}
-            {{ senal_estaciones.debiles_n }} débil{{ '' if senal_estaciones.debiles_n == 1 else 'es' }}
-          {% endif %}
-          {% if senal_estaciones.estado == 'sin_datos' %}
-            sin datos.
-          {% elif senal_estaciones.estado == 'sin_candidatas' %}
-            sin candidatas.
-          {% elif not senal_estaciones.n and not senal_estaciones.solo_p_n and not senal_estaciones.solo_s_n and not senal_estaciones.debiles_n %}
-            sin señal clara.
-          {% endif %}
+          <span class="text-secondary">pendiente de análisis.</span>
         {% endif %}
-      {% else %}
-        pendiente de análisis.
-      {% endif %}
-      {% if senal_estaciones and senal_estaciones.s_verificada %}
-      <span class="badge text-bg-light text-dark ms-1">
-        Verificación P+S activa
-      </span>
-      {% endif %}
-      {% if senal_estaciones and senal_estaciones.estaciones %}
-      <div class="text-secondary">{{ senal_estaciones.estaciones }}</div>
-      {% endif %}
+        {% if senal_estaciones and senal_estaciones.s_verificada %}
+        <span class="badge text-bg-light text-dark border">
+          Verificación P+S activa
+        </span>
+        {% endif %}
+      </div>
       {% if senal_estaciones and senal_estaciones.fases_no_usadas %}
       <div class="border-top mt-2 pt-2">
         <strong>Fases no usadas en estaciones que sí aportaron:</strong>
@@ -909,7 +907,7 @@
       </div>
       {% endif %}
       {% if senal_estaciones and senal_estaciones.actualizado %}
-      <div class="text-secondary">
+      <div class="text-secondary mt-1">
         Actualizado {{ senal_estaciones.actualizado[:16]|replace('T', ' ') }}
       </div>
       {% endif %}
@@ -941,9 +939,9 @@
     {% if senal_estaciones and senal_estaciones.filas %}
     <details class="mb-3">
       <summary class="small">
-        <strong>Ver estaciones con señal</strong>
+        <strong>Ver detalle por estación</strong>
         <span class="text-secondary">
-          ({{ senal_estaciones.filas|length }} estaciones clasificadas)
+          ({{ senal_estaciones.filas|length }} clasificadas)
         </span>
       </summary>
       <div class="small text-secondary mt-2 mb-2">

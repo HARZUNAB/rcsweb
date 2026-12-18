@@ -2242,7 +2242,9 @@ distingue **Sin picar**, **Picada no usada** y la **Referencia usada**. Si no
 hay detalle nuevo, mantiene el respaldo de `senal_estaciones`. El detalle del
 evento reutiliza
 `picks_signal.filas_senal`, que entrega la misma clasificación en el bloque
-desplegable **Ver estaciones con señal**.
+desplegable **Ver detalle por estación**. El resumen de la alerta usa chips
+separados para los conteos y no imprime `senal_estaciones` como texto corrido;
+ese campo se conserva como respaldo de datos y para el CSV.
 
 Las distancias se completan con `picks_signal.distancias_canonicas`, que
 calcula la separación geodésica de todas las estaciones canónicas del evento

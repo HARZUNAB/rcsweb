@@ -389,15 +389,18 @@ de onda se inicia automáticamente al abrir la solapa **Sin arribos**. La
 consulta revisa el archivo SDS y, si no encuentra datos, el tiempo real.
 
 Cuando el evento ya tiene análisis de señal, arriba de las solapas aparece
-**Señal de estaciones sin aportar** con el número de estaciones P+S y sus
-bandas. Debajo del título **Revisión de estaciones** está el botón **Analizar
+**Señal de estaciones sin aportar** con chips separados para P+S, solo P, solo
+S y débiles, además del estado **Verificación P+S activa**. El detalle por
+estación y sus bandas se consulta en el bloque desplegable **Ver detalle por
+estación**, que incluye todas las estaciones clasificadas y está ordenado por
+distancia. Debajo del título **Revisión de estaciones** está el botón **Analizar
 señal** o **Reanalizar señal** y el estado actual: pendiente, N con señal P+S,
 N solo P, N débiles, sin datos o sin candidatas. El análisis usa las formas de
 onda de la fuente local y muestra la tarjeta flotante de progreso con la
 referencia, la banda y el tiempo transcurrido. Al terminar, la página se
 recarga conservando la posición.
 
-El bloque desplegable **Ver estaciones con señal** resume cada estación
+El bloque desplegable **Ver detalle por estación** resume cada estación
 clasificada con distancia, estación, origen, bandas, evidencia de P y S
 (`CC`, `STA/LTA`, `lag`, `S-P`) y estado. Los estados son **P+S** (señal
 clara), **Solo P** (indicio, no señal clara), **Solo S** (S clara sin P
@@ -1085,7 +1088,7 @@ La celda **Sin aportar** cambia según el resultado:
   horizontal coherentes en al menos dos bandas. Al hacer clic en **N P+S** se
   abre un globo con la tabla completa de estaciones ordenada por distancia:
   estación, origen, bandas, evidencia (`CC`, `STA/LTA`, `lag` y `S-P`) y estado.
-  En el detalle del evento, el bloque **Ver estaciones con señal** muestra la
+  En el detalle del evento, el bloque **Ver detalle por estación** muestra la
   misma información. La
   distancia se completa desde las estaciones canónicas del evento, aunque el
   resultado sea antiguo y no tenga el detalle guardado;
@@ -1122,7 +1125,7 @@ revisa las estaciones dentro del radio de extracción del trabajo (400 km en la
 configuración habitual) y usa un máximo configurable de candidatas (120 por
 defecto). Cada estación aporta hasta tres streams: verticales para P,
 horizontales para S y, en picks propios, una horizontal adicional como respaldo
-de P. La tabla **Ver estaciones con señal** indica si la evidencia vino de la
+de P. La tabla **Ver detalle por estación** indica si la evidencia vino de la
 ventana **impuls.** o **emerg.**. La correlación se muestra como evidencia. Una
 estación muy cercana o varias estaciones candidatas suben la prioridad.
 
