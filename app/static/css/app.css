@@ -1054,6 +1054,9 @@ footer {
 }
 
 .resumen-solucion-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -1087,6 +1090,41 @@ footer {
 .badge-alternativa {
   background-color: #fd7e14;
   color: #212529;
+}
+
+.marcador-solucion {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 0.65rem;
+  height: 0.65rem;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.marcador-preferida {
+  border-radius: 50%;
+  background-color: #0d6efd;
+}
+
+.marcador-alternativa {
+  background-color: #fd7e14;
+  transform: rotate(45deg);
+}
+
+.marcador-alternativa-mejor {
+  background-color: #ffc107;
+  transform: rotate(45deg);
+}
+
+.origen-identificador {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.origen-identificador .origen-id {
+  min-width: 0;
 }
 
 tr.fila-alternativa-referencia:not(.fila-alternativa-mejor):not(.table-warning) > * {

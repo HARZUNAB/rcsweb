@@ -1646,7 +1646,11 @@ mapas y por eso su fila se resalta siempre en **Soluciones del evento** y en el
 modal de comparación. La misma alternativa usa el mismo color en el listado, el
 mapa y la leyenda: naranja si no tiene más fases y amarillo si supera
 estrictamente a la preferida; en este último caso se conserva además el aviso
-de más fases.
+de más fases. Para que la correspondencia sea evidente, el marcador del
+listado, la leyenda y el mapa usan el mismo símbolo: círculo azul para la
+preferida, rombo naranja para la alternativa normal y rombo amarillo para la
+alternativa con más fases. El fondo de la fila mantiene un tinte suave del
+mismo color.
 
 El detalle del evento muestra **Soluciones del evento**, con una fila por
 origen: fases usadas, estaciones usadas, fases asociadas, RMS, azimutal gap,

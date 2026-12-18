@@ -409,15 +409,21 @@
     }
     const p1 = puntoMapa(preferida, "Preferida");
     const p2 = puntoMapa(alternativa, "Alternativa");
+    const marcadorAlternativa =
+      '<span class="marcador-solucion ' +
+      (esMejor ? "marcador-alternativa-mejor" : "marcador-alternativa") +
+      ' ms-2 me-1" aria-hidden="true"></span>';
     const badgeAlternativa = esMejor
-      ? '<span class="badge text-bg-warning text-dark ms-2 me-1">Alternativa</span>'
-      : '<span class="badge badge-alternativa ms-2 me-1">Alternativa</span>';
+      ? '<span class="badge text-bg-warning text-dark me-1">Alternativa</span>'
+      : '<span class="badge badge-alternativa me-1">Alternativa</span>';
     resumen.innerHTML =
+      '<span class="marcador-solucion marcador-preferida me-1" aria-hidden="true"></span>' +
       '<span class="badge text-bg-primary me-1">Preferida</span>' +
       escapar(p1.origin_id || "—") +
       ' <span class="text-secondary">· ' +
       escapar(p1.fases === null ? "—" : p1.fases) +
       " fases</span>" +
+      marcadorAlternativa +
       badgeAlternativa +
       escapar(p2.origin_id || "—") +
       ' <span class="text-secondary">· ' +
