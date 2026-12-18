@@ -1632,13 +1632,19 @@ usando como solución del evento la que el analista dejó como **preferida**.
 Además, extrae y conserva las otras soluciones para poder avisar si alguna usó
 más datos.
 
-El criterio es:
+El criterio de alerta es:
 
 - una alternativa es relevante si tiene **estrictamente más fases usadas** que
   la preferida;
 - si hay varias, se elige la de más estaciones usadas y, en empate, la de menor
   RMS;
 - la aplicación **no reemplaza** la solución preferida ni cambia la publicación.
+
+La **alternativa de referencia** es la primera alternativa según ese orden y
+existe aunque no tenga más fases que la preferida. Es la que se dibuja en los
+mapas y por eso su fila se resalta siempre en **Soluciones del evento** y en el
+modal de comparación. El resaltado amarillo y el aviso de más fases se reservan
+para cuando la alternativa supera estrictamente a la preferida.
 
 El detalle del evento muestra **Soluciones del evento**, con una fila por
 origen: fases usadas, estaciones usadas, fases asociadas, RMS, azimutal gap,
@@ -1674,8 +1680,11 @@ con el motivo **Solución disponible con más datos**; el informe incluye la
 comparación entre la solución preferida y la alternativa.
 
 El modal también muestra dos mapas interactivos, **Planta** y **Perfil**, con
-la solución preferida y la alternativa de más fases (o la alternativa elegida en
-el selector). El mapa de planta parte con un encuadre regional amplio (al menos
+la solución preferida y la alternativa de referencia (la de más fases o, si
+ninguna supera a la preferida, la mejor según el orden anterior), o la
+alternativa elegida en el selector. El listado del modal resalta siempre la
+alternativa que se compara; si el selector cambia, el resaltado y los mapas
+siguen la misma alternativa. El mapa de planta parte con un encuadre regional amplio (al menos
 5° de latitud por 8° de longitud) para ubicar las soluciones aunque estén muy
 cercanas, y ajusta el margen cuando están más separadas. Se puede hacer zoom con
 la rueda del mouse o los controles de Plotly, arrastrar para mover y doble clic

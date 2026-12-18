@@ -1080,6 +1080,10 @@ footer {
   font-weight: 600;
 }
 
+tr.fila-alternativa-referencia:not(.fila-alternativa-mejor):not(.table-warning) > * {
+  background-color: #f1f3f5;
+}
+
 .tabla-origenes tr.fila-preferida > * {
   background-color: #eef4fa;
 }

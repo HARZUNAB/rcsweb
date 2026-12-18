@@ -278,6 +278,9 @@
         return item.origin_id === mejorId;
       }) ||
       alternativas[0];
+    marcarAlternativaActiva(
+      detalleFases.preferida ? seleccionada.origin_id : ""
+    );
     const seccion = document.createElement("div");
     seccion.className = "origenes-fases-seccion";
     const cabecera = document.createElement("div");
@@ -475,6 +478,7 @@
         : esMejor
           ? " fila-alternativa-mejor"
           : "");
+    tr.dataset.origenId = String(item.origin_id || "");
 
     const tdSolucion = document.createElement("td");
     const identificador = document.createElement("div");
@@ -611,6 +615,22 @@
     filas.appendChild(tr);
   }
 
+  function marcarAlternativaActiva(originId) {
+    if (!filas) {
+      return;
+    }
+    const activaId = String(originId || "");
+    filas.querySelectorAll("tr[data-origen-id]").forEach(function (tr) {
+      if (tr.classList.contains("fila-preferida")) {
+        return;
+      }
+      tr.classList.toggle(
+        "fila-alternativa-referencia",
+        Boolean(activaId) && tr.dataset.origenId === activaId
+      );
+    });
+  }
+
   function abrir(enlace) {
     let datos;
     try {
@@ -642,15 +662,23 @@
       ? datos.alternativas
       : [];
     const mejorId = (datos.mejor_alternativa || {}).origin_id || "";
+    const conMejora = Boolean(datos.tiene_alternativa_mejor);
+    const alternativaInicial =
+      datos.mejor_alternativa ||
+      (alternativas.length ? alternativas[0] : null);
+    const alternativaInicialId =
+      preferida && alternativaInicial
+        ? String(alternativaInicial.origin_id || "")
+        : "";
     if (preferida) {
       agregarFila(preferida, false);
     }
     alternativas.forEach(function (alternativa) {
-      agregarFila(
-        alternativa,
-        Boolean(mejorId) && alternativa.origin_id === mejorId
-      );
+      const esReferencia =
+        Boolean(mejorId) && alternativa.origin_id === mejorId;
+      agregarFila(alternativa, esReferencia && conMejora);
     });
+    marcarAlternativaActiva(alternativaInicialId);
     modal.show();
     cargarDetalleFases(enlace);
   }

@@ -246,7 +246,23 @@ def test_no_marca_si_la_alternativa_tiene_menos_fases():
             _origen(origin_id="Origin/2", fases=10),
         ]
     )
-    assert resultado["seiscomp:000001"]["tiene_alternativa_mejor"] is False
+    item = resultado["seiscomp:000001"]
+    assert item["tiene_alternativa_mejor"] is False
+    assert item["delta_fases"] == -2
+    assert item["mejor_alternativa"]["origin_id"] == "Origin/2"
+
+
+def test_mejor_alternativa_existe_con_iguales_fases():
+    resultado = origins.comparar(
+        [
+            _origen(preferred=True, fases=10),
+            _origen(origin_id="Origin/2", fases=10),
+        ]
+    )
+    item = resultado["seiscomp:000001"]
+    assert item["tiene_alternativa_mejor"] is False
+    assert item["delta_fases"] == 0
+    assert item["mejor_alternativa"]["origin_id"] == "Origin/2"
 
 
 def test_desempata_por_estaciones_usadas():

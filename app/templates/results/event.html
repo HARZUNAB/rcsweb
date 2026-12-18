@@ -403,8 +403,9 @@
       <div>
         <h2 class="h6 text-uppercase text-secondary mb-1">Soluciones del evento</h2>
         <div class="small text-secondary">
-          La solución preferida no se reemplaza. Solo se informa si otra
-          solución del mismo evento usó más fases.
+          La solución preferida no se reemplaza. La alternativa comparada en el
+          mapa se resalta siempre; solo se advierte si otra solución usó más
+          fases.
         </div>
       </div>
       {% if origen_evento.tiene_alternativa_mejor %}
@@ -468,7 +469,8 @@
             {% set _ = filas_origen.append(alternativa) %}
           {% endfor %}
           {% for item in filas_origen %}
-          <tr class="{% if item.is_preferred %}table-primary{% elif item.origin_id == origen_evento.mejor_alternativa.origin_id and origen_evento.tiene_alternativa_mejor %}table-warning{% endif %}">
+          <tr class="{% if item.is_preferred %}table-primary{% elif origen_evento.preferida and origen_evento.mejor_alternativa and item.origin_id == origen_evento.mejor_alternativa.origin_id %}fila-alternativa-referencia{% if origen_evento.tiene_alternativa_mejor %} table-warning{% endif %}{% endif %}"
+              data-origen-id="{{ item.origin_id }}">
             <td class="small">{{ item.origin_id }}</td>
             <td>{% if item.is_preferred %}<strong>Sí</strong>{% else %}No{% endif %}</td>
             <td class="small text-nowrap col-fecha">{{ item.event_time or '—' }}</td>

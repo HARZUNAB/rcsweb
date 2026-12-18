@@ -1225,7 +1225,11 @@ y `panels.perfiles_grafico()`, agregando `along_km`/`perp_km` a cada origen. El
 componente compartido `app/static/js/mapas_origenes.js` dibuja con Plotly
 (scattergeo para planta y scatter para perfil) la preferida y la alternativa,
 con zoom/pan nativos; lo usan el modal de `origenes_alternativos.js` y la
-tarjeta **Soluciones del evento** del detalle. El encuadre inicial de planta
+tarjeta **Soluciones del evento** del detalle. La alternativa dibujada es
+`mejor_alternativa`, exista o no mejora de fases. El listado del detalle y el
+modal resaltan siempre esa alternativa de referencia; `tiene_alternativa_mejor`
+solo controla el aviso y el resaltado amarillo cuando aporta más fases. El
+encuadre inicial de planta
 usa los mismos mínimos que `mapa_detalle.js`: `SPAN_MIN_LAT_PLOTLY = 5.0`,
 `SPAN_MIN_LON = 8.0` y `FACTOR_SPAN = 1.2`, de modo que los pares cercanos
 mantienen contexto regional y los separados reciben un margen proporcional.
