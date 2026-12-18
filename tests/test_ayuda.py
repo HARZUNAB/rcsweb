@@ -66,6 +66,15 @@ def test_pagina_ayuda_requiere_sesion(client):
     assert "/login" in respuesta.headers["Location"]
 
 
+def test_termino_solucion_alternativa_explica_el_criterio():
+    dato = glossary.definicion("origen_alternativo")
+    assert dato is not None
+    assert dato["titulo"] == "Solución alternativa"
+    assert "mayor cantidad de fases usadas" in dato["texto"]
+    assert "estrictamente más fases" in dato["texto"]
+    assert "no reemplaza la solución preferida" in dato["texto"]
+
+
 def test_pagina_ayuda_lista_el_glosario(client, login):
     login()
     respuesta = client.get("/ayuda")
