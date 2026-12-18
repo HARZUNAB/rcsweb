@@ -39,7 +39,9 @@
 </div>
 
 {{ ayuda_panel("¿Qué significan estos términos?", [
-  "cruce_eventquery", "cruce_preferente", "cruce_no_preferente", "con_cruce", "sin_cruce", "sin_evaluar",
+  "cruce_eventquery", "cruce_preferente", "cruce_no_preferente",
+  "origen_preferido", "origen_alternativo",
+  "con_cruce", "sin_cruce", "sin_evaluar",
   "solucion_sospechosa", "solucion_normal", "solucion_no_evaluable",
   "prioridad_alta", "prioridad_media", "prioridad_baja",
   "prioridad_informativa", "prioridad_sin_evaluar", "motivo_prioridad",
@@ -50,12 +52,24 @@
   "senales_fase", "estaciones_disponibles", "estaciones_usadas",
   "azimutal_gap", "wadati", "vp_vs", "r2_wadati", "wadati_calidad",
   "picks_faltantes", "sin_picar", "picada_no_usada",
-  "senal_pendiente", "senal_clara", "sin_senal_clara",
+  "senal_pendiente", "senal_clara", "sin_senal_clara", "colores_senal",
   "cobertura_picks", "prioridad_picks", "radio_picks",
   "orden_recomendado",
   "revision_borrador", "revision_notificada", "revision_en_proceso",
   "revision_cerrada", "miniaturas_perfil_planta"
 ]) }}
+
+{% set hay_senal_revision = info_fuente.picks_eventos or info_fuente.senal_pendientes or info_fuente.senal_con_senal or info_fuente.senal_solo_p or info_fuente.senal_solo_s or info_fuente.senal_sin_senal or info_fuente.senal_sin_datos %}
+{% if hay_senal_revision %}
+<div class="small text-secondary mb-2 leyenda-senal" id="leyenda-senal">
+  <span class="fw-semibold">Colores de señal:</span>
+  <span class="badge text-bg-success">P+S</span> clara ·
+  <span class="badge text-bg-warning text-dark">Solo P / Dudosa</span> ·
+  <span class="badge text-bg-info text-dark">Solo S</span> ·
+  <span class="badge text-bg-secondary">Débil</span>
+  <span class="ms-1">· En la celda Sin aportar, verde = incluye P+S; amarillo = solo indicios.</span>
+</div>
+{% endif %}
 
 {% if info_fuente.residual_temporal or resumen.total.residual_temporal %}
 <div class="alert alert-warning" role="status">
@@ -184,11 +198,19 @@
 
 {% if info_fuente.origenes_alternativos %}
 <div class="small text-secondary mb-2 leyenda-origenes"
-     title="Rojo: la alternativa aporta más fases manuales. Celeste: solución manual con fases adicionales automáticas. Ámbar: solución automática.">
-  <span class="fw-semibold">Alt. +N fases:</span>
-  <span class="punto punto-manual" aria-hidden="true"></span>más fases manuales ·
-  <span class="punto punto-mixta" aria-hidden="true"></span>manual con extras automáticas ·
-  <span class="punto punto-automatica" aria-hidden="true"></span>automática
+     id="leyenda-soluciones-alternativas">
+  <div class="mb-1">
+    <span class="fw-semibold">Soluciones alternativas:</span>
+    la <strong>preferida</strong> es el origen que se mantiene como solución
+    del evento; una <strong>alternativa</strong> es otro origen del mismo
+    evento y no reemplaza a la preferida.
+  </div>
+  <div title="Rojo: la alternativa aporta más fases manuales. Celeste: solución manual con fases adicionales automáticas. Ámbar: solución automática.">
+    <span class="fw-semibold">Colores del botón Alt. +N fases:</span>
+    <span class="punto punto-manual" aria-hidden="true"></span>más fases manuales ·
+    <span class="punto punto-mixta" aria-hidden="true"></span>manual con extras automáticas ·
+    <span class="punto punto-automatica" aria-hidden="true"></span>automática
+  </div>
 </div>
 {% endif %}
 

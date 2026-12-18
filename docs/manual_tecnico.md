@@ -2244,7 +2244,12 @@ evento reutiliza
 `picks_signal.filas_senal`, que entrega la misma clasificación en el bloque
 desplegable **Ver detalle por estación**. El resumen de la alerta usa chips
 separados para los conteos y no imprime `senal_estaciones` como texto corrido;
-ese campo se conserva como respaldo de datos y para el CSV.
+ese campo se conserva como respaldo de datos y para el CSV. En Revisión, la
+leyenda **Colores de señal** y el término de glosario `colores_senal` explican
+los estados; `senal_picks.js` pinta los badges del globo con las mismas clases
+de color. El glosario incluye además `origen_preferido` y
+`origen_alternativo` para distinguir la solución preferida de la alternativa y
+de la solución preferente del cruce con Eventquery.
 
 Las distancias se completan con `picks_signal.distancias_canonicas`, que
 calcula la separación geodésica de todas las estaciones canónicas del evento

@@ -242,6 +242,15 @@ TERMINOS = {
             "perfil asignado."
         ),
     },
+    "origen_preferido": {
+        "titulo": "Solución preferida",
+        "texto": (
+            "Origen que la aplicación mantiene como solución del evento; no se "
+            "reemplaza automáticamente. Es distinto de la solución preferente "
+            "del cruce con Eventquery, que es la que cuenta como publicada "
+            "para la prioridad."
+        ),
+    },
     "origen_alternativo": {
         "titulo": "Solución alternativa",
         "texto": (
@@ -539,9 +548,10 @@ TERMINOS = {
     "senal_clara": {
         "titulo": "Señal clara",
         "texto": (
-            "Al menos 2 de las bandas 1–5, 1–10 y 2–15 Hz con STA/LTA ≥3 y "
-            "racha ≥0.7 s en el canal vertical. La correlación es informativa. "
-            "Se confirma desde la tarjeta Cola de señal de la pestaña Sin aportar."
+            "P+S confirmado en una estación: coherencia P y S en al menos dos "
+            "bandas y S dentro de la tolerancia S-P. Se muestra en verde en el "
+            "listado y en el detalle por estación. Es un indicio de grabación "
+            "no usada; no confirma por sí sola que el evento esté mal."
         ),
         "grupo": "picks",
     },
@@ -550,6 +560,16 @@ TERMINOS = {
         "texto": (
             "La estación fue analizada y no alcanzó la regla de señal; no se "
             "cuenta como pick faltante claro."
+        ),
+        "grupo": "picks",
+    },
+    "colores_senal": {
+        "titulo": "Colores de la señal",
+        "texto": (
+            "Verde: P+S, señal clara confirmada. Amarillo: Solo P o Dudosa, "
+            "indicio sin señal clara. Celeste: Solo S. Gris: Débil. En el "
+            "listado, el enlace de Sin aportar se ve verde si incluye P+S y "
+            "amarillo si solo tiene indicios."
         ),
         "grupo": "picks",
     },
@@ -882,6 +902,7 @@ def _grupo_de(clave: str) -> str:
         "coincidencias_otras_fuentes",
         "publicado_otra_fuente",
         "miniaturas_perfil_planta",
+        "origen_preferido",
         "origen_alternativo",
     }:
         return "resultados"

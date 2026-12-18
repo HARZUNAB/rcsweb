@@ -201,6 +201,10 @@ def test_revision_muestra_pestana_y_fila_de_origen_alternativo(
     ).get_data(as_text=True)
     assert "Soluciones alternativas" in html
     assert "Solución alternativa con más datos" in html
+    assert 'id="leyenda-soluciones-alternativas"' in html
+    assert "no reemplaza a la preferida" in html
+    assert "Colores del botón Alt. +N fases:" in html
+    assert "Es distinto de la solución preferente del cruce con Eventquery" in html
     assert "Origin/alternativa" in html or "Alt. +4 fases" in html
     assert "modal-origenes-alternativos" in html
     assert "btn-marcar-origenes" in html

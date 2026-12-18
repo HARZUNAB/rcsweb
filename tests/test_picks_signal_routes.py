@@ -857,6 +857,11 @@ def test_revision_muestra_conteo_de_senal(app, client, login):
         query_string={"fuente": "seiscomp", "alcance": "picks"},
     ).get_data(as_text=True)
     assert "2 P+S" in html
+    assert 'id="leyenda-senal"' in html
+    assert "Colores de señal:" in html
+    assert "Solo P / Dudosa" in html
+    assert "verde = incluye P+S" in html
+    assert "Verde: P+S, señal clara confirmada" in html
     assert "celda-sin-aportar" in html
     assert "js-senal-detalle" in html
     assert 'data-senal-estaciones="C1.A; C1.B"' in html

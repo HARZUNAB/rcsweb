@@ -52,6 +52,19 @@
     return String(stream || "").split(".").slice(0, 2).join(".");
   }
 
+  function claseEstadoSenal(estado) {
+    if (estado === "P+S" || estado === "Con señal") {
+      return "text-bg-success";
+    }
+    if (estado === "Solo P" || estado === "Dudosa") {
+      return "text-bg-warning text-dark";
+    }
+    if (estado === "Solo S") {
+      return "text-bg-info text-dark";
+    }
+    return "text-bg-secondary";
+  }
+
   function tablaSenal(detalle, distancias) {
     var filas = [];
     var vistos = {};
@@ -178,17 +191,29 @@
           ? " title='" + escaparSenal(fila.motivo) + "'"
           : "") +
         ">" +
+        "<span class='badge " +
+        claseEstadoSenal(fila.estado) +
+        "'>" +
         escaparSenal(fila.estado) +
+        "</span>" +
         "</td>" +
         "</tr>";
     });
     html += "</tbody></table>";
+    var leyenda =
+      "<div class='small text-secondary mb-1'>" +
+      "<span class='badge text-bg-success'>P+S</span> clara · " +
+      "<span class='badge text-bg-warning text-dark'>Solo P / Dudosa</span> · " +
+      "<span class='badge text-bg-info text-dark'>Solo S</span> · " +
+      "<span class='badge text-bg-secondary'>Débil</span>" +
+      "</div>";
     html =
       (detalle.s_verificada
         ? "<div class='small text-secondary mb-1'>" +
           "Verificación P+S activa</div>"
         : "<div class='small text-warning mb-1'>" +
           "Verificación S-P no disponible en este resultado</div>") +
+      leyenda +
       html;
     if (detalle.referencia) {
       var referencia = etiquetaStream(detalle.referencia);

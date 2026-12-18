@@ -76,6 +76,22 @@ def test_termino_solucion_alternativa_explica_el_criterio():
     assert "reemplaza" not in dato["texto"]
 
 
+def test_terminos_preferida_y_colores_de_senal():
+    preferida = glossary.definicion("origen_preferido")
+    assert preferida is not None
+    assert preferida["titulo"] == "Solución preferida"
+    assert "no se reemplaza automáticamente" in preferida["texto"]
+    assert "solución preferente" in preferida["texto"]
+
+    colores = glossary.definicion("colores_senal")
+    assert colores is not None
+    assert colores["titulo"] == "Colores de la señal"
+    assert "Verde: P+S" in colores["texto"]
+    assert "Amarillo: Solo P o Dudosa" in colores["texto"]
+    assert "Celeste: Solo S" in colores["texto"]
+    assert "Gris: Débil" in colores["texto"]
+
+
 def test_pagina_ayuda_lista_el_glosario(client, login):
     login()
     respuesta = client.get("/ayuda")
@@ -88,6 +104,8 @@ def test_pagina_ayuda_lista_el_glosario(client, login):
     assert "Cruce con la referencia" in html
     assert "Solución preferente" in html
     assert "Solución no preferente" in html
+    assert "Solución preferida" in html
+    assert "Colores de la señal" in html
     assert "Fase fuerte" in html
     assert "Residual temporal" in html
     assert "Parámetros actualizados" in html

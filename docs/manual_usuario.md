@@ -400,6 +400,12 @@ onda de la fuente local y muestra la tarjeta flotante de progreso con la
 referencia, la banda y el tiempo transcurrido. Al terminar, la página se
 recarga conservando la posición.
 
+En Revisión, la leyenda **Colores de señal** y el término **Colores de la señal**
+de la ayuda explican que **verde** corresponde a P+S (señal clara), **amarillo**
+a Solo P o Dudosa, **celeste** a Solo S y **gris** a Débil. En la celda
+**Sin aportar**, el enlace se ve verde si incluye P+S y amarillo si solo tiene
+indicios. El globo de detalle usa los mismos badges de color.
+
 El bloque desplegable **Ver detalle por estación** resume cada estación
 clasificada con distancia, estación, origen, bandas, evidencia de P y S
 (`CC`, `STA/LTA`, `lag`, `S-P`) y estado. Los estados son **P+S** (señal
@@ -1669,11 +1675,16 @@ preferida y modo), localización (fecha y hora, coordenadas y profundidad),
 fases y estaciones, ajuste (RMS y azgap), magnitud y procedencia (estado,
 agencia y operador). La misma localización numérica aparece en
 **Soluciones del evento** y en el resumen del informe de revisión.
-El color del botón **Alt. +N fases** distingue tres casos, explicados en una
-leyenda breve sobre el listado: **rojo** si la alternativa aporta más fases
-manuales; **celeste** si la solución alternativa es manual pero las fases
-adicionales son automáticas; y **ámbar** si la solución alternativa es
-automática. Si el trabajo no tiene detalle de modos por fase, se usa el modo
+La leyenda de **Revisión** y la ayuda distinguen **Solución preferida** —el
+origen que se mantiene como solución del evento— de **Solución alternativa**
+—otro origen del mismo evento que se compara con la preferida y no la
+reemplaza—. La solución preferente del cruce con Eventquery es un concepto
+distinto: es la atribución que cuenta como publicada para la prioridad.
+El color del botón **Alt. +N fases** distingue tres casos, explicados en la
+leyenda **Colores del botón Alt. +N fases** sobre el listado: **rojo** si la
+alternativa aporta más fases manuales; **celeste** si la solución alternativa
+es manual pero las fases adicionales son automáticas; y **ámbar** si la
+solución alternativa es automática. Si el trabajo no tiene detalle de modos por fase, se usa el modo
 global del origen como respaldo. Si el evento tiene soluciones alternativas
 pero ninguna supera a la preferida en fases, en su lugar aparece el botón
 neutro **Comparar soluciones**,
