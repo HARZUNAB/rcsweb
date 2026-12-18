@@ -421,7 +421,7 @@
       {{ resumen_senal.get('sin_datos', 0) }} sin datos.
       {% set fecha_resumen = resumen_senal.get('actualizado', '') %}
       {% if fecha_resumen %}
-      <span class="text-secondary">({{ fecha_resumen[:16]|replace('T', ' ') }})</span>
+      <span class="text-secondary" title="{{ fecha_resumen }}">({{ fecha_resumen[:16]|replace('T', ' ') }} UTC)</span>
       {% endif %}
     </div>
     {% endif %}

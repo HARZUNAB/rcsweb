@@ -672,7 +672,8 @@ def test_detalle_resume_senal_sin_lista_corrida(
     assert "C1.B01I (1-10,2-15); C1.A (1-5,1-10)" not in html
     assert "C1.A" in html
     assert "C1.B01I" in html
-    assert "Actualizado 2026-10-01 12:00" in html
+    assert "Actualizado 2026-10-01 12:00 UTC" in html
+    assert 'title="2026-10-01T12:00:00+00:00"' in html
 
 
 def _json_embebido(html: str, id_elemento: str):

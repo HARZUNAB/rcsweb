@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 
 from app.extensions import db
 from app.models import Job, JobSource, User, nuevo_uuid
@@ -925,6 +925,41 @@ def test_revision_muestra_ultimo_resumen_de_senal(app, client, login):
     assert "Último análisis" in html
     assert "38 P+S" in html
     assert "12 sin datos" in html
+    assert "2026-11-26 13:35 UTC" in html
+    assert 'title="2026-11-26T13:35:00+00:00"' in html
+
+
+def test_iso_utc_y_resumen_conservan_offset_explicito(tmp_path):
+    assert picks_signal.iso_utc(None) == ""
+    assert (
+        picks_signal.iso_utc(datetime(2026, 1, 1, 12, 0))
+        == "2026-01-01T12:00:00+00:00"
+    )
+    assert (
+        picks_signal.iso_utc(
+            datetime(
+                2026,
+                1,
+                1,
+                9,
+                0,
+                tzinfo=timezone(timedelta(hours=-3)),
+            )
+        )
+        == "2026-01-01T12:00:00+00:00"
+    )
+    assert (
+        picks_signal.iso_utc("2026-01-01T12:00:00")
+        == "2026-01-01T12:00:00+00:00"
+    )
+
+    picks_signal.guardar_resumen(
+        tmp_path,
+        "seiscomp",
+        {"actualizado": "2026-01-01T12:00:00"},
+    )
+    resumen = picks_signal.leer_resumen(tmp_path, "seiscomp")
+    assert resumen["actualizado"] == "2026-01-01T12:00:00+00:00"
 
 
 def test_revision_muestra_sin_senal_clara(app, client, login):

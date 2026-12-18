@@ -414,6 +414,24 @@ def _instante(valor) -> datetime | None:
     return instante
 
 
+def iso_utc(valor) -> str:
+    """Serializa una marca en UTC con offset explícito; lo ingenuo es UTC."""
+    if valor in (None, ""):
+        return ""
+    if isinstance(valor, datetime):
+        instante = valor
+        if instante.tzinfo is None:
+            instante = instante.replace(tzinfo=UTC)
+        else:
+            instante = instante.astimezone(UTC)
+        return instante.isoformat()
+    texto = _texto(valor)
+    instante = _instante(texto)
+    if instante is not None:
+        return instante.replace(tzinfo=UTC).isoformat()
+    return texto
+
+
 def _normalizar(valor) -> str:
     numero = _numero(valor)
     if numero is not None:
@@ -544,7 +562,12 @@ def guardar_resultado(
         )
         existente.detalle = resultado.get("detalle") or None
         existente.error = _texto(resultado.get("error"))
-        existente.analizado_en = analizado_en or utcnow()
+        instante = analizado_en or utcnow()
+        if instante.tzinfo is None:
+            instante = instante.replace(tzinfo=UTC)
+        else:
+            instante = instante.astimezone(UTC)
+        existente.analizado_en = instante
         sesion.commit()
         return True
     except Exception:  # noqa: BLE001 - la caché no debe romper el análisis
@@ -658,9 +681,7 @@ def resultado_evento(
 
 
 def campos_desde_resultado(resultado) -> dict:
-    actualizado = ""
-    if resultado.analizado_en is not None:
-        actualizado = resultado.analizado_en.isoformat()
+    actualizado = iso_utc(resultado.analizado_en)
     return {
         "senal_n": int(resultado.senal_n or 0),
         "senal_estaciones": resultado.senal_estaciones or "",
@@ -758,6 +779,11 @@ def ruta_resumen(workspace: Path, fuente: str) -> Path:
 def guardar_resumen(workspace: Path, fuente: str, resumen: dict) -> None:
     destino = ruta_resumen(workspace, fuente)
     destino.parent.mkdir(parents=True, exist_ok=True)
+    if resumen.get("actualizado"):
+        resumen = {
+            **resumen,
+            "actualizado": iso_utc(resumen.get("actualizado")),
+        }
     temporal = destino.with_name(destino.name + ".tmp")
     try:
         temporal.write_text(
@@ -1894,7 +1920,7 @@ def analizar(
             "senal_n": resultado["senal_n"],
             "senal_estaciones": resultado["senal_estaciones"],
             "senal_estado": resultado["senal_estado"],
-            "senal_actualizado": datetime.now(UTC).isoformat(),
+            "senal_actualizado": iso_utc(datetime.now(UTC)),
         }
         procesados += 1
         if resultado["senal_estado"] == "sin_datos":
@@ -1921,7 +1947,7 @@ def analizar(
         "solo_p": solo_p,
         "solo_s": solo_s,
         "errores": errores,
-        "actualizado": datetime.now(UTC).isoformat(),
+        "actualizado": iso_utc(datetime.now(UTC)),
     }
 
 

@@ -5329,7 +5329,7 @@ def _anotar_senal(workspace, revision: dict) -> None:
     estaciones = getattr(resultado, "senal_estaciones", "") or ""
     actualizado = ""
     if resultado is not None and resultado.analizado_en is not None:
-        actualizado = resultado.analizado_en.isoformat()
+        actualizado = picks_signal.iso_utc(resultado.analizado_en)
     claras = _claras_por_estacion(estaciones)
     detalle = getattr(resultado, "detalle", None) or {}
     if not isinstance(detalle, dict):

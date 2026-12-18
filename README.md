@@ -824,12 +824,15 @@ se instalan con `scripts/instalar_core_data.sh`.
   cobertura por agencia, mapas, tablas, detalles por par y descargas CSV. Los
   artefactos quedan en `resultados/agencias/` del workspace.
 - **Soluciones alternativas de SeisComp**: la exportación guarda todos los
-  orígenes del evento y la app informa si una solución no preferida usó más
-  fases. No reemplaza la solución preferida. El catálogo muestra la columna
-  **Solución alternativa**, el detalle compara todas las soluciones y la
-  revisión permite solicitar revisión por el motivo **Solución disponible con
-  más datos**. La prioridad es Informativa y sube a Media con 4 o más fases
-  usadas de diferencia.
+  orígenes del evento y la app compara la solución preferida con una alternativa
+  de referencia, elegida por más fases usadas, luego más estaciones y menor RMS.
+  La alternativa se avisa en amarillo solo si supera estrictamente en fases a la
+  preferida; si no, queda como comparación en naranja. No reemplaza la solución
+  preferida. Los listados de resultados consideran solo soluciones preferidas.
+  El catálogo muestra la columna **Solución alternativa**, el detalle compara
+  todas las soluciones y la revisión permite solicitar revisión por el motivo
+  **Solución disponible con más datos** cuando corresponde. La prioridad es
+  Informativa y sube a Media con 4 o más fases usadas de diferencia.
 - **Catálogos**: el detalle del trabajo tiene un menú con los catálogos de
   entrada disponibles según el manifiesto de fuentes. Administrador y supervisor
   mantienen el listado completo, columnas de analista, Ver, miniaturas y

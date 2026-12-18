@@ -907,8 +907,8 @@
       </div>
       {% endif %}
       {% if senal_estaciones and senal_estaciones.actualizado %}
-      <div class="text-secondary mt-1">
-        Actualizado {{ senal_estaciones.actualizado[:16]|replace('T', ' ') }}
+      <div class="text-secondary mt-1" title="{{ senal_estaciones.actualizado }}">
+        Actualizado {{ senal_estaciones.actualizado[:16]|replace('T', ' ') }} UTC
       </div>
       {% endif %}
       <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">

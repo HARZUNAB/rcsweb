@@ -3,7 +3,7 @@
 Documentación de instalación, operación, almacenamiento y mantenimiento de
 RCS Web.
 
-**Versión:** 0.8.0 · **Actualizado:** noviembre de 2026
+**Versión:** 0.8.0 · **Actualizado:** diciembre de 2026
 
 ## Mapa de la documentación
 
@@ -781,8 +781,8 @@ Restricción: `UNIQUE (job_id, source_id, event_id)`.
 | `senal_estaciones` | Text | No | — | Estaciones y bandas confirmadas |
 | `detalle` | JSON | Sí | — | Detalle por estación y banda |
 | `error` | Text | Sí | — | Error del análisis |
-| `analizado_en` | DateTime(tz) | Sí | — | Fecha del análisis |
-| `actualizado_en` | DateTime(tz) | No | — | Última actualización |
+| `analizado_en` | DateTime(tz) | Sí | — | Fecha del análisis (UTC) |
+| `actualizado_en` | DateTime(tz) | No | — | Última actualización (UTC) |
 
 ##### `picks_signal_runs`
 
@@ -2198,7 +2198,11 @@ cruce y la solución reales, no las etiquetas de solo picks.
 
 La confirmación de señal es una segunda etapa bajo demanda. El reporte guarda
 `senal_n`, `senal_estaciones`, `senal_estado` y `senal_actualizado`. Los estados
-son `pendiente`, `analizado`, `sin_datos` y `sin_candidatas`.
+son `pendiente`, `analizado`, `sin_datos` y `sin_candidatas`. Las marcas de
+ejecución del análisis (`analizado_en`, `senal_actualizado`, `analyzed_at` y
+`actualizado`) se mantienen en UTC y se serializan con offset explícito
+(`+00:00`); la interfaz las muestra con la etiqueta **UTC**. Las horas de eventos
+y fuentes no se modifican.
 
 Las candidatas de señal salen de `detalle`, que ya excluye a las estaciones con
 alguna fase usada. El detalle de la ficha muestra esas fases aparte en
@@ -2339,7 +2343,7 @@ de cada banda con la referencia en curso; el frontend usa `paso/paso_total`
 para la barra y `fase` para el texto. Así un análisis de un solo evento
 también muestra avance (por banda) y no queda fijo en `1 de 1`.
 Al terminar guarda un resumen en `resultados/senal_ultimo_<fuente>.json`, que la
-pantalla muestra como **Último análisis**.
+pantalla muestra como **Último análisis**; su fecha se muestra en UTC.
 
 La revisión acepta los parámetros `orden`, `senal` y `q`. `orden` puede ser
 `recomendado`, `fecha`, `sin_aportar`, `distancia` o `cobertura`; `senal` puede

@@ -23,7 +23,7 @@ MAX_ITEMS = 5000
 
 
 def _iso(valor: datetime | None) -> str:
-    return valor.isoformat() if valor is not None else ""
+    return picks_signal.iso_utc(valor)
 
 
 def _pendientes(run: PicksSignalRun) -> int:
@@ -178,7 +178,7 @@ def _guardar_resumen(run: PicksSignalRun) -> None:
             "sin_senal": run.sin_senal,
             "sin_datos": run.sin_datos,
             "errores": run.errores,
-            "actualizado": datetime.now(UTC).isoformat(),
+            "actualizado": picks_signal.iso_utc(datetime.now(UTC)),
         },
     )
 
@@ -300,7 +300,7 @@ def procesar_lote(
             "senal_n": resultado["senal_n"],
             "senal_estaciones": resultado["senal_estaciones"],
             "senal_estado": resultado["senal_estado"],
-            "senal_actualizado": datetime.now(UTC).isoformat(),
+            "senal_actualizado": picks_signal.iso_utc(datetime.now(UTC)),
         }
         item.status = "done"
         item.error = None

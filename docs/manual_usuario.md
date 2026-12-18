@@ -5,7 +5,7 @@ catálogos, preparar trabajos con fuentes locales, procesarlos, revisar los
 resultados, abrir el detalle de cada evento y consultar los paneles de contexto
 sismotectónico.
 
-**Versión:** 0.8.0 · **Actualizado:** noviembre de 2026
+**Versión:** 0.8.0 · **Actualizado:** diciembre de 2026
 
 ## Acceso
 
@@ -390,10 +390,12 @@ consulta revisa el archivo SDS y, si no encuentra datos, el tiempo real.
 
 Cuando el evento ya tiene análisis de señal, arriba de las solapas aparece
 **Señal de estaciones sin aportar** con chips separados para P+S, solo P, solo
-S y débiles, además del estado **Verificación P+S activa**. El detalle por
-estación y sus bandas se consulta en el bloque desplegable **Ver detalle por
-estación**, que incluye todas las estaciones clasificadas y está ordenado por
-distancia. Debajo del título **Revisión de estaciones** está el botón **Analizar
+S y débiles, además del estado **Verificación P+S activa**. Las marcas
+**Actualizado** y **Último análisis** indican la hora de ejecución del análisis
+en **UTC**, con esa etiqueta visible en la interfaz; no se convierten las horas
+de eventos ni de fuentes. El detalle por estación y sus bandas se consulta en el
+bloque desplegable **Ver detalle por estación**, que incluye todas las
+estaciones clasificadas y está ordenado por distancia. Debajo del título **Revisión de estaciones** está el botón **Analizar
 señal** o **Reanalizar señal** y el estado actual: pendiente, N con señal P+S,
 N solo P, N débiles, sin datos o sin candidatas. El análisis usa las formas de
 onda de la fuente local y muestra la tarjeta flotante de progreso con la
