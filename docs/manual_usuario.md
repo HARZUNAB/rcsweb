@@ -1699,7 +1699,10 @@ evento** del detalle del evento.
 Cuando el trabajo tiene el detalle de fases, se muestra además la comparación
 por estación de las fases usadas **P** y **S**, indicando si cada pick es
 **manual** o **automático** y resaltando las fases manuales que solo están en
-la alternativa. La información está disponible aunque se apliquen filtros en
+la alternativa. Si el archivo de fases existe pero el evento no tiene filas
+P/S registradas, se muestra **Sin fases P/S registradas para este evento.** en
+lugar de tarjetas en cero o una tabla vacía; los mapas siguen disponibles. La
+información está disponible aunque se apliquen filtros en
 Revisión, incluido **Con cruce** para la fuente local, porque la comparación
 depende del evento y no del filtro activo.
 

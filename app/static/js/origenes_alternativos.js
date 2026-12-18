@@ -268,6 +268,14 @@
       fasesEl.appendChild(alerta);
       return;
     }
+    if (!detalleFases.tiene_fases) {
+      const alerta = document.createElement("div");
+      alerta.className = "alert alert-secondary small mb-0";
+      alerta.textContent =
+        "Sin fases P/S registradas para este evento.";
+      fasesEl.appendChild(alerta);
+      return;
+    }
     const mejorId =
       (detalleFases.mejor_alternativa || {}).origin_id || "";
     const seleccionada =

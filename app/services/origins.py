@@ -596,9 +596,11 @@ def detalle_fases_origenes(
         ),
         perfil=perfil,
     )
+    tabla_mejor = tabla_fases_estaciones(preferida, mejor_enriquecida)
     return {
         "event_id": event_id,
         "disponible": disponible,
+        "tiene_fases": bool(tabla_mejor),
         "tiene_alternativa_mejor": bool(
             comparacion.get("tiene_alternativa_mejor")
         ),
@@ -607,9 +609,7 @@ def detalle_fases_origenes(
         "preferida": preferida,
         "mejor_alternativa": mejor_enriquecida,
         "alternativas": alternativas,
-        "tabla_mejor": tabla_fases_estaciones(
-            preferida, mejor_enriquecida
-        ),
+        "tabla_mejor": tabla_mejor,
         "perfil_mapa": perfil_mapa,
     }
 

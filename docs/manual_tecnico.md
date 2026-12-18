@@ -1219,7 +1219,12 @@ fases en el listado principal.
 
 El endpoint `results.origen_alternativo_fases`
 (`/jobs/<job>/indicios/origenes/<evento>/fases?fuente=...`) devuelve preferida,
-alternativas, `tabla_mejor` con los modos P/S por estación y `perfil_mapa`. Para
+alternativas, `disponible` si existe `origenes_fases.jsonl`, `tiene_fases` si
+hay filas P/S del evento en `tabla_mejor`, `tabla_mejor` con los modos P/S por
+estación y `perfil_mapa`. `disponible` puede ser verdadero con `tiene_fases`
+falso porque el exportador solo genera fases para eventos con alternativa de
+más fases; en ese caso el detalle y el modal muestran **Sin fases P/S
+registradas para este evento.** y mantienen los mapas. Para
 los mapas reutiliza `plots.perfil_para_evento()`, `plots.proyectar_en_perfil()`
 y `panels.perfiles_grafico()`, agregando `along_km`/`perp_km` a cada origen. El
 componente compartido `app/static/js/mapas_origenes.js` dibuja con Plotly

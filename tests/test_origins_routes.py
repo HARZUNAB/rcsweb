@@ -519,6 +519,57 @@ def test_detalle_resalta_alternativa_sin_mejora_en_fases(client, login):
     assert datos["delta_fases"] == -4
     assert datos["preferida"]["origin_id"] == "Origin/preferida"
     assert datos["mejor_alternativa"]["origin_id"] == "Origin/alternativa"
+    assert (
+        "El detalle de fases P/S por estación no está disponible para este trabajo."
+        in html
+    )
+
+
+def test_detalle_sin_fases_del_evento_no_muestra_ceros(client, login):
+    job = _job_con_origenes(
+        login, fases_preferida=14, fases_alternativa=10
+    )
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_origenes_fases(workspace, "seiscomp"),
+        [
+            {
+                "source_id": "seiscomp",
+                "event_id": "seiscomp:999999",
+                "origin_id": "Origin/otro",
+                "network": "C1",
+                "station": "MG04",
+                "location": "00",
+                "channel": "HHZ",
+                "phase": "P",
+                "pick_status": "manual",
+            }
+        ],
+    )
+    respuesta = client.get(
+        f"/jobs/{job.id}/resultados/catalogos/seiscomp/0"
+    )
+    html = respuesta.get_data(as_text=True)
+    assert respuesta.status_code == 200
+    assert "Sin fases P/S registradas para este evento." in html
+    assert "Fases usadas P/S por estación" not in html
+    assert "Total: <strong>0</strong>" not in html
+    assert "Comparación visual en planta y perfil" in html
+    assert "soluciones-mapas-datos" in html
+    datos = _datos_mapas_origenes(html)
+    assert datos["disponible"] is True
+    assert datos["tiene_fases"] is False
+    assert datos["tabla_mejor"] == []
+
+    endpoint = client.get(
+        f"/jobs/{job.id}/indicios/origenes/seiscomp:000000/fases",
+        query_string={"fuente": "seiscomp"},
+    )
+    assert endpoint.status_code == 200
+    detalle = endpoint.get_json()
+    assert detalle["disponible"] is True
+    assert detalle["tiene_fases"] is False
+    assert detalle["tabla_mejor"] == []
 
 
 def _fila_detalle_origen(html: str, origin_id: str) -> str:
@@ -630,6 +681,7 @@ def test_endpoint_fases_origen_alternativo(client, login):
     assert respuesta.status_code == 200
     datos = respuesta.get_json()
     assert datos["disponible"] is True
+    assert datos["tiene_fases"] is True
     assert datos["preferida"]["resumen_fases"]["manuales"] == 1
     assert datos["preferida"]["resumen_fases"]["automaticas"] == 1
     assert datos["mejor_alternativa"]["resumen_fases"]["manuales"] == 2
