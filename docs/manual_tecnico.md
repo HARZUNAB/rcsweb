@@ -1228,7 +1228,10 @@ con zoom/pan nativos; lo usan el modal de `origenes_alternativos.js` y la
 tarjeta **Soluciones del evento** del detalle. La alternativa dibujada es
 `mejor_alternativa`, exista o no mejora de fases. El listado del detalle y el
 modal resaltan siempre esa alternativa de referencia; `tiene_alternativa_mejor`
-solo controla el aviso y el resaltado amarillo cuando aporta más fases. El
+solo controla el aviso y el resaltado amarillo cuando aporta más fases. La
+alternativa normal se muestra en naranja (`#fd7e14`) y la alternativa con más
+fases en amarillo (`#ffc107`) en el punto del mapa, la leyenda, la tarjeta del
+modal y la fila del listado. El
 encuadre inicial de planta
 usa los mismos mínimos que `mapa_detalle.js`: `SPAN_MIN_LAT_PLOTLY = 5.0`,
 `SPAN_MIN_LON = 8.0` y `FACTOR_SPAN = 1.2`, de modo que los pares cercanos

@@ -8,6 +8,9 @@
   const SPAN_MIN_LAT_PLOTLY = 5.0;
   const SPAN_MIN_LON = 8.0;
   const FACTOR_SPAN = 1.2;
+  const COLOR_PREFERIDA = "#0d6efd";
+  const COLOR_ALTERNATIVA = "#fd7e14";
+  const COLOR_ALTERNATIVA_MEJOR = "#ffc107";
 
   let promesaPlotly = null;
 
@@ -334,7 +337,7 @@
     };
   }
 
-  function trazasPerfil(perfil, preferida, alternativa) {
+  function trazasPerfil(perfil, preferida, alternativa, colorAlternativa) {
     const trazas = [];
     if (perfil && (perfil.topo_p || []).length) {
       trazas.push({
@@ -369,10 +372,10 @@
       });
     }
     trazas.push(
-      trazaPuntoPerfil(preferida, "Preferida", "#0d6efd", "circle")
+      trazaPuntoPerfil(preferida, "Preferida", COLOR_PREFERIDA, "circle")
     );
     trazas.push(
-      trazaPuntoPerfil(alternativa, "Alternativa", "#fd7e14", "diamond")
+      trazaPuntoPerfil(alternativa, "Alternativa", colorAlternativa, "diamond")
     );
     return trazas;
   }
@@ -400,19 +403,22 @@
     };
   }
 
-  function actualizarResumen(resumen, preferida, alternativa) {
+  function actualizarResumen(resumen, preferida, alternativa, esMejor) {
     if (!resumen) {
       return;
     }
     const p1 = puntoMapa(preferida, "Preferida");
     const p2 = puntoMapa(alternativa, "Alternativa");
+    const badgeAlternativa = esMejor
+      ? '<span class="badge text-bg-warning text-dark ms-2 me-1">Alternativa</span>'
+      : '<span class="badge badge-alternativa ms-2 me-1">Alternativa</span>';
     resumen.innerHTML =
       '<span class="badge text-bg-primary me-1">Preferida</span>' +
       escapar(p1.origin_id || "—") +
       ' <span class="text-secondary">· ' +
       escapar(p1.fases === null ? "—" : p1.fases) +
       " fases</span>" +
-      ' <span class="badge text-bg-warning text-dark ms-2 me-1">Alternativa</span>' +
+      badgeAlternativa +
       escapar(p2.origin_id || "—") +
       ' <span class="text-secondary">· ' +
       escapar(p2.fases === null ? "—" : p2.fases) +
@@ -464,8 +470,21 @@
         '<div class="alert alert-secondary small mb-0">No hay dos soluciones con coordenadas para comparar.</div>';
       return;
     }
+    const esAlternativaMejor = Boolean(
+      datos.tiene_alternativa_mejor &&
+        datos.mejor_alternativa &&
+        seleccionada.origin_id === datos.mejor_alternativa.origin_id
+    );
+    const colorAlternativa = esAlternativaMejor
+      ? COLOR_ALTERNATIVA_MEJOR
+      : COLOR_ALTERNATIVA;
     const partes = crearContenedor(contenedor);
-    actualizarResumen(partes.resumen, preferida, seleccionada);
+    actualizarResumen(
+      partes.resumen,
+      preferida,
+      seleccionada,
+      esAlternativaMejor
+    );
     cargarPlotly()
       .then(function (Plotly) {
         if (contenedor._rcsMapasToken !== token) {
@@ -477,10 +496,15 @@
           trazasPlanta.push(linea);
         }
         trazasPlanta.push(
-          trazaPunto(preferida, "Preferida", "#0d6efd", "circle")
+          trazaPunto(preferida, "Preferida", COLOR_PREFERIDA, "circle")
         );
         trazasPlanta.push(
-          trazaPunto(seleccionada, "Alternativa", "#fd7e14", "diamond")
+          trazaPunto(
+            seleccionada,
+            "Alternativa",
+            colorAlternativa,
+            "diamond"
+          )
         );
         const layoutMapaPlanta = layoutPlanta(preferida, seleccionada);
         if (layoutMapaPlanta) {
@@ -498,7 +522,8 @@
           const trazas = trazasPerfil(
             datos.perfil_mapa,
             preferida,
-            seleccionada
+            seleccionada,
+            colorAlternativa
           );
           const layout = layoutPerfil(
             datos.perfil_mapa,

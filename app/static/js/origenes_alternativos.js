@@ -463,7 +463,7 @@
       crearTarjetaResumen(
         esMejor ? "Mejor alternativa" : "Solución alternativa",
         mejor,
-        "alternativa",
+        esMejor ? "alternativa alternativa-mejor" : "alternativa",
         extra
       )
     );
@@ -495,7 +495,7 @@
           ? "text-bg-primary"
           : esMejor
             ? "text-bg-warning text-dark"
-            : "text-bg-light text-dark"
+            : "badge-alternativa"
       )
     );
     const modo = normalizarModo(item.evaluation_mode);

@@ -1643,8 +1643,10 @@ El criterio de alerta es:
 La **alternativa de referencia** es la primera alternativa según ese orden y
 existe aunque no tenga más fases que la preferida. Es la que se dibuja en los
 mapas y por eso su fila se resalta siempre en **Soluciones del evento** y en el
-modal de comparación. El resaltado amarillo y el aviso de más fases se reservan
-para cuando la alternativa supera estrictamente a la preferida.
+modal de comparación. La misma alternativa usa el mismo color en el listado, el
+mapa y la leyenda: naranja si no tiene más fases y amarillo si supera
+estrictamente a la preferida; en este último caso se conserva además el aviso
+de más fases.
 
 El detalle del evento muestra **Soluciones del evento**, con una fila por
 origen: fases usadas, estaciones usadas, fases asociadas, RMS, azimutal gap,
@@ -1683,8 +1685,9 @@ El modal también muestra dos mapas interactivos, **Planta** y **Perfil**, con
 la solución preferida y la alternativa de referencia (la de más fases o, si
 ninguna supera a la preferida, la mejor según el orden anterior), o la
 alternativa elegida en el selector. El listado del modal resalta siempre la
-alternativa que se compara; si el selector cambia, el resaltado y los mapas
-siguen la misma alternativa. El mapa de planta parte con un encuadre regional amplio (al menos
+alternativa que se compara y usa su mismo color en la fila, la leyenda y los
+mapas: naranja si no tiene más fases y amarillo si las tiene. Si el selector
+cambia, el resaltado, el color y los mapas siguen la misma alternativa. El mapa de planta parte con un encuadre regional amplio (al menos
 5° de latitud por 8° de longitud) para ubicar las soluciones aunque estén muy
 cercanas, y ajusta el margen cuando están más separadas. Se puede hacer zoom con
 la rueda del mouse o los controles de Plotly, arrastrar para mover y doble clic

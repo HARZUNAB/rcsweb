@@ -1046,7 +1046,11 @@ footer {
 }
 
 .resumen-solucion.alternativa {
-  border-left: 4px solid #ffc107;
+  border-left: 4px solid #fd7e14;
+}
+
+.resumen-solucion.alternativa.alternativa-mejor {
+  border-left-color: #ffc107;
 }
 
 .resumen-solucion-titulo {
@@ -1080,8 +1084,13 @@ footer {
   font-weight: 600;
 }
 
+.badge-alternativa {
+  background-color: #fd7e14;
+  color: #212529;
+}
+
 tr.fila-alternativa-referencia:not(.fila-alternativa-mejor):not(.table-warning) > * {
-  background-color: #f1f3f5;
+  background-color: #fff1e6;
 }
 
 .tabla-origenes tr.fila-preferida > * {
