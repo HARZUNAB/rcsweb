@@ -25,7 +25,7 @@ from flask import current_app
 
 from ..domain.catalogs import manifest as fuentes_manifest
 from ..domain.catalogs.registry import ALIASES
-from . import borders
+from . import borders, preferred_results
 from .sources import (
     adaptador as adaptador_fuente,
 )
@@ -502,6 +502,12 @@ def construir_resultados(workspace: Path, fuentes: list[str] | None = None) -> d
 
     resultados = workspace / "resultados"
     resultados.mkdir(parents=True, exist_ok=True)
+    from . import indicios
+
+    try:
+        indice_preferencias = indicios.indice_preferencias_cruce(workspace)
+    except Exception:  # noqa: BLE001 - sin atribución no se puede filtrar
+        indice_preferencias = {}
     for viejo in resultados.glob("*.csv"):
         # La cobertura de picks la genera ``picks_coverage`` después de los
         # pasos del pipeline. No es un resultado normalizado aquí.
@@ -521,6 +527,9 @@ def construir_resultados(workspace: Path, fuentes: list[str] | None = None) -> d
         if not origen.is_file():
             continue
         columnas, filas = leer_csv(origen)
+        filas = preferred_results.filtrar_no_publicados(
+            workspace, fuente, filas, indice=indice_preferencias
+        )
         destino = resultados / f"no_publicados_{fuente}.csv"
         escribir_csv(destino, columnas, filas)
         indice["no_publicados"][fuente] = {
@@ -537,6 +546,9 @@ def construir_resultados(workspace: Path, fuentes: list[str] | None = None) -> d
         _columnas, filas_crudas = leer_csv(origen)
         filtradas = _no_actualizados(filas_crudas)
         _clasificar_no_actualizados(workspace, fuente, filas_crudas, filtradas)
+        filtradas = preferred_results.filtrar_no_actualizados(
+            workspace, fuente, filtradas, indice=indice_preferencias
+        )
         for fila in filtradas:
             fila["discrepancias"] = ", ".join(_parametros_discrepantes(fila))
         columnas = [clave for clave, _titulo in NO_ACT_COLUMNS]
@@ -564,6 +576,15 @@ def construir_resultados(workspace: Path, fuentes: list[str] | None = None) -> d
             continue
         if clave.startswith("publica"):
             columnas = columnas + _agregar_analistas(workspace, filas)
+        else:
+            fuente_rep, _, sufijo = clave.rpartition("_")
+            filas = preferred_results.filtrar_repetidos(
+                workspace,
+                fuente_rep,
+                filas,
+                sufijo=sufijo,
+                indice=indice_preferencias,
+            )
         destino = resultados / f"repetidos_{clave}.csv"
         escribir_csv(destino, columnas, filas)
         indice["repetidos"][clave] = {
@@ -597,6 +618,7 @@ def construir_resultados(workspace: Path, fuentes: list[str] | None = None) -> d
             "firma": _firma_referencia(workspace, origen),
         }
 
+    indice["resultados_preferidas"] = preferred_results.VERSION
     (resultados / "indice.json").write_text(
         json.dumps(indice, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -689,6 +711,70 @@ def _asegurar_catalogo_referencia(workspace: Path, indice: dict) -> dict:
     return indice
 
 
+def _actualizar_resultados_preferidos(workspace: Path, indice: dict) -> dict:
+    """Aplica el filtro de soluciones preferidas a resultados ya guardados."""
+    from . import indicios
+
+    try:
+        indice_preferencias = indicios.indice_preferencias_cruce(workspace)
+    except Exception:  # noqa: BLE001 - sin atribución no se puede filtrar
+        indice_preferencias = {}
+    base = workspace / "resultados"
+
+    def _ruta(archivo) -> Path | None:
+        if not archivo:
+            return None
+        relativa = Path(str(archivo))
+        if relativa.is_absolute():
+            return relativa
+        if relativa.parent == Path("."):
+            return base / relativa.name
+        return workspace / relativa
+
+    def _aplicar(seccion: str, filtro):
+        for clave, info in (indice.get(seccion) or {}).items():
+            if not isinstance(info, dict):
+                continue
+            ruta = _ruta(info.get("archivo"))
+            if ruta is None or not ruta.is_file():
+                continue
+            columnas, filas = leer_csv(ruta)
+            filtradas = filtro(str(clave), filas)
+            if len(filtradas) != len(filas):
+                escribir_csv(ruta, columnas, filtradas)
+            info["filas"] = len(filtradas)
+
+    _aplicar(
+        "no_publicados",
+        lambda fuente, filas: preferred_results.filtrar_no_publicados(
+            workspace, fuente, filas, indice=indice_preferencias
+        ),
+    )
+    _aplicar(
+        "no_actualizados",
+        lambda fuente, filas: preferred_results.filtrar_no_actualizados(
+            workspace, fuente, filas, indice=indice_preferencias
+        ),
+    )
+
+    def _repetidos(clave: str, filas: list[dict]):
+        if clave.startswith("publica"):
+            return filas
+        fuente, _, sufijo = clave.rpartition("_")
+        return preferred_results.filtrar_repetidos(
+            workspace,
+            fuente,
+            filas,
+            sufijo=sufijo,
+            indice=indice_preferencias,
+        )
+
+    _aplicar("repetidos", _repetidos)
+    indice["resultados_preferidas"] = preferred_results.VERSION
+    _escribir_indice(workspace, indice)
+    return indice
+
+
 def cargar_indice(workspace: Path) -> dict:
     ruta = workspace / "resultados" / "indice.json"
     vacio = {
@@ -703,7 +789,11 @@ def cargar_indice(workspace: Path) -> dict:
     if clave is not None:
         with _INDICE_LOCK:
             guardado = _INDICE_CACHE.get(clave)
-            if guardado is not None:
+            if (
+                guardado is not None
+                and guardado.get("resultados_preferidas")
+                == preferred_results.VERSION
+            ):
                 _INDICE_CACHE.move_to_end(clave)
                 return copy.deepcopy(guardado)
     try:
@@ -711,6 +801,9 @@ def cargar_indice(workspace: Path) -> dict:
     except (OSError, ValueError):
         return vacio
     indice = _normalizar_indice(indice)
+    if indice.get("resultados_preferidas") != preferred_results.VERSION:
+        indice = _actualizar_resultados_preferidos(workspace, indice)
+        clave = _firma_archivo(ruta)
     indice = _asegurar_catalogo_referencia(workspace, indice)
     if clave is not None:
         with _INDICE_LOCK:

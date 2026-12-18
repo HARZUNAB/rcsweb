@@ -168,6 +168,14 @@ revisar los eventos. En **No publicados**, “no publicado” significa que el e
 local no encontró un cruce con Eventquery; es una estimación, no una declaración
 de la fuente local.
 
+Estos tres listados consideran únicamente **soluciones preferidas**. Las
+soluciones no preferentes no se muestran como eventos independientes: quedan
+disponibles en la atribución Eventquery y en los avisos para evaluar un posible
+reemplazo. En **Repetidos**, un grupo se conserva solo si, tras excluir las no
+preferentes, siguen existiendo al menos dos soluciones preferidas repetidas; si
+queda una sola, deja de considerarse repetido. En **No actualizados** se excluye
+la solución local que no sea la preferente para su referencia Eventquery.
+
 ![Listado de resultados](img/resultados.png)
 
 - **Buscar en todas las columnas** aplica una búsqueda general.

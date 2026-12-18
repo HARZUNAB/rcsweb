@@ -281,8 +281,8 @@ def _archivo_tabla(tabla: str, opcion: str, job: Job) -> str | None:
     Los catálogos viven en ``datos/`` y se resuelven por el índice; las tablas
     derivadas usan el nombre declarado en ``TABLAS``.
     """
+    indice = cargar_indice(ruta_workspace(job.id))
     if tabla == "catalogos":
-        indice = cargar_indice(ruta_workspace(job.id))
         info = (indice.get("catalogos") or {}).get(opcion)
         return info.get("archivo") if info else None
     return TABLAS[tabla]["archivo"].format(clave=opcion)

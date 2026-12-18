@@ -604,6 +604,7 @@ def _ruta_cache(workspace: Path, dataset: str) -> Path:
 
 def cargar(workspace: Path, dataset: str) -> dict:
     """Resumen del dataset, desde caché o calculado una vez."""
+    cargar_indice(workspace)
     cache = _ruta_cache(workspace, dataset)
     huella = _fingerprint(workspace, dataset)
     if cache.is_file():

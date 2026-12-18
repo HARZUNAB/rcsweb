@@ -1524,7 +1524,15 @@ El pipeline clasifica las fuentes antes de construir el plan:
 - si una fuente local está vacía, omite sus pasos de conversión;
 - mantiene la conversión y el catálogo de las fuentes locales activas,
   `generar_indicios`, Paneles, cobertura, señal y revisión local;
-- `construir_resultados()` recibe solo las fuentes activas.
+- `construir_resultados()` recibe solo las fuentes activas y aplica
+  `preferred_results` a los listados derivados: excluye soluciones no
+  preferentes en `no_actualizados` y `no_publicados`, y en `repetidos` conserva
+  solo grupos con al menos dos soluciones preferidas tras excluir las no
+  preferentes. Los eventos sin atribución Eventquery se conservan como
+  desconocidos para no perder datos. El índice guarda
+  `resultados_preferidas` con la versión del filtro; `cargar_indice()` actualiza
+  de forma perezosa los resultados normalizados de trabajos existentes que no
+  tengan esa marca.
 
 Resultado sin Eventquery:
 

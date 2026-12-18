@@ -376,21 +376,26 @@ TERMINOS = {
         "titulo": "No publicados",
         "texto": (
             "Eventos locales que no encontraron un cruce con Eventquery. Es una "
-            "estimación, no una declaración de la fuente local."
+            "estimación, no una declaración de la fuente local. Solo se "
+            "consideran soluciones preferidas; las no preferentes quedan para "
+            "los avisos de posible reemplazo."
         ),
     },
     "no_actualizados": {
         "titulo": "No actualizados",
         "texto": (
             "Eventos que sí aparecen en Eventquery o en otra fuente, pero cuyos "
-            "parámetros difieren de la versión de referencia."
+            "parámetros difieren de la versión de referencia. Solo se "
+            "considera la solución preferida de cada evento."
         ),
     },
     "repetidos": {
         "titulo": "Repetidos",
         "texto": (
-            "Dos o más soluciones que probablemente representan el mismo "
-            "evento dentro de un catálogo o entre fuentes."
+            "Dos o más soluciones preferidas que probablemente representan el "
+            "mismo evento dentro de un catálogo o entre fuentes. Las soluciones "
+            "no preferentes no cuentan para el grupo; si solo queda una "
+            "preferida, el evento deja de mostrarse como repetido."
         ),
     },
     "coincidencias_otras_fuentes": {
