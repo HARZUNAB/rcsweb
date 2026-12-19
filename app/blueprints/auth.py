@@ -10,6 +10,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from ..extensions import db
 from ..forms import LoginForm, PasswordChangeForm
 from ..models import User
+from ..services import review
 from ..services.audit import registrar
 
 auth_bp = Blueprint("auth", __name__)
@@ -93,4 +94,8 @@ def perfil():
             )
             flash("Contraseña actualizada.", "success")
             return redirect(url_for("auth.perfil"))
-    return render_template("auth/perfil.html", form=form)
+    return render_template(
+        "auth/perfil.html",
+        form=form,
+        alertas_revision=review.alertas_perfil(current_user),
+    )

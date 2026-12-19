@@ -2,6 +2,133 @@
 
 from __future__ import annotations
 
+from app.extensions import db
+from app.models import (
+    Job,
+    ReviewRequest,
+    ReviewRequestNotification,
+    User,
+    nuevo_uuid,
+    utcnow,
+)
+
+
+def _solicitud_para(
+    usuario: User,
+    *,
+    status: str = "notificada",
+    email_sent: bool = True,
+    creador: User | None = None,
+    asignado: User | None = None,
+) -> ReviewRequest:
+    job = Job(
+        id=nuevo_uuid(),
+        status="done",
+        created_by_id=(creador or usuario).id,
+    )
+    db.session.add(job)
+    db.session.flush()
+    solicitud = ReviewRequest(
+        job_id=job.id,
+        source_id="seiscomp",
+        created_by_id=(creador or usuario).id,
+        assigned_to_id=(asignado or usuario).id,
+        status=status,
+        notified_at=utcnow(),
+        email_sent_at=utcnow() if email_sent else None,
+        email_skipped=not email_sent,
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    return solicitud
+
+
+def test_perfil_alerta_al_analista_asignado_hasta_cerrar(
+    client, login
+):
+    login()
+    usuario = User.query.filter_by(username="tester").one()
+    notificada = _solicitud_para(usuario, status="notificada")
+    en_proceso = _solicitud_para(usuario, status="en_proceso")
+    activa_cierre = _solicitud_para(usuario, status="notificada")
+    cerrada = _solicitud_para(usuario, status="cerrada")
+    sin_correo = _solicitud_para(
+        usuario, status="notificada", email_sent=False
+    )
+    borrador = _solicitud_para(
+        usuario, status="borrador", email_sent=False
+    )
+    otro = User(
+        username="otro-alerta",
+        role="analista",
+        analyst_code="otro-alerta",
+        email="otro-alerta@csn.uchile.cl",
+    )
+    otro.set_password("secret")
+    db.session.add(otro)
+    db.session.flush()
+    ajena = _solicitud_para(
+        otro, status="notificada", creador=otro, asignado=otro
+    )
+    db.session.commit()
+
+    html = client.get("/perfil").get_data(as_text=True)
+    assert 'id="alertas-revision-perfil"' in html
+    assert f"Solicitud #{notificada.id}" in html
+    assert f"Solicitud #{en_proceso.id}" in html
+    assert f"Solicitud #{activa_cierre.id}" in html
+    assert "Notificada" in html
+    assert "En proceso" in html
+    assert f"Solicitud #{cerrada.id}" not in html
+    assert f"Solicitud #{sin_correo.id}" not in html
+    assert f"Solicitud #{borrador.id}" not in html
+    assert f"Solicitud #{ajena.id}" not in html
+
+    activa_cierre.status = "cerrada"
+    db.session.commit()
+    html = client.get("/perfil").get_data(as_text=True)
+    assert f"Solicitud #{activa_cierre.id}" not in html
+
+
+def test_perfil_alerta_al_remitente_de_la_solicitud(client, login):
+    login()
+    admin = User.query.filter_by(username="tester").one()
+    analista = User(
+        username="analista-alerta",
+        role="analista",
+        analyst_code="alerta",
+        email="analista-alerta@csn.uchile.cl",
+    )
+    analista.set_password("secret")
+    db.session.add(analista)
+    db.session.flush()
+    solicitud = _solicitud_para(
+        admin,
+        status="notificada",
+        creador=admin,
+        asignado=analista,
+    )
+    db.session.add(
+        ReviewRequestNotification(
+            request_id=solicitud.id,
+            sender_id=admin.id,
+            channel="correo",
+            status="enviado",
+            sent_at=utcnow(),
+        )
+    )
+    db.session.commit()
+
+    html = client.get("/perfil").get_data(as_text=True)
+    assert 'id="alertas-revision-perfil"' in html
+    assert f"Solicitud #{solicitud.id}" in html
+    assert "Notificada" in html
+
+    solicitud.status = "cerrada"
+    db.session.commit()
+    html = client.get("/perfil").get_data(as_text=True)
+    assert f"Solicitud #{solicitud.id}" not in html
+
 
 def test_dashboard_requiere_login(client):
     respuesta = client.get("/")

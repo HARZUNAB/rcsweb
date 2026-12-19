@@ -1427,8 +1427,9 @@ Administradores y supervisores ven todos. La revisión se solicita desde
 4. Abra cada borrador en **Revisiones**, revise el PDF y marque
    **He revisado el PDF**. Elija si desea notificar por correo, las copias y
    el adjunto, y pulse **Enviar solicitud**. La app pide confirmación y avisa
-   cuando el envío terminó. El analista asignado no ve el borrador hasta que
-   se envía. En producción la notificación es obligatoria y la opción **No**
+   cuando el envío terminó. Quien envía recibe automáticamente una copia oculta
+   del correo como respaldo del envío. El analista asignado no ve el borrador
+   hasta que se envía. En producción la notificación es obligatoria y la opción **No**
    no aparece; se controla con `RCS_NOTIFICACION_OBLIGATORIA=1`. Si necesita
    corregir la nota, el formato o el responsable, use **Editar borrador** antes
    de enviar.
@@ -1599,7 +1600,9 @@ entrar a la plataforma. Quien envía la solicitud puede marcar
 usuarios con correo. Las copias son optativas; sin ellas el correo va solo al
 analista asignado. También debe marcar **Adjuntar informe**; sin ese adjunto
 no se envía la notificación. Si el analista asignado coincide con una copia,
-no se repite como destinatario. El detalle
+no se repite como destinatario. El remitente recibe una copia oculta (`Bcc`)
+del correo como evidencia del envío; si su cuenta no tiene correo configurado o
+coincide con `To`/`Cc`, no se agrega. El detalle
 muestra el destinatario, las copias, si se adjuntó el informe y, si falló, el
 motivo.
 
@@ -2086,7 +2089,14 @@ aplicación.
 
 ## Usuarios y perfil
 
-Cada usuario puede cambiar su contraseña desde **Mi perfil**.
+Cada usuario puede cambiar su contraseña desde **Mi perfil**. Si tiene
+solicitudes de revisión activas que fueron notificadas a su correo como
+analista asignado, o que él mismo envió como revisor, al entrar a **Mi perfil**
+verá el bloque **Solicitudes de revisión notificadas** con el número, la
+cantidad de eventos, el estado actual (**Notificada** o **En proceso**) y el
+enlace **Ver solicitud**. Cuando la solicitud pasa a **Cerrada** deja de
+mostrarse automáticamente. Los borradores y las solicitudes sin correo enviado
+no aparecen para el analista.
 
 ![Mi perfil](img/perfil.png)
 

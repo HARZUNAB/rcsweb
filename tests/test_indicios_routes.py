@@ -18,6 +18,8 @@ from app.models import (
     JobSource,
     ReviewRequest,
     ReviewRequestEvent,
+    ReviewRequestNotification,
+    ReviewRequestNotificationRecipient,
     User,
     nuevo_uuid,
     utcnow,
@@ -1324,6 +1326,7 @@ def test_ejecutar_informe_crea_solicitud_con_pdf(
     app, client, login, monkeypatch
 ):
     admin = User.query.filter_by(username="tester").first()
+    admin.email = "revisor@csn.uchile.cl"
     job = _preparar(app, admin)
     analista = User(
         username="mdur",
@@ -1407,6 +1410,25 @@ def test_ejecutar_informe_crea_solicitud_con_pdf(
     assert solicitud.email_sent_at is not None
     assert solicitud.email_to == "mdur@csn.uchile.cl"
     assert correo.is_file()
+    assert b"Bcc: revisor@csn.uchile.cl" in correo.read_bytes()
+    notificacion = db.session.execute(
+        db.select(ReviewRequestNotification).filter_by(
+            request_id=solicitud.id
+        )
+    ).scalar_one()
+    assert notificacion.status == "enviado"
+    assert notificacion.sender_id == admin.id
+    destinatarios = db.session.execute(
+        db.select(ReviewRequestNotificationRecipient).filter_by(
+            notification_id=notificacion.id
+        )
+    ).scalars().all()
+    assert {
+        (fila.kind, fila.email, fila.user_id) for fila in destinatarios
+    } == {
+        ("to", "mdur@csn.uchile.cl", analista.id),
+        ("bcc", "revisor@csn.uchile.cl", admin.id),
+    }
 
     detalle = client.get(f"/revisiones/{solicitud.id}")
     assert detalle.status_code == 200
@@ -1476,6 +1498,14 @@ def test_ejecutar_informe_sin_notificar_crea_solicitud_sin_correo(
     assert solicitud.email_sent_at is None
     assert solicitud.email_error is None
     assert solicitud.email_skipped is True
+    notificacion = db.session.execute(
+        db.select(ReviewRequestNotification).filter_by(
+            request_id=solicitud.id
+        )
+    ).scalar_one()
+    assert notificacion.status == "omitido"
+    assert notificacion.sender_id == admin.id
+    assert notificacion.recipients == []
     correo = (
         crear_workspace(job.id)
         / "revisiones"

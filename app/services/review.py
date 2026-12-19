@@ -5,18 +5,32 @@ from __future__ import annotations
 from datetime import datetime
 
 from flask import current_app
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import joinedload, selectinload
 
 from ..domain.catalogs import canonical
 from ..domain.catalogs import manifest as fuentes_manifest
 from ..extensions import db
-from ..models import ReviewRequest, ReviewRequestEvent, User
+from ..models import (
+    ReviewRequest,
+    ReviewRequestEvent,
+    ReviewRequestNotification,
+    User,
+)
 from ..security import tiene_permiso, tiene_rol
 from . import indicios, referencias, review_drafts
 from .analysts import usuarios_analistas_activos
 from .workspace import ruta_workspace
 
 ESTADOS_ACTIVOS = ("borrador", "notificada", "en_proceso")
+
+BADGES_ESTADO = {
+    "borrador": "text-bg-info text-dark",
+    "notificada": "text-bg-warning text-dark",
+    "en_proceso": "text-bg-primary",
+    "cerrada": "text-bg-success",
+}
+ESTADOS_ALERTA_PERFIL = ("notificada", "en_proceso")
 
 ETIQUETAS_ESTADO = {
     "en_bandeja": "En bandeja",
@@ -86,6 +100,55 @@ def copias_unicas(correos, excluir: str = "") -> list[str]:
         vistos.add(clave)
         salida.append(limpio)
     return salida
+
+
+def alertas_perfil(usuario) -> list[dict]:
+    """Solicitudes activas notificadas al analista o enviadas por el usuario."""
+    if usuario is None or getattr(usuario, "id", None) is None:
+        return []
+    if not tiene_permiso(usuario, "revisiones.ver"):
+        return []
+    enviada = ReviewRequest.notifications.any(
+        ReviewRequestNotification.status == "enviado"
+    )
+    asignada = and_(
+        ReviewRequest.assigned_to_id == usuario.id,
+        or_(ReviewRequest.email_sent_at.is_not(None), enviada),
+    )
+    remitente = ReviewRequest.notifications.any(
+        and_(
+            ReviewRequestNotification.sender_id == usuario.id,
+            ReviewRequestNotification.status.in_(("enviado", "omitido")),
+        )
+    )
+    solicitudes = (
+        db.session.execute(
+            db.select(ReviewRequest)
+            .options(selectinload(ReviewRequest.events))
+            .where(ReviewRequest.status.in_(ESTADOS_ALERTA_PERFIL))
+            .where(or_(asignada, remitente))
+            .order_by(
+                ReviewRequest.notified_at.desc(),
+                ReviewRequest.id.desc(),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return [
+        {
+            "id": solicitud.id,
+            "estado": solicitud.status,
+            "etiqueta_estado": ETIQUETAS_ESTADO.get(
+                solicitud.status, solicitud.status
+            ),
+            "badge_estado": BADGES_ESTADO.get(
+                solicitud.status, "text-bg-light text-dark"
+            ),
+            "eventos": len(solicitud.events),
+        }
+        for solicitud in solicitudes
+    ]
 
 
 def _resumen(solicitud: ReviewRequest) -> dict:

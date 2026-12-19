@@ -858,6 +858,12 @@ class ReviewRequest(db.Model):
         cascade="all, delete-orphan",
         order_by="ReviewRequestCCRecipient.orden",
     )
+    notifications = relationship(
+        "ReviewRequestNotification",
+        back_populates="request",
+        cascade="all, delete-orphan",
+        order_by="ReviewRequestNotification.id",
+    )
 
     @property
     def email_cc(self) -> str | None:
@@ -917,6 +923,75 @@ class ReviewRequestCCRecipient(db.Model):
     request = relationship(
         "ReviewRequest", back_populates="cc_rows"
     )
+
+
+class ReviewRequestNotification(db.Model):
+    """Intento de notificación de una solicitud de revisión."""
+
+    __tablename__ = "review_request_notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    request_id: Mapped[int] = mapped_column(
+        ForeignKey("review_requests.id", ondelete="CASCADE"), index=True
+    )
+    sender_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    channel: Mapped[str] = mapped_column(String(20), default="correo")
+    status: Mapped[str] = mapped_column(
+        String(20), default="error", index=True
+    )
+    attach_report: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    message_id: Mapped[str | None] = mapped_column(String(255))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+    request = relationship("ReviewRequest", back_populates="notifications")
+    sender = relationship("User", foreign_keys=[sender_id])
+    recipients = relationship(
+        "ReviewRequestNotificationRecipient",
+        back_populates="notification",
+        cascade="all, delete-orphan",
+        order_by="ReviewRequestNotificationRecipient.id",
+    )
+
+
+class ReviewRequestNotificationRecipient(db.Model):
+    """Destinatario individual de una notificación de revisión."""
+
+    __tablename__ = "review_request_notification_recipients"
+    __table_args__ = (
+        UniqueConstraint(
+            "notification_id",
+            "kind",
+            "email",
+            name="uq_review_request_notification_recipients_kind_email",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    notification_id: Mapped[int] = mapped_column(
+        ForeignKey("review_request_notifications.id", ondelete="CASCADE"),
+        index=True,
+    )
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(8), default="to")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+    notification = relationship(
+        "ReviewRequestNotification", back_populates="recipients"
+    )
+    user = relationship("User", foreign_keys=[user_id])
 
 
 class ReviewRequestEvent(db.Model):

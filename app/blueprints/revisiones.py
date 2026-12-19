@@ -535,14 +535,19 @@ def enviar(request_id: int):
         solicitud.email_attach_report = bool(adjuntar_pdf)
         solicitud.email_skipped = False
         solicitud.email_error = None
+        bcc_correo = str(getattr(current_user, "email", "") or "").strip()
         enviado = notifications.enviar_solicitud(
-            solicitud, base_url=request.host_url.rstrip("/")
+            solicitud,
+            base_url=request.host_url.rstrip("/"),
+            bcc=bcc_correo,
+            sender_id=current_user.id,
         )
         if not enviado:
             meta_envio = {
                 "ok": False,
                 "destinatario": solicitud.email_to or "",
                 "cc": solicitud.email_cc or "",
+                "copia_oculta": bcc_correo,
                 "adjunto": bool(solicitud.email_attach_report),
                 "error": solicitud.email_error or "",
             }
@@ -577,6 +582,14 @@ def enviar(request_id: int):
         solicitud.email_attach_report = False
         solicitud.email_skipped = True
         solicitud.email_error = None
+        notifications.registrar_notificacion(
+            solicitud,
+            sender_id=current_user.id,
+            status=notifications.NOTIFICACION_OMITIDA,
+            attach_report=False,
+            destinatarios=[],
+        )
+        bcc_correo = ""
         mensaje = "Solicitud enviada sin notificación por correo."
 
     solicitud.status = "notificada"
@@ -587,6 +600,7 @@ def enviar(request_id: int):
         "notificado": notificar,
         "destinatario": solicitud.email_to or "",
         "cc": solicitud.email_cc or "",
+        "copia_oculta": bcc_correo,
         "adjunto": bool(solicitud.email_attach_report),
         "estado": solicitud.status,
     }
@@ -745,14 +759,19 @@ def notificar(request_id: int):
     solicitud.email_cc = ", ".join(copias) or None
     solicitud.email_attach_report = bool(adjuntar_pdf)
     solicitud.email_error = None
+    bcc_correo = str(getattr(current_user, "email", "") or "").strip()
     enviado = notifications.enviar_solicitud(
-        solicitud, base_url=request.host_url.rstrip("/")
+        solicitud,
+        base_url=request.host_url.rstrip("/"),
+        bcc=bcc_correo,
+        sender_id=current_user.id,
     )
     if not enviado:
         meta_notificacion = {
             "ok": False,
             "destinatario": solicitud.email_to or "",
             "cc": solicitud.email_cc or "",
+            "copia_oculta": bcc_correo,
             "adjunto": bool(solicitud.email_attach_report),
             "error": solicitud.email_error or "",
         }
@@ -784,6 +803,7 @@ def notificar(request_id: int):
         "ok": True,
         "destinatario": solicitud.email_to or "",
         "cc": solicitud.email_cc or "",
+        "copia_oculta": bcc_correo,
         "adjunto": bool(solicitud.email_attach_report),
         "estado": solicitud.status,
     }

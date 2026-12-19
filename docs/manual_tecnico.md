@@ -162,7 +162,7 @@ Los diagramas se regeneran con:
 | Seguimiento de calidad | `event_cases`, `event_case_episodes`, `event_case_observations` | Casos persistentes por evento revisado, sus episodios de solicitud y verificaciones posteriores |
 | Solicitudes | `catalog_requests`, `catalog_request_files`, `catalog_request_sources` | Pedidos de catálogos, archivos asociados y fuentes directas |
 | Trabajos | `jobs`, `job_files`, `job_sources`, `job_source_capabilities`, `job_steps`, `job_artifacts` | Ejecución, insumos, fuentes, capacidades, pasos y descargas |
-| Revisión | `event_review_requests`, `review_requests`, `review_request_cc_recipients`, `review_request_events`, `review_request_event_waveforms` | Solicitudes de revisión: histórico por evento, flujo vigente, copias y disponibilidad de ondas |
+| Revisión | `event_review_requests`, `review_requests`, `review_request_cc_recipients`, `review_request_events`, `review_request_event_waveforms`, `review_request_notifications`, `review_request_notification_recipients` | Solicitudes de revisión: histórico por evento, flujo vigente, copias, disponibilidad de ondas y trazabilidad normalizada de notificaciones y destinatarios |
 | Catálogo canónico reservado | `catalog_events`, `stations`, `arrivals`, `waveform_availability` | Esquema futuro; en esta versión los eventos, arribos y estaciones se guardan en archivos JSONL del workspace |
 | Señal de picks | `picks_signal_results`, `picks_signal_runs`, `picks_signal_run_items` | Resultados persistentes y corridas del análisis de señal |
 | Migraciones | `alembic_version` | Revisión aplicada por Alembic |
@@ -199,6 +199,10 @@ supervisores.
 | `review_requests.created_by_id` | `users` | N:1 | `SET NULL` |
 | `review_requests.assigned_to_id` | `users` | N:1 | `SET NULL` |
 | `review_request_cc_recipients.request_id` | `review_requests` | N:1 | `CASCADE` |
+| `review_request_notifications.request_id` | `review_requests` | N:1 | `CASCADE` |
+| `review_request_notifications.sender_id` | `users` | N:1 | `SET NULL` |
+| `review_request_notification_recipients.notification_id` | `review_request_notifications` | N:1 | `CASCADE` |
+| `review_request_notification_recipients.user_id` | `users` | N:1 | `SET NULL` |
 | `review_request_events.request_id` | `review_requests` | N:1 | `CASCADE` |
 | `review_request_event_waveforms.event_id` | `review_request_events` | 1:1 | `CASCADE` |
 | `event_case_episodes.case_id` | `event_cases` | N:1 | `CASCADE` |
@@ -620,6 +624,39 @@ las filas existentes al actualizar.
 
 Restricción: `UNIQUE (request_id, email)`.
 
+##### `review_request_notifications`
+
+Trazabilidad normalizada de cada intento de notificación de una solicitud.
+El estado vigente de la solicitud no se replica aquí: se consulta en
+`review_requests.status`.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `request_id` | Integer | No | FK → `review_requests.id`, IDX | Solicitud notificada |
+| `sender_id` | Integer | Sí | FK → `users.id`, IDX | Revisor que realizó el envío |
+| `channel` | String(20) | No | — | `correo` o `plataforma` |
+| `status` | String(20) | No | IDX | `enviado`, `omitido` o `error` |
+| `attach_report` | Boolean | No | — | Si se adjuntó el informe |
+| `message_id` | String(255) | Sí | — | `Message-ID` del correo enviado |
+| `sent_at` | DateTime(tz) | Sí | — | Fecha/hora de envío efectivo |
+| `error` | Text | Sí | — | Motivo del error u omisión |
+| `created_at` | DateTime(tz) | No | — | Registro del intento |
+
+##### `review_request_notification_recipients`
+
+Destinatarios individuales de cada notificación, normalizados para no guardar
+listas de correos en una sola columna.
+
+| Columna | Tipo | Nulo | Clave / índice | Descripción |
+|---|---|:---:|---|---|
+| `id` | Integer | No | PK | Identificador |
+| `notification_id` | Integer | No | FK → `review_request_notifications.id`, IDX | Notificación |
+| `user_id` | Integer | Sí | FK → `users.id`, IDX | Usuario si el correo coincide con una cuenta |
+| `email` | String(255) | No | UNIQUE (`notification_id`, `kind`, `email`) | Correo usado en el envío |
+| `kind` | String(8) | No | — | `to`, `cc` o `bcc` |
+| `created_at` | DateTime(tz) | No | — | Fecha de registro |
+
 ##### `review_request_events`
 
 Eventos incluidos en cada solicitud, con la foto de los datos usados en el
@@ -855,6 +892,8 @@ Restricción: `UNIQUE (job_id, source_id, event_id)`.
 | `event_review_requests` | `UNIQUE (job_id, source_id, event_id)`, `IDX (job_id)`, `IDX (source_id)`, `IDX (event_id)`, `IDX (created_at)` |
 | `review_requests` | `IDX (job_id)`, `IDX (source_id)`, `IDX (created_by_id)`, `IDX (assigned_to_id)`, `IDX (status)`, `IDX (notified_at)` |
 | `review_request_cc_recipients` | `UNIQUE (request_id, email)`, `IDX (request_id)` |
+| `review_request_notifications` | `IDX (request_id)`, `IDX (sender_id)`, `IDX (status)` |
+| `review_request_notification_recipients` | `UNIQUE (notification_id, kind, email)`, `IDX (notification_id)`, `IDX (user_id)` |
 | `review_request_events` | `UNIQUE (request_id, source_id, event_id)`, `IDX (request_id)`, `IDX (source_id)`, `IDX (event_id)` |
 | `review_request_event_waveforms` | `PK (event_id)` |
 | `audit_log` | `IDX (action)`, `IDX (created_at)` |
@@ -2860,6 +2899,20 @@ activa; si la solicitud ya está en proceso, el cuerpo del correo lo advierte.
   destinatarios en copia; al marcarlo se eligen usuarios activos con rol
   supervisor y correo. `email_cc` guarda la lista efectiva ya deduplicada
   contra el destinatario principal.
+- El remitente recibe una copia oculta automática: se agrega su correo de
+  usuario en `Bcc`, deduplicado contra `To` y `Cc`. Si no tiene correo o ya está
+  en esas cabeceras, el envío continúa sin `Bcc`. `smtplib.send_message`
+  entrega la copia sin exponer el encabezado a los demás destinatarios.
+- Cada envío registra una fila en `review_request_notifications` con remitente,
+  canal, estado (`enviado`, `omitido` o `error`), adjunto, `Message-ID`, fecha y
+  error; sus destinatarios `to`/`cc`/`bcc` se guardan en
+  `review_request_notification_recipients`. La migración
+  `a9f4c7e2b1d6` crea ambas tablas y reconstruye las notificaciones existentes
+  desde `review_requests` y `review_request_history`.
+- La alerta de **Mi perfil** consulta `review_requests.status` y las
+  notificaciones: muestra solicitudes en `notificada` o `en_proceso` al
+  analista asignado que recibió correo y al revisor remitente; al pasar a
+  `cerrada` desaparecen sin borrar la trazabilidad.
 - `RCS_NOTIFICACION_COPIAS_OBLIGATORIAS=0` permite notificar sin copias;
   `1` vuelve a exigir las copias disponibles.
 - `email_attach_report` indica si el informe fue adjuntado. El archivo se lee

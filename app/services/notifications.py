@@ -7,17 +7,26 @@ import logging
 import smtplib
 import ssl
 from email.message import EmailMessage
-from email.utils import formataddr, formatdate, make_msgid
+from email.utils import formataddr, formatdate, getaddresses, make_msgid
 from pathlib import Path
 
 from flask import current_app
 
 from ..extensions import db
-from ..models import ReviewRequest, utcnow
+from ..models import (
+    ReviewRequest,
+    ReviewRequestNotification,
+    ReviewRequestNotificationRecipient,
+    User,
+    utcnow,
+)
 from .workspace import ruta_workspace
 
 log = logging.getLogger(__name__)
 
+NOTIFICACION_ENVIADA = "enviado"
+NOTIFICACION_OMITIDA = "omitido"
+NOTIFICACION_ERROR = "error"
 NOTA_PUBLICACION = (
     "Si como resultado de la revisión cambian los parámetros de un evento "
     "publicado, actualícelo también en Publica."
@@ -59,17 +68,129 @@ def _ruta_informe(solicitud: ReviewRequest):
     return ruta
 
 
-def _correos_copia(solicitud: ReviewRequest, destinatario: str) -> list[str]:
-    vistos = {_texto(destinatario).casefold()} - {""}
+def _correos_unicos(valor, excluir=()) -> list[str]:
+    vistos = {
+        _texto(correo).casefold()
+        for correo in excluir or ()
+        if _texto(correo)
+    }
+    if not valor:
+        return []
+    if isinstance(valor, (list, tuple, set)):
+        partes = list(valor)
+    else:
+        partes = _texto(valor).replace(";", ",").split(",")
     correos = []
-    for parte in _texto(solicitud.email_cc).replace(";", ",").split(","):
-        correo = parte.strip()
+    for parte in partes:
+        correo = _texto(parte)
         clave = correo.casefold()
         if not correo or clave in vistos:
             continue
         vistos.add(clave)
         correos.append(correo)
     return correos
+
+
+def _correos_copia(solicitud: ReviewRequest, destinatario: str) -> list[str]:
+    return _correos_unicos(solicitud.email_cc, [destinatario])
+
+
+def _correos_ocultos(valor, excluir=()) -> list[str]:
+    return _correos_unicos(valor, excluir)
+
+
+def _destinatarios_mensaje(mensaje: EmailMessage | None) -> list[tuple[str, str]]:
+    if mensaje is None:
+        return []
+    salida = []
+    for kind, cabecera in (("to", "To"), ("cc", "Cc"), ("bcc", "Bcc")):
+        for _, correo in getaddresses([str(mensaje.get(cabecera) or "")]):
+            limpio = _texto(correo)
+            if limpio:
+                salida.append((limpio, kind))
+    return salida
+
+
+def _destinatarios_previstos(
+    solicitud: ReviewRequest, bcc: str = "", destinatario: str = ""
+) -> list[tuple[str, str]]:
+    to = (
+        _texto(destinatario)
+        or _texto(solicitud.email_to)
+        or _texto(getattr(solicitud.assigned_to, "email", ""))
+    )
+    copias = _correos_copia(solicitud, to)
+    ocultos = _correos_ocultos(bcc, [to, *copias])
+    salida = []
+    if to:
+        salida.append((to, "to"))
+    salida.extend((correo, "cc") for correo in copias)
+    salida.extend((correo, "bcc") for correo in ocultos)
+    return salida
+
+
+def registrar_notificacion(
+    solicitud: ReviewRequest,
+    *,
+    sender_id: int | None = None,
+    status: str = NOTIFICACION_ERROR,
+    channel: str | None = None,
+    attach_report: bool | None = None,
+    message_id: str = "",
+    sent_at=None,
+    error: str = "",
+    destinatarios=None,
+) -> ReviewRequestNotification:
+    """Registra un intento de notificación y sus destinatarios."""
+    notificacion = ReviewRequestNotification(
+        request_id=solicitud.id,
+        sender_id=(
+            sender_id if sender_id is not None else solicitud.created_by_id
+        ),
+        channel=_texto(channel) or _modo(current_app.config),
+        status=_texto(status) or NOTIFICACION_ERROR,
+        attach_report=bool(
+            solicitud.email_attach_report
+            if attach_report is None
+            else attach_report
+        ),
+        message_id=_texto(message_id) or None,
+        sent_at=sent_at,
+        error=_texto(error) or None,
+        created_at=utcnow(),
+    )
+    db.session.add(notificacion)
+    db.session.flush()
+    listado = list(destinatarios or [])
+    por_correo: dict[str, int] = {}
+    if listado:
+        for uid, email in db.session.execute(
+            db.select(User.id, User.email)
+        ).all():
+            clave = _texto(email).casefold()
+            if clave:
+                por_correo[clave] = uid
+    vistos: set[tuple[str, str]] = set()
+    for correo, kind in listado:
+        limpio = _texto(correo)
+        tipo = _texto(kind).lower() or "to"
+        clave = (tipo, limpio.casefold())
+        if not limpio or clave in vistos:
+            continue
+        vistos.add(clave)
+        user_id = por_correo.get(limpio.casefold())
+        if user_id is None and tipo == "to" and solicitud.assigned_to_id:
+            user_id = solicitud.assigned_to_id
+        db.session.add(
+            ReviewRequestNotificationRecipient(
+                notification_id=notificacion.id,
+                user_id=user_id,
+                email=limpio,
+                kind=tipo,
+                created_at=notificacion.created_at,
+            )
+        )
+    return notificacion
 
 
 def enlace_solicitud(solicitud: ReviewRequest, base_url: str = "") -> str:
@@ -79,7 +200,7 @@ def enlace_solicitud(solicitud: ReviewRequest, base_url: str = "") -> str:
 
 
 def construir_mensaje(
-    solicitud: ReviewRequest, base_url: str = ""
+    solicitud: ReviewRequest, base_url: str = "", bcc: str = ""
 ) -> EmailMessage:
     config = current_app.config
     analista = solicitud.assigned_to
@@ -205,6 +326,9 @@ def construir_mensaje(
     copias = _correos_copia(solicitud, destinatario)
     if copias:
         mensaje["Cc"] = ", ".join(copias)
+    ocultas = _correos_ocultos(bcc, [destinatario, *copias])
+    if ocultas:
+        mensaje["Bcc"] = ", ".join(ocultas)
     mensaje["Date"] = formatdate(localtime=True)
     dominio = remitente.split("@")[-1] if "@" in remitente else None
     mensaje["Message-ID"] = make_msgid(domain=dominio)
@@ -267,7 +391,11 @@ def _enviar(mensaje: EmailMessage, config) -> None:
 
 
 def enviar_solicitud(
-    solicitud: ReviewRequest, base_url: str = ""
+    solicitud: ReviewRequest,
+    base_url: str = "",
+    *,
+    bcc: str = "",
+    sender_id: int | None = None,
 ) -> bool:
     """Envía el aviso al analista asignado.
 
@@ -277,75 +405,109 @@ def enviar_solicitud(
     if solicitud.email_sent_at is not None:
         return True
 
+    config = current_app.config
+    modo = _modo(config)
     analista = solicitud.assigned_to
     destinatario = _texto(getattr(analista, "email", ""))
     solicitud.email_to = destinatario or None
-    if analista is None:
-        solicitud.email_error = "La solicitud no tiene analista asignado."
-        db.session.commit()
-        return False
-    if not destinatario:
-        solicitud.email_error = (
-            "El analista no tiene correo electrónico configurado."
+
+    def registrar_error(mensaje_error: str, destinatarios=None) -> bool:
+        solicitud.email_error = mensaje_error[:500]
+        registrar_notificacion(
+            solicitud,
+            sender_id=sender_id,
+            status=NOTIFICACION_ERROR,
+            channel=modo,
+            message_id="",
+            sent_at=None,
+            error=solicitud.email_error,
+            destinatarios=(
+                destinatarios
+                if destinatarios is not None
+                else _destinatarios_previstos(
+                    solicitud, bcc=bcc, destinatario=destinatario
+                )
+            ),
         )
         db.session.commit()
         return False
 
-    config = current_app.config
-    modo = _modo(config)
+    if analista is None:
+        return registrar_error("La solicitud no tiene analista asignado.")
+    if not destinatario:
+        return registrar_error(
+            "El analista no tiene correo electrónico configurado."
+        )
+
     if modo == "correo" and not solicitud.email_attach_report:
-        solicitud.email_error = "Para notificar debe adjuntar el PDF."
-        db.session.commit()
-        return False
+        return registrar_error("Para notificar debe adjuntar el PDF.")
     if solicitud.email_attach_report:
         ruta_informe = _ruta_informe(solicitud)
         if ruta_informe is None or not ruta_informe.is_file():
-            solicitud.email_error = (
+            return registrar_error(
                 "No se encontró el informe de la solicitud para adjuntar."
             )
-            db.session.commit()
-            return False
 
     try:
-        mensaje = construir_mensaje(solicitud, base_url)
+        mensaje = construir_mensaje(solicitud, base_url, bcc=bcc)
     except Exception as exc:  # noqa: BLE001 - se informa en el detalle
-        solicitud.email_error = (
-            f"No se pudo preparar el correo: {exc}"
-        )[:500]
-        db.session.commit()
         log.exception("No se pudo preparar el correo %s", solicitud.id)
-        return False
+        return registrar_error(
+            f"No se pudo preparar el correo: {exc}"
+        )
+
+    destinatarios = _destinatarios_mensaje(mensaje)
+    message_id = _texto(mensaje.get("Message-ID"))
 
     if config.get("MAIL_SUPPRESS_SEND"):
         try:
             ruta = _guardar_eml(solicitud, mensaje)
         except Exception as exc:  # noqa: BLE001
-            solicitud.email_error = (
-                f"No se pudo guardar el correo de prueba: {exc}"
-            )[:500]
-            db.session.commit()
             log.exception("No se pudo guardar el correo %s", solicitud.id)
-            return False
-        solicitud.email_sent_at = utcnow()
+            return registrar_error(
+                f"No se pudo guardar el correo de prueba: {exc}",
+                destinatarios,
+            )
+        ahora = utcnow()
+        solicitud.email_sent_at = ahora
         solicitud.email_error = None
+        registrar_notificacion(
+            solicitud,
+            sender_id=sender_id,
+            status=NOTIFICACION_ENVIADA,
+            channel=modo,
+            message_id=message_id,
+            sent_at=ahora,
+            destinatarios=destinatarios,
+        )
         db.session.commit()
         log.info("Correo suprimido; guardado en %s", ruta)
         return True
 
     if not _texto(config.get("MAIL_SERVER")):
-        solicitud.email_error = "SMTP no configurado (MAIL_SERVER vacío)."
-        db.session.commit()
-        return False
+        return registrar_error(
+            "SMTP no configurado (MAIL_SERVER vacío).", destinatarios
+        )
 
     try:
         _enviar(mensaje, config)
     except Exception as exc:  # noqa: BLE001 - se informa en el detalle
-        solicitud.email_error = f"{type(exc).__name__}: {exc}"[:500]
-        db.session.commit()
         log.exception("Error al enviar el correo %s", solicitud.id)
-        return False
+        return registrar_error(
+            f"{type(exc).__name__}: {exc}", destinatarios
+        )
 
-    solicitud.email_sent_at = utcnow()
+    ahora = utcnow()
+    solicitud.email_sent_at = ahora
     solicitud.email_error = None
+    registrar_notificacion(
+        solicitud,
+        sender_id=sender_id,
+        status=NOTIFICACION_ENVIADA,
+        channel=modo,
+        message_id=message_id,
+        sent_at=ahora,
+        destinatarios=destinatarios,
+    )
     db.session.commit()
     return True

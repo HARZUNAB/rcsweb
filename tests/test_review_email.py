@@ -9,6 +9,8 @@ from app.models import (
     Job,
     ReviewRequest,
     ReviewRequestEvent,
+    ReviewRequestNotification,
+    ReviewRequestNotificationRecipient,
     User,
     nuevo_uuid,
     utcnow,
@@ -110,6 +112,26 @@ def test_correo_suprimido_guarda_eml_y_marca_enviado(app):
     assert len(adjuntos) == 1
     assert adjuntos[0].get_filename() == "informe.pdf"
 
+    notificacion = db.session.execute(
+        db.select(ReviewRequestNotification).filter_by(
+            request_id=solicitud.id
+        )
+    ).scalar_one()
+    assert notificacion.status == notifications.NOTIFICACION_ENVIADA
+    assert notificacion.sender_id == solicitud.created_by_id
+    assert notificacion.channel == "correo"
+    assert notificacion.message_id
+    assert notificacion.sent_at is not None
+    destinatarios = {
+        (fila.kind, fila.email)
+        for fila in db.session.execute(
+            db.select(ReviewRequestNotificationRecipient).filter_by(
+                notification_id=notificacion.id
+            )
+        ).scalars()
+    }
+    assert destinatarios == {("to", "analista@csn.uchile.cl")}
+
 
 def test_correo_menciona_adjunto_docx(app):
     solicitud = _solicitud()
@@ -144,6 +166,65 @@ def test_correo_incluye_copias_sin_duplicar(app):
         solicitud, base_url="http://localhost:8000"
     )
     assert mensaje["Cc"] == "copia1@csn.uchile.cl, copia2@csn.uchile.cl"
+
+
+def test_correo_agrega_copia_oculta_al_remitente(app):
+    solicitud = _solicitud()
+    mensaje = notifications.construir_mensaje(
+        solicitud,
+        base_url="http://localhost:8000",
+        bcc="revisor@csn.uchile.cl",
+    )
+    assert mensaje["Bcc"] == "revisor@csn.uchile.cl"
+
+    solicitud.email_cc = "copia@csn.uchile.cl"
+    db.session.commit()
+    mensaje = notifications.construir_mensaje(
+        solicitud,
+        base_url="http://localhost:8000",
+        bcc=(
+            "analista@csn.uchile.cl, copia@csn.uchile.cl, "
+            "revisor@csn.uchile.cl"
+        ),
+    )
+    assert mensaje["Bcc"] == "revisor@csn.uchile.cl"
+
+
+def test_envio_registra_destinatarios_y_copia_oculta(app):
+    solicitud = _solicitud()
+    admin = User.query.filter_by(username="tester").one()
+    admin.email = "revisor@csn.uchile.cl"
+    db.session.commit()
+
+    assert notifications.enviar_solicitud(
+        solicitud,
+        base_url="http://localhost:8000",
+        bcc=admin.email,
+        sender_id=admin.id,
+    )
+    notificacion = db.session.execute(
+        db.select(ReviewRequestNotification).filter_by(
+            request_id=solicitud.id
+        )
+    ).scalar_one()
+    assert notificacion.sender_id == admin.id
+    filas = db.session.execute(
+        db.select(ReviewRequestNotificationRecipient).filter_by(
+            notification_id=notificacion.id
+        )
+    ).scalars().all()
+    por_tipo = {fila.kind: fila for fila in filas}
+    assert por_tipo["to"].email == "analista@csn.uchile.cl"
+    assert por_tipo["to"].user_id == solicitud.assigned_to_id
+    assert por_tipo["bcc"].email == "revisor@csn.uchile.cl"
+    assert por_tipo["bcc"].user_id == admin.id
+    ruta = (
+        app.config["WORKSPACE_ROOT"]
+        / solicitud.job_id
+        / "revisiones"
+        / f"correo_{solicitud.id}.eml"
+    )
+    assert b"Bcc: revisor@csn.uchile.cl" in ruta.read_bytes()
 
 
 def test_correo_exige_adjunto_en_modo_correo(app):
@@ -195,6 +276,13 @@ def test_correo_sin_destinatario_deja_error(app):
     db.session.refresh(solicitud)
     assert solicitud.email_sent_at is None
     assert "no tiene correo" in solicitud.email_error
+    notificacion = db.session.execute(
+        db.select(ReviewRequestNotification).filter_by(
+            request_id=solicitud.id
+        )
+    ).scalar_one()
+    assert notificacion.status == notifications.NOTIFICACION_ERROR
+    assert "no tiene correo" in notificacion.error
 
 
 def test_correo_no_se_reenvia_si_ya_fue_enviado(app):
