@@ -1143,6 +1143,7 @@ def test_cierre_con_evidencia_y_url_por_evento(app, client):
 def test_reabrir_solicitud_cerrada_limpia_cierre_y_conserva_historial(
     app, client
 ):
+    app.config["RCS_REABRIR_REVISIONES_ACTIVO"] = True
     solicitud, eventos, analista, _otro = _solicitud_en_proceso(app)
     client.post("/logout")
     client.post("/login", data={"username": "mdur", "password": "secret"})
@@ -1222,6 +1223,7 @@ def test_reabrir_solicitud_cerrada_limpia_cierre_y_conserva_historial(
 
 
 def test_reabrir_exige_rol_supervisor_o_admin(app, client):
+    app.config["RCS_REABRIR_REVISIONES_ACTIVO"] = True
     solicitud, _eventos, _analista, _otro = _solicitud_en_proceso(app)
     solicitud.status = "cerrada"
     solicitud.closed_at = utcnow()
@@ -1235,6 +1237,31 @@ def test_reabrir_exige_rol_supervisor_o_admin(app, client):
     assert respuesta.status_code == 403
     db.session.refresh(solicitud)
     assert solicitud.status == "cerrada"
+
+
+def test_reabrir_oculto_y_deshabilitado_con_flag_apagado(app, client):
+    app.config["RCS_REABRIR_REVISIONES_ACTIVO"] = False
+    solicitud, _eventos, _analista, _otro = _solicitud_en_proceso(app)
+    solicitud.status = "cerrada"
+    solicitud.closed_at = utcnow()
+    solicitud.closing_note = "Cierre previo."
+    db.session.commit()
+    client.post("/logout")
+    client.post("/login", data={"username": "tester", "password": "secret"})
+
+    detalle = client.get(f"/revisiones/{solicitud.id}").get_data(as_text=True)
+    assert "Reabrir solicitud" not in detalle
+    assert 'id="motivo-reapertura"' not in detalle
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/reabrir",
+        data={"motivo": "No debe procesarse con el flag apagado."},
+    )
+    assert respuesta.status_code == 404
+    db.session.refresh(solicitud)
+    assert solicitud.status == "cerrada"
+    assert solicitud.closed_at is not None
+    assert solicitud.closing_note == "Cierre previo."
 
 
 def test_cierre_exige_url_valida_y_evidencia_opcional(app, client):

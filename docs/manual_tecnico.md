@@ -2822,13 +2822,15 @@ trazabilidad en `review_request_history` con actor, estado y detalle. El botón
 **Historial** se muestra solo a usuarios con rol `supervisor`, y en el listado
 se conservan las solicitudes eliminadas.
 
-`reabrir` exige rol `admin` o `supervisor` y una solicitud cerrada. Pide un
-motivo obligatorio, guarda en el historial el cierre previo y devuelve la
-solicitud a `en_proceso`: limpia `closed_at`, `closing_note`, la evidencia del
-cierre (y su archivo dentro de `revisiones/evidencia/<id>/`) y los campos de
-respuesta de cada evento (`parameters_changed`, `unpublished`, `updated_url`,
-`observation`). Luego sincroniza el episodio de seguimiento de calidad. El
-cierre equivocado no se borra del historial; se agrega `revision.reabrir`.
+`reabrir` exige rol `admin` o `supervisor`, una solicitud cerrada y
+`RCS_REABRIR_REVISIONES_ACTIVO=1`. Pide un motivo obligatorio, guarda en el
+historial el cierre previo y devuelve la solicitud a `en_proceso`: limpia
+`closed_at`, `closing_note`, la evidencia del cierre (y su archivo dentro de
+`revisiones/evidencia/<id>/`) y los campos de respuesta de cada evento
+(`parameters_changed`, `unpublished`, `updated_url`, `observation`). Luego
+sincroniza el episodio de seguimiento de calidad. El cierre equivocado no se
+borra del historial; se agrega `revision.reabrir`. Con el flag en `0` o ausente
+la tarjeta no se renderiza y `POST /revisiones/<id>/reabrir` responde `404`.
 
 `editar` valida el responsable con la misma regla de `revisiones.responder` y
 rol analista/supervisor. Actualiza `note`, `report_format` y `assigned_to_id`

@@ -1515,7 +1515,9 @@ Si una solicitud se cerró por error, un administrador o supervisor puede pulsar
 **Reabrir solicitud**, indicar el motivo y devolverla a **En proceso**. Se
 limpian los antecedentes, cambios por evento, URLs, observaciones y evidencia
 del cierre; el cierre anterior permanece en el historial junto con la
-reapertura.
+reapertura. Esta función solo se muestra y está operativa cuando
+`RCS_REABRIR_REVISIONES_ACTIVO=1`; con `0` (valor por defecto) queda oculta y
+deshabilitada.
 
 En la columna **Trabajo** pueden aparecer etiquetas de tipo:
 

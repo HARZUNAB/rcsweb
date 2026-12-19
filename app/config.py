@@ -90,6 +90,10 @@ class Config:
     RCS_CATALOGO_COMPLETO_ACTIVO = _bool(
         "RCS_CATALOGO_COMPLETO_ACTIVO", True
     )
+    # Reapertura controlada de solicitudes cerradas (desarrollo y pruebas).
+    RCS_REABRIR_REVISIONES_ACTIVO = _bool(
+        "RCS_REABRIR_REVISIONES_ACTIVO", False
+    )
     # Durante desarrollo la notificación por correo parte desmarcada.
     # Cambie a 1 para preseleccionar el envío final de la solicitud.
     RCS_NOTIFICAR_REVISION_DEFAULT = _bool(
@@ -184,6 +188,7 @@ class TestConfig(Config):
     TESTING = True
     SECRET_KEY = "test"
     SQLALCHEMY_DATABASE_URI = "sqlite://"
+    RCS_REABRIR_REVISIONES_ACTIVO = False
     SQLALCHEMY_ENGINE_OPTIONS = {
         "poolclass": StaticPool,
         "connect_args": {"check_same_thread": False},

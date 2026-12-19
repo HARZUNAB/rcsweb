@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 75 variables de entorno, 114 constantes y 21 parámetros de scripts.
+Resumen: 76 variables de entorno, 114 constantes y 21 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -29,10 +29,10 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
-| `ADMIN_PASSWORD` | `app/cli.py:44` | `admin` | despliegue | Clave inicial del administrador. Cambiar antes del primer arranque. |
-| `ADMIN_USERNAME` | `app/cli.py:43` | `admin` | despliegue | Usuario administrador inicial creado por seed-admin. |
+| `ADMIN_PASSWORD` | `app/cli.py:50` | `admin` | despliegue | Clave inicial del administrador. Cambiar antes del primer arranque. |
+| `ADMIN_USERNAME` | `app/cli.py:49` | `admin` | despliegue | Usuario administrador inicial creado por seed-admin. |
 | `APP_VERSION` | `app/config.py:30` | `0.8.0` | despliegue | Versión visible de la aplicación. |
-| `CARTOPY_DATA_DIR` | `app/services/plot_cli.py:31` | `—` | despliegue | Datos de Cartopy para mapas offline. |
+| `CARTOPY_DATA_DIR` | `app/services/plot_cli.py:33` | `—` | despliegue | Datos de Cartopy para mapas offline. |
 | `DATOS_PATH` | `app/config.py:66` | `/data` | despliegue | Datos externos montados dentro del contenedor. |
 | `MAPS_MODE` | `app/services/maps.py:33` | `auto` | despliegue | Modo de mapas: auto, online u offline. |
 | `MAX_UPLOAD_MB` | `app/config.py:31` | `200` | despliegue | Tamaño máximo de archivos subidos, en MB. |
@@ -65,7 +65,7 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `DEFAULT_PRIMARY_LOCAL` | `app/domain/catalogs/registry.py:168` | `local_export` | despliegue | Fuente local principal por defecto (local_export o local_select). |
 | `RCS_CATALOGO_SISMICIDAD` | `app/config.py:63` | `base_2018_2026.dat` | despliegue | Archivo del catálogo sísmico histórico. |
 | `RCS_CENTRAL_DSN` | `app/config.py:80` | `—` | despliegue | DSN de solo lectura de la base central CSN. |
-| `RCS_DATA_DIR` | `core/exporta_ventana_seiscomp.py:814` | `—` | despliegue | Directorio de datos del core para exportaciones. |
+| `RCS_DATA_DIR` | `core/exporta_ventana_seiscomp.py:854` | `—` | despliegue | Directorio de datos del core para exportaciones. |
 | `RCS_MINAS_CSV` | `app/config.py:58` | `BASE_DIR / 'app' / 'data' / 'minas.csv'` | despliegue | Catálogo de minas para la referencia geográfica de eventos someros. |
 | `RCS_RECORDSTREAM` | `core/disponibilidad.py:107` | `—` | despliegue | Comando de recordstream; si está vacío se lee de global.cfg. |
 | `RCS_SCART` | `core/disponibilidad.py:76` | `—` | despliegue | Comando o ruta de scart para consultar la base. |
@@ -86,8 +86,8 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
-| `CELERY_BROKER_URL` | `app/config.py:133` | `redis://redis:6379/0` | despliegue | Broker de Celery. |
-| `CELERY_RESULT_BACKEND` | `app/config.py:134` | `redis://redis:6379/1` | despliegue | Backend de resultados de Celery. |
+| `CELERY_BROKER_URL` | `app/config.py:137` | `redis://redis:6379/0` | despliegue | Broker de Celery. |
+| `CELERY_RESULT_BACKEND` | `app/config.py:138` | `redis://redis:6379/1` | despliegue | Backend de resultados de Celery. |
 | `PIPELINE_STEP_TIMEOUT` | `app/services/pipeline.py:58` | `1800` | despliegue | Timeout por paso del pipeline, en segundos. |
 | `RCS_ENRIQUECER_RESIDUALES` | `app/services/pipeline.py:513` | `1` | despliegue | Enriquece residuales con fuentes locales (1 = sí). |
 
@@ -95,50 +95,56 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
-| `RCS_PICKS_CERCA_KM` | `app/config.py:157` | `100` | regla | Distancia para prioridad alta de una estación cercana. |
-| `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:160` | `60` | regla | Máximo de estaciones candidatas por evento. |
-| `RCS_PICKS_RADIO_KM` | `app/config.py:154` | `400` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
-| `RCS_SENAL_EMERGENTE` | `app/config.py:175` | `1` | regla | Agrega una segunda escala STA/LTA para fases emergentes o lejanas. |
-| `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:163` | `120` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
-| `RCS_SENAL_SP_TOLERANCIA_S` | `app/config.py:169` | `6` | regla | Tolerancia en segundos entre S-P observado y esperado. |
-| `RCS_SENAL_SP_VERIFICAR` | `app/config.py:172` | `1` | regla | Exige coherencia P+S para contar una estación como señal clara. |
-| `RCS_SENAL_VP_VS` | `app/config.py:166` | `1.73` | regla | Relación Vp/Vs usada para estimar el tiempo S esperado. |
-| `RCS_TIMEZONE` | `app/config.py:178` | `America/Santiago` | regla | Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC. |
+| `RCS_PICKS_CERCA_KM` | `app/config.py:161` | `100` | regla | Distancia para prioridad alta de una estación cercana. |
+| `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:164` | `60` | regla | Máximo de estaciones candidatas por evento. |
+| `RCS_PICKS_RADIO_KM` | `app/config.py:158` | `400` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
+| `RCS_SENAL_EMERGENTE` | `app/config.py:179` | `1` | regla | Agrega una segunda escala STA/LTA para fases emergentes o lejanas. |
+| `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:167` | `120` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
+| `RCS_SENAL_SP_TOLERANCIA_S` | `app/config.py:173` | `6` | regla | Tolerancia en segundos entre S-P observado y esperado. |
+| `RCS_SENAL_SP_VERIFICAR` | `app/config.py:176` | `1` | regla | Exige coherencia P+S para contar una estación como señal clara. |
+| `RCS_SENAL_VP_VS` | `app/config.py:170` | `1.73` | regla | Relación Vp/Vs usada para estimar el tiempo S esperado. |
+| `RCS_TIMEZONE` | `app/config.py:182` | `America/Santiago` | regla | Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC. |
 
 **Disponibilidad de ondas**
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
 | `RCS_DISPONIBILIDAD_HOST` | `app/services/availability_service.py:241` | `0.0.0.0` | despliegue | Interfaz donde escucha el sidecar. |
-| `RCS_DISPONIBILIDAD_MAX_ESTACIONES` | `app/config.py:146` | `150` | despliegue | Máximo de estaciones por consulta. |
-| `RCS_DISPONIBILIDAD_MAX_STREAMS` | `app/config.py:149` | `5000` | despliegue | Máximo duro de streams por consulta. |
+| `RCS_DISPONIBILIDAD_MAX_ESTACIONES` | `app/config.py:150` | `150` | despliegue | Máximo de estaciones por consulta. |
+| `RCS_DISPONIBILIDAD_MAX_STREAMS` | `app/config.py:153` | `5000` | despliegue | Máximo duro de streams por consulta. |
 | `RCS_DISPONIBILIDAD_PORT` | `app/services/availability_service.py:242` | `8010` | despliegue | Puerto del sidecar. |
-| `RCS_DISPONIBILIDAD_TIMEOUT` | `app/config.py:143` | `240` | despliegue | Timeout de la consulta de disponibilidad, en segundos. |
-| `RCS_DISPONIBILIDAD_TOKEN` | `app/config.py:140` | `—` | despliegue | Token compartido con el sidecar. |
-| `RCS_DISPONIBILIDAD_URL` | `app/config.py:137` | `—` | despliegue | URL del sidecar de disponibilidad. |
+| `RCS_DISPONIBILIDAD_TIMEOUT` | `app/config.py:147` | `240` | despliegue | Timeout de la consulta de disponibilidad, en segundos. |
+| `RCS_DISPONIBILIDAD_TOKEN` | `app/config.py:144` | `—` | despliegue | Token compartido con el sidecar. |
+| `RCS_DISPONIBILIDAD_URL` | `app/config.py:141` | `—` | despliegue | URL del sidecar de disponibilidad. |
 
 **Informes y correo**
 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
-| `MAIL_DEFAULT_SENDER` | `app/config.py:121` | `rcsweb@localhost` | despliegue | Remitente por defecto. |
-| `MAIL_FROM_NAME` | `app/config.py:124` | `RCS Web` | despliegue | Nombre visible del remitente. |
-| `MAIL_PASSWORD` | `app/config.py:120` | `—` | despliegue | Clave SMTP. |
-| `MAIL_PORT` | `app/config.py:116` | `25` | despliegue | Puerto SMTP. |
-| `MAIL_SERVER` | `app/config.py:115` | `—` | despliegue | Servidor SMTP. |
-| `MAIL_SIGNATURE` | `app/config.py:125` | `RCS Web\|Centro Sismológico Nacional\|Universidad de Chile` | despliegue | Firma al pie de los correos. |
-| `MAIL_SUPPRESS_SEND` | `app/config.py:130` | `0` | despliegue | No envía correos; solo los registra (1 = sí). |
-| `MAIL_TIMEOUT` | `app/config.py:129` | `10` | despliegue | Timeout SMTP, en segundos. |
-| `MAIL_USERNAME` | `app/config.py:119` | `—` | despliegue | Usuario SMTP. |
-| `MAIL_USE_SSL` | `app/config.py:117` | `0` | despliegue | Usa SSL para el correo (1 = sí). |
-| `MAIL_USE_TLS` | `app/config.py:118` | `0` | despliegue | Usa TLS para el correo (1 = sí). |
+| `MAIL_DEFAULT_SENDER` | `app/config.py:125` | `rcsweb@localhost` | despliegue | Remitente por defecto. |
+| `MAIL_FROM_NAME` | `app/config.py:128` | `RCS Web` | despliegue | Nombre visible del remitente. |
+| `MAIL_PASSWORD` | `app/config.py:124` | `—` | despliegue | Clave SMTP. |
+| `MAIL_PORT` | `app/config.py:120` | `25` | despliegue | Puerto SMTP. |
+| `MAIL_SERVER` | `app/config.py:119` | `—` | despliegue | Servidor SMTP. |
+| `MAIL_SIGNATURE` | `app/config.py:129` | `RCS Web\|Centro Sismológico Nacional\|Universidad de Chile` | despliegue | Firma al pie de los correos. |
+| `MAIL_SUPPRESS_SEND` | `app/config.py:134` | `0` | despliegue | No envía correos; solo los registra (1 = sí). |
+| `MAIL_TIMEOUT` | `app/config.py:133` | `10` | despliegue | Timeout SMTP, en segundos. |
+| `MAIL_USERNAME` | `app/config.py:123` | `—` | despliegue | Usuario SMTP. |
+| `MAIL_USE_SSL` | `app/config.py:121` | `0` | despliegue | Usa SSL para el correo (1 = sí). |
+| `MAIL_USE_TLS` | `app/config.py:122` | `0` | despliegue | Usa TLS para el correo (1 = sí). |
 | `RCS_EVIDENCIA_MAX_MB` | `app/config.py:86` | `20` | despliegue | Tamaño máximo de la evidencia de cierre, en MB. |
 | `RCS_INFORME_MAX_EVENTOS` | `app/config.py:83` | `50` | despliegue | Máximo de eventos por solicitud de revisión. |
-| `RCS_NOTIFICACION_COPIAS_OBLIGATORIAS` | `app/config.py:109` | `0` | despliegue | Exige las copias disponibles al notificar (1 = sí). |
-| `RCS_NOTIFICACION_MODO` | `app/config.py:105` | `correo` | despliegue | Modo del aviso: correo (sin enlace) o plataforma (con enlace). |
-| `RCS_NOTIFICACION_OBLIGATORIA` | `app/config.py:100` | `0` | despliegue | Exige notificar por correo al enviar una solicitud (1 = sí). |
-| `RCS_NOTIFICAR_REVISION_DEFAULT` | `app/config.py:95` | `0` | despliegue | Preselecciona la notificación por correo (1 = sí). |
-| `RCS_PUBLIC_URL` | `app/config.py:112` | `—` | despliegue | URL pública usada en los enlaces de los correos. |
+| `RCS_NOTIFICACION_COPIAS_OBLIGATORIAS` | `app/config.py:113` | `0` | despliegue | Exige las copias disponibles al notificar (1 = sí). |
+| `RCS_NOTIFICACION_MODO` | `app/config.py:109` | `correo` | despliegue | Modo del aviso: correo (sin enlace) o plataforma (con enlace). |
+| `RCS_NOTIFICACION_OBLIGATORIA` | `app/config.py:104` | `0` | despliegue | Exige notificar por correo al enviar una solicitud (1 = sí). |
+| `RCS_NOTIFICAR_REVISION_DEFAULT` | `app/config.py:99` | `0` | despliegue | Preselecciona la notificación por correo (1 = sí). |
+| `RCS_PUBLIC_URL` | `app/config.py:116` | `—` | despliegue | URL pública usada en los enlaces de los correos. |
+
+**Revisión de solicitudes**
+
+| Variable | Módulo | Defecto | Ámbito | Efecto |
+|---|---|---|---|---|
+| `RCS_REABRIR_REVISIONES_ACTIVO` | `app/config.py:94` | `0` | despliegue | Habilita la reapertura controlada de solicitudes cerradas (1 = visible y operativa). |
 
 ### D.2 Constantes de módulos
 
@@ -216,12 +222,12 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 |---|---|---|---|---|
 | `ACTIVIDAD_HORAS` | `core/exporta_ventana_seiscomp.py:210` | `2.0` | operación | Ventana de actividad para estimar disponibilidad, en horas. |
 | `AVISO_DE_LOTES` | `core/exporta_ventana_seiscomp.py:187` | `200000` | operación | Número de filas que dispara el aviso de volumen. |
-| `AVISO_NO_PICADAS_MB` | `core/exporta_ventana_seiscomp.py:1366` | `200.0` | operación | Tamaño que dispara el aviso de no picadas, en MB. |
-| `GRADO_CELDA` | `core/exporta_ventana_seiscomp.py:1382` | `1.0` | operación | Tamaño de celda geográfica, en grados. |
-| `NO_PICADAS_BYTES_FILA` | `core/exporta_ventana_seiscomp.py:1362` | `154` | operación | Bytes estimados por fila de estaciones sin arribos. |
+| `AVISO_NO_PICADAS_MB` | `core/exporta_ventana_seiscomp.py:1412` | `200.0` | operación | Tamaño que dispara el aviso de no picadas, en MB. |
+| `GRADO_CELDA` | `core/exporta_ventana_seiscomp.py:1428` | `1.0` | operación | Tamaño de celda geográfica, en grados. |
+| `NO_PICADAS_BYTES_FILA` | `core/exporta_ventana_seiscomp.py:1408` | `154` | operación | Bytes estimados por fila de estaciones sin arribos. |
 | `RADIO_ESTACIONES_KM` | `core/exporta_ventana_seiscomp.py:200` | `400.0` | operación | Radio de búsqueda de estaciones, en km. |
-| `RADIO_TIERRA_KM` | `core/exporta_ventana_seiscomp.py:1375` | `110.574` | operación | Kilómetros por grado de latitud para celdas. |
-| `RADIO_TIERRA_LON_KM` | `core/exporta_ventana_seiscomp.py:1376` | `111.32` | operación | Kilómetros por grado de longitud en el ecuador. |
+| `RADIO_TIERRA_KM` | `core/exporta_ventana_seiscomp.py:1421` | `110.574` | operación | Kilómetros por grado de latitud para celdas. |
+| `RADIO_TIERRA_LON_KM` | `core/exporta_ventana_seiscomp.py:1422` | `111.32` | operación | Kilómetros por grado de longitud en el ecuador. |
 | `RANGO_MAG_ESTACION` | `core/exporta_ventana_seiscomp.py:192` | `(-1.0, 10.0)` | operación | Rango válido de magnitud por estación. |
 | `STATEMENT_TIMEOUT_MS` | `core/exporta_ventana_seiscomp.py:179` | `60000` | operación | Timeout de sentencia SQL, en milisegundos. |
 | `TAMANO_LOTE` | `core/exporta_ventana_seiscomp.py:183` | `5000` | operación | Filas por lote en la exportación. |
@@ -231,37 +237,37 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Constante | Módulo | Valor | Ámbito | Efecto |
 |---|---|---|---|---|
-| `CRUCE_AMPLIO_GRADOS` | `app/services/indicios.py:1660` | `2.0` | regla | Tolerancia geográfica del cruce amplio, en grados. |
-| `CRUCE_AMPLIO_SEG` | `app/services/indicios.py:1659` | `6.0` | regla | Tolerancia temporal del cruce amplio, en segundos. |
-| `CRUCE_ESTRICTO_GRADOS` | `app/services/indicios.py:1658` | `1.0` | regla | Tolerancia geográfica del cruce estricto, en grados. |
-| `CRUCE_ESTRICTO_SEG` | `app/services/indicios.py:1657` | `3.0` | regla | Tolerancia temporal del cruce estricto, en segundos. |
-| `ESQUEMA_INDICIOS` | `app/services/indicios.py:48` | `9` | regla | Versión del esquema de indicios. |
-| `FACTOR_RESIDUAL_EXTREMO` | `app/services/indicios.py:39` | `10.0` | regla | Factor para clasificar residual extremo. |
-| `MAX_PARES_DETALLE` | `app/services/indicios.py:46` | `40` | regla | Máximo de pares guardados en el detalle. |
-| `MIN_ESTACIONES_FASE` | `app/services/indicios.py:37` | `3` | regla | Estaciones mínimas para evaluar un patrón de fase. |
-| `SEPARACION_MINIMA_KM` | `app/services/indicios.py:36` | `20.0` | regla | Separación mínima entre estaciones, en km. |
-| `UMBRAL_CONTEXTO_AZGAP` | `app/services/indicios.py:45` | `180.0` | regla | Azimutal gap máximo para cobertura suficiente. |
-| `UMBRAL_CONTEXTO_ESTACIONES` | `app/services/indicios.py:43` | `5` | regla | Estaciones mínimas para considerar cobertura suficiente. |
-| `UMBRAL_CONTEXTO_SIN_INVENTARIO` | `app/services/indicios.py:44` | `8` | regla | Umbral de estaciones cuando no hay inventario. |
-| `UMBRAL_PESO` | `app/services/indicios.py:31` | `0.5` | regla | Peso que se considera influyente. |
-| `UMBRAL_PESO_INFLUYENTE` | `app/services/indicios.py:32` | `0.125` | regla | Peso mínimo para marcar una fase influyente. |
-| `UMBRAL_P_DESFASADA` | `app/services/indicios.py:47` | `5.0` | regla | Desfase de P, en segundos, para marcar p_desfasada en indicios. |
-| `UMBRAL_RESIDUAL` | `app/services/indicios.py:30` | `5.0` | regla | Residual alto, en segundos. |
-| `UMBRAL_RESIDUAL_EXTREMO` | `app/services/indicios.py:38` | `60.0` | regla | Residual extremo, en segundos. |
-| `UMBRAL_RESIDUAL_FUERA_DE_ORDEN` | `app/services/indicios.py:33` | `5.0` | regla | Residual fuera de orden, en segundos. |
-| `UMBRAL_RESIDUAL_FUERA_DE_ORDEN_DEBIL` | `app/services/indicios.py:35` | `5.0` | regla | Residual débil fuera de orden, en segundos. |
-| `UMBRAL_SISTEMATICO_ESTACIONES` | `app/services/indicios.py:40` | `5` | regla | Estaciones mínimas para un sesgo sistemático. |
-| `UMBRAL_SISTEMATICO_MEDIANA` | `app/services/indicios.py:42` | `2.0` | regla | Residual mediano para un sesgo sistemático. |
-| `UMBRAL_SISTEMATICO_PROPORCION` | `app/services/indicios.py:41` | `0.7` | regla | Proporción mínima para un sesgo sistemático. |
-| `UMBRAL_TIEMPO_FUERA_DE_ORDEN_S` | `app/services/indicios.py:34` | `2.0` | regla | Diferencia temporal fuera de orden, en segundos. |
-| `VENTANA_AMPLIADA_KM` | `app/services/indicios.py:1653` | `300.0` | regla | Ventana geográfica para sugerir una posible relación local, en km. |
-| `VENTANA_AMPLIADA_SEG` | `app/services/indicios.py:1652` | `600.0` | regla | Ventana temporal para sugerir una posible relación local, en segundos. |
-| `VENTANA_CANDIDATO_KM` | `app/services/indicios.py:1651` | `50.0` | regla | Ventana geográfica para buscar candidato, en km. |
-| `VENTANA_CANDIDATO_SEG` | `app/services/indicios.py:1650` | `120.0` | regla | Ventana temporal para buscar candidato, en segundos. |
-| `VENTANA_COMPATIBLE_MAG` | `app/services/indicios.py:1656` | `0.5` | regla | Diferencia de magnitud compatible. |
-| `VENTANA_COMPATIBLE_PROF_KM` | `app/services/indicios.py:1655` | `20.0` | regla | Diferencia de profundidad compatible, en km. |
-| `VENTANA_COMPATIBLE_SEG` | `app/services/indicios.py:1654` | `6.0` | regla | Diferencia temporal para considerar compatible, en segundos. |
-| `VERSION_CRUCE` | `app/services/indicios.py:1649` | `5` | regla | Versión del cruce con Eventquery. |
+| `CRUCE_AMPLIO_GRADOS` | `app/services/indicios.py:2196` | `2.0` | regla | Tolerancia geográfica del cruce amplio, en grados. |
+| `CRUCE_AMPLIO_SEG` | `app/services/indicios.py:2195` | `6.0` | regla | Tolerancia temporal del cruce amplio, en segundos. |
+| `CRUCE_ESTRICTO_GRADOS` | `app/services/indicios.py:2194` | `1.0` | regla | Tolerancia geográfica del cruce estricto, en grados. |
+| `CRUCE_ESTRICTO_SEG` | `app/services/indicios.py:2193` | `3.0` | regla | Tolerancia temporal del cruce estricto, en segundos. |
+| `ESQUEMA_INDICIOS` | `app/services/indicios.py:49` | `9` | regla | Versión del esquema de indicios. |
+| `FACTOR_RESIDUAL_EXTREMO` | `app/services/indicios.py:40` | `10.0` | regla | Factor para clasificar residual extremo. |
+| `MAX_PARES_DETALLE` | `app/services/indicios.py:47` | `40` | regla | Máximo de pares guardados en el detalle. |
+| `MIN_ESTACIONES_FASE` | `app/services/indicios.py:38` | `3` | regla | Estaciones mínimas para evaluar un patrón de fase. |
+| `SEPARACION_MINIMA_KM` | `app/services/indicios.py:37` | `20.0` | regla | Separación mínima entre estaciones, en km. |
+| `UMBRAL_CONTEXTO_AZGAP` | `app/services/indicios.py:46` | `180.0` | regla | Azimutal gap máximo para cobertura suficiente. |
+| `UMBRAL_CONTEXTO_ESTACIONES` | `app/services/indicios.py:44` | `5` | regla | Estaciones mínimas para considerar cobertura suficiente. |
+| `UMBRAL_CONTEXTO_SIN_INVENTARIO` | `app/services/indicios.py:45` | `8` | regla | Umbral de estaciones cuando no hay inventario. |
+| `UMBRAL_PESO` | `app/services/indicios.py:32` | `0.5` | regla | Peso que se considera influyente. |
+| `UMBRAL_PESO_INFLUYENTE` | `app/services/indicios.py:33` | `0.125` | regla | Peso mínimo para marcar una fase influyente. |
+| `UMBRAL_P_DESFASADA` | `app/services/indicios.py:48` | `5.0` | regla | Desfase de P, en segundos, para marcar p_desfasada en indicios. |
+| `UMBRAL_RESIDUAL` | `app/services/indicios.py:31` | `5.0` | regla | Residual alto, en segundos. |
+| `UMBRAL_RESIDUAL_EXTREMO` | `app/services/indicios.py:39` | `60.0` | regla | Residual extremo, en segundos. |
+| `UMBRAL_RESIDUAL_FUERA_DE_ORDEN` | `app/services/indicios.py:34` | `5.0` | regla | Residual fuera de orden, en segundos. |
+| `UMBRAL_RESIDUAL_FUERA_DE_ORDEN_DEBIL` | `app/services/indicios.py:36` | `5.0` | regla | Residual débil fuera de orden, en segundos. |
+| `UMBRAL_SISTEMATICO_ESTACIONES` | `app/services/indicios.py:41` | `5` | regla | Estaciones mínimas para un sesgo sistemático. |
+| `UMBRAL_SISTEMATICO_MEDIANA` | `app/services/indicios.py:43` | `2.0` | regla | Residual mediano para un sesgo sistemático. |
+| `UMBRAL_SISTEMATICO_PROPORCION` | `app/services/indicios.py:42` | `0.7` | regla | Proporción mínima para un sesgo sistemático. |
+| `UMBRAL_TIEMPO_FUERA_DE_ORDEN_S` | `app/services/indicios.py:35` | `2.0` | regla | Diferencia temporal fuera de orden, en segundos. |
+| `VENTANA_AMPLIADA_KM` | `app/services/indicios.py:2189` | `300.0` | regla | Ventana geográfica para sugerir una posible relación local, en km. |
+| `VENTANA_AMPLIADA_SEG` | `app/services/indicios.py:2188` | `600.0` | regla | Ventana temporal para sugerir una posible relación local, en segundos. |
+| `VENTANA_CANDIDATO_KM` | `app/services/indicios.py:2187` | `50.0` | regla | Ventana geográfica para buscar candidato, en km. |
+| `VENTANA_CANDIDATO_SEG` | `app/services/indicios.py:2186` | `120.0` | regla | Ventana temporal para buscar candidato, en segundos. |
+| `VENTANA_COMPATIBLE_MAG` | `app/services/indicios.py:2192` | `0.5` | regla | Diferencia de magnitud compatible. |
+| `VENTANA_COMPATIBLE_PROF_KM` | `app/services/indicios.py:2191` | `20.0` | regla | Diferencia de profundidad compatible, en km. |
+| `VENTANA_COMPATIBLE_SEG` | `app/services/indicios.py:2190` | `6.0` | regla | Diferencia temporal para considerar compatible, en segundos. |
+| `VERSION_CRUCE` | `app/services/indicios.py:2185` | `5` | regla | Versión del cruce con Eventquery. |
 
 **Interfaz**
 

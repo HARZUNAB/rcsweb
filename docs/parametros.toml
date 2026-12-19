@@ -584,6 +584,17 @@ descripcion = "Tamaño máximo de la evidencia de cierre, en MB."
 seccion = "D.1"
 
 [[parametros]]
+nombre = "RCS_REABRIR_REVISIONES_ACTIVO"
+tipo = "entorno"
+modulo = "app/config.py"
+simbolo = "RCS_REABRIR_REVISIONES_ACTIVO"
+defecto = "0"
+ambito = "despliegue"
+grupo = "Revisión de solicitudes"
+descripcion = "Habilita la reapertura controlada de solicitudes cerradas (1 = visible y operativa)."
+seccion = "D.1"
+
+[[parametros]]
 nombre = "RCS_INFORME_MAX_EVENTOS"
 tipo = "entorno"
 modulo = "app/config.py"

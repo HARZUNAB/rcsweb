@@ -129,6 +129,8 @@ def _puede_notificar(solicitud: ReviewRequest) -> bool:
 
 def _puede_reabrir(solicitud: ReviewRequest) -> bool:
     """Reapertura controlada de una solicitud cerrada."""
+    if not current_app.config.get("RCS_REABRIR_REVISIONES_ACTIVO", False):
+        return False
     if solicitud.status != "cerrada":
         return False
     return tiene_rol(current_user, "admin") or tiene_rol(
@@ -1011,6 +1013,8 @@ def evidencia(request_id: int):
 @permiso_requerido("revisiones.responder")
 def reabrir(request_id: int):
     """Reabre una solicitud cerrada por error, conservando el historial."""
+    if not current_app.config.get("RCS_REABRIR_REVISIONES_ACTIVO", False):
+        abort(404)
     solicitud = _solicitud(request_id)
     if not _puede_reabrir(solicitud):
         abort(403)
