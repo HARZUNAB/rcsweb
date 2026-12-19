@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from flask import current_app
+from flask import current_app, has_request_context, request
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -108,6 +108,14 @@ def alertas_perfil(usuario) -> list[dict]:
         return []
     if not tiene_permiso(usuario, "revisiones.ver"):
         return []
+    cache = None
+    if has_request_context():
+        cache = request.environ.get("_rcs_alertas_perfil_cache")
+        if cache is None:
+            cache = {}
+            request.environ["_rcs_alertas_perfil_cache"] = cache
+        if usuario.id in cache:
+            return cache[usuario.id]
     enviada = ReviewRequest.notifications.any(
         ReviewRequestNotification.status == "enviado"
     )
@@ -135,7 +143,7 @@ def alertas_perfil(usuario) -> list[dict]:
         .scalars()
         .all()
     )
-    return [
+    alertas = [
         {
             "id": solicitud.id,
             "estado": solicitud.status,
@@ -149,6 +157,9 @@ def alertas_perfil(usuario) -> list[dict]:
         }
         for solicitud in solicitudes
     ]
+    if cache is not None:
+        cache[usuario.id] = alertas
+    return alertas
 
 
 def _resumen(solicitud: ReviewRequest) -> dict:

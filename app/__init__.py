@@ -79,6 +79,13 @@ def create_app(config_object: type | None = None) -> Flask:
 
     @app.context_processor
     def _contexto_permisos():
+        from .services import review
+
+        alertas_revision = (
+            review.alertas_perfil(current_user)
+            if current_user.is_authenticated
+            else []
+        )
         return {
             "puede": lambda permiso: tiene_permiso(current_user, permiso),
             "etiqueta_rol": etiqueta_rol,
@@ -86,6 +93,7 @@ def create_app(config_object: type | None = None) -> Flask:
             "etiquetas_usuario": etiquetas_usuario,
             "roles_usuario": roles_de_usuario,
             "definicion_glosario": glossary.definicion,
+            "alertas_revision_global": alertas_revision,
         }
 
     @app.before_request

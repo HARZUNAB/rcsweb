@@ -2098,6 +2098,13 @@ enlace **Ver solicitud**. Cuando la solicitud pasa a **Cerrada** deja de
 mostrarse automáticamente. Los borradores y las solicitudes sin correo enviado
 no aparecen para el analista.
 
+Mientras existan alertas activas, la barra superior muestra además un botón
+amarillo de notificación con un contador. Al pulsarlo se ve el listado de
+solicitudes activas con su estado (**Notificada** o **En proceso**), la cantidad
+de eventos y enlaces para **Ver solicitud** o abrir la alerta en **Mi perfil**.
+El contador también aparece junto a **Mi perfil** en el menú de usuario y
+desaparece cuando todas las solicitudes están cerradas.
+
 ![Mi perfil](img/perfil.png)
 
 El **administrador** además dispone de la pantalla **Usuarios**.

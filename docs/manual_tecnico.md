@@ -2913,6 +2913,12 @@ activa; si la solicitud ya está en proceso, el cuerpo del correo lo advierte.
   notificaciones: muestra solicitudes en `notificada` o `en_proceso` al
   analista asignado que recibió correo y al revisor remitente; al pasar a
   `cerrada` desaparecen sin borrar la trazabilidad.
+- `review.alertas_perfil(current_user)` se inyecta como
+  `alertas_revision_global` en el procesador de contexto de
+  `app/__init__.py` y se cachea por usuario en el `environ` de la petición
+  durante la petición.
+  `templates/base.html` muestra un botón con contador y menú de solicitudes
+  activas en todas las páginas; el mismo contador aparece en **Mi perfil**.
 - `RCS_NOTIFICACION_COPIAS_OBLIGATORIAS=0` permite notificar sin copias;
   `1` vuelve a exigir las copias disponibles.
 - `email_attach_report` indica si el informe fue adjuntado. El archivo se lee

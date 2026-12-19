@@ -90,6 +90,27 @@ def test_perfil_alerta_al_analista_asignado_hasta_cerrar(
     assert f"Solicitud #{activa_cierre.id}" not in html
 
 
+def test_indicador_global_de_solicitudes_activas(client, login):
+    login()
+    usuario = User.query.filter_by(username="tester").one()
+    activa = _solicitud_para(usuario, status="notificada")
+    db.session.commit()
+
+    html = client.get("/").get_data(as_text=True)
+    assert 'id="alertas-revision-menu"' in html
+    assert "Solicitudes de revisión activas" in html
+    assert f"Solicitud #{activa.id}" in html
+    assert "Notificada" in html
+    assert f"/revisiones/{activa.id}" in html
+    assert "/perfil#alertas-revision-perfil" in html
+
+    activa.status = "cerrada"
+    db.session.commit()
+    html = client.get("/").get_data(as_text=True)
+    assert 'id="alertas-revision-menu"' not in html
+    assert "Solicitudes de revisión activas" not in html
+
+
 def test_perfil_alerta_al_remitente_de_la_solicitud(client, login):
     login()
     admin = User.query.filter_by(username="tester").one()

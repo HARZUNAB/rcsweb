@@ -50,7 +50,48 @@
              href="{{ url_for('ayuda.index', volver=(request.full_path.rstrip('?') if request.endpoint != 'ayuda.index' else none)) }}">Ayuda</a>
         </li>
       </ul>
-      <div class="d-flex align-items-center gap-3">
+      <div class="d-flex align-items-center gap-2 gap-lg-3">
+        {% if alertas_revision_global %}
+        <div class="dropdown">
+          <button class="btn btn-warning btn-sm position-relative dropdown-toggle"
+                  type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                  id="alertas-revision-menu"
+                  title="{{ alertas_revision_global|length }} solicitud{{ '' if alertas_revision_global|length == 1 else 'es' }} de revisión activa{{ '' if alertas_revision_global|length == 1 else 's' }}">
+            <span aria-hidden="true">🔔</span>
+            <span class="visually-hidden">Solicitudes de revisión activas</span>
+            <span class="badge rounded-pill text-bg-dark ms-1">{{ alertas_revision_global|length }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end"
+              aria-labelledby="alertas-revision-menu">
+            <li>
+              <h2 class="dropdown-header h6 text-uppercase">
+                Solicitudes de revisión activas
+              </h2>
+            </li>
+            {% for alerta in alertas_revision_global %}
+            <li>
+              <a class="dropdown-item"
+                 href="{{ url_for('revisiones.detalle', request_id=alerta.id) }}">
+                <span class="d-flex flex-wrap align-items-center gap-1">
+                  <strong>Solicitud #{{ alerta.id }}</strong>
+                  <span class="badge {{ alerta.badge_estado }}">{{ alerta.etiqueta_estado }}</span>
+                </span>
+                <span class="d-block small text-secondary">
+                  {{ alerta.eventos }} evento{{ '' if alerta.eventos == 1 else 's' }}
+                </span>
+              </a>
+            </li>
+            {% endfor %}
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <a class="dropdown-item"
+                 href="{{ url_for('auth.perfil') }}#alertas-revision-perfil">
+                Ver en Mi perfil
+              </a>
+            </li>
+          </ul>
+        </div>
+        {% endif %}
         <div class="dropdown">
           <button class="btn btn-outline-light btn-sm dropdown-toggle"
                   type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -59,7 +100,12 @@
           </button>
           <ul class="dropdown-menu dropdown-menu-end">
             <li>
-              <a class="dropdown-item" href="{{ url_for('auth.perfil') }}">Mi perfil</a>
+              <a class="dropdown-item" href="{{ url_for('auth.perfil') }}">
+                Mi perfil
+                {% if alertas_revision_global %}
+                <span class="badge text-bg-warning text-dark ms-1">{{ alertas_revision_global|length }}</span>
+                {% endif %}
+              </a>
             </li>
             <li>
               <a class="dropdown-item"
