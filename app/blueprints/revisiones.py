@@ -127,6 +127,15 @@ def _puede_notificar(solicitud: ReviewRequest) -> bool:
     )
 
 
+def _puede_reabrir(solicitud: ReviewRequest) -> bool:
+    """Reapertura controlada de una solicitud cerrada."""
+    if solicitud.status != "cerrada":
+        return False
+    return tiene_rol(current_user, "admin") or tiene_rol(
+        current_user, "supervisor"
+    )
+
+
 def _puede_editar_borrador(solicitud: ReviewRequest) -> bool:
     if solicitud.status != "borrador":
         return False
@@ -200,6 +209,23 @@ def _guardar_evidencia(solicitud: ReviewRequest, archivo) -> dict | None:
         "size": tamano,
         "sha256": sha256,
     }
+
+
+def _borrar_evidencia_cierre(
+    solicitud: ReviewRequest, ruta_relativa: str | None
+) -> bool:
+    """Elimina solo la evidencia del cierre si está dentro de su carpeta."""
+    if not ruta_relativa:
+        return False
+    workspace = ruta_workspace(solicitud.job_id).resolve()
+    base = (
+        workspace / "revisiones" / "evidencia" / str(solicitud.id)
+    ).resolve()
+    ruta = (workspace / str(ruta_relativa)).resolve()
+    if not ruta.is_relative_to(base) or not ruta.is_file():
+        return False
+    ruta.unlink(missing_ok=True)
+    return True
 
 
 @revisiones_bp.get("")
@@ -454,6 +480,7 @@ def detalle(request_id: int):
             and _es_asignado(solicitud)
             and solicitud.status == "en_proceso"
         ),
+        puede_reabrir=_puede_reabrir(solicitud),
         puede_descargar=bool(solicitud.report_path),
         puede_eliminar=tiene_permiso(
             current_user, "revisiones.eliminar"
@@ -977,6 +1004,105 @@ def evidencia(request_id: int):
         download_name=solicitud.evidence_name or Path(ruta).name,
         max_age=0,
     )
+
+
+@revisiones_bp.post("/<int:request_id>/reabrir")
+@login_required
+@permiso_requerido("revisiones.responder")
+def reabrir(request_id: int):
+    """Reabre una solicitud cerrada por error, conservando el historial."""
+    solicitud = _solicitud(request_id)
+    if not _puede_reabrir(solicitud):
+        abort(403)
+    motivo = request.form.get("motivo", "").strip()
+    if not motivo:
+        flash("Escriba el motivo de la reapertura.", "danger")
+        return redirect(_volver(solicitud))
+    if len(motivo) > 1000:
+        flash(
+            "El motivo de reapertura no puede superar 1000 caracteres.",
+            "danger",
+        )
+        return redirect(_volver(solicitud))
+
+    cerrada_en = solicitud.closed_at.isoformat() if solicitud.closed_at else ""
+    evidencia_previa = {
+        "path": solicitud.evidence_path or "",
+        "name": solicitud.evidence_name or "",
+        "size": solicitud.evidence_size,
+        "sha256": solicitud.evidence_sha256 or "",
+    }
+    meta_reabrir = {
+        "motivo": motivo,
+        "estado_previo": solicitud.status,
+        "cerrada_en": cerrada_en,
+        "antecedentes_previos": solicitud.closing_note or "",
+        "evidencia_previa": (
+            evidencia_previa if evidencia_previa["path"] else None
+        ),
+        "eventos": [
+            {
+                "evento": evento.event_id,
+                "parameters_changed": bool(evento.parameters_changed),
+                "unpublished": bool(evento.unpublished),
+                "updated_url": evento.updated_url or "",
+                "observation": evento.observation or "",
+            }
+            for evento in solicitud.events
+        ],
+    }
+
+    solicitud.status = "en_proceso"
+    solicitud.closed_at = None
+    solicitud.closing_note = None
+    solicitud.evidence_path = None
+    solicitud.evidence_name = None
+    solicitud.evidence_size = None
+    solicitud.evidence_sha256 = None
+    solicitud.evidence_uploaded_at = None
+    for evento in solicitud.events:
+        evento.parameters_changed = False
+        evento.unpublished = False
+        evento.updated_url = None
+        evento.observation = None
+
+    try:
+        db.session.commit()
+    except Exception:  # noqa: BLE001 - no se pierde la solicitud cerrada
+        db.session.rollback()
+        flash("No se pudo reabrir la solicitud.", "danger")
+        return redirect(_volver(solicitud))
+
+    if evidencia_previa["path"]:
+        _borrar_evidencia_cierre(solicitud, evidencia_previa["path"])
+    registrar(
+        "revision.reabrir",
+        f"review:{solicitud.id}",
+        meta_reabrir,
+        user_id=current_user.id,
+    )
+    registrar_historial_revision(
+        request_id=solicitud.id,
+        action="revision.reabrir",
+        job_id=solicitud.job_id,
+        source_id=solicitud.source_id,
+        status=solicitud.status,
+        meta=meta_reabrir,
+    )
+    try:
+        quality_tracking.actualizar_respuesta_solicitud(solicitud)
+    except Exception:  # noqa: BLE001 - no bloquea la reapertura
+        db.session.rollback()
+        current_app.logger.exception(
+            "No se pudo actualizar el seguimiento de la solicitud %s",
+            solicitud.id,
+        )
+    flash(
+        "Solicitud reabierta. Queda nuevamente En proceso y los datos del "
+        "cierre fueron limpiados.",
+        "success",
+    )
+    return redirect(_volver(solicitud))
 
 
 @revisiones_bp.post("/<int:request_id>/cerrar")

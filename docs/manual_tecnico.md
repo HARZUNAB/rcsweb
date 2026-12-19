@@ -2809,6 +2809,7 @@ POST /revisiones/<id>/enviar       # revisado, notificar, cc_1, cc_2, adjuntar_p
 POST /revisiones/<id>/editar       # nota, formato, asignado; regenera el informe
 POST /revisiones/<id>/notificar    # notificación pendiente: cc_1, cc_2, adjuntar_pdf
 POST /revisiones/<id>/descartar    # borra el PDF y libera los eventos
+POST /revisiones/<id>/reabrir      # solo admin/supervisor: motivo; limpia cierre
 GET  /revisiones/<id>/pdf?inline=1
 GET  /revisiones/historial         # historial de negocio, solo supervisor
 GET  /revisiones/<id>/historial    # historial de una solicitud, solo supervisor
@@ -2816,10 +2817,18 @@ GET  /revisiones/<id>/historial    # historial de una solicitud, solo supervisor
 
 Las acciones `revision.crear`, `revision.editar`, `revision.enviar`,
 `revision.notificar`, `revision.aceptar`, `revision.cerrar`,
-`revision.descartar` y `revision.eliminar` registran su trazabilidad en
-`review_request_history` con actor, estado y detalle. El botón **Historial** se
-muestra solo a usuarios con rol `supervisor`, y en el listado se conservan las
-solicitudes eliminadas.
+`revision.reabrir`, `revision.descartar` y `revision.eliminar` registran su
+trazabilidad en `review_request_history` con actor, estado y detalle. El botón
+**Historial** se muestra solo a usuarios con rol `supervisor`, y en el listado
+se conservan las solicitudes eliminadas.
+
+`reabrir` exige rol `admin` o `supervisor` y una solicitud cerrada. Pide un
+motivo obligatorio, guarda en el historial el cierre previo y devuelve la
+solicitud a `en_proceso`: limpia `closed_at`, `closing_note`, la evidencia del
+cierre (y su archivo dentro de `revisiones/evidencia/<id>/`) y los campos de
+respuesta de cada evento (`parameters_changed`, `unpublished`, `updated_url`,
+`observation`). Luego sincroniza el episodio de seguimiento de calidad. El
+cierre equivocado no se borra del historial; se agrega `revision.reabrir`.
 
 `editar` valida el responsable con la misma regla de `revisiones.responder` y
 rol analista/supervisor. Actualiza `note`, `report_format` y `assigned_to_id`

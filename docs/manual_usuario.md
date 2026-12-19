@@ -1511,6 +1511,12 @@ todas; los analistas ven solo las asignadas. El analista asignado pulsa
 los antecedentes de lo realizado y pulsa **Cerrar solicitud**; el texto es
 obligatorio.
 
+Si una solicitud se cerró por error, un administrador o supervisor puede pulsar
+**Reabrir solicitud**, indicar el motivo y devolverla a **En proceso**. Se
+limpian los antecedentes, cambios por evento, URLs, observaciones y evidencia
+del cierre; el cierre anterior permanece en el historial junto con la
+reapertura.
+
 En la columna **Trabajo** pueden aparecer etiquetas de tipo:
 
 - **Publicación**: revisa un evento publicado en Eventquery, con la solución

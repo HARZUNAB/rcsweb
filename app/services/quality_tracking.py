@@ -375,7 +375,12 @@ def _sincronizar_episodio(
         ESTADO_EPISODIO_PENDIENTE,
     ):
         episodio.episode_status = ESTADO_EPISODIO_ABIERTO
-        if caso.status in (None, ""):
+        if caso.status in (
+            None,
+            "",
+            ESTADO_CASO_ABIERTO,
+            ESTADO_CASO_PENDIENTE,
+        ):
             caso.status = ESTADO_CASO_ABIERTO
     episodio.updated_at = utcnow()
 

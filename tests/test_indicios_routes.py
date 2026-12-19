@@ -18,6 +18,7 @@ from app.models import (
     JobSource,
     ReviewRequest,
     ReviewRequestEvent,
+    ReviewRequestHistory,
     ReviewRequestNotification,
     ReviewRequestNotificationRecipient,
     User,
@@ -1137,6 +1138,103 @@ def test_cierre_con_evidencia_y_url_por_evento(app, client):
     client.post("/logout")
     client.post("/login", data={"username": "otro", "password": "secret"})
     assert client.get(f"/revisiones/{solicitud.id}/evidencia").status_code == 403
+
+
+def test_reabrir_solicitud_cerrada_limpia_cierre_y_conserva_historial(
+    app, client
+):
+    solicitud, eventos, analista, _otro = _solicitud_en_proceso(app)
+    client.post("/logout")
+    client.post("/login", data={"username": "mdur", "password": "secret"})
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/cerrar",
+        data={
+            "antecedentes": "Cierre equivocado con datos que no corresponden.",
+            f"cambio_{eventos[0].id}": "on",
+            f"url_{eventos[0].id}": "https://example.org/incorrecto",
+            f"observacion_{eventos[0].id}": "Observación equivocada",
+            "evidencia": (
+                io.BytesIO(b"%PDF-1.4 evidencia equivocada"),
+                "equivocada.pdf",
+            ),
+        },
+        content_type="multipart/form-data",
+    )
+    assert respuesta.status_code == 302
+    db.session.refresh(solicitud)
+    assert solicitud.status == "cerrada"
+    ruta_evidencia = (
+        ruta_workspace(solicitud.job_id) / solicitud.evidence_path
+    )
+    assert ruta_evidencia.is_file()
+
+    client.post("/logout")
+    client.post("/login", data={"username": "tester", "password": "secret"})
+    detalle = client.get(f"/revisiones/{solicitud.id}").get_data(as_text=True)
+    assert "Reabrir solicitud" in detalle
+    assert 'id="motivo-reapertura"' in detalle
+
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/reabrir",
+        data={"motivo": "Cierre aplicado por error a la solicitud equivocada."},
+    )
+    assert respuesta.status_code == 302
+    db.session.refresh(solicitud)
+    assert solicitud.status == "en_proceso"
+    assert solicitud.closed_at is None
+    assert solicitud.closing_note is None
+    assert solicitud.evidence_path is None
+    assert solicitud.evidence_name is None
+    assert solicitud.evidence_size is None
+    assert solicitud.evidence_sha256 is None
+    assert solicitud.evidence_uploaded_at is None
+    assert not ruta_evidencia.exists()
+
+    for evento in eventos:
+        db.session.refresh(evento)
+        assert evento.parameters_changed is False
+        assert evento.unpublished is False
+        assert evento.updated_url is None
+        assert evento.observation is None
+
+    acciones = [
+        fila.action
+        for fila in db.session.execute(
+            db.select(ReviewRequestHistory)
+            .filter_by(request_id=solicitud.id)
+            .order_by(ReviewRequestHistory.id)
+        ).scalars()
+    ]
+    assert acciones.count("revision.cerrar") == 1
+    assert acciones.count("revision.reabrir") == 1
+    reapertura = db.session.execute(
+        db.select(ReviewRequestHistory).filter_by(
+            request_id=solicitud.id, action="revision.reabrir"
+        )
+    ).scalar_one()
+    assert "solicitud equivocada" in reapertura.meta["motivo"]
+    assert reapertura.meta["estado_previo"] == "cerrada"
+    assert reapertura.meta["evidencia_previa"]["name"] == "equivocada.pdf"
+
+    detalle = client.get(f"/revisiones/{solicitud.id}").get_data(as_text=True)
+    assert "Reabrir solicitud" not in detalle
+    assert "En proceso" in detalle
+
+
+def test_reabrir_exige_rol_supervisor_o_admin(app, client):
+    solicitud, _eventos, _analista, _otro = _solicitud_en_proceso(app)
+    solicitud.status = "cerrada"
+    solicitud.closed_at = utcnow()
+    db.session.commit()
+    client.post("/logout")
+    client.post("/login", data={"username": "mdur", "password": "secret"})
+    respuesta = client.post(
+        f"/revisiones/{solicitud.id}/reabrir",
+        data={"motivo": "Intento sin permiso."},
+    )
+    assert respuesta.status_code == 403
+    db.session.refresh(solicitud)
+    assert solicitud.status == "cerrada"
 
 
 def test_cierre_exige_url_valida_y_evidencia_opcional(app, client):
