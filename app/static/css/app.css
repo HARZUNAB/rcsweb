@@ -1424,12 +1424,49 @@ footer {
 }
 
 .grupo-revisiones > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.75rem;
   cursor: pointer;
-  list-style-position: inside;
+  list-style: none;
+}
+
+.grupo-revisiones > summary::-webkit-details-marker {
+  display: none;
+}
+
+.grupo-revisiones > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.65;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.grupo-revisiones[open] > summary::before {
+  transform: rotate(45deg);
 }
 
 .grupo-revisiones > summary:hover {
   background-color: var(--bs-tertiary-bg);
+}
+
+.grupo-revisiones-linea {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.grupo-revisiones-linea .badge {
+  font-size: 0.74rem;
 }
 
 .grupo-revisiones-activas {
@@ -1446,4 +1483,23 @@ footer {
 
 .grupo-revisiones-cerradas > summary {
   background-color: var(--bs-tertiary-bg);
+}
+
+.tabla-revisiones-compacta {
+  font-size: 0.84rem;
+}
+
+.tabla-revisiones-compacta > :not(caption) > * > * {
+  padding: 0.28rem 0.45rem;
+  vertical-align: middle;
+}
+
+.tabla-revisiones-compacta .badge {
+  font-size: 0.72em;
+}
+
+.tabla-revisiones-compacta .btn {
+  padding: 0.06rem 0.45rem;
+  font-size: 0.74rem;
+  line-height: 1.25;
 }

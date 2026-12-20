@@ -91,8 +91,8 @@
 <div class="d-flex flex-column gap-2" id="revisiones-grupos">
   {% for grupo in grupos %}
   <details class="card border-0 shadow-sm grupo-revisiones{% if grupo.activas %} grupo-revisiones-activas{% else %} grupo-revisiones-cerradas{% endif %}">
-    <summary class="card-body py-3">
-      <div class="d-flex flex-wrap align-items-center gap-2">
+    <summary class="grupo-revisiones-resumen">
+      <div class="grupo-revisiones-linea">
         <span class="fw-semibold">
           {% if alcance_total %}
           <a class="link-body-emphasis text-decoration-none"
@@ -123,16 +123,15 @@
       </div>
     </summary>
     <div class="table-responsive border-top">
-      <table class="table table-sm table-hover align-middle mb-0">
+      <table class="table table-sm table-hover align-middle mb-0 tabla-revisiones-compacta">
         <caption class="visually-hidden">
           Solicitudes del trabajo {{ grupo.job_id[:8] }}
         </caption>
         <thead class="table-light">
           <tr>
-            <th>Fecha</th>
-            <th class="text-end">Eventos</th>
-            <th>Creador</th>
-            <th>Asignada a</th>
+            <th>Fecha creada</th>
+            <th class="text-end" title="Eventos">Ev.</th>
+            <th>Responsables</th>
             <th>Estado</th>
             <th>Correo</th>
             <th>Aceptada</th>
@@ -147,17 +146,16 @@
               {{ solicitud.notified_at.strftime('%Y-%m-%d %H:%M') }}
             </td>
             <td class="text-end">{{ solicitud.events|length }}</td>
-            <td>
+            <td class="text-nowrap">
               {{ solicitud.created_by.username if solicitud.created_by else '—' }}
-            </td>
-            <td>
+              <span class="text-secondary mx-1" title="Asignada a" aria-hidden="true">→</span>
               {% if solicitud.assigned_to %}
               {{ solicitud.assigned_to.username }}
               {% else %}
               <span class="text-secondary">Sin asignar</span>
               {% endif %}
             </td>
-            <td>
+            <td class="text-nowrap">
               <span class="badge {{ badges_estado.get(solicitud.status, 'text-bg-light text-dark') }}">
                 {{ etiquetas_estado.get(solicitud.status, solicitud.status) }}
               </span>

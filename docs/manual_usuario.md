@@ -1512,9 +1512,11 @@ marca como **Activas: N** (borde y fondo ámbar) si conserva borradores,
 notificadas o solicitudes en proceso, o como **Solo cerradas** (borde y fondo
 gris) si todas están cerradas. Los trabajos se ordenan por su solicitud más
 reciente. Administradores y supervisores ven todas las solicitudes; los
-analistas ven solo las asignadas. Al abrir una tarjeta se ve la tabla de sus
-solicitudes. El analista asignado pulsa **Aceptar solicitud** y el estado pasa
-a **En proceso**. Al terminar, escribe los antecedentes de lo realizado y pulsa
+analistas ven solo las asignadas. Al abrir una tarjeta se ve una tabla compacta
+de sus solicitudes: fecha creada, eventos, responsables (`creador → asignado`),
+estado con etiquetas de tipo, correo, aceptación, cierre y **Ver**. El analista
+asignado pulsa **Aceptar solicitud** y el estado pasa a **En proceso**. Al
+terminar, escribe los antecedentes de lo realizado y pulsa
 **Cerrar solicitud**; el texto es obligatorio.
 
 Si una solicitud se cerró por error, un administrador o supervisor puede pulsar

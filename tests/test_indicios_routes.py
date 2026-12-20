@@ -1089,6 +1089,9 @@ def test_revisiones_agrupa_por_trabajo_colapsado_y_marca_estado(
     assert "grupo-revisiones-cerradas" in html
     assert "Activas: 1" in html
     assert "Solo cerradas" in html
+    assert "grupo-revisiones-resumen" in html
+    assert "tabla-revisiones-compacta" in html
+    assert "Responsables" in html
     assert "2 solicitudes" in html
     assert "1 solicitud" in html
     assert "En proceso 1" in html

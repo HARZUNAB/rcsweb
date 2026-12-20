@@ -2822,9 +2822,12 @@ más reciente y el de las filas dentro de cada uno. Cada grupo expone `total`,
 `por_estado`, `activas` (estados de `review.ESTADOS_ACTIVOS`) y
 `solo_cerradas`; la plantilla usa `<details>` sin `open`, por lo que todos los
 trabajos parten colapsados. La cabecera reutiliza el macro
-`resumen_solicitudes` y distingue con texto y color **Activas: N** (ámbar) de
-**Solo cerradas** (gris). La tabla interna omite la columna Trabajo y conserva
-las etiquetas de tipo junto al estado.
+`resumen_solicitudes`, usa un chevron CSS propio (`grupo-revisiones-resumen`) y
+distingue con texto y color **Activas: N** (ámbar) de **Solo cerradas** (gris).
+La tabla interna (`tabla-revisiones-compacta`) omite la columna Trabajo,
+compacta el padding y los botones, agrupa creador y asignado en
+**Responsables** (`creador → asignado`) y conserva las etiquetas de tipo junto
+al estado.
 
 Las acciones `revision.crear`, `revision.editar`, `revision.enviar`,
 `revision.notificar`, `revision.aceptar`, `revision.cerrar`,
