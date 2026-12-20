@@ -117,7 +117,7 @@
         <span class="badge text-bg-light text-dark">
           {{ grupo.total }} solicitud{{ '' if grupo.total == 1 else 'es' }}
         </span>
-        <div class="ms-md-auto">
+        <div class="d-flex flex-wrap align-items-center gap-1">
           {{ resumen_solicitudes(grupo.por_estado, false) }}
         </div>
       </div>
