@@ -1472,6 +1472,96 @@ def test_indice_paneles_serializa_y_muestra_fecha_cierre_revision(
     assert "2026-10-15" in grupo
 
 
+def test_indice_paneles_muestra_solicitudes_por_estado_por_grupo(
+    client, login, monkeypatch
+):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    login()
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
+    evento_perfil = next(
+        item
+        for item in datos["eventos"]
+        if item.get("evento_id") and item.get("lat") == -30.0
+    )
+    evento_territorio = next(
+        item
+        for item in datos["eventos"]
+        if item.get("evento_id") and item.get("lat") != -30.0
+    )
+    admin = User.query.filter_by(username="tester").first()
+
+    def crear_solicitud(evento, estado):
+        solicitud = ReviewRequest(
+            job_id=job.id,
+            source_id=evento["fuente"],
+            created_by_id=admin.id,
+            assigned_to_id=admin.id,
+            status=estado,
+            notified_at=utcnow(),
+            closed_at=utcnow() if estado == "cerrada" else None,
+            report_format="pdf",
+        )
+        db.session.add(solicitud)
+        db.session.flush()
+        db.session.add(
+            ReviewRequestEvent(
+                request_id=solicitud.id,
+                source_id=evento["fuente"],
+                event_id=evento["evento_id"],
+                source_event_id=evento.get("id_evento_fuente", ""),
+                fila_catalogo=evento.get("fila_catalogo"),
+                event_time=evento.get("fecha", ""),
+                latitude=evento.get("lat"),
+                longitude=evento.get("lon"),
+            )
+        )
+        db.session.commit()
+        return solicitud
+
+    en_proceso = crear_solicitud(evento_perfil, "en_proceso")
+    notificada = crear_solicitud(evento_perfil, "notificada")
+    cerrada = crear_solicitud(evento_perfil, "cerrada")
+    borrador = crear_solicitud(evento_territorio, "borrador")
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    assert "Solicitudes" in html
+    assert "Notif. 1" in html
+    assert "Proc. 1" in html
+    assert "Cerr. 1" in html
+    assert "Borr. 1" in html
+    assert "Notificada 1" in html
+    assert "En proceso 1" in html
+    assert "Cerrada 1" in html
+    assert "Sin solicitudes de revisión" not in html
+
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
+    info = next(
+        item
+        for item in datos["eventos"]
+        if item.get("evento_id") == evento_perfil["evento_id"]
+    )
+    estados = {
+        solicitud["id"]: solicitud["estado"]
+        for solicitud in info["revision_solicitudes"]
+    }
+    assert estados == {
+        en_proceso.id: "en_proceso",
+        notificada.id: "notificada",
+        cerrada.id: "cerrada",
+    }
+    info_territorio = next(
+        item
+        for item in datos["eventos"]
+        if item.get("evento_id") == evento_territorio["evento_id"]
+    )
+    assert info_territorio["revision_solicitudes"] == [
+        {"id": borrador.id, "estado": "borrador"}
+    ]
+
+
 def test_indice_paneles_grupos_reflejan_filtros(client, login, monkeypatch):
     job = _panel_con_perfil_y_territorio(monkeypatch)
     login()

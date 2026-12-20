@@ -24,6 +24,8 @@ from .workspace import ruta_workspace
 
 ESTADOS_ACTIVOS = ("borrador", "notificada", "en_proceso")
 
+ESTADOS_SOLICITUD = ("borrador", "notificada", "en_proceso", "cerrada")
+
 BADGES_ESTADO = {
     "borrador": "text-bg-info text-dark",
     "notificada": "text-bg-warning text-dark",
@@ -611,6 +613,100 @@ def estados_eventos(
             if clave[0] in permitidas
         }
     return mapa
+
+
+def solicitudes_eventos(
+    job_id: str,
+    source_ids: list[str] | None = None,
+) -> tuple[
+    dict[tuple[str, str], list[dict]],
+    dict[tuple[str, int], list[dict]],
+]:
+    """Solicitudes formales asociadas a cada evento del trabajo.
+
+    A diferencia de :func:`estados_eventos`, conserva todas las solicitudes
+    distintas que tocan un evento (incluidas las cerradas), para resumir
+    cuántas hay por estado en cada grupo. Devuelve también el índice por
+    ``(fuente, fila_catalogo)`` como respaldo para eventos antiguos.
+    """
+    permitidas = set(source_ids or [])
+    filas = db.session.execute(
+        db.select(ReviewRequestEvent, ReviewRequest)
+        .join(
+            ReviewRequest,
+            ReviewRequestEvent.request_id == ReviewRequest.id,
+        )
+        .where(ReviewRequest.job_id == job_id)
+        .order_by(ReviewRequest.id, ReviewRequestEvent.id)
+    ).all()
+    if not filas:
+        return {}, {}
+
+    snapshots = []
+    for evento, solicitud in filas:
+        for clave_evento in _claves_evento_solicitud(evento, solicitud):
+            snapshots.append((clave_evento, evento.fila))
+
+    equivalencias, metadatos = _mapa_equivalencias(job_id, snapshots)
+    por_evento: dict[tuple[str, str], dict[int, str]] = {}
+    por_fila: dict[tuple[str, int], dict[int, str]] = {}
+    for evento, solicitud in filas:
+        directas = _claves_evento_solicitud(evento, solicitud)
+        claves = set(directas)
+        for clave_evento in directas:
+            claves.update(equivalencias.get(clave_evento) or ())
+        for clave_evento in claves:
+            if permitidas and clave_evento[0] not in permitidas:
+                continue
+            estado = solicitud.status
+            por_evento.setdefault(clave_evento, {})[
+                solicitud.id
+            ] = estado
+            if clave_evento in directas:
+                fila_catalogo = evento.fila_catalogo
+            else:
+                fila_catalogo = (
+                    metadatos.get(clave_evento) or {}
+                ).get("fila_catalogo")
+            if fila_catalogo is not None:
+                por_fila.setdefault(
+                    (clave_evento[0], fila_catalogo), {}
+                )[solicitud.id] = estado
+
+    def _listas(
+        mapa: dict[tuple, dict[int, str]],
+    ) -> dict[tuple, list[dict]]:
+        return {
+            clave: [
+                {"id": solicitud_id, "estado": estado}
+                for solicitud_id, estado in sorted(ids.items())
+            ]
+            for clave, ids in mapa.items()
+        }
+
+    return _listas(por_evento), _listas(por_fila)
+
+
+def contar_solicitudes_por_estado(
+    eventos: list[dict],
+) -> dict[str, int]:
+    """Cuenta solicitudes distintas por estado en una lista de eventos."""
+    conteo = {estado: 0 for estado in ESTADOS_SOLICITUD}
+    vistos: set[str] = set()
+    for evento in eventos:
+        for solicitud in evento.get("revision_solicitudes") or ():
+            if not isinstance(solicitud, dict):
+                continue
+            solicitud_id = solicitud.get("id")
+            estado = str(solicitud.get("estado") or "")
+            if solicitud_id is None or estado not in conteo:
+                continue
+            clave = str(solicitud_id)
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            conteo[estado] += 1
+    return conteo
 
 
 def texto_conflicto(conflicto: dict) -> str:

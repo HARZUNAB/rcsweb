@@ -847,6 +847,7 @@ def _adjuntar_revisiones(job: Job, eventos: list[dict]) -> None:
     if not tiene_permiso(current_user, "revisiones.ver"):
         for evento in eventos:
             evento["revision_info"] = None
+            evento["revision_solicitudes"] = []
         return
     fuentes = sorted(
         {
@@ -856,6 +857,9 @@ def _adjuntar_revisiones(job: Job, eventos: list[dict]) -> None:
         }
     )
     estados = review.estados_eventos(job.id, fuentes, current_user.id)
+    solicitudes_evento, solicitudes_fila = review.solicitudes_eventos(
+        job.id, fuentes
+    )
     por_fila = {
         (info.get("fila_catalogo"), fuente): info
         for (fuente, _evento), info in estados.items()
@@ -869,6 +873,68 @@ def _adjuntar_revisiones(job: Job, eventos: list[dict]) -> None:
         if info is None:
             info = por_fila.get((evento.get("fila_catalogo"), fuente))
         evento["revision_info"] = info
+        lista = solicitudes_evento.get(
+            (fuente, str(evento.get("evento_id") or ""))
+        )
+        if lista is None:
+            lista = solicitudes_fila.get(
+                (fuente, evento.get("fila_catalogo"))
+            )
+        evento["revision_solicitudes"] = lista or []
+
+
+def _adjuntar_solicitudes_grupos(
+    resumen: dict, eventos: list[dict]
+) -> None:
+    """Agrega el conteo de solicitudes por estado a cada grupo."""
+    por_perfil: dict[str, list[dict]] = {}
+    por_territorio: dict[str, list[dict]] = {}
+    for evento in eventos:
+        if evento.get("perfil"):
+            por_perfil.setdefault(evento["perfil"], []).append(evento)
+        elif evento.get("territorio"):
+            por_territorio.setdefault(evento["territorio"], []).append(evento)
+    for perfil in resumen.get("perfiles") or []:
+        perfil["solicitudes"] = review.contar_solicitudes_por_estado(
+            por_perfil.get(perfil.get("id"), [])
+        )
+    for territorio in resumen.get("territorios") or []:
+        territorio["solicitudes"] = review.contar_solicitudes_por_estado(
+            por_territorio.get(territorio.get("nombre"), [])
+        )
+
+
+def _solicitudes_iniciales(
+    datos_vista: dict, grupo_inicial: str, ident_inicial: str
+) -> dict:
+    """Conteo del grupo que Paneles selecciona al abrir la vista."""
+    elegido = None
+    if grupo_inicial == "perfil":
+        elegido = next(
+            (
+                perfil
+                for perfil in datos_vista.get("perfiles") or []
+                if perfil.get("id") == ident_inicial
+            ),
+            None,
+        )
+    elif grupo_inicial == "territorio":
+        elegido = next(
+            (
+                territorio
+                for territorio in datos_vista.get("territorios") or []
+                if territorio.get("nombre") == ident_inicial
+            ),
+            None,
+        )
+    if elegido is None:
+        perfiles = datos_vista.get("perfiles") or []
+        territorios = datos_vista.get("territorios") or []
+        if perfiles:
+            elegido = perfiles[0]
+        elif territorios:
+            elegido = territorios[0]
+    return (elegido or {}).get("solicitudes") or {}
 
 
 def _evento_core(evento: dict) -> dict:
@@ -2020,6 +2086,7 @@ def _datos_panel_vista(
         analista=analista_actual,
     )
     resumen_visible = panels.resumir_visibles(datos, eventos_filtrados)
+    _adjuntar_solicitudes_grupos(resumen_visible, eventos_filtrados)
     filtros_grupo = {
         clave: valor
         for clave, valor in (
@@ -2139,6 +2206,7 @@ CAMPOS_EVENTO_PANEL = (
     "residual_mediana",
     "revision",
     "revision_info",
+    "revision_solicitudes",
     "revision_url",
     "senal_evento_id",
     "senal_fuente",
@@ -2187,6 +2255,7 @@ DEFECTOS_EVENTO_PANEL.update(
         "picks_sin_picar": 0,
         "picks_total": 0,
         "revision_info": None,
+        "revision_solicitudes": [],
         "posible_relacion_sin_cruce": None,
         "senal_pendiente": False,
         "sin_cruce": False,
@@ -2422,6 +2491,9 @@ def index(job_id: str):
         perfil_inicial = ident_inicial
     elif not grupo_inicial and datos["perfiles"]:
         perfil_inicial = datos["perfiles"][0]["id"]
+    solicitudes_iniciales = _solicitudes_iniciales(
+        datos_vista, grupo_inicial, ident_inicial
+    )
     puede_analizar_senal = (
         availability.configurada()
         and tiene_permiso(current_user, "trabajos.crear")
@@ -2483,6 +2555,7 @@ def index(job_id: str):
         volver=volver,
         grupo_inicial=grupo_inicial,
         ident_inicial=ident_inicial,
+        solicitudes_iniciales=solicitudes_iniciales,
         puede_analizar_senal=puede_analizar_senal,
         puede_crear_revision=puede_crear_revision,
         bandeja_total=bandeja_total,

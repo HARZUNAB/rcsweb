@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
+{% from "_macros.html" import resumen_solicitudes %}
 {% block title %}Paneles · Trabajo {{ job.id[:8] }}{% endblock %}
 
 {% block content %}
@@ -257,6 +258,10 @@
                 <th class="text-end text-nowrap">Alta</th>
                 {% endif %}
                 <th class="text-nowrap">Along</th>
+                {% if puede_ver_revisiones %}
+                <th class="text-nowrap"
+                    title="Solicitudes de revisión con al menos un evento en este grupo, según su estado actual">Solicitudes</th>
+                {% endif %}
                 <th class="text-end text-nowrap">Ver</th>
               </tr>
             </thead>
@@ -290,6 +295,11 @@
                     —
                   {% endif %}
                 </td>
+                {% if puede_ver_revisiones %}
+                <td data-campo="solicitudes">
+                  {{ resumen_solicitudes(perfil.solicitudes) }}
+                </td>
+                {% endif %}
                 <td class="text-end">
                   <a class="btn btn-sm btn-outline-secondary" data-ver-grupo
                      href="{{ url_for('panels.grupo', job_id=job.id, dataset=dataset,
@@ -328,6 +338,10 @@
                 <th class="text-end text-nowrap">Rep.</th>
                 {% endif %}
                 <th class="text-end text-nowrap">Sosp.</th>
+                {% if puede_ver_revisiones %}
+                <th class="text-nowrap"
+                    title="Solicitudes de revisión con al menos un evento en este grupo, según su estado actual">Solicitudes</th>
+                {% endif %}
                 <th class="text-end text-nowrap">Ver</th>
               </tr>
             </thead>
@@ -351,6 +365,11 @@
                 <td class="text-end" data-campo="repetidos">{{ territorio.visibles.repetidos }}</td>
                 {% endif %}
                 <td class="text-end" data-campo="sospechosos">{{ territorio.visibles.sospechosos }}</td>
+                {% if puede_ver_revisiones %}
+                <td data-campo="solicitudes">
+                  {{ resumen_solicitudes(territorio.solicitudes) }}
+                </td>
+                {% endif %}
                 <td class="text-end">
                   <a class="btn btn-sm btn-outline-secondary" data-ver-grupo
                      href="{{ url_for('panels.grupo', job_id=job.id, dataset=dataset,
@@ -376,9 +395,17 @@
         <div class="card border-0 shadow-sm h-100">
           <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-              <h2 class="h6 text-uppercase text-secondary mb-0" id="panel-mapa-titulo">
-                Planta del grupo
-              </h2>
+              <div>
+                <h2 class="h6 text-uppercase text-secondary mb-0" id="panel-mapa-titulo">
+                  Planta del grupo
+                </h2>
+                {% if puede_ver_revisiones %}
+                <div class="small text-secondary mt-1" id="panel-mapa-solicitudes">
+                  <span class="fw-semibold">Solicitudes:</span>
+                  <span data-resumen-solicitudes>{{ resumen_solicitudes(solicitudes_iniciales, false, 'Sin solicitudes de revisión') }}</span>
+                </div>
+                {% endif %}
+              </div>
               <div class="d-flex align-items-center gap-2">
                 <div class="small text-secondary" id="panel-mapa-detalle"></div>
                 <button type="button" class="btn btn-sm btn-outline-secondary"
@@ -445,9 +472,17 @@
         <div class="card border-0 shadow-sm h-100">
           <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-              <h2 class="h6 text-uppercase text-secondary mb-0" id="panel-perfil-titulo">
-                Perfil
-              </h2>
+              <div>
+                <h2 class="h6 text-uppercase text-secondary mb-0" id="panel-perfil-titulo">
+                  Perfil
+                </h2>
+                {% if puede_ver_revisiones %}
+                <div class="small text-secondary mt-1" id="panel-perfil-solicitudes">
+                  <span class="fw-semibold">Solicitudes:</span>
+                  <span data-resumen-solicitudes>{{ resumen_solicitudes(solicitudes_iniciales, false, 'Sin solicitudes de revisión') }}</span>
+                </div>
+                {% endif %}
+              </div>
               <div class="small text-secondary">
                 <span id="panel-perfil-detalle"></span>
                 <span class="panel-perfil-subtitulo">Topografía, slab y eventos</span>

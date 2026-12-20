@@ -100,6 +100,33 @@
   {%- endif -%}
 {%- endmacro %}
 
+{% macro resumen_solicitudes(conteo, compacto=True, vacio='—') -%}
+  {%- set estados = [
+    ('borrador', 'Borrador', 'Borr.', 'text-bg-secondary'),
+    ('notificada', 'Notificada', 'Notif.', 'text-bg-warning text-dark'),
+    ('en_proceso', 'En proceso', 'Proc.', 'text-bg-primary'),
+    ('cerrada', 'Cerrada', 'Cerr.', 'text-bg-success'),
+  ] -%}
+  {%- set ns = namespace(total=0) -%}
+  {%- for clave, _etiqueta, _corto, _clase in estados -%}
+    {%- set ns.total = ns.total + ((conteo or {}).get(clave, 0) | int) -%}
+  {%- endfor -%}
+  {%- if ns.total == 0 -%}
+    <span class="text-secondary">{{ vacio }}</span>
+  {%- else -%}
+    <span class="d-inline-flex flex-wrap align-items-center gap-1">
+      {%- for clave, etiqueta, corto, clase in estados -%}
+        {%- set cantidad = ((conteo or {}).get(clave, 0) | int) -%}
+        {%- if cantidad -%}
+        <span class="badge {{ clase }}"
+              title="{{ etiqueta }}: {{ cantidad }}"
+              aria-label="{{ etiqueta }}: {{ cantidad }}">{{ corto if compacto else etiqueta }} {{ cantidad }}</span>
+        {%- endif -%}
+      {%- endfor -%}
+    </span>
+  {%- endif -%}
+{%- endmacro %}
+
 {% macro badge_revision(valor) -%}
   {%- if valor == 'Alta' -%}
     <span class="badge text-bg-success">Alta</span>

@@ -193,6 +193,76 @@ def _preparar_atribucion(job: Job) -> None:
     )
 
 
+def test_solicitudes_eventos_conserva_todas_y_propaga_equivalentes(app):
+    job = _job()
+    admin, otro = _usuarios()
+    _preparar_atribucion(job)
+    referencia = _solicitud(
+        job,
+        admin,
+        otro,
+        "eventquery:000293",
+        "notificada",
+        source_id="eventquery",
+    )
+    cerrada = _solicitud(
+        job, admin, otro, "seiscomp:000001", "cerrada"
+    )
+
+    por_evento, _por_fila = review.solicitudes_eventos(
+        job.id, ["seiscomp", "eventquery"]
+    )
+
+    assert por_evento[("eventquery", "eventquery:000293")] == [
+        {"id": referencia.id, "estado": "notificada"}
+    ]
+    assert {
+        "id": referencia.id,
+        "estado": "notificada",
+    } in por_evento[("seiscomp", "seiscomp:000718")]
+    assert por_evento[("seiscomp", "seiscomp:000001")] == [
+        {"id": cerrada.id, "estado": "cerrada"}
+    ]
+
+    solo_local, _ = review.solicitudes_eventos(job.id, ["seiscomp"])
+    assert ("eventquery", "eventquery:000293") not in solo_local
+    assert {
+        "id": referencia.id,
+        "estado": "notificada",
+    } in solo_local[("seiscomp", "seiscomp:000718")]
+
+
+def test_contar_solicitudes_por_estado_deduplica_solicitudes():
+    eventos = [
+        {
+            "revision_solicitudes": [
+                {"id": 1, "estado": "notificada"},
+                {"id": 2, "estado": "en_proceso"},
+            ]
+        },
+        {
+            "revision_solicitudes": [
+                {"id": 1, "estado": "notificada"},
+                {"id": 2, "estado": "en_proceso"},
+            ]
+        },
+        {
+            "revision_solicitudes": [
+                {"id": 3, "estado": "cerrada"},
+                {"id": None, "estado": "borrador"},
+                {"id": 4, "estado": "desconocido"},
+            ]
+        },
+    ]
+
+    assert review.contar_solicitudes_por_estado(eventos) == {
+        "borrador": 0,
+        "notificada": 1,
+        "en_proceso": 1,
+        "cerrada": 1,
+    }
+
+
 def test_estados_eventos_combina_solicitudes_y_bandejas(app, monkeypatch):
     job = _job()
     admin, otro = _usuarios()

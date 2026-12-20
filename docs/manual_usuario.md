@@ -1755,6 +1755,14 @@ perfil, por territorio.
 - **Grupos**: seleccione un perfil o territorio. Las flechas **↑/↓** recorren
   la lista. Cuando hay muchos perfiles, la lista tiene su propio scroll para
   que la planta y el perfil sigan visibles; la cabecera de la tabla queda fija.
+- **Solicitudes**: si el usuario tiene permiso para ver revisiones, las tablas
+  de **Grupos** agregan la columna **Solicitudes** con chips compactos por
+  estado (`Borr.`, `Notif.`, `Proc.`, `Cerr.`) y su cantidad; solo se muestran
+  los estados con solicitudes y un guion indica que el grupo no tiene ninguna.
+  La misma franja aparece bajo los títulos **Planta del grupo** y **Perfil**,
+  con los nombres completos de los estados. Se cuentan solicitudes distintas
+  con al menos un evento visible en el grupo, no eventos, y se actualizan al
+  cambiar de grupo o aplicar los filtros.
 - **Percibidos**: si la fuente informa percepción, la tabla de **Grupos** agrega
   la columna **Perc.** por perfil/territorio y el total en el encabezado. El
   listado del grupo agrega **Percibido** por evento. Si la fuente no trae el

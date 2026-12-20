@@ -375,6 +375,107 @@
       : null;
   }
 
+  const ESTADOS_SOLICITUD = [
+    {
+      clave: "borrador",
+      etiqueta: "Borrador",
+      corto: "Borr.",
+      clase: "text-bg-secondary",
+    },
+    {
+      clave: "notificada",
+      etiqueta: "Notificada",
+      corto: "Notif.",
+      clase: "text-bg-warning text-dark",
+    },
+    {
+      clave: "en_proceso",
+      etiqueta: "En proceso",
+      corto: "Proc.",
+      clase: "text-bg-primary",
+    },
+    {
+      clave: "cerrada",
+      etiqueta: "Cerrada",
+      corto: "Cerr.",
+      clase: "text-bg-success",
+    },
+  ];
+
+  function contarSolicitudes(eventos) {
+    const conteo = {
+      borrador: 0,
+      notificada: 0,
+      en_proceso: 0,
+      cerrada: 0,
+    };
+    const vistos = new Set();
+    (eventos || []).forEach(function (evento) {
+      const solicitudes =
+        evento && Array.isArray(evento.revision_solicitudes)
+          ? evento.revision_solicitudes
+          : [];
+      solicitudes.forEach(function (solicitud) {
+        if (!solicitud) {
+          return;
+        }
+        const id = solicitud.id;
+        if (id === null || id === undefined) {
+          return;
+        }
+        const claveId = String(id);
+        if (vistos.has(claveId)) {
+          return;
+        }
+        const estado = String(solicitud.estado || "");
+        if (!Object.prototype.hasOwnProperty.call(conteo, estado)) {
+          return;
+        }
+        vistos.add(claveId);
+        conteo[estado] += 1;
+      });
+    });
+    return conteo;
+  }
+
+  function htmlResumenSolicitudes(eventos, compacto, vacio) {
+    const conteo = contarSolicitudes(eventos || []);
+    const total = ESTADOS_SOLICITUD.reduce(function (suma, estado) {
+      return suma + (conteo[estado.clave] || 0);
+    }, 0);
+    if (!total) {
+      return (
+        '<span class="text-secondary">' + esc(vacio || "—") + "</span>"
+      );
+    }
+    const chips = ESTADOS_SOLICITUD.filter(function (estado) {
+      return (conteo[estado.clave] || 0) > 0;
+    })
+      .map(function (estado) {
+        const cantidad = conteo[estado.clave];
+        const titulo = estado.etiqueta + ": " + cantidad;
+        return (
+          '<span class="badge ' +
+          estado.clase +
+          '" title="' +
+          esc(titulo) +
+          '" aria-label="' +
+          esc(titulo) +
+          '">' +
+          esc(compacto ? estado.corto : estado.etiqueta) +
+          " " +
+          cantidad +
+          "</span>"
+        );
+      })
+      .join("");
+    return (
+      '<span class="d-inline-flex flex-wrap align-items-center gap-1">' +
+      chips +
+      "</span>"
+    );
+  }
+
   function resumenGrupo(eventos) {
     const resumen = {
       eventos: 0,
@@ -462,6 +563,14 @@
       const resumen = resumenGrupo(eventos || []);
       fila.querySelectorAll("[data-campo]").forEach(function (celda) {
         const campo = celda.dataset.campo;
+        if (campo === "solicitudes") {
+          celda.innerHTML = htmlResumenSolicitudes(
+            eventos || [],
+            true,
+            "—"
+          );
+          return;
+        }
         if (campo === "percibidos") {
           celda.textContent = resumen.tiene_percibidos
             ? resumen.percibidos
@@ -1778,6 +1887,22 @@
     }, 1000);
   }
 
+  function actualizarResumenSolicitudesMapas(eventos) {
+    if (!datos || !datos.puede_ver_revisiones) {
+      return;
+    }
+    const html = htmlResumenSolicitudes(
+      eventos || [],
+      false,
+      "Sin solicitudes de revisión"
+    );
+    document
+      .querySelectorAll("[data-resumen-solicitudes]")
+      .forEach(function (nodo) {
+        nodo.innerHTML = html;
+      });
+  }
+
   function actualizarConteos(eventos) {
     const texto =
       eventos.length + " evento" + (eventos.length === 1 ? "" : "s");
@@ -1787,6 +1912,7 @@
     if (perfilDetalle) {
       perfilDetalle.textContent = texto + " ·";
     }
+    actualizarResumenSolicitudesMapas(eventos);
   }
 
   function eventosPerfilFiltrados() {

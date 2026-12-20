@@ -4296,6 +4296,16 @@ para que el detalle del grupo, el CSV y el PNG usen los mismos filtros. La pági
 de grupo aplica los tres filtros antes de construir el listado, el mapa, el
 perfil y el PNG.
 
+Las columnas **Solicitudes** de **Grupos** y las franjas bajo **Planta del
+grupo** y **Perfil** se alimentan de `review.solicitudes_eventos()`, que
+conserva todas las solicitudes formales (incluidas las cerradas) asociadas a
+cada evento y propaga las contrapartes equivalentes. Cada evento recibe
+`revision_solicitudes` como lista de `{id, estado}`; `panels.js` deduplica por
+id y `review.contar_solicitudes_por_estado()` hace lo mismo en el servidor.
+Los conteos solo se renderizan con permiso `revisiones.ver`, usan el macro
+`resumen_solicitudes` y se recalculan en el cliente junto con los demás
+conteos de grupo.
+
 Para Eventquery, `referencias.soluciones_por_referencia()` lee una vez
 `atribucion_*.csv` y resuelve cada fila publicada a sus eventos locales
 canónicos. `_eventos_vista()` enlaza esos eventos con `revision_picks_<fuente>.csv`
