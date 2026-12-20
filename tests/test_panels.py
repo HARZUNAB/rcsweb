@@ -1418,6 +1418,60 @@ def test_indice_paneles_serializa_fechas_de_solicitud(client, login, monkeypatch
     assert isinstance(info["notificada"], str)
 
 
+def test_indice_paneles_serializa_y_muestra_fecha_cierre_revision(
+    client, login, monkeypatch
+):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    login()
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
+    evento = next(
+        item
+        for item in datos["eventos"]
+        if item.get("evento_id") and item.get("lat") == -30.0
+    )
+    admin = User.query.filter_by(username="tester").first()
+    solicitud = ReviewRequest(
+        job_id=job.id,
+        source_id=evento["fuente"],
+        created_by_id=admin.id,
+        assigned_to_id=admin.id,
+        status="cerrada",
+        notified_at=utcnow(),
+        closed_at=datetime(2026, 10, 15, 23, 45, tzinfo=UTC),
+        report_format="pdf",
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    db.session.add(
+        ReviewRequestEvent(
+            request_id=solicitud.id,
+            source_id=evento["fuente"],
+            event_id=evento["evento_id"],
+            source_event_id=evento.get("id_evento_fuente", ""),
+            fila_catalogo=evento.get("fila_catalogo"),
+            event_time=evento.get("fecha", ""),
+            latitude=evento.get("lat"),
+            longitude=evento.get("lon"),
+        )
+    )
+    db.session.commit()
+
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
+    info = next(
+        item["revision_info"]
+        for item in datos["eventos"]
+        if item.get("evento_id") == evento["evento_id"]
+    )
+    assert info["estado"] == "cerrada"
+    assert info["cerrada"].startswith("2026-10-15T23:45:00")
+
+    grupo = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
+    ).get_data(as_text=True)
+    assert "Cerrada" in grupo
+    assert "2026-10-15" in grupo
+
+
 def test_indice_paneles_grupos_reflejan_filtros(client, login, monkeypatch):
     job = _panel_con_perfil_y_territorio(monkeypatch)
     login()

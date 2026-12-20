@@ -1344,6 +1344,12 @@
       if (info.asignada) {
         detalle += (detalle ? " → " : "") + info.asignada;
       }
+      if (estado === "cerrada" && info.cerrada) {
+        const fecha = String(info.cerrada).slice(0, 10);
+        if (fecha) {
+          detalle += (detalle ? " · " : "· ") + fecha;
+        }
+      }
     }
     return (
       '<td class="text-nowrap">' +
