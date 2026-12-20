@@ -2823,7 +2823,11 @@ más reciente y el de las filas dentro de cada uno. Cada grupo expone `total`,
 `solo_cerradas`; la plantilla usa `<details>` sin `open`, por lo que todos los
 trabajos parten colapsados. La cabecera reutiliza el macro
 `resumen_solicitudes`, usa un chevron CSS propio (`grupo-revisiones-resumen`) y
-distingue con texto y color **Activas: N** (ámbar) de **Solo cerradas** (gris).
+distingue con texto y color **Activas: N** (ámbar, solicitudes visibles en `borrador`, `notificada` o
+`en_proceso`) de **Solo cerradas** (gris, todas las visibles en `cerrada`). El
+glosario (`app/services/glossary.py`) explica además la agrupación por trabajo,
+las etiquetas de tipo y los estados del correo **Enviado** y **Pendiente**; el
+panel contextual de `/revisiones` incluye esas definiciones.
 La tabla interna (`tabla-revisiones-compacta`) omite la columna Trabajo,
 compacta el padding y los botones, agrupa creador y asignado en
 **Responsables** (`creador → asignado`) y conserva las etiquetas de tipo junto

@@ -1536,9 +1536,12 @@ En cada solicitud pueden aparecer etiquetas de tipo junto al estado:
 - **Solución local**: revisa un evento de una fuente local, sin publicación
   como objeto principal.
 
-El panel **¿Qué significan los estados y las etiquetas?** explica estos tipos
-junto con los estados **Borrador**, **Notificada**, **En proceso** y
-**Cerrada**.
+El panel **¿Qué significan los estados y las etiquetas?** explica la agrupación
+por trabajo, las etiquetas de tipo junto con los estados **Borrador**,
+**Notificada**, **En proceso** y **Cerrada**, las marcas **Activas: N**
+(borrador, notificada o en proceso) y **Solo cerradas**, y el estado del correo
+**Enviado** o **Pendiente**. Los conteos del encabezado consideran las
+solicitudes visibles según los filtros aplicados.
 
 ### Estadísticas de revisión
 

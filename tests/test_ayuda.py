@@ -32,6 +32,11 @@ def test_glosario_tiene_los_terminos_clave():
         "revision_solucion",
         "revision_publicacion",
         "revision_mixta",
+        "revision_trabajo_agrupado",
+        "revision_activas",
+        "revision_solo_cerradas",
+        "revision_correo_enviado",
+        "revision_correo_pendiente",
         "seguimiento_calidad",
         "caso_calidad",
         "episodio_calidad",
@@ -115,6 +120,9 @@ def test_pagina_ayuda_lista_el_glosario(client, login):
     assert "Señal pendiente" in html
     assert "Cobertura de picks" in html
     assert "Seguimiento de calidad" in html
+    assert "Agrupación por trabajo" in html
+    assert "Activas: N" in html
+    assert "Solo cerradas" in html
     assert "Caso de calidad" in html
     assert "Estado observado" in html
     assert "Reincidencia" in html
@@ -224,3 +232,9 @@ def test_revisiones_explica_etiquetas_de_tipo(client, login):
     assert "La solicitud revisa un evento de una fuente local" in html
     assert "La solicitud revisa un evento publicado en Eventquery" in html
     assert "La solicitud reúne eventos de solución local" in html
+    assert "Agrupación por trabajo" in html
+    assert "Activas: N" in html
+    assert "Solo cerradas" in html
+    assert "solicitudes visibles en estado" in html
+    assert "Enviado" in html
+    assert "Pendiente" in html

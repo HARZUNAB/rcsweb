@@ -418,6 +418,50 @@ TERMINOS = {
             "fuentes."
         ),
     },
+    "revision_trabajo_agrupado": {
+        "titulo": "Agrupación por trabajo",
+        "texto": (
+            "En Revisiones las solicitudes se agrupan en tarjetas por trabajo. "
+            "Todas parten cerradas y el usuario abre la que quiera ver; dentro "
+            "se muestra la tabla compacta de solicitudes. Los trabajos se "
+            "ordenan por su solicitud más reciente y los filtros de estado y "
+            "analista se aplican antes de agrupar."
+        ),
+    },
+    "revision_activas": {
+        "titulo": "Activas: N",
+        "texto": (
+            "Marca de un trabajo que tiene N solicitudes visibles en estado "
+            "Borrador, Notificada o En proceso. El borde y el fondo ámbar "
+            "destacan el grupo. El conteo considera solo las solicitudes "
+            "visibles con los filtros y permisos actuales."
+        ),
+    },
+    "revision_solo_cerradas": {
+        "titulo": "Solo cerradas",
+        "texto": (
+            "Marca de un trabajo cuyas solicitudes visibles están todas en "
+            "estado Cerrada. No tiene borradores, notificadas ni solicitudes "
+            "en proceso; usa borde y fondo gris neutro. Si se filtra por un "
+            "estado cerrado, el grupo puede mostrarse así aunque existan "
+            "solicitudes activas fuera del filtro."
+        ),
+    },
+    "revision_correo_enviado": {
+        "titulo": "Enviado",
+        "texto": (
+            "En la columna Correo, indica que la solicitud ya tiene registrado "
+            "el envío del correo al analista asignado."
+        ),
+    },
+    "revision_correo_pendiente": {
+        "titulo": "Pendiente",
+        "texto": (
+            "En la columna Correo, indica que la solicitud aún no registra el "
+            "envío del correo. Si el usuario tiene permiso, la fila ofrece "
+            "Notificar para enviarlo."
+        ),
+    },
     "revision_borrador": {
         "titulo": "Borrador",
         "texto": (
