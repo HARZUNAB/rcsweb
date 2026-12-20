@@ -230,6 +230,33 @@ def _borrar_evidencia_cierre(
     return True
 
 
+def _agrupar_por_trabajo(solicitudes) -> list[dict]:
+    """Agrupa solicitudes por trabajo conservando el orden de la consulta."""
+    por_trabajo: dict[str, list[ReviewRequest]] = {}
+    for solicitud in solicitudes:
+        por_trabajo.setdefault(solicitud.job_id, []).append(solicitud)
+    grupos = []
+    for job_id, lista in por_trabajo.items():
+        por_estado = {estado: 0 for estado in ESTADOS_REVISION}
+        activas = 0
+        for solicitud in lista:
+            if solicitud.status in por_estado:
+                por_estado[solicitud.status] += 1
+            if solicitud.status in review.ESTADOS_ACTIVOS:
+                activas += 1
+        grupos.append(
+            {
+                "job_id": job_id,
+                "solicitudes": lista,
+                "total": len(lista),
+                "por_estado": por_estado,
+                "activas": activas,
+                "solo_cerradas": activas == 0,
+            }
+        )
+    return grupos
+
+
 @revisiones_bp.get("")
 @login_required
 @permiso_requerido("revisiones.ver")
@@ -271,6 +298,7 @@ def index():
             ReviewRequest.assigned_to_id == analista_id
         )
     solicitudes = db.session.execute(consulta).scalars().all()
+    grupos = _agrupar_por_trabajo(solicitudes)
     notificables = {
         solicitud.id
         for solicitud in solicitudes
@@ -280,6 +308,7 @@ def index():
     return render_template(
         "revisiones/index.html",
         solicitudes=solicitudes,
+        grupos=grupos,
         estado=estado,
         analista_id=analista_id,
         analistas=_analistas(),

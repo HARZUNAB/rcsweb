@@ -1416,3 +1416,34 @@ footer {
   color: var(--bs-warning-text-emphasis);
   background: var(--bs-warning-bg-subtle);
 }
+
+/* Grupos de solicitudes por trabajo en Revisiones. */
+.grupo-revisiones {
+  overflow: hidden;
+  border-left: 4px solid transparent;
+}
+
+.grupo-revisiones > summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.grupo-revisiones > summary:hover {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.grupo-revisiones-activas {
+  border-left-color: var(--bs-warning);
+}
+
+.grupo-revisiones-activas > summary {
+  background-color: var(--bs-warning-bg-subtle);
+}
+
+.grupo-revisiones-cerradas {
+  border-left-color: var(--bs-secondary);
+}
+
+.grupo-revisiones-cerradas > summary {
+  background-color: var(--bs-tertiary-bg);
+}

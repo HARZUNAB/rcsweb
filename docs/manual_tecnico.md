@@ -2815,6 +2815,17 @@ GET  /revisiones/historial         # historial de negocio, solo supervisor
 GET  /revisiones/<id>/historial    # historial de una solicitud, solo supervisor
 ```
 
+`revisiones.index` agrupa las solicitudes visibles con `_agrupar_por_trabajo()`
+después de aplicar los filtros de estado y analista. El orden de la consulta
+(`notified_at DESC, id DESC`) define el orden de los grupos por su solicitud
+más reciente y el de las filas dentro de cada uno. Cada grupo expone `total`,
+`por_estado`, `activas` (estados de `review.ESTADOS_ACTIVOS`) y
+`solo_cerradas`; la plantilla usa `<details>` sin `open`, por lo que todos los
+trabajos parten colapsados. La cabecera reutiliza el macro
+`resumen_solicitudes` y distingue con texto y color **Activas: N** (ámbar) de
+**Solo cerradas** (gris). La tabla interna omite la columna Trabajo y conserva
+las etiquetas de tipo junto al estado.
+
 Las acciones `revision.crear`, `revision.editar`, `revision.enviar`,
 `revision.notificar`, `revision.aceptar`, `revision.cerrar`,
 `revision.reabrir`, `revision.descartar` y `revision.eliminar` registran su

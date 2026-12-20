@@ -7,6 +7,7 @@ import io
 import json
 import re
 import zipfile
+from datetime import UTC, datetime
 
 import numpy as np
 from docx import Document
@@ -1037,6 +1038,72 @@ def test_revisiones_visibilidad_y_ciclo(app, client, login):
     listado = client.get("/revisiones")
     assert job.id[:8] not in listado.get_data(as_text=True)
     assert client.get(f"/revisiones/{solicitud.id}").status_code == 403
+
+
+def test_revisiones_agrupa_por_trabajo_colapsado_y_marca_estado(
+    app, client, login
+):
+    admin = User.query.filter_by(username="tester").first()
+    job_activo = _preparar(app, admin)
+    job_cerrado = _preparar(app, admin)
+    activa = ReviewRequest(
+        job_id=job_activo.id,
+        source_id="seiscomp",
+        created_by_id=admin.id,
+        assigned_to_id=admin.id,
+        status="en_proceso",
+        notified_at=datetime(2026, 12, 20, 10, 0, tzinfo=UTC),
+        accepted_at=datetime(2026, 12, 20, 10, 5, tzinfo=UTC),
+        report_format="pdf",
+    )
+    cerrada_activo = ReviewRequest(
+        job_id=job_activo.id,
+        source_id="seiscomp",
+        created_by_id=admin.id,
+        assigned_to_id=admin.id,
+        status="cerrada",
+        notified_at=datetime(2026, 12, 19, 9, 0, tzinfo=UTC),
+        closed_at=datetime(2026, 12, 19, 11, 0, tzinfo=UTC),
+        report_format="pdf",
+    )
+    cerrada = ReviewRequest(
+        job_id=job_cerrado.id,
+        source_id="seiscomp",
+        created_by_id=admin.id,
+        assigned_to_id=admin.id,
+        status="cerrada",
+        notified_at=datetime(2026, 12, 18, 8, 0, tzinfo=UTC),
+        closed_at=datetime(2026, 12, 18, 9, 0, tzinfo=UTC),
+        report_format="pdf",
+    )
+    db.session.add_all([activa, cerrada_activo, cerrada])
+    db.session.commit()
+    login()
+
+    html = client.get("/revisiones").get_data(as_text=True)
+
+    assert html.index(f"Trabajo {job_activo.id[:8]}") < html.index(
+        f"Trabajo {job_cerrado.id[:8]}"
+    )
+    assert "grupo-revisiones-activas" in html
+    assert "grupo-revisiones-cerradas" in html
+    assert "Activas: 1" in html
+    assert "Solo cerradas" in html
+    assert "2 solicitudes" in html
+    assert "1 solicitud" in html
+    assert "En proceso 1" in html
+    assert html.count("Cerrada 1") == 2
+    assert f"/revisiones/{activa.id}" in html
+    assert f"/revisiones/{cerrada_activo.id}" in html
+    assert f"/revisiones/{cerrada.id}" in html
+    assert re.search(r"<details[^>]*\bopen\b", html) is None
+
+    filtrado = client.get(
+        "/revisiones", query_string={"estado": "en_proceso"}
+    ).get_data(as_text=True)
+    assert job_activo.id[:8] in filtrado
+    assert job_cerrado.id[:8] not in filtrado
+    assert "grupo-revisiones-cerradas" not in filtrado
 
 
 def _solicitud_en_proceso(app, eventos: int = 2):

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
+{% from "_macros.html" import resumen_solicitudes %}
 {% block title %}Revisiones · RCS Web{% endblock %}
 
 {% block content %}
@@ -86,15 +87,49 @@
 </form>
 {% endif %}
 
-<div class="card border-0 shadow-sm">
-  <div class="card-body">
-    {% if solicitudes %}
-    <div class="table-responsive">
+{% if grupos %}
+<div class="d-flex flex-column gap-2" id="revisiones-grupos">
+  {% for grupo in grupos %}
+  <details class="card border-0 shadow-sm grupo-revisiones{% if grupo.activas %} grupo-revisiones-activas{% else %} grupo-revisiones-cerradas{% endif %}">
+    <summary class="card-body py-3">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="fw-semibold">
+          {% if alcance_total %}
+          <a class="link-body-emphasis text-decoration-none"
+             href="{{ url_for('jobs.detalle', job_id=grupo.job_id) }}">
+            Trabajo {{ grupo.job_id[:8] }}
+          </a>
+          {% else %}
+          Trabajo {{ grupo.job_id[:8] }}
+          {% endif %}
+        </span>
+        {% if grupo.activas %}
+        <span class="badge text-bg-warning text-dark"
+              title="{{ grupo.activas }} solicitud{{ '' if grupo.activas == 1 else 'es' }} activa{{ '' if grupo.activas == 1 else 's' }}">
+          <span aria-hidden="true">●</span> Activas: {{ grupo.activas }}
+        </span>
+        {% else %}
+        <span class="badge text-bg-light text-dark border"
+              title="Este trabajo no tiene solicitudes activas">
+          Solo cerradas
+        </span>
+        {% endif %}
+        <span class="badge text-bg-light text-dark">
+          {{ grupo.total }} solicitud{{ '' if grupo.total == 1 else 'es' }}
+        </span>
+        <div class="ms-md-auto">
+          {{ resumen_solicitudes(grupo.por_estado, false) }}
+        </div>
+      </div>
+    </summary>
+    <div class="table-responsive border-top">
       <table class="table table-sm table-hover align-middle mb-0">
+        <caption class="visually-hidden">
+          Solicitudes del trabajo {{ grupo.job_id[:8] }}
+        </caption>
         <thead class="table-light">
           <tr>
             <th>Fecha</th>
-            <th>Trabajo</th>
             <th class="text-end">Eventos</th>
             <th>Creador</th>
             <th>Asignada a</th>
@@ -106,24 +141,10 @@
           </tr>
         </thead>
         <tbody>
-          {% for solicitud in solicitudes %}
+          {% for solicitud in grupo.solicitudes %}
           <tr>
             <td class="text-nowrap">
               {{ solicitud.notified_at.strftime('%Y-%m-%d %H:%M') }}
-            </td>
-            <td class="text-nowrap">
-              {% if alcance_total %}
-              <a href="{{ url_for('jobs.detalle', job_id=solicitud.job_id) }}">
-                {{ solicitud.job_id[:8] }}
-              </a>
-              {% else %}
-              {{ solicitud.job_id[:8] }}
-              {% endif %}
-              {% if solicitud.kind == 'publicacion' %}
-              <span class="badge text-bg-dark ms-1">Publicación</span>
-              {% elif solicitud.kind == 'mixta' %}
-              <span class="badge text-bg-secondary ms-1">Mixta</span>
-              {% endif %}
             </td>
             <td class="text-end">{{ solicitud.events|length }}</td>
             <td>
@@ -140,6 +161,11 @@
               <span class="badge {{ badges_estado.get(solicitud.status, 'text-bg-light text-dark') }}">
                 {{ etiquetas_estado.get(solicitud.status, solicitud.status) }}
               </span>
+              {% if solicitud.kind == 'publicacion' %}
+              <span class="badge text-bg-dark ms-1">Publicación</span>
+              {% elif solicitud.kind == 'mixta' %}
+              <span class="badge text-bg-secondary ms-1">Mixta</span>
+              {% endif %}
             </td>
             <td class="text-nowrap">
               {% if solicitud.email_sent_at %}
@@ -177,14 +203,19 @@
         </tbody>
       </table>
     </div>
-    {% else %}
+  </details>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
     <div class="text-center text-secondary py-5">
       <div class="mb-2">No hay solicitudes de revisión.</div>
       <div class="small">
         Se crean desde <strong>Ver revisión</strong> dentro de un trabajo.
       </div>
     </div>
-    {% endif %}
   </div>
 </div>
+{% endif %}
 {% endblock %}

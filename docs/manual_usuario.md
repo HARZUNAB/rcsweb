@@ -1505,11 +1505,17 @@ Esto es útil en desarrollo y pruebas. En producción configure
 `RCS_NOTIFICACION_OBLIGATORIA=1` para que toda solicitud se notifique al
 enviarse.
 
-El menú **Revisiones** lista las solicitudes. Administradores y supervisores ven
-todas; los analistas ven solo las asignadas. El analista asignado pulsa
-**Aceptar solicitud** y el estado pasa a **En proceso**. Al terminar, escribe
-los antecedentes de lo realizado y pulsa **Cerrar solicitud**; el texto es
-obligatorio.
+El menú **Revisiones** agrupa las solicitudes por trabajo en tarjetas
+colapsables, todas cerradas al entrar para que el usuario elija cuál abrir.
+Cada tarjeta muestra el total de solicitudes y sus conteos por estado, y se
+marca como **Activas: N** (borde y fondo ámbar) si conserva borradores,
+notificadas o solicitudes en proceso, o como **Solo cerradas** (borde y fondo
+gris) si todas están cerradas. Los trabajos se ordenan por su solicitud más
+reciente. Administradores y supervisores ven todas las solicitudes; los
+analistas ven solo las asignadas. Al abrir una tarjeta se ve la tabla de sus
+solicitudes. El analista asignado pulsa **Aceptar solicitud** y el estado pasa
+a **En proceso**. Al terminar, escribe los antecedentes de lo realizado y pulsa
+**Cerrar solicitud**; el texto es obligatorio.
 
 Si una solicitud se cerró por error, un administrador o supervisor puede pulsar
 **Reabrir solicitud**, indicar el motivo y devolverla a **En proceso**. Se
@@ -1519,7 +1525,7 @@ reapertura. Esta función solo se muestra y está operativa cuando
 `RCS_REABRIR_REVISIONES_ACTIVO=1`; con `0` (valor por defecto) queda oculta y
 deshabilitada.
 
-En la columna **Trabajo** pueden aparecer etiquetas de tipo:
+En cada solicitud pueden aparecer etiquetas de tipo junto al estado:
 
 - **Publicación**: revisa un evento publicado en Eventquery, con la solución
   local más cercana como antecedente.
