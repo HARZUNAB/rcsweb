@@ -4344,8 +4344,9 @@ perfil y el PNG.
 Las columnas **Solicitudes** de **Grupos** y las franjas bajo **Planta del
 grupo** y **Perfil** se alimentan de `review.solicitudes_eventos()`, que
 conserva todas las solicitudes formales (incluidas las cerradas) asociadas a
-cada evento y propaga las contrapartes equivalentes. Cada evento recibe
-`revision_solicitudes` como lista de `{id, estado}`; `panels.js` deduplica por
+cada evento, de este u otros trabajos con el mismo evento, y propaga las
+contrapartes equivalentes. Cada evento recibe `revision_solicitudes` como lista
+de `{id, estado, etiqueta, job_id, otro_trabajo}`; `paneles.js` deduplica por
 id y `review.contar_solicitudes_por_estado()` hace lo mismo en el servidor.
 Los conteos solo se renderizan con permiso `revisiones.ver`, usan el macro
 `resumen_solicitudes` y se recalculan en el cliente junto con los demás
@@ -4553,11 +4554,14 @@ local.
 
 `review.estados_eventos()` reúne, por trabajo y fuente, las solicitudes de
 `ReviewRequest`/`ReviewRequestEvent` y las bandejas Redis de todos los usuarios.
-Devuelve un mapa `(fuente, evento) → estado` con:
+Con `incluir_otros_trabajos=True` —que usan Paneles, Revisión de eventos, las
+tablas de Resultados y el detalle de evento— también incorpora solicitudes de
+otros trabajos. Devuelve un mapa `(fuente, evento) → estado` con:
 
 ```text
-estado, etiqueta, solicitud_id, creada_por, asignada,
-activa, bandeja_usuario, propia, origen, evento, fecha y coordenadas
+estado, etiqueta, solicitud_id, solicitud_job_id, otro_trabajo,
+creada_por, asignada, activa, bandeja_usuario, propia, origen,
+evento, fecha, coordenadas, datos_cambiados, cambios
 ```
 
 Los estados son `en_bandeja`, `enviando`, `borrador`, `notificada`,
@@ -4568,9 +4572,21 @@ con `review_drafts.listar_bandejas()`, que recorre
 
 La macro `estado_revision` de `_macros.html` muestra el badge, el enlace a la
 solicitud y una segunda línea con `creada_por → asignada` o
-`Bandeja de <username>`. Se usa en Revisión, en las tablas de Resultados y en
-Paneles. Los grupos de Paneles agregan la columna **Solicitud** en el
-listado y en su detalle.
+`Bandeja de <username>`. Si la solicitud es de otro trabajo agrega
+`Trabajo <id>`, si los datos cambiaron muestra **Datos actualizados** con el
+detalle en el tooltip y, cuando hay más de una solicitud relacionada, indica
+`+N solicitud(es) relacionada(s)`. Se usa en Revisión, en las tablas de
+Resultados, en el detalle del evento y en Paneles. Los grupos de Paneles
+agregan la columna **Solicitud** en el listado y en su detalle.
+
+Para cruzar solicitudes de otros trabajos, `_indice_eventos_trabajo()` lee los
+catálogos canónicos del trabajo actual y `_resolver_evento_otro_trabajo()`
+empareja por `source_event_id` cuando existe; luego por `event_id` con hora
+compatible y, si el identificador secuencial cambió entre extracciones, por
+cercanía temporal (60 s) y geográfica (20 km). Así se evitan colisiones de IDs
+secuenciales entre trabajos de períodos distintos. `_cambios_evento()` compara
+el snapshot de la solicitud con el evento actual (hora, ubicación, profundidad,
+magnitud y tipo) y marca `datos_cambiados`.
 
 `estados_eventos()` también construye un mapa simétrico de equivalencias por
 trabajo entre la fuente de referencia y las fuentes locales. Reutiliza
@@ -4587,10 +4603,12 @@ búsqueda por fecha/coordenadas como respaldo. El estado propagado conserva
 `review.conflictos(..., incluir_bandeja=True)` bloquea agregar a bandeja o crear
 una solicitud cuando el evento ya está en la bandeja propia, en la de otro
 usuario, en borrador, notificada o en proceso, tanto por la clave exacta como
-por una contraparte equivalente entre referencia y solución local. Al enviar una
-bandeja se excluye la bandeja propia (`excluir_bandeja_user_id`) para no
-bloquear los eventos que se están enviando. Una solicitud cerrada no bloquea una
-revisión nueva.
+por una contraparte equivalente entre referencia y solución local. También
+considera solicitudes activas de otros trabajos con el mismo evento; si los
+datos del evento cambiaron respecto del snapshot solicitado, no bloquea una
+nueva revisión. Al enviar una bandeja se excluye la bandeja propia
+(`excluir_bandeja_user_id`) para no bloquear los eventos que se están enviando.
+Una solicitud cerrada no bloquea una revisión nueva.
 
 `review.crear_solicitud()` guarda en cada `ReviewRequestEvent` la fuente de su
 propio snapshot (`fila.fuente`) en vez de reutilizar siempre la fuente de la

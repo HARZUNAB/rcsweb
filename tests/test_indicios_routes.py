@@ -2497,3 +2497,51 @@ def test_analista_ve_advertencia_de_solucion_preferente_ajena(app, client):
     assert "seiscomp:000022" not in solo_no_preferente
     assert "Preferente: eatl" in solo_no_preferente
     assert "01/12 04:31:19" in solo_no_preferente
+
+
+def test_revision_de_eventos_muestra_solicitud_de_otro_trabajo(
+    app, client, login
+):
+    admin = User.query.filter_by(username="tester").first()
+    job = _preparar(app, admin)
+    job_anterior = Job(
+        id=nuevo_uuid(),
+        status="done",
+        period_start=None,
+        period_end=None,
+        created_by_id=admin.id,
+    )
+    db.session.add(job_anterior)
+    db.session.commit()
+    solicitud = ReviewRequest(
+        job_id=job_anterior.id,
+        source_id="seiscomp",
+        created_by_id=admin.id,
+        assigned_to_id=admin.id,
+        status="notificada",
+        notified_at=utcnow(),
+        report_format="pdf",
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    db.session.add(
+        ReviewRequestEvent(
+            request_id=solicitud.id,
+            source_id="seiscomp",
+            event_id="seiscomp:000001",
+            source_event_id="csn_sc62026vdkls",
+            fila_catalogo=0,
+            event_time="2026-10-28 15:23:36",
+            latitude=-52.857,
+            longitude=-71.570,
+        )
+    )
+    db.session.commit()
+    login()
+
+    html = client.get(
+        f"/jobs/{job.id}/indicios?fuente=seiscomp&alcance=todos"
+    ).get_data(as_text=True)
+
+    assert "Notificada" in html
+    assert f"Trabajo {job_anterior.id[:8]}" in html

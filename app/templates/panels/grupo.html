@@ -196,7 +196,8 @@
 
 {{ ayuda_panel("¿Qué significan estos términos?", [
   "cruce_preferente", "cruce_no_preferente", "solucion_sospechosa",
-  "no_actualizados", "repetidos", "cobertura"
+  "no_actualizados", "repetidos", "cobertura",
+  "revision_otro_trabajo", "revision_datos_cambiados"
 ]) }}
 
 <div class="row g-3 mb-3">
@@ -283,7 +284,7 @@
             <th>Cobertura</th>
             <th>Wadati</th>
             {% if puede_ver_revisiones %}
-            <th title="Estado de la solicitud de revisión">Solicitud</th>
+            <th title="Estado de la solicitud de revisión; incluye solicitudes de otros trabajos con el mismo evento">Solicitud</th>
             {% endif %}
             <th class="text-end">Acciones</th>
           </tr>
@@ -511,7 +512,7 @@
             </td>
             {% if puede_ver_revisiones %}
             <td class="text-nowrap">
-              {{ estado_revision(evento.revision_info, puede_ver_revisiones) }}
+              {{ estado_revision(evento.revision_info, puede_ver_revisiones, evento.revision_solicitudes) }}
             </td>
             {% endif %}
             <td class="text-end text-nowrap">
@@ -520,7 +521,7 @@
                 <a class="btn btn-sm btn-outline-primary"
                    href="{{ evento.url }}">Ver</a>
                 {% endif %}
-                {% if evento.revision_url and (not evento.revision_info or evento.revision_info.estado == 'cerrada') %}
+                {% if evento.revision_url and (not evento.revision_info or evento.revision_info.estado == 'cerrada' or evento.revision_info.datos_cambiados) %}
                 <a class="btn btn-sm btn-outline-secondary"
                    title="Solicitar revisión"
                    aria-label="Solicitar revisión"

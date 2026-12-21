@@ -1587,3 +1587,67 @@ def test_catalogo_eventquery_sin_alternativas_no_muestra_preferente(
     assert "Única solución local" in detalle_html
     assert "Solo hay una solución local que cruza" in detalle_html
     assert "Solución preferente" not in detalle_html
+
+
+def test_tabla_resultados_muestra_solicitud_de_otro_trabajo(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"),
+        [
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000000",
+                "source_event_id": "stable-1",
+                "raw_index": 0,
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 10.0,
+                "magnitude": 2.5,
+                "magnitude_type": "ML",
+            }
+        ],
+    )
+    admin = User.query.filter_by(username="tester").first()
+    job_anterior = Job(
+        id=nuevo_uuid(),
+        period_start=datetime(2026, 9, 1, tzinfo=UTC),
+        period_end=datetime(2026, 9, 30, tzinfo=UTC),
+        status="done",
+    )
+    db.session.add(job_anterior)
+    db.session.commit()
+    solicitud = ReviewRequest(
+        job_id=job_anterior.id,
+        source_id="seisan",
+        created_by_id=admin.id,
+        assigned_to_id=admin.id,
+        status="notificada",
+        notified_at=utcnow(),
+        report_format="pdf",
+    )
+    db.session.add(solicitud)
+    db.session.flush()
+    db.session.add(
+        ReviewRequestEvent(
+            request_id=solicitud.id,
+            source_id="seisan",
+            event_id="seisan:000000",
+            source_event_id="stable-1",
+            fila_catalogo=0,
+            event_time="2026-10-01 00:00:00",
+            latitude=-30.0,
+            longitude=-71.0,
+            depth_km=10.0,
+            magnitude=2.5,
+        )
+    )
+    db.session.commit()
+
+    html = client.get(
+        f"/jobs/{job.id}/resultados/no-publicados?fuente=seisan"
+    ).get_data(as_text=True)
+
+    assert "Notificada" in html
+    assert f"Trabajo {job_anterior.id[:8]}" in html

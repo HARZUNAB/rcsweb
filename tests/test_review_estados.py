@@ -76,6 +76,12 @@ def _solicitud(
     *,
     source_id="seiscomp",
     fila=None,
+    event_time="2026-10-01 00:00:00",
+    latitude=-30.0,
+    longitude=-71.0,
+    depth_km=None,
+    magnitude=None,
+    fila_catalogo=0,
 ):
     solicitud = ReviewRequest(
         job_id=job.id,
@@ -94,10 +100,12 @@ def _solicitud(
             source_id=source_id,
             event_id=evento,
             source_event_id=evento,
-            fila_catalogo=0,
-            event_time="2026-10-01 00:00:00",
-            latitude=-30.0,
-            longitude=-71.0,
+            fila_catalogo=fila_catalogo,
+            event_time=event_time,
+            latitude=latitude,
+            longitude=longitude,
+            depth_km=depth_km,
+            magnitude=magnitude,
             fila=fila,
         )
     )
@@ -214,14 +222,29 @@ def test_solicitudes_eventos_conserva_todas_y_propaga_equivalentes(app):
     )
 
     assert por_evento[("eventquery", "eventquery:000293")] == [
-        {"id": referencia.id, "estado": "notificada"}
+        {
+            "id": referencia.id,
+            "estado": "notificada",
+            "etiqueta": "Notificada",
+            "job_id": job.id,
+            "otro_trabajo": False,
+        }
     ]
     assert {
         "id": referencia.id,
         "estado": "notificada",
+        "etiqueta": "Notificada",
+        "job_id": job.id,
+        "otro_trabajo": False,
     } in por_evento[("seiscomp", "seiscomp:000718")]
     assert por_evento[("seiscomp", "seiscomp:000001")] == [
-        {"id": cerrada.id, "estado": "cerrada"}
+        {
+            "id": cerrada.id,
+            "estado": "cerrada",
+            "etiqueta": "Cerrada",
+            "job_id": job.id,
+            "otro_trabajo": False,
+        }
     ]
 
     solo_local, _ = review.solicitudes_eventos(job.id, ["seiscomp"])
@@ -229,6 +252,9 @@ def test_solicitudes_eventos_conserva_todas_y_propaga_equivalentes(app):
     assert {
         "id": referencia.id,
         "estado": "notificada",
+        "etiqueta": "Notificada",
+        "job_id": job.id,
+        "otro_trabajo": False,
     } in solo_local[("seiscomp", "seiscomp:000718")]
 
 
@@ -653,3 +679,209 @@ def test_conflictos_usa_candidato_guardado_sin_atribucion(
     assert len(conflictos) == 1
     assert conflictos[0]["origen"] == "bandeja"
     assert conflictos[0]["equivalente"] is True
+
+
+def _preparar_canonico(job, source_id, eventos):
+    workspace = crear_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, source_id),
+        eventos,
+    )
+
+
+def test_estados_eventos_incluye_solicitudes_de_otros_trabajos(app):
+    job_viejo = _job()
+    job_nuevo = _job()
+    admin, otro = _usuarios()
+    _preparar_canonico(
+        job_nuevo,
+        "eventquery",
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000295",
+                "source_event_id": "",
+                "raw_index": 295,
+                "event_time": "2026-12-09 02:55:19",
+                "latitude": -21.68,
+                "longitude": -68.80,
+                "depth_km": 73.9,
+                "magnitude": 2.2,
+                "magnitude_type": "MLv",
+            },
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000085",
+                "source_event_id": "",
+                "raw_index": 85,
+                "event_time": "2026-12-03 15:53:29",
+                "latitude": -34.05,
+                "longitude": -70.13,
+                "depth_km": 48.7,
+                "magnitude": 2.8,
+                "magnitude_type": "MLv",
+            },
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000100",
+                "source_event_id": "",
+                "raw_index": 100,
+                "event_time": "2026-12-15 10:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 10.0,
+                "magnitude": 2.0,
+                "magnitude_type": "MLv",
+            },
+        ],
+    )
+    notificada = _solicitud(
+        job_viejo,
+        admin,
+        otro,
+        "eventquery:000101",
+        "notificada",
+        source_id="eventquery",
+        event_time="2026-12-09 02:55:18",
+        latitude=-21.67,
+        longitude=-68.83,
+        depth_km=69.9,
+        magnitude=2.6,
+    )
+    cerrada = _solicitud(
+        job_viejo,
+        admin,
+        otro,
+        "eventquery:000100",
+        "cerrada",
+        source_id="eventquery",
+        event_time="2026-12-03 15:53:29",
+        latitude=-34.05,
+        longitude=-70.13,
+    )
+
+    sin_otros = review.estados_eventos(
+        job_nuevo.id, ["eventquery"], admin.id
+    )
+    assert sin_otros == {}
+
+    estados = review.estados_eventos(
+        job_nuevo.id,
+        ["eventquery"],
+        admin.id,
+        incluir_otros_trabajos=True,
+    )
+    info = estados[("eventquery", "eventquery:000295")]
+    assert info["estado"] == "notificada"
+    assert info["otro_trabajo"] is True
+    assert info["solicitud_job_id"] == job_viejo.id
+    assert info["datos_cambiados"] is True
+    campos = {cambio["campo"] for cambio in info["cambios"]}
+    assert {"Hora", "Ubicación", "Profundidad", "Magnitud"} <= campos
+
+    info_cerrada = estados[("eventquery", "eventquery:000085")]
+    assert info_cerrada["estado"] == "cerrada"
+    assert info_cerrada["otro_trabajo"] is True
+    assert info_cerrada["datos_cambiados"] is False
+    assert info_cerrada["cambios"] == []
+
+    # El ID secuencial 000100 del trabajo viejo corresponde a otro evento
+    # en el trabajo nuevo; no debe asociarse.
+    assert ("eventquery", "eventquery:000100") not in estados
+
+    por_evento, _ = review.solicitudes_eventos(
+        job_nuevo.id, ["eventquery"], incluir_otros_trabajos=True
+    )
+    assert por_evento[("eventquery", "eventquery:000295")] == [
+        {
+            "id": notificada.id,
+            "estado": "notificada",
+            "etiqueta": "Notificada",
+            "job_id": job_viejo.id,
+            "otro_trabajo": True,
+        }
+    ]
+    assert por_evento[("eventquery", "eventquery:000085")] == [
+        {
+            "id": cerrada.id,
+            "estado": "cerrada",
+            "etiqueta": "Cerrada",
+            "job_id": job_viejo.id,
+            "otro_trabajo": True,
+        }
+    ]
+
+
+def test_conflictos_cross_job_bloquea_solo_si_no_cambiaron_los_datos(app):
+    job_viejo = _job()
+    job_nuevo = _job()
+    admin, otro = _usuarios()
+    _preparar_canonico(
+        job_nuevo,
+        "eventquery",
+        [
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000050",
+                "source_event_id": "",
+                "raw_index": 50,
+                "event_time": "2026-12-05 10:00:00",
+                "latitude": -33.0,
+                "longitude": -71.0,
+                "depth_km": 30.0,
+                "magnitude": 3.0,
+                "magnitude_type": "MLv",
+            },
+            {
+                "source_id": "eventquery",
+                "event_id": "eventquery:000051",
+                "source_event_id": "",
+                "raw_index": 51,
+                "event_time": "2026-12-05 11:00:00",
+                "latitude": -34.0,
+                "longitude": -72.0,
+                "depth_km": 40.0,
+                "magnitude": 3.2,
+                "magnitude_type": "MLv",
+            },
+        ],
+    )
+    _solicitud(
+        job_viejo,
+        admin,
+        otro,
+        "eventquery:000050",
+        "notificada",
+        source_id="eventquery",
+        event_time="2026-12-05 10:00:00",
+        latitude=-33.0,
+        longitude=-71.0,
+        depth_km=30.0,
+        magnitude=3.0,
+    )
+    _solicitud(
+        job_viejo,
+        admin,
+        otro,
+        "eventquery:000051",
+        "notificada",
+        source_id="eventquery",
+        event_time="2026-12-05 11:00:00",
+        latitude=-34.0,
+        longitude=-72.0,
+        depth_km=35.0,
+        magnitude=3.2,
+    )
+
+    sin_cambios = review.conflictos(
+        job_nuevo.id, "eventquery", ["eventquery:000050"]
+    )
+    assert len(sin_cambios) == 1
+    assert sin_cambios[0]["otro_trabajo"] is True
+    assert sin_cambios[0]["solicitud_job_id"] == job_viejo.id
+    assert "del trabajo" in review.texto_conflicto(sin_cambios[0])
+
+    cambiado = review.conflictos(
+        job_nuevo.id, "eventquery", ["eventquery:000051"]
+    )
+    assert cambiado == []

@@ -56,7 +56,8 @@
   "cobertura_picks", "prioridad_picks", "radio_picks",
   "orden_recomendado",
   "revision_borrador", "revision_notificada", "revision_en_proceso",
-  "revision_cerrada", "miniaturas_perfil_planta"
+  "revision_cerrada", "revision_otro_trabajo", "revision_datos_cambiados",
+  "miniaturas_perfil_planta"
 ]) }}
 
 {% set hay_senal_revision = info_fuente.picks_eventos or info_fuente.senal_pendientes or info_fuente.senal_con_senal or info_fuente.senal_solo_p or info_fuente.senal_solo_s or info_fuente.senal_sin_senal or info_fuente.senal_sin_datos %}
@@ -701,7 +702,7 @@
             {% endif %}
             {% if puede_ver_revisiones %}
             <th class="col-secundaria"
-                title="Estado de la solicitud de revisión"
+                title="Estado de la solicitud de revisión; incluye solicitudes de otros trabajos con el mismo evento"
                 {% if sort == 'revision' %}aria-sort="{{ 'ascending' if direccion == 'asc' else 'descending' }}"{% endif %}>
               {{ encabezado_orden('revision', 'Solicitud') }}
             </th>
@@ -722,10 +723,10 @@
                      data-evento="{{ fila.evento }}"
                      data-analista="{{ fila.analista_usuario_id or '' }}"
                      data-cerrada="{% if fila.solicitud_info and fila.solicitud_info.estado == 'cerrada' %}1{% else %}0{% endif %}"
-                     data-motivo="{% if not analista_id or analista_id == 'sin' %}Filtre por un usuario analista para seleccionar eventos.{% elif not fila.analista_usuario_id %}El evento no tiene un usuario analista activo.{% elif fila.solicitud_info and fila.solicitud_info.activa %}El evento ya está en una solicitud activa.{% endif %}"
+                     data-motivo="{% if not analista_id or analista_id == 'sin' %}Filtre por un usuario analista para seleccionar eventos.{% elif not fila.analista_usuario_id %}El evento no tiene un usuario analista activo.{% elif fila.solicitud_info and fila.solicitud_info.activa and not fila.solicitud_info.datos_cambiados %}El evento ya está en una solicitud activa.{% endif %}"
                      {% if fila.picks_total and fila.picks_senal_estado == 'pendiente' %}data-senal-pendiente="1"{% endif %}
                      aria-label="Seleccionar {{ fila.id_evento_fuente or fila.evento }}"
-                     {% if not analista_id or analista_id == 'sin' or not fila.analista_usuario_id or (fila.solicitud_info and fila.solicitud_info.activa) %}disabled{% endif %}>
+                     {% if not analista_id or analista_id == 'sin' or not fila.analista_usuario_id or (fila.solicitud_info and fila.solicitud_info.activa and not fila.solicitud_info.datos_cambiados) %}disabled{% endif %}>
             </td>
             {% endif %}
             <td class="col-fecha" data-sort-value="{{ fila.fecha_hora }}">{{ fila.fecha_hora }}</td>
@@ -994,7 +995,7 @@
             {% endif %}
             {% if puede_ver_revisiones %}
             <td class="text-nowrap col-secundaria" data-sort-value="{% if fila.revision_info %}{{ fila.revision_info.estado }}{% endif %}">
-              {{ estado_revision(fila.revision_info, puede_ver_revisiones) }}
+              {{ estado_revision(fila.revision_info, puede_ver_revisiones, fila.revision_solicitudes) }}
             </td>
             {% endif %}
             <td class="small" data-sort-value="{% if fila.motivo == 'sospechosa' or fila.tipos_indicio == 'solución_sospechosa' %}sin inconsistencia de fases{% else %}{{ fila.tipos_indicio }}{% endif %}">

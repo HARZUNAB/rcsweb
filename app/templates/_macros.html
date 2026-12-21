@@ -56,7 +56,7 @@
   {%- endif -%}
 {%- endmacro %}
 
-{% macro estado_revision(info, puede_ver=True) -%}
+{% macro estado_revision(info, puede_ver=True, solicitudes=None) -%}
   {%- if not info -%}
     <span class="text-secondary">Sin revisión</span>
   {%- else -%}
@@ -95,8 +95,27 @@
         {%- if info.estado == 'cerrada' and info.cerrada -%}
           · {{ info.cerrada.strftime('%Y-%m-%d') }}
         {%- endif -%}
+        {%- if info.otro_trabajo and info.solicitud_job_id -%}
+          {%- if info.creada_por or info.asignada or (info.estado == 'cerrada' and info.cerrada) %} · {% endif -%}
+          Trabajo {{ info.solicitud_job_id[:8] }}
+        {%- endif -%}
       {%- endif -%}
     </div>
+    {% if info.datos_cambiados %}
+    <div class="small text-nowrap">
+      <span class="badge text-bg-info text-dark"
+            title="Datos actuales distintos de la solicitud: {% for cambio in info.cambios or [] %}{{ cambio.campo }}: {{ cambio.anterior }} → {{ cambio.actual }}{% if not loop.last %} · {% endif %}{% endfor %}">
+        Datos actualizados
+      </span>
+    </div>
+    {% endif %}
+    {% set total = solicitudes|length if solicitudes else 0 %}
+    {% if total > 1 %}
+    <div class="small text-secondary text-nowrap"
+         title="{% for otra in solicitudes %}#{{ otra.id }} {{ otra.etiqueta or otra.estado }}{% if not loop.last %} · {% endif %}{% endfor %}">
+      +{{ total - 1 }} solicitud{{ '' if total - 1 == 1 else 'es' }} relacionada{{ '' if total - 1 == 1 else 's' }}
+    </div>
+    {% endif %}
   {%- endif -%}
 {%- endmacro %}
 

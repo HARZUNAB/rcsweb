@@ -1463,6 +1463,20 @@ el otro también lo muestra y no se puede volver a agregar por separado.
 Mientras la revisión está activa, el evento no se puede volver a seleccionar ni
 solicitar. Si está cerrada, se puede volver a incluir en una solicitud nueva.
 
+La búsqueda de la columna **Solicitud** incluye también solicitudes de otros
+trabajos cuando contienen el mismo evento sísmico: por `source_event_id` en
+fuentes locales o por hora y coordenadas cuando el identificador secuencial
+puede cambiar entre extracciones. Si la solicitud pertenece a otro trabajo, la
+segunda línea indica `Trabajo <id>` y se conservan tanto las notificadas como
+las cerradas; cuando hay más de una solicitud relacionada se muestra
+`+N solicitud(es) relacionada(s)` con el detalle en el tooltip. Si los datos
+actuales del evento (hora, ubicación, profundidad, magnitud o tipo) difieren
+del snapshot usado al crear la solicitud, aparece la marca **Datos
+actualizados** y, aunque la solicitud siga activa, se permite solicitar una
+nueva revisión con los antecedentes actualizados. Si los datos no cambiaron y
+la solicitud activa es de otro trabajo, el evento se sigue considerando ya en
+revisión y no se duplica.
+
 La columna **Prioridad** es distinta de **Solicitud**: en Paneles muestra la
 prioridad local del evento y, en **No actualizados**, la prioridad de la
 comparación (`Alta`/`Baja`). En Resultados, la columna `revision` de **No
@@ -1781,7 +1795,9 @@ perfil, por territorio.
   La misma franja aparece bajo los títulos **Planta del grupo** y **Perfil**,
   con los nombres completos de los estados. Se cuentan solicitudes distintas
   con al menos un evento visible en el grupo, no eventos, y se actualizan al
-  cambiar de grupo o aplicar los filtros.
+  cambiar de grupo o aplicar los filtros. Los conteos incluyen solicitudes de
+  otros trabajos relacionadas con los mismos eventos, estén notificadas o
+  cerradas, para conservar la trazabilidad entre trabajos solapados.
 - **Percibidos**: si la fuente informa percepción, la tabla de **Grupos** agrega
   la columna **Perc.** por perfil/territorio y el total en el encabezado. El
   listado del grupo agrega **Percibido** por evento. Si la fuente no trae el
@@ -1962,7 +1978,10 @@ analista o supervisor, también aparece como opción.
 
 Si el evento ya está en una solicitud activa, el detalle muestra su estado y
 el enlace **Ver solicitud**. Si la revisión está cerrada, permite solicitar una
-nueva.
+nueva. Si la solicitud activa pertenece a otro trabajo y los datos del evento
+cambiaron respecto de su snapshot, la columna **Solicitud** muestra **Datos
+actualizados** y también permite solicitar una nueva revisión con los
+antecedentes actuales.
 
 ### Bandeja de revisión
 

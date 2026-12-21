@@ -35,7 +35,8 @@
 
 {{ ayuda_panel("¿Qué significan estos términos?", [
   "cruce_preferente", "cruce_no_preferente", "solucion_sospechosa",
-  "no_actualizados", "repetidos", "cobertura"
+  "no_actualizados", "repetidos", "cobertura",
+  "revision_otro_trabajo", "revision_datos_cambiados"
 ]) }}
 
 {% if opciones|length > 1 %}
@@ -619,7 +620,7 @@
             <th>Cobertura</th>
             <th>Wadati</th>
             {% if puede_ver_revisiones %}
-            <th title="Estado de la solicitud de revisión">Solicitud</th>
+            <th title="Estado de la solicitud de revisión; incluye solicitudes de otros trabajos con el mismo evento">Solicitud</th>
             {% endif %}
             <th class="text-end"></th>
           </tr>

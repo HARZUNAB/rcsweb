@@ -208,7 +208,7 @@
               </th>
               {% endfor %}
               {% if puede_ver_revisiones %}
-              <th title="Estado de la solicitud de revisión">Solicitud</th>
+              <th title="Estado de la solicitud de revisión; incluye solicitudes de otros trabajos con el mismo evento">Solicitud</th>
               {% endif %}
               {% if not catalogo_restringido %}
               <th class="text-end">Detalle</th>
@@ -306,7 +306,7 @@
               {% endfor %}
               {% if puede_ver_revisiones %}
               <td class="text-nowrap">
-                {{ estado_revision(fila.get('revision_info'), puede_ver_revisiones) }}
+                {{ estado_revision(fila.get('revision_info'), puede_ver_revisiones, fila.get('revision_solicitudes')) }}
               </td>
               {% endif %}
               {% if not catalogo_restringido %}
@@ -314,7 +314,7 @@
                 <div class="acciones-lista">
                   <a class="btn btn-sm btn-outline-primary"
                      href="{{ url_detalle(fila.get('_fila')) }}">Ver</a>
-                  {% if puede('revisiones.crear') and clave in ('no_publicados', 'no_actualizados', 'repetidos') and (not fila.get('revision_info') or fila.get('revision_info').estado == 'cerrada') %}
+                  {% if puede('revisiones.crear') and clave in ('no_publicados', 'no_actualizados', 'repetidos') and (not fila.get('revision_info') or fila.get('revision_info').estado == 'cerrada' or fila.get('revision_info').datos_cambiados) %}
                   <a class="btn btn-sm btn-outline-secondary"
                      title="Solicitar revisión"
                      aria-label="Solicitar revisión"

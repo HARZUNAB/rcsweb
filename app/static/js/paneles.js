@@ -1459,6 +1459,56 @@
           detalle += (detalle ? " · " : "· ") + fecha;
         }
       }
+      if (info.otro_trabajo && info.solicitud_job_id) {
+        detalle +=
+          (detalle ? " · " : "") +
+          "Trabajo " +
+          String(info.solicitud_job_id).slice(0, 8);
+      }
+    }
+    let extra = "";
+    if (info.datos_cambiados) {
+      const cambios = (info.cambios || [])
+        .map(function (cambio) {
+          return (
+            (cambio.campo || "") +
+            ": " +
+            (cambio.anterior || "") +
+            " → " +
+            (cambio.actual || "")
+          );
+        })
+        .join(" · ");
+      extra +=
+        '<div class="small text-nowrap"><span class="badge text-bg-info text-dark" title="' +
+        esc("Datos actuales distintos de la solicitud: " + cambios) +
+        '">Datos actualizados</span></div>';
+    }
+    const solicitudes = Array.isArray(evento.revision_solicitudes)
+      ? evento.revision_solicitudes
+      : [];
+    if (solicitudes.length > 1) {
+      const detalleSolicitudes = solicitudes
+        .map(function (solicitud) {
+          return (
+            "#" +
+            solicitud.id +
+            " " +
+            (solicitud.etiqueta || solicitud.estado || "")
+          );
+        })
+        .join(" · ");
+      const restantes = solicitudes.length - 1;
+      extra +=
+        '<div class="small text-secondary text-nowrap" title="' +
+        esc(detalleSolicitudes) +
+        '">+' +
+        esc(restantes) +
+        " solicitud" +
+        (restantes === 1 ? "" : "es") +
+        " relacionada" +
+        (restantes === 1 ? "" : "s") +
+        "</div>";
     }
     return (
       '<td class="text-nowrap">' +
@@ -1466,6 +1516,7 @@
       (detalle
         ? '<div class="small text-secondary">' + esc(detalle) + "</div>"
         : "") +
+      extra +
       "</td>"
     );
   }
@@ -1630,7 +1681,8 @@
         if (
           evento.revision_url &&
           (!evento.revision_info ||
-            evento.revision_info.estado === "cerrada")
+            evento.revision_info.estado === "cerrada" ||
+            evento.revision_info.datos_cambiados)
         ) {
           acciones.push(
             '<a class="btn btn-sm btn-outline-secondary" ' +

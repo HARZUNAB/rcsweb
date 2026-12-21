@@ -504,6 +504,24 @@ TERMINOS = {
         "titulo": "Cerrada",
         "texto": "El analista terminó y registró los antecedentes del cierre.",
     },
+    "revision_otro_trabajo": {
+        "titulo": "Solicitud de otro trabajo",
+        "texto": (
+            "La columna Solicitud también busca solicitudes de otros trabajos "
+            "cuyo evento es equivalente por source_event_id o por hora y "
+            "coordenadas. La línea indica el trabajo de origen y conserva las "
+            "solicitudes notificadas y cerradas para no perder trazabilidad."
+        ),
+    },
+    "revision_datos_cambiados": {
+        "titulo": "Datos actualizados",
+        "texto": (
+            "El evento actual difiere del snapshot usado al crear la solicitud "
+            "(hora, ubicación, profundidad, magnitud o tipo). El revisor ve el "
+            "cambio y puede solicitar una nueva revisión con los antecedentes "
+            "actualizados aunque la anterior siga activa."
+        ),
+    },
     "sin_usuario": {
         "titulo": "Sin usuario",
         "texto": (

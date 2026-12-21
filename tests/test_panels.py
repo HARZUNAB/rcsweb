@@ -1558,7 +1558,13 @@ def test_indice_paneles_muestra_solicitudes_por_estado_por_grupo(
         if item.get("evento_id") == evento_territorio["evento_id"]
     )
     assert info_territorio["revision_solicitudes"] == [
-        {"id": borrador.id, "estado": "borrador"}
+        {
+            "id": borrador.id,
+            "estado": "borrador",
+            "etiqueta": "Borrador",
+            "job_id": job.id,
+            "otro_trabajo": False,
+        }
     ]
 
 
@@ -2394,3 +2400,96 @@ def test_aplicar_senal_sin_resultado_conserva_distancias():
 
     assert resultado["picks_distancias"]["C1.LEJANA"] == 340.0
     assert resultado["picks_distancias"]["C1.CERCA"] == 50.0
+
+
+def test_paneles_muestra_solicitudes_de_otro_trabajo(client, login, monkeypatch):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    workspace = ruta_workspace(job.id)
+    canonical.escribir_registros(
+        canonical.ruta_canonica(workspace, "seisan"),
+        [
+            {
+                "source_id": "seisan",
+                "event_id": "seisan:000000",
+                "source_event_id": "seisan-local-1",
+                "raw_index": 0,
+                "event_time": "2026-10-01 00:00:00",
+                "latitude": -30.0,
+                "longitude": -71.0,
+                "depth_km": 30.0,
+                "magnitude": 3.0,
+                "magnitude_type": "ML",
+            }
+        ],
+    )
+    login()
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
+    evento = next(
+        item for item in datos["eventos"] if item.get("lat") == -30.0
+    )
+    admin = User.query.filter_by(username="tester").first()
+    job_anterior = _job()
+
+    def crear_solicitud(estado):
+        solicitud = ReviewRequest(
+            job_id=job_anterior.id,
+            source_id=evento["fuente"],
+            created_by_id=admin.id,
+            assigned_to_id=admin.id,
+            status=estado,
+            notified_at=utcnow(),
+            closed_at=utcnow() if estado == "cerrada" else None,
+            report_format="pdf",
+        )
+        db.session.add(solicitud)
+        db.session.flush()
+        db.session.add(
+            ReviewRequestEvent(
+                request_id=solicitud.id,
+                source_id=evento["fuente"],
+                event_id=evento["evento_id"],
+                source_event_id=evento.get("id_evento_fuente", ""),
+                fila_catalogo=evento.get("fila_catalogo"),
+                event_time=evento.get("fecha", ""),
+                latitude=evento.get("lat"),
+                longitude=evento.get("lon"),
+                depth_km=30.0,
+                magnitude=3.0,
+            )
+        )
+        db.session.commit()
+        return solicitud
+
+    notificada = crear_solicitud("notificada")
+    cerrada = crear_solicitud("cerrada")
+
+    html = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    assert "Notif. 1" in html
+    assert "Cerr. 1" in html
+
+    datos = _datos_panel(client, job.id, {"dataset": "observaciones"})
+    info = next(
+        item
+        for item in datos["eventos"]
+        if item.get("evento_id") == evento["evento_id"]
+    )
+    assert info["revision_info"]["estado"] == "notificada"
+    assert info["revision_info"]["otro_trabajo"] is True
+    assert {
+        solicitud["id"] for solicitud in info["revision_solicitudes"]
+    } == {notificada.id, cerrada.id}
+    assert all(
+        solicitud["otro_trabajo"]
+        for solicitud in info["revision_solicitudes"]
+    )
+
+    grupo = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
+    ).get_data(as_text=True)
+    assert "Notificada" in grupo
+    assert "Cerrada" in grupo
+    assert f"Trabajo {job_anterior.id[:8]}" in grupo
+    assert "solicitud relacionada" in grupo

@@ -1671,15 +1671,33 @@ def indicios_eventos(job_id: str):
     )
 
     estados_evento = (
-        review.estados_eventos(job.id, [fuente], current_user.id)
+        review.estados_eventos(
+            job.id,
+            [fuente],
+            current_user.id,
+            incluir_otros_trabajos=True,
+        )
         if fuente
         else {}
+    )
+    solicitudes_evento, solicitudes_fila = (
+        review.solicitudes_eventos(
+            job.id, [fuente], incluir_otros_trabajos=True
+        )
+        if fuente
+        else ({}, {})
     )
     puede_miniaturas = tiene_permiso(current_user, "catalogos.ver")
     for fila in filas:
         info = estados_evento.get((fuente, fila.get("evento")))
         fila["solicitud_info"] = info
         fila["revision_info"] = info
+        lista = solicitudes_evento.get((fuente, fila.get("evento")))
+        if lista is None:
+            lista = solicitudes_fila.get(
+                (fuente, fila.get("fila_catalogo"))
+            )
+        fila["revision_solicitudes"] = lista or []
         mapa = mapa_fila(fila.get("latitud"), fila.get("longitud"))
         fila["_mapa"] = mapa
         fila["_mapa_color"] = colores.COLOR_NO_PERCIBIDO
@@ -2741,9 +2759,14 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
     puede_ver_revisiones = tiene_permiso(current_user, "revisiones.ver")
     revisiones = {}
     revisiones_evento = {}
+    solicitudes_por_evento = {}
+    solicitudes_por_fila = {}
     if puede_ver_revisiones and fuente_mapa:
         estados = review.estados_eventos(
-            job.id, [fuente_mapa], current_user.id
+            job.id,
+            [fuente_mapa],
+            current_user.id,
+            incluir_otros_trabajos=True,
         )
         revisiones_evento = {
             (fuente, evento): info
@@ -2757,6 +2780,12 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
             )
             if clave is not None:
                 revisiones[clave] = info
+        (
+            solicitudes_por_evento,
+            solicitudes_por_fila,
+        ) = review.solicitudes_eventos(
+            job.id, [fuente_mapa], incluir_otros_trabajos=True
+        )
     for fila in tabla_datos["filas"]:
         fila["_atribucion_publicacion"] = (
             atribuciones_referencia.get(str(fila.get("_fila")))
@@ -2809,6 +2838,23 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
                 _clave_revision_evento(fecha, lat, lon)
             )
         fila["revision_info"] = info_revision
+        clave_fuente = fuente_fila or fuente_mapa
+        lista_revision = []
+        if clave_fuente and evento_fila:
+            lista_revision = (
+                solicitudes_por_evento.get(
+                    (clave_fuente, evento_fila)
+                )
+                or []
+            )
+        if not lista_revision and clave_fuente:
+            lista_revision = (
+                solicitudes_por_fila.get(
+                    (clave_fuente, fila.get("_fila"))
+                )
+                or []
+            )
+        fila["revision_solicitudes"] = lista_revision
         if claves_mapa:
             lat = fila.get(claves_mapa[0])
             lon = fila.get(claves_mapa[1])
@@ -4737,6 +4783,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
     indicios_evento = None
     preferencia_cruce = None
     revision_solicitud = None
+    revision_solicitudes = []
     if source_id and evento_canonico.get("event_id"):
         con_cruce = None
         if tabla == "no_publicados":
@@ -4802,8 +4849,22 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
             perfil_disponible=perfil_datos is not None,
         )
         revision_solicitud = review.estados_eventos(
-            job.id, [source_id], current_user.id
+            job.id,
+            [source_id],
+            current_user.id,
+            incluir_otros_trabajos=True,
         ).get((source_id, evento_canonico.get("event_id")))
+        solicitudes_evento, _solicitudes_fila = (
+            review.solicitudes_eventos(
+                job.id, [source_id], incluir_otros_trabajos=True
+            )
+        )
+        revision_solicitudes = (
+            solicitudes_evento.get(
+                (source_id, evento_canonico.get("event_id"))
+            )
+            or []
+        )
     origen_evento = None
     origen_fases_evento = None
     if source_id and evento_canonico.get("event_id"):
@@ -4838,12 +4899,31 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         )
         if evento_publicado is not None:
             revision_solicitud = review.estados_eventos(
-                job.id, [referencia.id], current_user.id
+                job.id,
+                [referencia.id],
+                current_user.id,
+                incluir_otros_trabajos=True,
             ).get(
                 (
                     referencia.id,
                     evento_publicado.get("event_id"),
                 )
+            )
+            solicitudes_evento, _solicitudes_fila = (
+                review.solicitudes_eventos(
+                    job.id,
+                    [referencia.id],
+                    incluir_otros_trabajos=True,
+                )
+            )
+            revision_solicitudes = (
+                solicitudes_evento.get(
+                    (
+                        referencia.id,
+                        evento_publicado.get("event_id"),
+                    )
+                )
+                or []
             )
     historico_activo = request.args.get("historico") == "1"
     historico = historico_datos(perfil_datos) if historico_activo else None
@@ -5004,6 +5084,7 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
         origen_evento=origen_evento,
         origen_fases_evento=origen_fases_evento,
         revision_solicitud=revision_solicitud,
+        revision_solicitudes=revision_solicitudes,
         revision_visible=revision_visible,
         coincidencias_otras_fuentes=coincidencias_otras_fuentes,
         url_revision=url_revision,

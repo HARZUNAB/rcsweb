@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+import math
+from datetime import UTC, datetime
 
 from flask import current_app, has_request_context, request
 from sqlalchemy import and_, or_
@@ -234,6 +235,8 @@ def _info_solicitud(solicitud: ReviewRequest) -> dict:
         ),
         "id": solicitud.id,
         "solicitud_id": solicitud.id,
+        "solicitud_job_id": solicitud.job_id,
+        "otro_trabajo": False,
         "creada_por": (
             solicitud.created_by.username
             if solicitud.created_by is not None
@@ -291,6 +294,342 @@ def _claves_evento_solicitud(
     if respaldo[0] and respaldo[1] and respaldo not in claves:
         claves.append(respaldo)
     return tuple(claves)
+
+
+_TOLERANCIA_TIEMPO_SEGUNDOS = 60.0
+_TOLERANCIA_TIEMPO_MISMO_ID_SEGUNDOS = 6 * 3600.0
+_TOLERANCIA_DISTANCIA_KM = 20.0
+_TOLERANCIA_DISTANCIA_MISMO_ID_KM = 100.0
+
+
+def _flotante(valor) -> float | None:
+    if valor is None or valor == "":
+        return None
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _primer_valor(diccionario: dict, claves) -> object:
+    for clave in claves:
+        valor = diccionario.get(clave)
+        if valor not in (None, ""):
+            return valor
+    return None
+
+
+def _fecha_hora_utc(valor) -> datetime | None:
+    if valor is None:
+        return None
+    if isinstance(valor, datetime):
+        fecha = valor
+    else:
+        texto = str(valor).strip().replace("T", " ")
+        if not texto:
+            return None
+        try:
+            fecha = datetime.fromisoformat(texto.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if fecha.tzinfo is None:
+        fecha = fecha.replace(tzinfo=UTC)
+    return fecha.astimezone(UTC)
+
+
+def _distancia_km(lat1, lon1, lat2, lon2) -> float | None:
+    a_lat = _flotante(lat1)
+    a_lon = _flotante(lon1)
+    b_lat = _flotante(lat2)
+    b_lon = _flotante(lon2)
+    if None in (a_lat, a_lon, b_lat, b_lon):
+        return None
+    rad = math.radians
+    dlat = rad(b_lat - a_lat)
+    dlon = rad(b_lon - a_lon)
+    h = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(rad(a_lat))
+        * math.cos(rad(b_lat))
+        * math.sin(dlon / 2) ** 2
+    )
+    return 2 * 6371.0 * math.asin(min(1.0, math.sqrt(h)))
+
+
+def _datos_evento_solicitud(
+    evento: ReviewRequestEvent,
+    solicitud: ReviewRequest,
+) -> dict:
+    """Datos de identidad de un evento de solicitud para cruzarlo con otro trabajo."""
+    fila = evento.fila if isinstance(evento.fila, dict) else {}
+    claves = _claves_evento_solicitud(evento, solicitud)
+    fuente, event_id = claves[0] if claves else ("", "")
+    latitud = evento.latitude
+    if latitud is None:
+        latitud = _flotante(
+            _primer_valor(fila, ("latitud", "lat", "latitude"))
+        )
+    longitud = evento.longitude
+    if longitud is None:
+        longitud = _flotante(
+            _primer_valor(fila, ("longitud", "lon", "longitude"))
+        )
+    profundidad = evento.depth_km
+    if profundidad is None:
+        profundidad = _flotante(
+            _primer_valor(fila, ("profundidad_km", "prof", "depth_km"))
+        )
+    magnitud = evento.magnitude
+    if magnitud is None:
+        magnitud = _flotante(
+            _primer_valor(fila, ("magnitud", "mag", "magnitude"))
+        )
+    return {
+        "fuente": fuente,
+        "event_id": event_id,
+        "source_event_id": (
+            _texto(evento.source_event_id)
+            or _texto(fila.get("id_evento_fuente"))
+            or _texto(fila.get("source_event_id"))
+        ),
+        "event_time": (
+            _texto(evento.event_time)
+            or _texto(fila.get("fecha_hora"))
+            or _texto(fila.get("fecha"))
+            or _texto(fila.get("event_time"))
+        ),
+        "latitude": latitud,
+        "longitude": longitud,
+        "depth_km": profundidad,
+        "magnitude": magnitud,
+        "magnitude_type": (
+            _texto(evento.magnitude_type)
+            or _texto(fila.get("magnitud_tipo"))
+            or _texto(fila.get("tipo_mag"))
+            or _texto(fila.get("magnitude_type"))
+        ),
+    }
+
+
+def _indice_eventos_trabajo(job_id: str) -> dict[str, list[dict]]:
+    """Eventos canónicos del trabajo actual indexados por fuente."""
+    cache = None
+    if has_request_context():
+        cache = request.environ.get("_rcs_review_eventos_cache")
+        if cache is None:
+            cache = {}
+            request.environ["_rcs_review_eventos_cache"] = cache
+        if job_id in cache:
+            return cache[job_id]
+    try:
+        fuentes = fuentes_manifest.cargar()
+    except Exception:  # noqa: BLE001 - el manifiesto es opcional en pruebas
+        fuentes = ()
+    workspace = ruta_workspace(job_id)
+    indice: dict[str, list[dict]] = {}
+    for fuente in fuentes:
+        try:
+            registros = canonical.leer_canonico(workspace, fuente.id)
+        except Exception:  # noqa: BLE001 - la fuente es opcional
+            registros = []
+        lista: list[dict] = []
+        for registro in registros:
+            event_id = _texto(registro.get("event_id"))
+            if not event_id:
+                continue
+            lista.append(
+                {
+                    "source_id": fuente.id,
+                    "event_id": event_id,
+                    "source_event_id": _texto(
+                        registro.get("source_event_id")
+                    ),
+                    "event_time": registro.get("event_time") or "",
+                    "latitude": registro.get("latitude"),
+                    "longitude": registro.get("longitude"),
+                    "depth_km": registro.get("depth_km"),
+                    "magnitude": registro.get("magnitude"),
+                    "magnitude_type": registro.get("magnitude_type") or "",
+                    "fila_catalogo": registro.get("raw_index"),
+                }
+            )
+        indice[fuente.id] = lista
+    if cache is not None:
+        cache[job_id] = indice
+    return indice
+
+
+def _puntaje_candidato(datos: dict, candidato: dict) -> tuple[float, float]:
+    t_snap = _fecha_hora_utc(datos.get("event_time"))
+    t_cand = _fecha_hora_utc(candidato.get("event_time"))
+    if t_snap is not None and t_cand is not None:
+        dt = abs((t_cand - t_snap).total_seconds())
+    else:
+        dt = float("inf")
+    distancia = _distancia_km(
+        datos.get("latitude"),
+        datos.get("longitude"),
+        candidato.get("latitude"),
+        candidato.get("longitude"),
+    )
+    return dt, distancia if distancia is not None else float("inf")
+
+
+def _resolver_evento_otro_trabajo(
+    datos: dict,
+    indice: dict[str, list[dict]],
+) -> list[tuple[tuple[str, str], dict]]:
+    """Busca el evento equivalente del trabajo actual para una solicitud ajena.
+
+    Primero usa ``source_event_id``; luego el ``event_id`` con hora compatible
+    y, si el identificador secuencial cambió entre extracciones, la cercanía
+    temporal y geográfica. Así se evitan colisiones de IDs entre trabajos de
+    períodos distintos.
+    """
+    fuente = datos.get("fuente") or ""
+    event_id = datos.get("event_id") or ""
+    candidatos = indice.get(fuente) or []
+    if not candidatos:
+        return []
+    source_event_id = datos.get("source_event_id") or ""
+    if source_event_id:
+        exactos = [
+            candidato
+            for candidato in candidatos
+            if candidato.get("source_event_id") == source_event_id
+        ]
+        if exactos:
+            exactos.sort(
+                key=lambda candidato: _puntaje_candidato(datos, candidato)
+            )
+            candidato = exactos[0]
+            return [((fuente, candidato["event_id"]), candidato)]
+    t_snap = _fecha_hora_utc(datos.get("event_time"))
+    if t_snap is not None:
+        mismo_id: list[tuple[float, float, dict]] = []
+        for candidato in candidatos:
+            if candidato.get("event_id") != event_id:
+                continue
+            t_cand = _fecha_hora_utc(candidato.get("event_time"))
+            if t_cand is None:
+                continue
+            dt = abs((t_cand - t_snap).total_seconds())
+            distancia = _distancia_km(
+                datos.get("latitude"),
+                datos.get("longitude"),
+                candidato.get("latitude"),
+                candidato.get("longitude"),
+            )
+            if dt <= _TOLERANCIA_TIEMPO_SEGUNDOS:
+                mismo_id.append(
+                    (dt, distancia if distancia is not None else 0.0, candidato)
+                )
+            elif (
+                dt <= _TOLERANCIA_TIEMPO_MISMO_ID_SEGUNDOS
+                and (
+                    distancia is None
+                    or distancia <= _TOLERANCIA_DISTANCIA_MISMO_ID_KM
+                )
+            ):
+                mismo_id.append(
+                    (dt, distancia if distancia is not None else 0.0, candidato)
+                )
+        if mismo_id:
+            mismo_id.sort(key=lambda item: (item[0], item[1]))
+            candidato = mismo_id[0][2]
+            return [((fuente, candidato["event_id"]), candidato)]
+        cercanos: list[tuple[float, float, dict]] = []
+        for candidato in candidatos:
+            t_cand = _fecha_hora_utc(candidato.get("event_time"))
+            if t_cand is None:
+                continue
+            dt = abs((t_cand - t_snap).total_seconds())
+            if dt > _TOLERANCIA_TIEMPO_SEGUNDOS:
+                continue
+            distancia = _distancia_km(
+                datos.get("latitude"),
+                datos.get("longitude"),
+                candidato.get("latitude"),
+                candidato.get("longitude"),
+            )
+            if (
+                distancia is None
+                or distancia > _TOLERANCIA_DISTANCIA_KM
+            ):
+                continue
+            cercanos.append((dt, distancia, candidato))
+        if cercanos:
+            cercanos.sort(key=lambda item: (item[0], item[1]))
+            candidato = cercanos[0][2]
+            return [((fuente, candidato["event_id"]), candidato)]
+        return []
+    if event_id:
+        for candidato in candidatos:
+            if candidato.get("event_id") == event_id:
+                return [((fuente, event_id), candidato)]
+    return []
+
+
+def _cambios_evento(snapshot: dict, actual: dict) -> list[dict]:
+    """Diferencias relevantes entre el snapshot de la solicitud y el evento actual."""
+    cambios: list[dict] = []
+    t_snap = _fecha_hora_utc(snapshot.get("event_time"))
+    t_act = _fecha_hora_utc(actual.get("event_time"))
+    if t_snap is not None and t_act is not None:
+        if abs((t_act - t_snap).total_seconds()) > 0.5:
+            cambios.append(
+                {
+                    "campo": "Hora",
+                    "anterior": snapshot.get("event_time") or "",
+                    "actual": actual.get("event_time") or "",
+                }
+            )
+    lat_snap = _flotante(snapshot.get("latitude"))
+    lon_snap = _flotante(snapshot.get("longitude"))
+    lat_act = _flotante(actual.get("latitude"))
+    lon_act = _flotante(actual.get("longitude"))
+    distancia = _distancia_km(lat_snap, lon_snap, lat_act, lon_act)
+    if distancia is not None and distancia > 0.1:
+        cambios.append(
+            {
+                "campo": "Ubicación",
+                "anterior": f"{lat_snap:.3f}, {lon_snap:.3f}",
+                "actual": f"{lat_act:.3f}, {lon_act:.3f}",
+            }
+        )
+    prof_snap = _flotante(snapshot.get("depth_km"))
+    prof_act = _flotante(actual.get("depth_km"))
+    if prof_snap is not None and prof_act is not None:
+        if abs(prof_act - prof_snap) > 0.1:
+            cambios.append(
+                {
+                    "campo": "Profundidad",
+                    "anterior": f"{prof_snap:g} km",
+                    "actual": f"{prof_act:g} km",
+                }
+            )
+    mag_snap = _flotante(snapshot.get("magnitude"))
+    mag_act = _flotante(actual.get("magnitude"))
+    if mag_snap is not None and mag_act is not None:
+        if abs(mag_act - mag_snap) > 0.05:
+            cambios.append(
+                {
+                    "campo": "Magnitud",
+                    "anterior": f"{mag_snap:g}",
+                    "actual": f"{mag_act:g}",
+                }
+            )
+    tipo_snap = _texto(snapshot.get("magnitude_type"))
+    tipo_act = _texto(actual.get("magnitude_type"))
+    if tipo_snap and tipo_act and tipo_snap != tipo_act:
+        cambios.append(
+            {
+                "campo": "Tipo de magnitud",
+                "anterior": tipo_snap,
+                "actual": tipo_act,
+            }
+        )
+    return cambios
 
 
 def _mapa_equivalencias(
@@ -472,6 +811,7 @@ def estados_eventos(
     source_ids: list[str] | None = None,
     user_id: int | None = None,
     excluir_bandeja_user_id: int | None = None,
+    incluir_otros_trabajos: bool = False,
 ) -> dict[tuple[str, str], dict]:
     """Estado de revisión por ``(fuente, evento)`` para todo el trabajo.
 
@@ -479,21 +819,30 @@ def estados_eventos(
     usuarios y propaga cada estado a las contrapartes relacionadas entre la
     fuente de referencia y las fuentes locales. Las solicitudes activas tienen
     prioridad sobre las bandejas y estas sobre las solicitudes cerradas.
+
+    Con ``incluir_otros_trabajos=True`` también considera solicitudes de otros
+    trabajos cuyos eventos son equivalentes a los del trabajo actual, para que
+    la columna Solicitud conserve la trazabilidad entre trabajos solapados.
     """
     permitidas = set(source_ids or [])
     mapa: dict[tuple[str, str], dict] = {}
     snapshots: list[tuple[tuple[str, str], dict | None]] = []
+    indice_otros = (
+        _indice_eventos_trabajo(job_id)
+        if incluir_otros_trabajos
+        else {}
+    )
 
+    consulta = db.select(ReviewRequest).options(
+        selectinload(ReviewRequest.events),
+        joinedload(ReviewRequest.created_by),
+        joinedload(ReviewRequest.assigned_to),
+    )
+    if not incluir_otros_trabajos:
+        consulta = consulta.where(ReviewRequest.job_id == job_id)
     solicitudes = (
         db.session.execute(
-            db.select(ReviewRequest)
-            .options(
-                selectinload(ReviewRequest.events),
-                joinedload(ReviewRequest.created_by),
-                joinedload(ReviewRequest.assigned_to),
-            )
-            .where(ReviewRequest.job_id == job_id)
-            .order_by(
+            consulta.order_by(
                 ReviewRequest.notified_at.desc(),
                 ReviewRequest.id.desc(),
             )
@@ -503,7 +852,33 @@ def estados_eventos(
     )
     for solicitud in solicitudes:
         info = _info_solicitud(solicitud)
+        otro_trabajo = solicitud.job_id != job_id
+        info["otro_trabajo"] = otro_trabajo
         for evento in solicitud.events:
+            if otro_trabajo:
+                datos = _datos_evento_solicitud(evento, solicitud)
+                resueltos = _resolver_evento_otro_trabajo(
+                    datos, indice_otros
+                )
+                for clave, meta in resueltos:
+                    cambios = _cambios_evento(datos, meta)
+                    info_evento = {
+                        **info,
+                        "fuente": clave[0],
+                        "fila_catalogo": meta.get("fila_catalogo"),
+                        "event_time": meta.get("event_time", ""),
+                        "latitude": meta.get("latitude"),
+                        "longitude": meta.get("longitude"),
+                        "source_event_id": meta.get("source_event_id", ""),
+                        "datos_cambiados": bool(cambios),
+                        "cambios": cambios,
+                    }
+                    actual = mapa.get(clave)
+                    if actual is None or _prioridad_info(
+                        info_evento
+                    ) > _prioridad_info(actual):
+                        mapa[clave] = info_evento
+                continue
             claves_evento = _claves_evento_solicitud(evento, solicitud)
             for clave_evento in claves_evento:
                 snapshots.append((clave_evento, evento.fila))
@@ -517,6 +892,8 @@ def estados_eventos(
                     "latitude": evento.latitude,
                     "longitude": evento.longitude,
                     "source_event_id": evento.source_event_id,
+                    "datos_cambiados": False,
+                    "cambios": [],
                 }
                 if actual is None or _prioridad_info(
                     info_evento
@@ -572,6 +949,8 @@ def estados_eventos(
                         else "En bandeja"
                     ),
                     "solicitud_id": None,
+                    "solicitud_job_id": job_id,
+                    "otro_trabajo": False,
                     "creada_por": nombre,
                     "creada_por_id": propietario_id,
                     "asignada": (
@@ -596,6 +975,8 @@ def estados_eventos(
                     "latitude": fila.get("latitud"),
                     "longitude": fila.get("longitud"),
                     "source_event_id": fila.get("id_evento_fuente", ""),
+                    "datos_cambiados": False,
+                    "cambios": [],
                 }
                 clave = (fuente, evento)
                 actual = mapa.get(clave)
@@ -618,6 +999,7 @@ def estados_eventos(
 def solicitudes_eventos(
     job_id: str,
     source_ids: list[str] | None = None,
+    incluir_otros_trabajos: bool = False,
 ) -> tuple[
     dict[tuple[str, str], list[dict]],
     dict[tuple[str, int], list[dict]],
@@ -628,57 +1010,100 @@ def solicitudes_eventos(
     distintas que tocan un evento (incluidas las cerradas), para resumir
     cuántas hay por estado en cada grupo. Devuelve también el índice por
     ``(fuente, fila_catalogo)`` como respaldo para eventos antiguos.
+
+    Con ``incluir_otros_trabajos=True`` suma las solicitudes de otros trabajos
+    cuyos eventos son equivalentes a los del trabajo actual.
     """
     permitidas = set(source_ids or [])
-    filas = db.session.execute(
+    consulta = (
         db.select(ReviewRequestEvent, ReviewRequest)
         .join(
             ReviewRequest,
             ReviewRequestEvent.request_id == ReviewRequest.id,
         )
-        .where(ReviewRequest.job_id == job_id)
         .order_by(ReviewRequest.id, ReviewRequestEvent.id)
-    ).all()
+    )
+    if not incluir_otros_trabajos:
+        consulta = consulta.where(ReviewRequest.job_id == job_id)
+    filas = db.session.execute(consulta).all()
     if not filas:
         return {}, {}
 
     snapshots = []
+    jobs_solicitud: dict[int, str] = {}
     for evento, solicitud in filas:
+        jobs_solicitud[solicitud.id] = solicitud.job_id
+        if solicitud.job_id != job_id:
+            continue
         for clave_evento in _claves_evento_solicitud(evento, solicitud):
             snapshots.append((clave_evento, evento.fila))
 
     equivalencias, metadatos = _mapa_equivalencias(job_id, snapshots)
+    indice_otros = (
+        _indice_eventos_trabajo(job_id)
+        if incluir_otros_trabajos
+        else {}
+    )
     por_evento: dict[tuple[str, str], dict[int, str]] = {}
     por_fila: dict[tuple[str, int], dict[int, str]] = {}
+
+    def _registrar(
+        clave: tuple[str, str],
+        solicitud: ReviewRequest,
+        fila_catalogo,
+    ) -> None:
+        if permitidas and clave[0] not in permitidas:
+            return
+        por_evento.setdefault(clave, {})[solicitud.id] = solicitud.status
+        if fila_catalogo is not None:
+            por_fila.setdefault(
+                (clave[0], fila_catalogo), {}
+            )[solicitud.id] = solicitud.status
+
     for evento, solicitud in filas:
-        directas = _claves_evento_solicitud(evento, solicitud)
-        claves = set(directas)
-        for clave_evento in directas:
-            claves.update(equivalencias.get(clave_evento) or ())
-        for clave_evento in claves:
-            if permitidas and clave_evento[0] not in permitidas:
-                continue
-            estado = solicitud.status
-            por_evento.setdefault(clave_evento, {})[
-                solicitud.id
-            ] = estado
-            if clave_evento in directas:
-                fila_catalogo = evento.fila_catalogo
-            else:
+        if solicitud.job_id == job_id:
+            directas = _claves_evento_solicitud(evento, solicitud)
+            claves = set(directas)
+            for clave_evento in directas:
+                claves.update(equivalencias.get(clave_evento) or ())
+            for clave_evento in claves:
                 fila_catalogo = (
-                    metadatos.get(clave_evento) or {}
-                ).get("fila_catalogo")
-            if fila_catalogo is not None:
-                por_fila.setdefault(
-                    (clave_evento[0], fila_catalogo), {}
-                )[solicitud.id] = estado
+                    evento.fila_catalogo
+                    if clave_evento in directas
+                    else (metadatos.get(clave_evento) or {}).get(
+                        "fila_catalogo"
+                    )
+                )
+                _registrar(clave_evento, solicitud, fila_catalogo)
+            continue
+        datos = _datos_evento_solicitud(evento, solicitud)
+        resueltos = _resolver_evento_otro_trabajo(datos, indice_otros)
+        for clave_directa, meta in resueltos:
+            claves = {clave_directa}
+            claves.update(equivalencias.get(clave_directa) or ())
+            for clave_evento in claves:
+                if clave_evento == clave_directa:
+                    fila_catalogo = meta.get("fila_catalogo")
+                else:
+                    fila_catalogo = (
+                        metadatos.get(clave_evento) or {}
+                    ).get("fila_catalogo")
+                _registrar(clave_evento, solicitud, fila_catalogo)
 
     def _listas(
         mapa: dict[tuple, dict[int, str]],
     ) -> dict[tuple, list[dict]]:
         return {
             clave: [
-                {"id": solicitud_id, "estado": estado}
+                {
+                    "id": solicitud_id,
+                    "estado": estado,
+                    "etiqueta": ETIQUETAS_ESTADO.get(estado, estado),
+                    "job_id": jobs_solicitud.get(solicitud_id, ""),
+                    "otro_trabajo": (
+                        jobs_solicitud.get(solicitud_id) != job_id
+                    ),
+                }
                 for solicitud_id, estado in sorted(ids.items())
             ]
             for clave, ids in mapa.items()
@@ -719,9 +1144,12 @@ def texto_conflicto(conflicto: dict) -> str:
     solicitud_id = conflicto.get("solicitud_id")
     etiqueta = conflicto.get("etiqueta") or conflicto.get("estado") or ""
     if solicitud_id:
+        origen = ""
+        if conflicto.get("otro_trabajo") and conflicto.get("solicitud_job_id"):
+            origen = f" del trabajo {str(conflicto['solicitud_job_id'])[:8]}"
         return (
             f"El evento ya está en la solicitud #{solicitud_id} "
-            f"({etiqueta})."
+            f"({etiqueta}){origen}."
         )
     return "El evento ya está en revisión."
 
@@ -732,6 +1160,7 @@ def conflictos(
     event_ids: list[str],
     *,
     incluir_bandeja: bool = False,
+    incluir_otros_trabajos: bool = True,
     user_id: int | None = None,
     excluir_bandeja_user_id: int | None = None,
 ) -> list[dict]:
@@ -739,27 +1168,32 @@ def conflictos(
 
     También considera contrapartes equivalentes entre la fuente de referencia
     y las fuentes locales para no volver a solicitar el mismo evento sísmico
-    desde otra fuente.
+    desde otra fuente. Con ``incluir_otros_trabajos=True`` revisa además
+    solicitudes activas de otros trabajos; si los datos del evento cambiaron
+    respecto del snapshot solicitado, no bloquea una nueva revisión.
     """
     if not event_ids:
         return []
-    filas = db.session.execute(
+    consulta = (
         db.select(ReviewRequestEvent, ReviewRequest)
         .join(
             ReviewRequest,
             ReviewRequestEvent.request_id == ReviewRequest.id,
         )
-        .where(
-            ReviewRequest.job_id == job_id,
-            ReviewRequest.status.in_(ESTADOS_ACTIVOS),
-        )
-        .order_by(
+        .where(ReviewRequest.status.in_(ESTADOS_ACTIVOS))
+    )
+    if not incluir_otros_trabajos:
+        consulta = consulta.where(ReviewRequest.job_id == job_id)
+    filas = db.session.execute(
+        consulta.order_by(
             ReviewRequest.notified_at.desc(),
             ReviewRequest.id.desc(),
         )
     ).all()
     snapshots = []
     for evento, solicitud in filas:
+        if solicitud.job_id != job_id:
+            continue
         for clave_evento in _claves_evento_solicitud(evento, solicitud):
             snapshots.append((clave_evento, evento.fila))
     try:
@@ -774,6 +1208,11 @@ def conflictos(
             if fuente and evento:
                 snapshots.append(((fuente, evento), fila))
     equivalencias, _ = _mapa_equivalencias(job_id, snapshots)
+    indice_otros = (
+        _indice_eventos_trabajo(job_id)
+        if incluir_otros_trabajos
+        else {}
+    )
     claves_solicitadas: dict[tuple[str, str], set[str]] = {}
     for event_id in event_ids:
         clave = (source_id, event_id)
@@ -784,14 +1223,30 @@ def conflictos(
     conflictos: list[dict] = []
     vistos: set[str] = set()
     for evento, solicitud in filas:
-        claves_evento = _claves_evento_solicitud(evento, solicitud)
+        otro_trabajo = solicitud.job_id != job_id
+        directas = _claves_evento_solicitud(evento, solicitud)
+        claves_evento: list[tuple[tuple[str, str], bool]] = []
+        if otro_trabajo:
+            datos = _datos_evento_solicitud(evento, solicitud)
+            for clave, meta in _resolver_evento_otro_trabajo(
+                datos, indice_otros
+            ):
+                claves_evento.append(
+                    (clave, bool(_cambios_evento(datos, meta)))
+                )
+        else:
+            claves_evento = [(clave, False) for clave in directas]
         solicitados: set[str] = set()
-        for clave_evento in claves_evento:
-            solicitados.update(claves_solicitadas.get(clave_evento) or ())
+        for clave_evento, cambiado in claves_evento:
+            if cambiado:
+                continue
+            solicitados.update(
+                claves_solicitadas.get(clave_evento) or ()
+            )
         if not solicitados:
             continue
         fuente_revision, evento_revision = (
-            claves_evento[0] if claves_evento else ("", evento.event_id)
+            directas[0] if directas else ("", evento.event_id)
         )
         for event_id in sorted(solicitados):
             if event_id in vistos:
@@ -808,6 +1263,8 @@ def conflictos(
                     )
                     != (source_id, event_id),
                     "solicitud_id": solicitud.id,
+                    "solicitud_job_id": solicitud.job_id,
+                    "otro_trabajo": otro_trabajo,
                     "estado": solicitud.status,
                     "etiqueta": ETIQUETAS_ESTADO.get(
                         solicitud.status, solicitud.status

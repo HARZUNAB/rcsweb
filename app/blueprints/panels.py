@@ -856,9 +856,11 @@ def _adjuntar_revisiones(job: Job, eventos: list[dict]) -> None:
             if evento.get("fuente")
         }
     )
-    estados = review.estados_eventos(job.id, fuentes, current_user.id)
+    estados = review.estados_eventos(
+        job.id, fuentes, current_user.id, incluir_otros_trabajos=True
+    )
     solicitudes_evento, solicitudes_fila = review.solicitudes_eventos(
-        job.id, fuentes
+        job.id, fuentes, incluir_otros_trabajos=True
     )
     por_fila = {
         (info.get("fila_catalogo"), fuente): info

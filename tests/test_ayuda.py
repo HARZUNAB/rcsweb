@@ -37,6 +37,8 @@ def test_glosario_tiene_los_terminos_clave():
         "revision_solo_cerradas",
         "revision_correo_enviado",
         "revision_correo_pendiente",
+        "revision_otro_trabajo",
+        "revision_datos_cambiados",
         "seguimiento_calidad",
         "caso_calidad",
         "episodio_calidad",

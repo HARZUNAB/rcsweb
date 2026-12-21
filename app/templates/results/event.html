@@ -88,12 +88,14 @@
       <div class="fw-semibold">
         {% if revision_solicitud.origen == 'bandeja' %}
         Este evento está en una bandeja de revisión
+        {% elif revision_solicitud.otro_trabajo %}
+        Este evento está en una solicitud de revisión de otro trabajo
         {% else %}
         Este evento está en una solicitud de revisión
         {% endif %}
       </div>
       <div class="mt-1">
-        {{ estado_revision(revision_solicitud, revision_visible) }}
+        {{ estado_revision(revision_solicitud, revision_visible, revision_solicitudes) }}
       </div>
       {% if revision_solicitud.notificada %}
       <div class="small text-secondary mt-1">
@@ -103,6 +105,11 @@
       {% if revision_solicitud.estado == 'cerrada' %}
       <div class="small text-secondary mt-1">
         La revisión está cerrada. Puede solicitar una nueva revisión.
+      </div>
+      {% elif revision_solicitud.datos_cambiados %}
+      <div class="small text-secondary mt-1">
+        Los datos del evento cambiaron respecto de esta solicitud. Puede
+        solicitar una nueva revisión con los antecedentes actualizados.
       </div>
       {% endif %}
       {% else %}
@@ -120,7 +127,7 @@
         Ver solicitud
       </a>
       {% endif %}
-      {% if puede_crear_revision and (not revision_solicitud or revision_solicitud.estado == 'cerrada') %}
+      {% if puede_crear_revision and (not revision_solicitud or revision_solicitud.estado == 'cerrada' or revision_solicitud.datos_cambiados) %}
       <a class="btn btn-sm btn-primary"
          href="{{ url_for('results.revisar_evento', job_id=job.id, tabla=tabla, opcion=opcion, fila=indice_fila, volver=request.full_path, volver_etiqueta='Volver al evento') }}">
         {% if revision_solicitud %}Solicitar nueva revisión{% else %}Solicitar revisión{% endif %}
