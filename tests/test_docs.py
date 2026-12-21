@@ -10,20 +10,40 @@ RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
 
 
+IMAGEN_RE = re.compile(
+    r'^!\[[^\]]*\]\(([^)\s]+)(?:\s+"([^"]*)")?\)', re.MULTILINE
+)
+
+
 def _imagenes(markdown: str) -> list[str]:
-    return re.findall(r"!\[[^\]]*\]\(([^)]+)\)", markdown)
+    return [coincidencia[0] for coincidencia in IMAGEN_RE.findall(markdown)]
+
+
+def _imagenes_con_titulo(markdown: str) -> list[tuple[str, str]]:
+    return IMAGEN_RE.findall(markdown)
 
 
 def test_manuales_markdown_y_assets_existen():
-    for nombre in ("manual_usuario", "manual_tecnico"):
+    for nombre in (
+        "manual_usuario",
+        "manual_tecnico",
+        "guia_despliegue_prueba",
+    ):
         ruta = DOCS / f"{nombre}.md"
         assert ruta.is_file()
-        for imagen in _imagenes(ruta.read_text(encoding="utf-8")):
+        imagenes = _imagenes_con_titulo(ruta.read_text(encoding="utf-8"))
+        assert imagenes, f"{nombre} debe incluir figuras"
+        for imagen, titulo in imagenes:
             assert (DOCS / imagen).is_file(), f"Falta {imagen} en {nombre}"
+            assert titulo.strip(), f"Falta leyenda para {imagen} en {nombre}"
 
 
-def test_manuales_docx_incluyen_imagenes():
-    for nombre, minimo in (("manual_usuario", 5), ("manual_tecnico", 1)):
+def test_manuales_docx_incluyen_imagenes_y_indice_de_figuras():
+    for nombre, minimo in (
+        ("manual_usuario", 15),
+        ("manual_tecnico", 8),
+        ("guia_despliegue_prueba", 2),
+    ):
         ruta = DOCS / f"{nombre}.docx"
         assert ruta.is_file()
         with zipfile.ZipFile(ruta) as archivo:
@@ -33,6 +53,11 @@ def test_manuales_docx_incluyen_imagenes():
                 item for item in nombres if item.startswith("word/media/")
             ]
             assert len(imagenes) >= minimo
+            xml = archivo.read("word/document.xml").decode("utf-8")
+        assert "Índice de figuras" in xml
+        assert 'TOC \\h \\z \\c &quot;Figura&quot;' in xml
+        assert xml.count("SEQ Figura") >= minimo
+        assert xml.count('w:val="Caption"') >= minimo
 
 
 def test_manual_tecnico_incluye_todas_las_tablas():
@@ -55,6 +80,29 @@ def test_manual_tecnico_documenta_relaciones_y_catalogos():
     assert "UNIQUE (job_id, source_id, event_id)" in texto
     assert "SET NULL" in texto
     assert "CASCADE" in texto
+
+
+def test_esquemas_de_datos_cubren_todas_las_tablas():
+    import app.models  # noqa: F401
+    from app.extensions import db
+    from scripts import generar_esquema_bd
+
+    tablas = set(db.metadata.tables)
+    cubiertas = set().union(*generar_esquema_bd.DIAGRAMAS_DETALLE.values())
+    assert tablas <= cubiertas, f"Tablas sin diagrama: {tablas - cubiertas}"
+
+    for nombre in (
+        "esquema_bd.png",
+        "esquema_bd_trabajos.png",
+        "esquema_bd_revisiones.png",
+        "esquema_bd_senal_catalogos.png",
+        "esquema_workspace.png",
+        "flujo_datos.png",
+        "esquema_catalogos.png",
+    ):
+        ruta = DOCS / "img" / nombre
+        assert ruta.is_file(), nombre
+        assert ruta.stat().st_size > 20_000, nombre
 
 
 def test_manuales_usan_el_vocabulario_de_cruce_eventquery():

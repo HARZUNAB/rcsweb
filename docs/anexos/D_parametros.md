@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 76 variables de entorno, 114 constantes y 21 parámetros de scripts.
+Resumen: 81 variables de entorno, 114 constantes y 29 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -47,6 +47,16 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | Variable | Módulo | Defecto | Ámbito | Efecto |
 |---|---|---|---|---|
 | `DATABASE_URL` | `app/config.py:35` | `postgresql+psycopg://rcs:rcs@db:5432/rcs` | despliegue | Conexión SQLAlchemy a PostgreSQL de la aplicación. |
+
+**Captura de documentación**
+
+| Variable | Módulo | Defecto | Ámbito | Efecto |
+|---|---|---|---|---|
+| `RCS_CAPTURA_CHROME` | `scripts/capturar_manual.py:31` | `—` | validación | Ruta opcional al navegador Chrome/Chromium para capturas de manuales. |
+| `RCS_CAPTURA_CLAVE` | `scripts/capturar_manual.py:208` | `—` | validación | Contraseña del usuario usado por scripts/capturar_manual.py. |
+| `RCS_CAPTURA_CLAVE_ALERTAS` | `scripts/capturar_manual.py:219` | `—` | validación | Contraseña del usuario de alertas para la captura de Mi perfil. |
+| `RCS_CAPTURA_USUARIO` | `scripts/capturar_manual.py:7` | `admin` | validación | Usuario de la aplicación usado por scripts/capturar_manual.py. |
+| `RCS_CAPTURA_USUARIO_ALERTAS` | `scripts/capturar_manual.py:215` | `—` | validación | Usuario con alertas activas para la captura de Mi perfil. |
 
 **Catálogo completo**
 
@@ -328,6 +338,14 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Flag | Script | Defecto | Efecto |
 |---|---|---|---|
+| `--catalogo` | `capturar_manual.py` | `seiscomp` | Catálogo usado en la captura de la sección Catálogos. |
+| `--clave` | `capturar_manual.py` | `os.environ.get('RCS_CAPTURA_CLAVE', '')` | Contraseña del usuario principal de capturas. |
+| `--clave-alertas` | `capturar_manual.py` | `os.environ.get('RCS_CAPTURA_CLAVE_ALERTAS', '')` | Contraseña del usuario de alertas para la captura de Mi perfil. |
+| `--fuente` | `capturar_manual.py` | `seiscomp` | Fuente usada en las rutas de resultados y catálogos. |
+| `--trabajo` | `capturar_manual.py` | `—` | UUID o ruta del trabajo usado en las capturas; si falta se usa el primero visible. |
+| `--url` | `capturar_manual.py` | `http://127.0.0.1:8000` | URL base de la instancia local a capturar. |
+| `--usuario` | `capturar_manual.py` | `os.environ.get('RCS_CAPTURA_USUARIO', 'admin')` | Usuario con el que se inicia sesión para las capturas. |
+| `--usuario-alertas` | `capturar_manual.py` | `os.environ.get('RCS_CAPTURA_USUARIO_ALERTAS', '')` | Usuario opcional con alertas para capturar Mi perfil. |
 | `--datos` | `generar_mapa_chile.py` | `os.environ.get('CARTOPY_DATA_DIR')` | Directorio de datos de Cartopy. |
 | `--json` | `generar_mapa_chile.py` | `RUTA_JSON` | Ruta del JSON de contorno y regiones. |
 | `--salida` | `generar_mapa_chile.py` | `RUTA_SALIDA` | Ruta del SVG del mini mapa. |

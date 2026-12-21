@@ -12,7 +12,7 @@ sismotectónico.
 Ingrese desde el navegador con el usuario y la contraseña que le entregó el
 administrador.
 
-![Pantalla de ingreso](img/login.png)
+![Pantalla de ingreso](img/login.png "Pantalla de ingreso a RCS Web")
 
 Si no recuerda la contraseña, use el enlace **«¿Olvidó su contraseña?»**. Por
 seguridad, las claves no se recuperan: un administrador debe restablecerla
@@ -61,7 +61,7 @@ filtra por este código y ve el total.
 
 Al ingresar verá el resumen de trabajos y la lista de los más recientes.
 
-![Panel de trabajos](img/panel.png)
+![Panel de trabajos](img/panel.png "Panel de trabajos: resumen y listado de trabajos")
 
 - **Total, En curso, Terminados y Fallidos** muestran los trabajos que puede
   ver.
@@ -80,7 +80,7 @@ Use el botón **Nuevo trabajo** de la página **Trabajos** para solicitar los
 catálogos al servidor. Es la forma habitual: la descarga y la creación del
 trabajo son automáticas.
 
-![Nuevo trabajo](img/solicitud.png)
+![Nuevo trabajo](img/solicitud.png "Formulario Nuevo trabajo: período, servidor y catálogos")
 
 1. Indique el período, el servidor y las credenciales.
 2. **Eventquery** se descarga siempre como referencia.
@@ -133,8 +133,6 @@ La contraseña SSH se usa solo para la descarga y no se guarda. La fuente de
 referencia se descarga siempre como catálogo de referencia; no es una fuente
 local de Resultados.
 
-![Descarga en curso](img/descarga.png)
-
 La carga manual de archivos ya no está disponible: todos los trabajos se crean
 mediante **Nuevo trabajo**, solicitando los catálogos al servidor. Si necesita
 recalcular o actualizar datos, cree una solicitud nueva; así se conservan los
@@ -145,7 +143,7 @@ resultados y la trazabilidad de los trabajos anteriores.
 El detalle muestra el progreso, los pasos, el registro y los accesos a los
 resultados.
 
-![Detalle del trabajo](img/trabajo.png)
+![Detalle del trabajo](img/trabajo.png "Detalle del trabajo: progreso, pasos y accesos")
 
 - **Resultados** lleva a las tablas del trabajo.
 - **Paneles** abre el contexto sismotectónico.
@@ -156,6 +154,8 @@ resultados.
   conserva el registro de la eliminación.
 - Un paso que no aplica aparece como **Omitido** con el motivo; por ejemplo,
   `sin excluidos`.
+
+![Descargas del trabajo](img/descarga.png "Descargas: tablas de resultados, entregables y catálogos procesados")
 
 Un trabajo terminado no se reejecuta sobre sí mismo. Para recalcular con
 catálogos actualizados o comprobar cambios, cree un trabajo nuevo. Así se
@@ -176,7 +176,7 @@ preferentes, siguen existiendo al menos dos soluciones preferidas repetidas; si
 queda una sola, deja de considerarse repetido. En **No actualizados** se excluye
 la solución local que no sea la preferente para su referencia Eventquery.
 
-![Listado de resultados](img/resultados.png)
+![Listado de resultados](img/resultados.png "Listado de resultados No publicados")
 
 - **Buscar en todas las columnas** aplica una búsqueda general.
 - **Filtros por columna**: las columnas de texto filtran por contenido. Las
@@ -293,7 +293,7 @@ conservan hasta que se vuelve a comparar o se elimina el trabajo.
 
 Al pulsar **Ver** en una fila se abre la ficha del evento.
 
-![Mapa y perfil del evento](img/detalle.png)
+![Mapa y perfil del evento](img/detalle.png "Mapa interactivo y perfil del evento")
 
 - La cabecera muestra el **Evento** interno y el **ID de fuente**. El ID de
   fuente queda como `—` cuando la fuente no lo entrega.
@@ -329,7 +329,7 @@ Al pulsar **Ver** en una fila se abre la ficha del evento.
 
 Más abajo está el perfil de subducción.
 
-![Perfil con sismicidad histórica](img/detalle_perfil.png)
+![Perfil con sismicidad histórica](img/detalle_perfil.png "Perfil de subducción del evento")
 
 - **Sismicidad histórica (perfil)** agrega los sismos históricos en gris.
 - El perfil conserva su escala al activar o desactivar la casilla.
@@ -369,6 +369,8 @@ Más abajo está el perfil de subducción.
 
 En el detalle de un evento de una fuente local aparece la sección **Revisión de
 estaciones**, con dos solapas:
+
+![Revisión de estaciones](img/estaciones.png "Revisión de estaciones: arribos, estaciones sin aportar y señal")
 
 - **Con arribos:** muestra los arribos de la solución agrupados por estación. El
   botón **Solo no utilizadas** deja a la vista únicamente los arribos que la
@@ -1519,6 +1521,10 @@ asignado pulsa **Aceptar solicitud** y el estado pasa a **En proceso**. Al
 terminar, escribe los antecedentes de lo realizado y pulsa
 **Cerrar solicitud**; el texto es obligatorio.
 
+![Revisiones agrupadas por trabajo](img/revisiones_listado.png "Revisiones agrupadas por trabajo con marcas Activas y Solo cerradas")
+
+![Detalle de una solicitud de revisión](img/revisiones_detalle.png "Detalle de una solicitud: datos, PDF, eventos y acciones")
+
 Si una solicitud se cerró por error, un administrador o supervisor puede pulsar
 **Reabrir solicitud**, indicar el motivo y devolverla a **En proceso**. Se
 limpian los antecedentes, cambios por evento, URLs, observaciones y evidencia
@@ -1721,6 +1727,8 @@ deja el evento seleccionado en el listado y cierra el modal. El revisor puede se
 con el motivo **Solución disponible con más datos**; el informe incluye la
 comparación entre la solución preferida y la alternativa.
 
+![Comparación de soluciones alternativas](img/solucion_alternativa.png "Modal de soluciones del evento con la solución preferida y la alternativa comparada")
+
 El modal también muestra dos mapas interactivos, **Planta** y **Perfil**, con
 la solución preferida y la alternativa de referencia (la de más fases o, si
 ninguna supera a la preferida, la mejor según el orden anterior), o la
@@ -1752,7 +1760,7 @@ tiene **4 o más fases usadas más** que la preferida.
 Los paneles agrupan los eventos por perfil de subducción y, cuando no tienen
 perfil, por territorio.
 
-![Paneles sismotectónicos](img/paneles.png)
+![Paneles sismotectónicos](img/paneles.png "Paneles: grupos, columna Solicitudes, planta y perfil")
 
 - **Fuente** y **Tipo** filtran los grupos, la planta, el perfil y el listado.
   En la pestaña **Resultados**, **Tipo** clasifica las observaciones como
@@ -1808,7 +1816,7 @@ perfil, por territorio.
   aplicados, y muestra los conteos de No actualizados y Repetidos cuando
   corresponde. No incluye el listado de eventos dentro de la imagen.
 
-![Detalle de un grupo de Paneles](img/paneles_grupo.png)
+![Detalle de un grupo de Paneles](img/paneles_grupo.png "Detalle de un grupo de Paneles con mapa, perfil y listado")
 
 ### Mapa y listado sincronizados
 
@@ -2009,6 +2017,8 @@ Desde el detalle del trabajo puede abrir los catálogos procesados. Los nombres
 visibles provienen del manifiesto de fuentes y pueden cambiar sin modificar la
 aplicación.
 
+![Catálogos procesados](img/catalogos.png "Catálogos procesados: filtros, tabla de eventos y exportación")
+
 - Las columnas y filtros funcionan como en los resultados.
 - Cuando la fuente es **Central**, el catálogo agrega **Publicado** (`Sí`/`No`)
   y **Revisión** (`Revisado`, `Final`, `Confirmado`, etc.). Así se distingue un
@@ -2132,11 +2142,13 @@ de eventos y enlaces para **Ver solicitud** o abrir la alerta en **Mi perfil**.
 El contador también aparece junto a **Mi perfil** en el menú de usuario y
 desaparece cuando todas las solicitudes están cerradas.
 
-![Mi perfil](img/perfil.png)
+![Alertas de revisión en Mi perfil](img/perfil_alertas.png "Mi perfil con solicitudes de revisión notificadas y contador en la barra superior")
+
+![Mi perfil](img/perfil.png "Mi perfil y cambio de contraseña")
 
 El **administrador** además dispone de la pantalla **Usuarios**.
 
-![Usuarios](img/usuarios.png)
+![Usuarios](img/usuarios.png "Administración de usuarios")
 
 - Crear usuarios.
 - Cambiar el rol.
@@ -2156,6 +2168,8 @@ desactiva, su sesión se cierra en la siguiente petición.
 
 La barra superior incluye **Ayuda**, que abre un glosario con los términos de
 publicación, fases, cobertura, prioridad, resultados y solicitudes.
+
+![Glosario de términos de revisión](img/ayuda_glosario.png "Glosario: agrupación por trabajo, estados y etiquetas de revisión")
 
 Además, las pantallas principales tienen un bloque desplegable:
 

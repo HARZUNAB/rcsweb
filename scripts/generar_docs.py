@@ -112,14 +112,26 @@ def _estilos(doc: Document) -> None:
         estilo.paragraph_format.space_after = Pt(5)
         estilo.paragraph_format.keep_with_next = True
 
-    if "Code Block" not in [estilo.name for estilo in doc.styles]:
-        from docx.enum.style import WD_STYLE_TYPE
+    from docx.enum.style import WD_STYLE_TYPE
 
+    if "Code Block" not in [estilo.name for estilo in doc.styles]:
         codigo = doc.styles.add_style("Code Block", WD_STYLE_TYPE.PARAGRAPH)
         codigo.font.name = "Consolas"
         codigo.font.size = Pt(8.5)
         codigo.paragraph_format.space_after = Pt(0)
         codigo.paragraph_format.space_before = Pt(0)
+
+    if "Caption" not in [estilo.name for estilo in doc.styles]:
+        leyenda = doc.styles.add_style("Caption", WD_STYLE_TYPE.PARAGRAPH)
+    else:
+        leyenda = doc.styles["Caption"]
+    leyenda.font.name = "Calibri"
+    leyenda.font.size = Pt(9)
+    leyenda.font.italic = True
+    leyenda.font.color.rgb = GRIS
+    leyenda.paragraph_format.space_before = Pt(2)
+    leyenda.paragraph_format.space_after = Pt(10)
+    leyenda.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
 
 def _texto(elemento: Tag) -> str:
@@ -181,6 +193,34 @@ def _imagen(parrafo, img: Tag) -> None:
         run.add_picture(str(ruta), height=Cm(21))
     else:
         run.add_picture(str(ruta), width=Cm(16))
+
+
+def _campo_simple(parrafo, instruccion: str, texto: str) -> None:
+    campo = OxmlElement("w:fldSimple")
+    campo.set(qn("w:instr"), instruccion)
+    campo.set(qn("w:dirty"), "true")
+    run = OxmlElement("w:r")
+    valor = OxmlElement("w:t")
+    valor.text = texto
+    run.append(valor)
+    campo.append(run)
+    parrafo._p.append(campo)
+
+
+def _figura(doc: Document, img: Tag) -> None:
+    """Inserta una imagen con leyenda numerada para el índice de figuras."""
+    _imagen(doc.add_paragraph(), img)
+    _FIGURA_ID[0] += 1
+    leyenda = re.sub(
+        r"\s+",
+        " ",
+        str(img.get("title") or img.get("alt") or "Imagen"),
+    ).strip()
+    parrafo = doc.add_paragraph(style="Caption")
+    parrafo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    parrafo.add_run("Figura ")
+    _campo_simple(parrafo, " SEQ Figura \\* ARABIC ", str(_FIGURA_ID[0]))
+    parrafo.add_run(f". {leyenda}")
 
 
 def _codigo(doc: Document, pre: Tag) -> None:
@@ -274,12 +314,10 @@ def _cuerpo(doc: Document, soup: BeautifulSoup) -> None:
             imagenes = elemento.find_all("img")
             if imagenes and not _texto(elemento):
                 for imagen in imagenes:
-                    _imagen(doc.add_paragraph(), imagen)
+                    _figura(doc, imagen)
             else:
                 parrafo = doc.add_paragraph()
                 _runs(parrafo, elemento)
-                for imagen in imagenes:
-                    _imagen(doc.add_paragraph(), imagen)
         elif nombre in ("ul", "ol"):
             _lista(doc, elemento)
         elif nombre == "table":
@@ -293,7 +331,7 @@ def _cuerpo(doc: Document, soup: BeautifulSoup) -> None:
             for run in parrafo.runs:
                 run.font.color.rgb = GRIS
         elif nombre == "img":
-            _imagen(doc.add_paragraph(), elemento)
+            _figura(doc, elemento)
         elif nombre == "hr":
             doc.add_paragraph()
 
@@ -360,6 +398,31 @@ def _indice(doc: Document) -> None:
     doc.add_page_break()
 
 
+def _indice_figuras(doc: Document) -> None:
+    """Índice de figuras real de Word basado en los campos SEQ Figura."""
+    parrafo = doc.add_paragraph()
+    run = parrafo.add_run("Índice de figuras")
+    run.bold = True
+    run.font.size = Pt(19)
+    run.font.color.rgb = AZUL
+    parrafo.paragraph_format.space_before = Pt(14)
+    parrafo.paragraph_format.space_after = Pt(5)
+
+    campo = OxmlElement("w:fldSimple")
+    campo.set(qn("w:instr"), 'TOC \\h \\z \\c "Figura"')
+    campo.set(qn("w:dirty"), "true")
+    relleno = OxmlElement("w:r")
+    texto = OxmlElement("w:t")
+    texto.text = (
+        "Actualice el índice de figuras con F9 o al abrir el documento para "
+        "ver las páginas."
+    )
+    relleno.append(texto)
+    campo.append(relleno)
+    parrafo._p.append(campo)
+    doc.add_page_break()
+
+
 def _actualizar_campos(doc: Document) -> None:
     """Pide a Word/LibreOffice que actualice TOC y PAGEREF al abrir."""
     ajustes = doc.settings.element
@@ -372,6 +435,7 @@ def _actualizar_campos(doc: Document) -> None:
 
 _BOOKMARKS: set[str] = set()
 _BOOKMARK_ID = [0]
+_FIGURA_ID = [0]
 
 
 def _nombre_bookmark(texto: str) -> str:
@@ -439,6 +503,7 @@ def _convertir(nombre: str, titulo: str, subtitulo: str) -> Path:
     texto = _texto_manual(nombre)
     _BOOKMARKS.clear()
     _BOOKMARK_ID[0] = 0
+    _FIGURA_ID[0] = 0
     conversor = markdown.Markdown(
         extensions=["extra", "toc", "sane_lists"],
         extension_configs={"toc": {"toc_depth": "2-3"}},
@@ -461,6 +526,7 @@ def _convertir(nombre: str, titulo: str, subtitulo: str) -> Path:
 
     _portada(doc, titulo, subtitulo)
     _indice(doc)
+    _indice_figuras(doc)
     _cuerpo(doc, soup)
     _pie(doc, titulo)
     _actualizar_campos(doc)

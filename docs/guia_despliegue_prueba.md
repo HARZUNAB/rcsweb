@@ -365,6 +365,14 @@ Probar desde el equipo del tester:
 https://rcsweb-test.tailXXXX.ts.net/
 ```
 
+La pantalla de ingreso debe verse sin avisos de certificado ni de conexión:
+
+![Ingreso a la instancia de prueba](img/login.png "Pantalla de ingreso de RCS Web en la instancia de prueba")
+
+Al entrar con el usuario entregado se abre el panel de trabajos:
+
+![Panel de trabajos de la instancia de prueba](img/panel.png "Panel de trabajos de la instancia de prueba")
+
 ## Alternativa para red local
 
 Si el tester está en la misma red `10.54.218.0/24` y no puede usar Tailscale, se puede publicar solo en la IP privada.

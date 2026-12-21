@@ -29,7 +29,7 @@ RCS Web es una aplicación Flask con tareas asíncronas en Celery. La interfaz
 web y el worker comparten el mismo código y el mismo espacio de trabajo. El
 core sísmico está incorporado en `core/` y sus datos grandes en `core_data/`.
 
-![Arquitectura de RCS Web](img/arquitectura.png)
+![Arquitectura de RCS Web](img/arquitectura.png "Arquitectura de RCS Web: Flask, worker Celery, PostgreSQL, Redis y workspace")
 
 | Componente | Función |
 |---|---|
@@ -39,6 +39,8 @@ core sísmico está incorporado en `core/` y sus datos grandes en `core_data/`.
 | **Redis** | Cola de Celery |
 | **Core sísmico** | Scripts incorporados en `core/` |
 | **Workspace** | Archivos de entrada y salida de cada trabajo |
+
+![Flujo de datos de RCS Web](img/flujo_datos.png "Flujo de datos: fuentes, adaptadores, catálogo canónico, pipeline y salidas persistentes")
 
 ## Puesta en marcha
 
@@ -145,13 +147,31 @@ historial de trazabilidad y auditoría técnica; **no guarda los catálogos
 sísmicos, los resultados ni los mapas**.
 Esos archivos viven en el workspace de cada trabajo.
 
-![Esquema relacional de la aplicación](img/esquema_bd.png)
+![Arquitectura de datos de RCS Web](img/esquema_bd.png "Arquitectura de datos: dominios, tablas y enlaces principales")
+
+El diagrama general agrupa las tablas por dominio y muestra los enlaces
+principales entre seguridad, trabajos, revisión, seguimiento de calidad,
+catálogo canónico y señal. Las líneas continuas representan claves foráneas
+físicas; las discontinuas indican tablas reservadas, archivos o vínculos
+lógicos por `source_id` y `source_event_id`. Los detalles por dominio muestran
+las columnas relevantes, PK/FK y cardinalidades:
+
+![Esquema de trabajos, fuentes y seguridad](img/esquema_bd_trabajos.png "Esquema detallado de trabajos, fuentes, archivos y seguridad")
+
+![Esquema de revisiones, notificaciones y calidad](img/esquema_bd_revisiones.png "Esquema detallado de solicitudes de revisión, notificaciones y seguimiento de calidad")
+
+![Esquema de catálogo canónico y señal de picks](img/esquema_bd_senal_catalogos.png "Esquema detallado de catálogo canónico y señal de picks")
 
 Los diagramas se regeneran con:
 
 ```bash
 .venv/bin/python scripts/generar_esquema_bd.py
 ```
+
+El script genera también `flujo_datos.png` y `esquema_workspace.png`, y cubre
+todas las tablas activas de `app/models`. `DIAGRAMAS_DETALLE` mantiene la
+correspondencia entre cada tabla y su diagrama para evitar que el esquema
+gráfico quede desactualizado.
 
 #### Grupos de tablas
 
@@ -1078,7 +1098,7 @@ directamente en modo de solo lectura para el período del trabajo y genera los
 mismos archivos intermedios y el mismo catálogo canónico. No se agrega ni se
 modifica nada en el esquema de la base central.
 
-![Catálogos de fuentes y catálogo canónico](img/esquema_catalogos.png)
+![Catálogos de fuentes y catálogo canónico](img/esquema_catalogos.png "Catálogos de fuentes, normalización y catálogo canónico JSONL")
 
 #### Manifiesto de fuentes
 
@@ -3668,6 +3688,13 @@ En el contenedor se ve como `/workspace/<job_id>/`. Allí quedan los catálogos
 de entrada, los resultados, los mapas, las miniaturas, los paneles y los
 registros. La base guarda los metadatos; el workspace guarda los archivos.
 
+![Workspace y metadatos de RCS Web](img/esquema_workspace.png "Workspace y metadatos: archivos del trabajo, rutas y trazabilidad en PostgreSQL")
+
+El diagrama relaciona las carpetas `datos`, `resultados`, `paneles`, `plots` y
+`revisiones` con las tablas que guardan sus metadatos, rutas y responsables. La
+continuidad de un evento entre archivos y tablas usa `source_id` y
+`source_event_id` cuando no existe una clave foránea física.
+
 Al eliminar un trabajo se borran su registro, sus tablas relacionadas y su
 carpeta. La entrada de auditoría de la eliminación se conserva.
 
@@ -4801,6 +4828,12 @@ Genera:
 
 - `docs/manual_usuario.docx`
 - `docs/manual_tecnico.docx`
+- `docs/guia_despliegue_prueba.docx`
+
+Cada imagen de Markdown se convierte en una figura numerada con estilo
+`Caption` y campo `SEQ Figura`; el título de la imagen (`![...](... "leyenda")`)
+se usa como leyenda. El DOCX incluye un **Índice de figuras** con campo
+`TOC \h \z \c "Figura"`, además del índice general.
 
 El manual técnico incluye el Anexo D, que se genera antes con:
 
@@ -4808,9 +4841,24 @@ El manual técnico incluye el Anexo D, que se genera antes con:
 .venv/bin/python scripts/generar_parametros.py --write
 ```
 
-El índice del DOCX es un campo TOC de Word. Se actualiza al abrir el
+Los esquemas de datos se regeneran con:
+
+```bash
+.venv/bin/python scripts/generar_esquema_bd.py
+```
+
+Las capturas de pantalla se pueden actualizar con Playwright contra una
+instancia local; el script no forma parte de la ejecución normal de la app:
+
+```bash
+RCS_CAPTURA_USUARIO=admin RCS_CAPTURA_CLAVE=... \
+  .venv/bin/python scripts/capturar_manual.py --url http://127.0.0.1:8000
+```
+
+Los índices del DOCX son campos TOC de Word. Se actualizan al abrir el
 documento; si se abre en LibreOffice, presione F9 o use
-**Herramientas → Actualizar → Actualizar todo** para ver las páginas.
+**Herramientas → Actualizar → Actualizar todo** para ver las páginas y las
+figuras.
 
 Los Markdown son la fuente de verdad; no edite los `.docx` a mano.
 
