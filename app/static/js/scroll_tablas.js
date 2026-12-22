@@ -49,11 +49,13 @@
       if (!tabla) {
         return;
       }
-      const filas = tabla.querySelectorAll("thead tr");
+      // Solo las filas del encabezado directo de la tabla; las tablas
+      // anidadas en filas desplegables no deben recibir top inline.
+      const filas = tabla.tHead ? Array.from(tabla.tHead.rows) : [];
       let desplazamiento = 0;
       filas.forEach(function (fila) {
         const alto = fila.getBoundingClientRect().height;
-        fila.querySelectorAll("th").forEach(function (celda) {
+        Array.prototype.forEach.call(fila.cells, function (celda) {
           if (persistente) {
             celda.style.top = desplazamiento + "px";
           }
