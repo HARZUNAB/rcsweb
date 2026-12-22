@@ -624,3 +624,55 @@ def test_observador_ve_todos_los_trabajos(client, usuarios):
     html = client.get("/").get_data(as_text=True)
     assert job.id in html
     assert client.get(f"/jobs/{job.id}").status_code == 200
+
+
+def test_supervisor_filtra_trabajos_por_creador(client, usuarios):
+    supervisor = usuarios["supervisor"]
+    analista = usuarios["analista"]
+    job_supervisor = _job(supervisor.id)
+    job_analista = _job(analista.id)
+    _login(client, "supervisor")
+
+    html = client.get("/").get_data(as_text=True)
+    assert 'name="creador"' in html
+    assert job_supervisor.id in html
+    assert job_analista.id in html
+
+    html = client.get(f"/?creador={analista.id}").get_data(as_text=True)
+    assert job_analista.id in html
+    assert job_supervisor.id not in html
+    assert "Limpiar" in html
+
+    html = client.get("/?creador=999999").get_data(as_text=True)
+    assert job_supervisor.id in html
+    assert job_analista.id in html
+
+
+def test_observador_filtra_trabajos_por_creador(client, usuarios):
+    supervisor = usuarios["supervisor"]
+    analista = usuarios["analista"]
+    job_supervisor = _job(supervisor.id)
+    job_analista = _job(analista.id)
+    _login(client, "observador")
+
+    html = client.get("/").get_data(as_text=True)
+    assert 'name="creador"' in html
+    assert job_supervisor.id in html
+    assert job_analista.id in html
+
+    html = client.get(f"/?creador={analista.id}").get_data(as_text=True)
+    assert job_analista.id in html
+    assert job_supervisor.id not in html
+
+
+def test_admin_y_analista_no_ven_filtro_de_creador(client, usuarios):
+    job = _job(usuarios["analista"].id)
+    _login(client, "tester")
+    html = client.get("/").get_data(as_text=True)
+    assert job.id in html
+    assert 'name="creador"' not in html
+
+    _login(client, "analista")
+    html = client.get("/").get_data(as_text=True)
+    assert job.id in html
+    assert 'name="creador"' not in html

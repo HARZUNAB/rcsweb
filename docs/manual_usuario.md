@@ -65,6 +65,10 @@ Al ingresar verá el resumen de trabajos y la lista de los más recientes.
 
 - **Total, En curso, Terminados y Fallidos** muestran los trabajos que puede
   ver.
+- **Creador** permite filtrar los trabajos, los conteos y la tabla
+  **Preparando catálogos** por el usuario que los creó. Está disponible para
+  **Supervisor** y **Observador**; el administrador, los analistas y el rol
+  Catálogos no lo ven.
 - Cada fila indica período, estado, creador, paso actual y fecha de creación.
 - **Ver** abre el detalle.
 - **Eliminar** aparece solo si tiene permiso y el trabajo es suyo, salvo para

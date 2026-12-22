@@ -3796,7 +3796,10 @@ a la auditoría ni al historial de usuarios.
 - `puede_ver_trabajo` y `puede_ver_solicitud` aplican la propiedad: el
   administrador y el supervisor ven todo; el analista y la consulta solo lo
   propio.
-- El panel filtra la lista y las estadísticas por creador.
+- El panel filtra la lista, las estadísticas y **Preparando catálogos** por
+  creador cuando el usuario tiene rol `supervisor` u `observador`; el parámetro
+  es `?creador=<user_id>`. Los demás roles no ven el selector: el analista y
+  Catálogos mantienen el filtro automático por sus propios trabajos.
 - La sesión de una cuenta desactivada se cierra en la siguiente petición.
 - `audit_log` registra las acciones técnicas del sistema y se consulta solo con
   rol `admin`.
