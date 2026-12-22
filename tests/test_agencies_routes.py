@@ -97,6 +97,7 @@ def test_pagina_muestra_comparacion_y_cobertura(client, login, monkeypatch):
     assert "Eventquery≡EMSC" in html
     assert "Cobertura por agencia" in html
     assert "Pares asociados" in html
+    assert 'class="fila-evento-agencias"' in html
 
 
 def test_urls_de_mapa_usan_un_solo_signo_de_interrogacion(

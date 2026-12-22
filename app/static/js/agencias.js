@@ -287,5 +287,25 @@
     actualizarBotones(alcanceActual);
   }
 
+  function iniciarResaltadoAgencias() {
+    document.querySelectorAll("tr.collapse").forEach(function (detalle) {
+      const fila = detalle.previousElementSibling;
+      if (!fila || !fila.classList.contains("fila-evento-agencias")) {
+        return;
+      }
+      function actualizar(abierto) {
+        fila.classList.toggle("table-active", abierto);
+      }
+      detalle.addEventListener("show.bs.collapse", function () {
+        actualizar(true);
+      });
+      detalle.addEventListener("hide.bs.collapse", function () {
+        actualizar(false);
+      });
+      actualizar(detalle.classList.contains("show"));
+    });
+  }
+
   iniciarMapasAgencias();
+  iniciarResaltadoAgencias();
 })();
