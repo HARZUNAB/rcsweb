@@ -225,3 +225,45 @@ def test_mapa_devuelve_png(client, login, monkeypatch):
     )
     assert respuesta.status_code == 200
     assert respuesta.mimetype == "image/png"
+
+
+def test_pagina_identifica_eventos_con_valores_fuera_de_rango(
+    client, login, monkeypatch
+):
+    job = _job(login)
+    workspace = ruta_workspace(job.id)
+    evento = agencies._evento_agencia(
+        "EMSC",
+        "2026-10-01T00:00:04",
+        -30.0,
+        -71.0,
+        30.0,
+        5.3,
+        "M",
+        "Chile",
+    )
+    monkeypatch.setattr(
+        agencies,
+        "descargar",
+        lambda *args, **kwargs: {
+            "eventos": {"EMSC": [evento]},
+            "errores": {"EMSC": []},
+        },
+    )
+    agencies.generar(
+        workspace,
+        "eventquery",
+        ["EMSC"],
+        datetime(2026, 10, 1, tzinfo=UTC),
+        datetime(2026, 10, 31, 23, 59, 59, tzinfo=UTC),
+        4.0,
+        referencia_etiqueta="Eventquery",
+    )
+
+    html = client.get(f"/jobs/{job.id}/agencias").get_data(as_text=True)
+
+    assert "Fuera de rango" in html
+    assert "Tiempo fuera de rango: EMSC" in html
+    assert "Magnitud fuera de rango: EMSC" in html
+    assert ">tiempo</span>" in html
+    assert ">mag</span>" in html

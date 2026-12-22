@@ -131,6 +131,17 @@ def _detalle_vista(detalle: dict) -> dict:
 
 
 def _fila_vista(fila: dict) -> dict:
+    detalle = [_detalle_vista(item) for item in fila.get("agencias") or []]
+    fuera_tiempo = [
+        item["agencia"]
+        for item in detalle
+        if item.get("flag_tiempo") and item.get("agencia")
+    ]
+    fuera_mag = [
+        item["agencia"]
+        for item in detalle
+        if item.get("flag_mag") and item.get("agencia")
+    ]
     return {
         **fila,
         "latitud_texto": _texto_numero(fila.get("latitud"), 3),
@@ -140,9 +151,10 @@ def _fila_vista(fila: dict) -> dict:
         ),
         "magnitud_texto": _texto_numero(fila.get("magnitud"), 1),
         "dist_max_texto": _texto_numero(fila.get("dist_max_km"), 1),
-        "agencias_detalle": [
-            _detalle_vista(detalle) for detalle in fila.get("agencias") or []
-        ],
+        "agencias_detalle": detalle,
+        "agencias_fuera_tiempo": fuera_tiempo,
+        "agencias_fuera_mag": fuera_mag,
+        "tiene_fuera_rango": bool(fuera_tiempo or fuera_mag),
     }
 
 

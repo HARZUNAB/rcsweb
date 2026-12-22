@@ -284,6 +284,7 @@
             <th class="text-end">Mag.</th>
             <th>Agencias</th>
             <th class="text-end">Δmáx (km)</th>
+            <th>Fuera de rango</th>
             <th class="text-end">Mapa</th>
           </tr>
         </thead>
@@ -306,6 +307,19 @@
             <td class="text-end">{{ fila.magnitud_texto }}</td>
             <td>{{ fila.agencias_texto }}</td>
             <td class="text-end">{{ fila.dist_max_texto }}</td>
+            <td class="text-nowrap">
+              {% if fila.agencias_fuera_tiempo %}
+              <span class="badge text-bg-warning"
+                    title="Tiempo fuera de rango: {{ fila.agencias_fuera_tiempo|join(', ') }}">tiempo</span>
+              {% endif %}
+              {% if fila.agencias_fuera_mag %}
+              <span class="badge text-bg-warning{% if fila.agencias_fuera_tiempo %} ms-1{% endif %}"
+                    title="Magnitud fuera de rango: {{ fila.agencias_fuera_mag|join(', ') }}">mag</span>
+              {% endif %}
+              {% if not fila.tiene_fuera_rango %}
+              <span class="text-secondary">—</span>
+              {% endif %}
+            </td>
             <td class="text-end">
               <a class="btn btn-sm btn-outline-secondary btn-mapa-agencias"
                  href="{{ url_for('agencies.mapa_fila', job_id=job.id, fila=fila.fila, vista='comparacion', v=resumen.generado) }}"
@@ -316,7 +330,7 @@
             </td>
           </tr>
           <tr class="collapse" id="detalle-cmp-{{ fila.fila }}">
-            <td colspan="9" class="bg-light">
+            <td colspan="10" class="bg-light">
               {% if fila.agencias_detalle %}
               <div class="table-responsive">
                 <table class="table table-sm mb-0">
