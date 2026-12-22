@@ -108,6 +108,7 @@ def test_urls_de_mapa_usan_un_solo_signo_de_interrogacion(
     respuesta = client.get(f"/jobs/{job.id}/agencias")
     html = unescape(respuesta.get_data(as_text=True))
     assert "modal-mapa-agencias" in html
+    assert "mapa-general-agencias" in html
     assert "mapa-agencias-regional" in html
     assert "mapa-agencias-detalle" in html
     assert "Ver mapa general" in html
@@ -312,3 +313,24 @@ def test_fila_vista_calcula_flags_en_resultados_anteriores():
     assert vista["agencias_fuera_dist"] == ["GFZ"]
     assert vista["agencias_fuera_prof"] == ["GFZ"]
     assert vista["agencias_fuera_tipo_mag"] == ["GFZ"]
+
+
+def test_extent_eventos_mapa_ajusta_a_los_eventos():
+    from app.services import plots
+
+    extent = plots.extent_eventos_mapa(
+        [
+            {
+                "longitud": -74.0,
+                "latitud": -39.0,
+                "agencias": [{"longitud": -70.0, "latitud": -18.0}],
+            }
+        ],
+        margen=0.5,
+        aspecto_minimo=0.8,
+    )
+    lon_min, lon_max, lat_min, lat_max = extent
+    assert lat_min == -39.5
+    assert lat_max == -17.5
+    assert abs((lon_max - lon_min) / (lat_max - lat_min) - 0.8) < 1e-6
+    assert lon_max < -50

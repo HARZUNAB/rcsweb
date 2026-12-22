@@ -275,6 +275,10 @@ Hay dos pestañas:
 El mapa general de cada pestaña está dentro de **Ver mapa general**, cerrado por
 defecto. Se dibuja sin nombres de localidades y sin las líneas entre la
 referencia y las agencias, para que los puntos y la leyenda se lean con claridad.
+El encuadre se ajusta al área ocupada por los eventos, con un margen pequeño,
+en vez de cubrir todo el país o el continente; si el área es más alta que
+ancha, el mapa se muestra centrado con un ancho máximo para conservar la
+legibilidad.
 
 Si un listado supera las 2000 filas, la pantalla muestra las primeras y avisa
 que la descarga trae el resultado completo.

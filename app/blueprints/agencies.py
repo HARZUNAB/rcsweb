@@ -564,8 +564,9 @@ def mapa(job_id: str):
         abort(404)
     fuente = _fuente_mapa(resultado, vista)
     resumen = _resumen_mapa(job, resultado, vista, None)
+    extent = plots.extent_eventos_mapa(eventos)
     cache = (
-        f"agencias:v3:{job.id}:{vista}:"
+        f"agencias:v6:{job.id}:{vista}:"
         f"{(resultado.get('resumen') or {}).get('generado', '')}:"
         f"{len(eventos)}"
     )
@@ -577,6 +578,7 @@ def mapa(job_id: str):
         cache,
         modo="planta",
         sospechosos=False,
+        extent=extent,
         localidades=False,
         diferencias=False,
         titulos=False,
@@ -627,7 +629,7 @@ def mapa_fila(job_id: str, fila: int):
             contexto = None
             contexto_margen = None
     cache = (
-        f"agencias:v3:{job.id}:{vista}:{fila}:{alcance}:"
+        f"agencias:v6:{job.id}:{vista}:{fila}:{alcance}:"
         f"{(resultado.get('resumen') or {}).get('generado', '')}"
     )
     png = plots.generar_mapa_grupo(

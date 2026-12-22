@@ -365,6 +365,42 @@ def _dibujar_mina(figura, mina) -> None:
         pass
 
 
+def _ajustar_layout_extent_forzado(figura, extent) -> None:
+    """Ajusta la figura al aspecto real de un encuadre forzado.
+
+    Los mapas generales de agencias pueden ser altos y angostos; sin esto
+    quedan centrados en una figura ancha con grandes márgenes blancos.
+    """
+    lon_min, lon_max, lat_min, lat_max = extent
+    ancho = max(1e-6, lon_max - lon_min)
+    alto = max(1e-6, lat_max - lat_min)
+    aspecto = ancho / alto
+    alto_pulg = 10.0
+    ancho_pulg = max(6.0, min(15.0, alto_pulg * aspecto + 1.5))
+    figura.set_size_inches(ancho_pulg, alto_pulg)
+    for eje in figura.axes:
+        if isinstance(eje, GeoAxes):
+            eje.set_position([0.08, 0.14, 0.84, 0.76])
+    leyendas = list(figura.legends)
+    if leyendas:
+        leyenda = leyendas[0]
+        handles = getattr(leyenda, "legend_handles", None)
+        if handles is None:
+            handles = getattr(leyenda, "legendHandles", [])
+        labels = [texto.get_text() for texto in leyenda.get_texts()]
+        if handles and labels:
+            figura.legends.clear()
+            figura.legend(
+                handles,
+                labels,
+                loc="lower center",
+                bbox_to_anchor=(0.5, 0.02),
+                ncol=2,
+                fontsize=8,
+                frameon=True,
+            )
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("uso: plot_cli.py <salida.png>", file=sys.stderr)
@@ -452,6 +488,8 @@ def main() -> int:
     elif not datos.get("leyenda", True):
         _quitar_leyendas(figura)
     _dibujar_mina(figura, datos.get("mina"))
+    if modo == "planta" and _extent_forzado is not None:
+        _ajustar_layout_extent_forzado(figura, _extent_forzado)
     if modo == "perfil" and figura.axes:
         figura.canvas.draw()
         perfil = figura.axes[-1]

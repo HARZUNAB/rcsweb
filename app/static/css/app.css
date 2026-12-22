@@ -383,6 +383,15 @@ footer {
 
 
 
+/* Mapa general de agencias: encuadre ajustado a los eventos, centrado y sin
+   forzar el ancho completo cuando el área es más alta que ancha. */
+.mapa-general-agencias {
+  display: block;
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+}
+
 .fila-enlazada {
   cursor: pointer;
 }

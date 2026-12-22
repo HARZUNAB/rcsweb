@@ -266,7 +266,7 @@
       <summary class="btn btn-outline-secondary btn-sm">Ver mapa general</summary>
       <div class="card border-0 shadow-sm mt-2">
         <div class="card-body p-2">
-          <img class="img-fluid w-100 rounded border"
+          <img class="img-fluid rounded border mapa-general-agencias"
                src="{{ url_for('agencies.mapa', job_id=job.id, vista='comparacion', v=resumen.generado) }}"
                alt="Mapa de comparación con agencias" loading="lazy">
         </div>
@@ -435,7 +435,7 @@
       <summary class="btn btn-outline-secondary btn-sm">Ver mapa general</summary>
       <div class="card border-0 shadow-sm mt-2">
         <div class="card-body p-2">
-          <img class="img-fluid w-100 rounded border"
+          <img class="img-fluid rounded border mapa-general-agencias"
                src="{{ url_for('agencies.mapa', job_id=job.id, vista='sin_contraparte', v=resumen.generado) }}"
                alt="Mapa de agencias sin contraparte" loading="lazy">
         </div>

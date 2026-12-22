@@ -968,6 +968,50 @@ def _datos_fuente(fuente: str) -> tuple[str, str]:
 
 MARGEN_CONTEXTO_COMPARACION = (1.0, 0.75)
 MARGEN_CONTEXTO_AGENCIAS = (2.0, 1.5)
+MARGEN_MAPA_GENERAL_AGENCIAS = 0.6
+ASPECTO_MINIMO_MAPA_GENERAL_AGENCIAS = 0.8
+
+
+def extent_eventos_mapa(
+    eventos: list[dict],
+    margen: float = MARGEN_MAPA_GENERAL_AGENCIAS,
+    aspecto_minimo: float = ASPECTO_MINIMO_MAPA_GENERAL_AGENCIAS,
+) -> tuple[float, float, float, float] | None:
+    """Extensión ajustada a los eventos, sin forzar la proporción 2:1.
+
+    Incluye las soluciones anidadas en ``agencias`` y usa un margen pequeño
+    alrededor del área ocupada, para no agregar océano o países vecinos.
+    Si el área es demasiado alta y angosta, amplía solo la longitud hasta
+    ``aspecto_minimo`` para que el encabezado y la leyenda sigan siendo
+    legibles.
+    """
+    lons: list[float] = []
+    lats: list[float] = []
+    for evento in eventos or []:
+        items = [evento]
+        items.extend(evento.get("agencias") or [])
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            try:
+                lons.append(float(item["longitud"]))
+                lats.append(float(item["latitud"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+    if not lons or not lats:
+        return None
+    lon_min = min(lons) - margen
+    lon_max = max(lons) + margen
+    lat_min = min(lats) - margen
+    lat_max = max(lats) + margen
+    ancho = lon_max - lon_min
+    alto = max(1e-6, lat_max - lat_min)
+    if aspecto_minimo > 0 and ancho / alto < aspecto_minimo:
+        ancho_objetivo = alto * aspecto_minimo
+        centro = (lon_min + lon_max) / 2.0
+        lon_min = centro - ancho_objetivo / 2.0
+        lon_max = centro + ancho_objetivo / 2.0
+    return lon_min, lon_max, lat_min, lat_max
 
 
 def _contexto_comparacion(referencia: dict, candidato: dict):

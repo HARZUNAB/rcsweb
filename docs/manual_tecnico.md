@@ -4176,6 +4176,15 @@ los nombres de localidades, no se dibujan las líneas referencia–agencia y no
 aparece el título interno «Eventos sin perfil». La imagen conserva los puntos y
 la leyenda.
 
+El encuadre general no usa la proporción fija `2:1` del core: `plots.extent_eventos_mapa()`
+calcula la caja de todos los eventos y sus agencias, agrega un margen de
+`MARGEN_MAPA_GENERAL_AGENCIAS = 0.6°` y, si el área queda demasiado alta y
+angosta, amplía solo la longitud hasta `ASPECTO_MINIMO_MAPA_GENERAL_AGENCIAS = 0.8`.
+`plot_cli.py` ajusta la figura al aspecto real del encuadre forzado y envuelve
+la leyenda en dos columnas. En la página la imagen usa la clase
+`.mapa-general-agencias`, centrada y con ancho máximo de `720px`. La caché usa
+el prefijo `agencias:v6`.
+
 El mapa por fila acepta `alcance=regional|detalle`:
 
 - `regional` (por defecto): centra el encuadre en el evento de referencia con
