@@ -2493,3 +2493,23 @@ def test_paneles_muestra_solicitudes_de_otro_trabajo(client, login, monkeypatch)
     assert "Cerrada" in grupo
     assert f"Trabajo {job_anterior.id[:8]}" in grupo
     assert "solicitud relacionada" in grupo
+
+
+def test_paneles_fija_columna_fecha_en_listados(client, login, monkeypatch):
+    job = _panel_con_perfil_y_territorio(monkeypatch)
+    login()
+
+    indice = client.get(
+        f"/jobs/{job.id}/paneles",
+        query_string={"dataset": "observaciones"},
+    ).get_data(as_text=True)
+    assert 'tabla-paneles-fija con-seleccion' in indice
+
+    grupo = client.get(
+        f"/jobs/{job.id}/paneles/observaciones/perfil/P001"
+    ).get_data(as_text=True)
+    assert (
+        'class="table table-sm table-hover align-middle mb-0 '
+        'tabla-paneles-fija"'
+    ) in grupo
+    assert "tabla-paneles-fija con-seleccion" not in grupo

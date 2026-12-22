@@ -220,6 +220,62 @@ footer {
   background: #eef4fa;
 }
 
+/* Paneles: la casilla (si existe) y la fecha quedan fijas al desplazar en
+   horizontal. La fecha conserva el mismo ancho que .col-fecha. */
+.tabla-paneles-fija {
+  --seleccion-ancho: 2.4rem;
+  --fecha-ancho: 9.5rem;
+}
+
+.tabla-paneles-fija.con-seleccion thead th:nth-child(1),
+.tabla-paneles-fija.con-seleccion tbody td:nth-child(1) {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  width: var(--seleccion-ancho);
+  min-width: var(--seleccion-ancho);
+  max-width: var(--seleccion-ancho);
+  text-align: center;
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+  background-color: #fff;
+  background-clip: padding-box;
+  isolation: isolate;
+  box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.18);
+}
+
+.tabla-paneles-fija.con-seleccion thead th:nth-child(1) {
+  z-index: 5;
+  background: #eef4fa;
+}
+
+.tabla-paneles-fija.con-seleccion thead th:nth-child(2),
+.tabla-paneles-fija.con-seleccion tbody td:nth-child(2),
+.tabla-paneles-fija:not(.con-seleccion) thead th:nth-child(1),
+.tabla-paneles-fija:not(.con-seleccion) tbody td:nth-child(1) {
+  position: sticky;
+  left: var(--seleccion-ancho);
+  z-index: 3;
+  width: var(--fecha-ancho);
+  min-width: var(--fecha-ancho);
+  max-width: var(--fecha-ancho);
+  background-color: #fff;
+  background-clip: padding-box;
+  isolation: isolate;
+  box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.18);
+}
+
+.tabla-paneles-fija:not(.con-seleccion) thead th:nth-child(1),
+.tabla-paneles-fija:not(.con-seleccion) tbody td:nth-child(1) {
+  left: 0;
+}
+
+.tabla-paneles-fija.con-seleccion thead th:nth-child(2),
+.tabla-paneles-fija:not(.con-seleccion) thead th:nth-child(1) {
+  z-index: 4;
+  background: #eef4fa;
+}
+
 /* Vista compacta: oculta las columnas secundarias sin perder el modo
    completo, que se recupera con el mismo interruptor. */
 .tabla-revision.compacta .col-secundaria {
@@ -501,6 +557,8 @@ footer {
 /* La cabecera queda por encima de las columnas fijas horizontales. */
 .tabla-listado-scroll .tabla-revision-fija.con-seleccion thead th:nth-child(1),
 .tabla-listado-scroll .tabla-revision-fija:not(.con-seleccion) thead th:nth-child(1),
+.tabla-listado-scroll .tabla-paneles-fija.con-seleccion thead th:nth-child(1),
+.tabla-listado-scroll .tabla-paneles-fija:not(.con-seleccion) thead th:nth-child(1),
 .tabla-listado-scroll .tabla-resultados thead th:nth-child(1),
 .tabla-listado-scroll .tabla-resultados thead th:nth-child(2),
 .tabla-listado-scroll .tabla-resultados thead th:last-child {
@@ -508,7 +566,8 @@ footer {
 }
 
 .tabla-listado-scroll .tabla-revision-fija.con-seleccion thead th:nth-child(2),
-.tabla-listado-scroll .tabla-revision-fija:not(.con-seleccion) thead th:nth-child(2) {
+.tabla-listado-scroll .tabla-revision-fija:not(.con-seleccion) thead th:nth-child(2),
+.tabla-listado-scroll .tabla-paneles-fija.con-seleccion thead th:nth-child(2) {
   z-index: 11;
 }
 
