@@ -225,7 +225,11 @@ La comparación asocia dos soluciones como el mismo evento cuando coinciden en:
 
 No se exige el mismo día, para no perder eventos que cruzan la medianoche. Por
 cada par se muestran `Δt`, distancia, `Δprof` y `Δmag`. Se marcan como **fuera
-de rango** los pares con `Δt > 3 s` o `Δmag > 0.2`.
+de rango** los pares con `Δt > 3 s`, distancia `> 30 km`, `Δprof > 20 km` o
+`Δmag > 0.2`, además de los pares cuyo tipo de magnitud difiere entre la
+referencia y la agencia. Los mismos badges aparecen en la fila principal del
+evento, con las agencias afectadas en el tooltip, para identificar rápidamente
+los eventos de interés sin abrir cada detalle.
 
 ### Parámetros
 

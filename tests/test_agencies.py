@@ -129,8 +129,36 @@ def test_marca_tiempo_y_magnitud_fuera_de_rango():
     resultado = _comparar([referencia], {"EMSC": [evento]})
     detalle = resultado["comparacion"][0]["agencias"][0]
     assert detalle["flag_tiempo"] is True
+    assert detalle["flag_dist"] is False
+    assert detalle["flag_prof"] is False
     assert detalle["flag_mag"] is True
-    assert detalle["flags"] == "time-mag-"
+    assert detalle["flag_tipo_mag"] is True
+    assert detalle["flags"] == "time-mag-type-"
+
+
+def test_marca_distancia_profundidad_y_tipo_de_magnitud():
+    referencia = _ref(
+        "2026-01-01 00:00:00",
+        -33.0,
+        -71.0,
+        prof=30.0,
+        mag=5.0,
+    )
+    evento = _ag(
+        "2026-01-01 00:00:00",
+        -33.4,
+        -71.0,
+        prof=55.0,
+        mag=5.0,
+    )
+    resultado = _comparar([referencia], {"EMSC": [evento]})
+    detalle = resultado["comparacion"][0]["agencias"][0]
+    assert detalle["flag_tiempo"] is False
+    assert detalle["flag_dist"] is True
+    assert detalle["flag_prof"] is True
+    assert detalle["flag_mag"] is False
+    assert detalle["flag_tipo_mag"] is True
+    assert detalle["flags"] == "dist-prof-type-"
 
 
 def test_agrupa_en_cadena_agencias_distintas():

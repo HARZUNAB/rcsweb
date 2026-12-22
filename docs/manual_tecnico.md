@@ -4110,6 +4110,23 @@ Criterio de asociación:
 mismo evento = |Δt| ≤ VENTANA_SEG (6 s) y distancia ≤ TOL_KM (75 km)
 ```
 
+Criterio de fuera de rango dentro de un par asociado:
+
+```text
+Δt > UMBRAL_TIEMPO_FLAG (3 s)
+distancia > UMBRAL_DISTANCIA_FLAG (30 km)
+|Δprof| > UMBRAL_PROF_FLAG (20 km)
+|Δmag| > TOL_MAG (0.2)
+tipo de magnitud distinto entre referencia y agencia
+```
+
+Cada detalle guarda `flag_tiempo`, `flag_dist`, `flag_prof`, `flag_mag` y
+`flag_tipo_mag`, además del resumen textual `flags` (`time`, `dist`, `prof`,
+`mag`, `type`). La fila principal de la tabla agrega los badges
+correspondientes con las agencias afectadas en el tooltip. El esquema de la
+comparación sube a `ESQUEMA_AGENCIAS = 2`; una comparación guardada con el
+esquema anterior debe regenerarse para incorporar los nuevos flags.
+
 La distancia se calcula con la fórmula de Haversine, no con una caja de grados.
 Se elige la referencia con menor `Δt` y, en empate, la de menor distancia. Los
 eventos de agencia sin contraparte se agrupan en cadena: si A y B coinciden y B

@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 81 variables de entorno, 114 constantes y 29 parámetros de scripts.
+Resumen: 81 variables de entorno, 116 constantes y 29 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -173,14 +173,16 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Constante | Módulo | Valor | Ámbito | Efecto |
 |---|---|---|---|---|
-| `ESQUEMA_AGENCIAS` | `app/services/agencies.py:82` | `1` | regla | Versión del esquema de la comparación con agencias. |
-| `MAX_FILAS` | `app/services/agencies.py:83` | `2000` | operación | Máximo de filas que se muestran por listado en la comparación; la descarga trae todo. |
-| `TIMEOUT_SEG` | `app/services/agencies.py:84` | `30` | operación | Tiempo máximo de espera de cada consulta a una API de agencia, en segundos. |
-| `TOL_KM` | `app/services/agencies.py:78` | `75.0` | regla | Distancia horizontal máxima para asociar una solución de agencia, en kilómetros. |
-| `TOL_MAG` | `app/services/agencies.py:79` | `0.2` | regla | Diferencia de magnitud que se marca como fuera de rango. |
-| `UMBRAL_TIEMPO_FLAG` | `app/services/agencies.py:80` | `3.0` | regla | Diferencia de tiempo que se marca como fuera de rango, en segundos. |
-| `VENTANA_SEG` | `app/services/agencies.py:77` | `6.0` | regla | Ventana temporal máxima para asociar una solución de agencia, en segundos. |
-| `VERSION_ASOCIACION` | `app/services/agencies.py:81` | `1` | regla | Versión del criterio de asociación; al cambiarlo se invalida la comparación guardada. |
+| `ESQUEMA_AGENCIAS` | `app/services/agencies.py:85` | `2` | regla | Versión del esquema de la comparación con agencias. |
+| `MAX_FILAS` | `app/services/agencies.py:86` | `2000` | operación | Máximo de filas que se muestran por listado en la comparación; la descarga trae todo. |
+| `TIMEOUT_SEG` | `app/services/agencies.py:87` | `30` | operación | Tiempo máximo de espera de cada consulta a una API de agencia, en segundos. |
+| `TOL_KM` | `app/services/agencies.py:79` | `75.0` | regla | Distancia horizontal máxima para asociar una solución de agencia, en kilómetros. |
+| `TOL_MAG` | `app/services/agencies.py:80` | `0.2` | regla | Diferencia de magnitud que se marca como fuera de rango. |
+| `UMBRAL_DISTANCIA_FLAG` | `app/services/agencies.py:82` | `30.0` | regla | Diferencia de distancia epicentral que se marca como fuera de rango, en kilómetros. |
+| `UMBRAL_PROF_FLAG` | `app/services/agencies.py:83` | `20.0` | regla | Diferencia de profundidad que se marca como fuera de rango, en kilómetros. |
+| `UMBRAL_TIEMPO_FLAG` | `app/services/agencies.py:81` | `3.0` | regla | Diferencia de tiempo que se marca como fuera de rango, en segundos. |
+| `VENTANA_SEG` | `app/services/agencies.py:78` | `6.0` | regla | Ventana temporal máxima para asociar una solución de agencia, en segundos. |
+| `VERSION_ASOCIACION` | `app/services/agencies.py:84` | `1` | regla | Versión del criterio de asociación; al cambiarlo se invalida la comparación guardada. |
 
 **Correlación y señal**
 
@@ -384,9 +386,11 @@ Los valores que definen una regla de negocio se listan también en D.2. Esta tab
 
 | Regla | Constante | Valor | Módulo |
 |---|---|---|---|
-| Agencias externas | `ESQUEMA_AGENCIAS` | `1` | `app/services/agencies.py` |
+| Agencias externas | `ESQUEMA_AGENCIAS` | `2` | `app/services/agencies.py` |
 | Agencias externas | `TOL_KM` | `75.0` | `app/services/agencies.py` |
 | Agencias externas | `TOL_MAG` | `0.2` | `app/services/agencies.py` |
+| Agencias externas | `UMBRAL_DISTANCIA_FLAG` | `30.0` | `app/services/agencies.py` |
+| Agencias externas | `UMBRAL_PROF_FLAG` | `20.0` | `app/services/agencies.py` |
 | Agencias externas | `UMBRAL_TIEMPO_FLAG` | `3.0` | `app/services/agencies.py` |
 | Agencias externas | `VENTANA_SEG` | `6.0` | `app/services/agencies.py` |
 | Agencias externas | `VERSION_ASOCIACION` | `1` | `app/services/agencies.py` |

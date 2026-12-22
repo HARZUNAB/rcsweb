@@ -308,15 +308,30 @@
             <td>{{ fila.agencias_texto }}</td>
             <td class="text-end">{{ fila.dist_max_texto }}</td>
             <td class="text-nowrap">
-              {% if fila.agencias_fuera_tiempo %}
-              <span class="badge text-bg-warning"
-                    title="Tiempo fuera de rango: {{ fila.agencias_fuera_tiempo|join(', ') }}">tiempo</span>
-              {% endif %}
-              {% if fila.agencias_fuera_mag %}
-              <span class="badge text-bg-warning{% if fila.agencias_fuera_tiempo %} ms-1{% endif %}"
-                    title="Magnitud fuera de rango: {{ fila.agencias_fuera_mag|join(', ') }}">mag</span>
-              {% endif %}
-              {% if not fila.tiene_fuera_rango %}
+              {% if fila.tiene_fuera_rango %}
+              <span class="d-inline-flex flex-wrap gap-1">
+                {% if fila.agencias_fuera_tiempo %}
+                <span class="badge text-bg-warning"
+                      title="Tiempo fuera de rango: {{ fila.agencias_fuera_tiempo|join(', ') }}">tiempo</span>
+                {% endif %}
+                {% if fila.agencias_fuera_dist %}
+                <span class="badge text-bg-warning"
+                      title="Distancia fuera de rango: {{ fila.agencias_fuera_dist|join(', ') }}">dist</span>
+                {% endif %}
+                {% if fila.agencias_fuera_prof %}
+                <span class="badge text-bg-warning"
+                      title="Profundidad fuera de rango: {{ fila.agencias_fuera_prof|join(', ') }}">prof</span>
+                {% endif %}
+                {% if fila.agencias_fuera_mag %}
+                <span class="badge text-bg-warning"
+                      title="Magnitud fuera de rango: {{ fila.agencias_fuera_mag|join(', ') }}">mag</span>
+                {% endif %}
+                {% if fila.agencias_fuera_tipo_mag %}
+                <span class="badge text-bg-warning"
+                      title="Tipo de magnitud distinto: {{ fila.agencias_fuera_tipo_mag|join(', ') }}">tipo</span>
+                {% endif %}
+              </span>
+              {% else %}
               <span class="text-secondary">—</span>
               {% endif %}
             </td>
@@ -365,9 +380,32 @@
                       <td class="text-end">{{ detalle.dprof_texto }}</td>
                       <td class="text-end">{{ detalle.dmag_texto }}</td>
                       <td>
-                        {% if detalle.flag_tiempo %}<span class="badge text-bg-warning">tiempo</span>{% endif %}
-                        {% if detalle.flag_mag %}<span class="badge text-bg-warning">mag</span>{% endif %}
-                        {% if not detalle.flag_tiempo and not detalle.flag_mag %}—{% endif %}
+                        {% if detalle.flag_tiempo or detalle.flag_dist or detalle.flag_prof or detalle.flag_mag or detalle.flag_tipo_mag %}
+                        <span class="d-inline-flex flex-wrap gap-1">
+                          {% if detalle.flag_tiempo %}
+                          <span class="badge text-bg-warning"
+                                title="Tiempo fuera de rango">tiempo</span>
+                          {% endif %}
+                          {% if detalle.flag_dist %}
+                          <span class="badge text-bg-warning"
+                                title="Distancia fuera de rango (> 30 km)">dist</span>
+                          {% endif %}
+                          {% if detalle.flag_prof %}
+                          <span class="badge text-bg-warning"
+                                title="Profundidad fuera de rango (> 20 km)">prof</span>
+                          {% endif %}
+                          {% if detalle.flag_mag %}
+                          <span class="badge text-bg-warning"
+                                title="Magnitud fuera de rango (> 0.2)">mag</span>
+                          {% endif %}
+                          {% if detalle.flag_tipo_mag %}
+                          <span class="badge text-bg-warning"
+                                title="Tipo de magnitud distinto de la referencia">tipo</span>
+                          {% endif %}
+                        </span>
+                        {% else %}
+                        —
+                        {% endif %}
                       </td>
                     </tr>
                     {% endfor %}

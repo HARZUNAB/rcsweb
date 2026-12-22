@@ -130,17 +130,92 @@ def _detalle_vista(detalle: dict) -> dict:
     }
 
 
+def _numero_flag(valor) -> float | None:
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
 def _fila_vista(fila: dict) -> dict:
-    detalle = [_detalle_vista(item) for item in fila.get("agencias") or []]
+    tipo_ref = str(fila.get("tipo_mag") or "").strip().casefold()
+    detalle = []
+    for item in fila.get("agencias") or []:
+        vista = _detalle_vista(item)
+        dt = _numero_flag(vista.get("dt_seg"))
+        dist = _numero_flag(vista.get("dist_km"))
+        dprof = _numero_flag(vista.get("dprof"))
+        dmag = _numero_flag(vista.get("dmag"))
+        tipo_ag = str(vista.get("tipo_mag") or "").strip().casefold()
+        flag_tiempo = (
+            bool(vista.get("flag_tiempo"))
+            if "flag_tiempo" in vista
+            else dt is not None and dt > agencies.UMBRAL_TIEMPO_FLAG
+        )
+        flag_dist = (
+            bool(vista.get("flag_dist"))
+            if "flag_dist" in vista
+            else dist is not None and dist > agencies.UMBRAL_DISTANCIA_FLAG
+        )
+        flag_prof = (
+            bool(vista.get("flag_prof"))
+            if "flag_prof" in vista
+            else dprof is not None and dprof > agencies.UMBRAL_PROF_FLAG
+        )
+        flag_mag = (
+            bool(vista.get("flag_mag"))
+            if "flag_mag" in vista
+            else dmag is not None and dmag > agencies.TOL_MAG
+        )
+        flag_tipo_mag = bool(
+            tipo_ref and tipo_ag and tipo_ref != tipo_ag
+        )
+        marcas = []
+        if flag_tiempo:
+            marcas.append("time")
+        if flag_dist:
+            marcas.append("dist")
+        if flag_prof:
+            marcas.append("prof")
+        if flag_mag:
+            marcas.append("mag")
+        if flag_tipo_mag:
+            marcas.append("type")
+        vista.update(
+            {
+                "flag_tiempo": flag_tiempo,
+                "flag_dist": flag_dist,
+                "flag_prof": flag_prof,
+                "flag_mag": flag_mag,
+                "flag_tipo_mag": flag_tipo_mag,
+                "flags": "-".join(marcas) + ("-" if marcas else ""),
+            }
+        )
+        detalle.append(vista)
     fuera_tiempo = [
         item["agencia"]
         for item in detalle
         if item.get("flag_tiempo") and item.get("agencia")
     ]
+    fuera_dist = [
+        item["agencia"]
+        for item in detalle
+        if item.get("flag_dist") and item.get("agencia")
+    ]
+    fuera_prof = [
+        item["agencia"]
+        for item in detalle
+        if item.get("flag_prof") and item.get("agencia")
+    ]
     fuera_mag = [
         item["agencia"]
         for item in detalle
         if item.get("flag_mag") and item.get("agencia")
+    ]
+    fuera_tipo_mag = [
+        item["agencia"]
+        for item in detalle
+        if item.get("flag_tipo_mag") and item.get("agencia")
     ]
     return {
         **fila,
@@ -153,8 +228,17 @@ def _fila_vista(fila: dict) -> dict:
         "dist_max_texto": _texto_numero(fila.get("dist_max_km"), 1),
         "agencias_detalle": detalle,
         "agencias_fuera_tiempo": fuera_tiempo,
+        "agencias_fuera_dist": fuera_dist,
+        "agencias_fuera_prof": fuera_prof,
         "agencias_fuera_mag": fuera_mag,
-        "tiene_fuera_rango": bool(fuera_tiempo or fuera_mag),
+        "agencias_fuera_tipo_mag": fuera_tipo_mag,
+        "tiene_fuera_rango": bool(
+            fuera_tiempo
+            or fuera_dist
+            or fuera_prof
+            or fuera_mag
+            or fuera_tipo_mag
+        ),
     }
 
 

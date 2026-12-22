@@ -4,7 +4,8 @@ La comparación sigue el criterio del proyecto base ``revisacatalogosweb``:
 las soluciones de EMSC, USGS (NEIC) y GFZ se asocian con el catálogo de
 referencia cuando coinciden en tiempo y espacio (``|Δt| ≤ 6 s`` y
 ``≤ 75 km``). Por cada par se guardan ``Δt``, distancia, ``Δprof`` y
-``Δmag``; los desvíos por encima de 3 s o 0.2 se marcan como fuera de rango.
+``Δmag``; los desvíos por encima de 3 s, 30 km, 20 km o 0.2, y los tipos de
+magnitud distintos, se marcan como fuera de rango.
 
 El módulo no depende de Flask: recibe rutas y callbacks de progreso. La capa
 web y Celery lo invocan desde ``app/blueprints/agencies.py`` y
@@ -78,8 +79,10 @@ VENTANA_SEG = 6.0
 TOL_KM = 75.0
 TOL_MAG = 0.2
 UMBRAL_TIEMPO_FLAG = 3.0
+UMBRAL_DISTANCIA_FLAG = 30.0
+UMBRAL_PROF_FLAG = 20.0
 VERSION_ASOCIACION = 1
-ESQUEMA_AGENCIAS = 1
+ESQUEMA_AGENCIAS = 2
 MAX_FILAS = 2000
 TIMEOUT_SEG = 30
 
@@ -605,11 +608,27 @@ def _delta(referencia: dict, agencia_evento: dict) -> dict:
         if mag_ref is not None and mag_ag is not None
         else None
     )
+    tipo_ref = _texto(referencia.get("tipo_mag")).casefold()
+    tipo_ag = _texto(agencia_evento.get("tipo_mag")).casefold()
+    flag_tipo_mag = bool(
+        tipo_ref and tipo_ag and tipo_ref != tipo_ag
+    )
+    flag_dist = (
+        distancia is not None and distancia > UMBRAL_DISTANCIA_FLAG
+    )
+    flag_prof = dprof is not None and dprof > UMBRAL_PROF_FLAG
+    flag_mag = dmag is not None and dmag > TOL_MAG
     marcas = []
     if dt > UMBRAL_TIEMPO_FLAG:
         marcas.append("time")
-    if dmag is not None and dmag > TOL_MAG:
+    if flag_dist:
+        marcas.append("dist")
+    if flag_prof:
+        marcas.append("prof")
+    if flag_mag:
         marcas.append("mag")
+    if flag_tipo_mag:
+        marcas.append("type")
     return {
         "agencia": agencia_evento["agencia"],
         "fecha_hora": agencia_evento["fecha_hora"],
@@ -624,7 +643,10 @@ def _delta(referencia: dict, agencia_evento: dict) -> dict:
         "dprof": None if dprof is None else round(dprof, 1),
         "dmag": None if dmag is None else round(dmag, 1),
         "flag_tiempo": dt > UMBRAL_TIEMPO_FLAG,
-        "flag_mag": dmag is not None and dmag > TOL_MAG,
+        "flag_dist": flag_dist,
+        "flag_prof": flag_prof,
+        "flag_mag": flag_mag,
+        "flag_tipo_mag": flag_tipo_mag,
         "flags": "-".join(marcas) + ("-" if marcas else ""),
     }
 

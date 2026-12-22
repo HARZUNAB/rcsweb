@@ -56,7 +56,7 @@ def _generar(job: Job, monkeypatch) -> None:
         -71.0,
         30.0,
         5.1,
-        "M",
+        "ML",
         "Chile",
     )
     monkeypatch.setattr(
@@ -242,18 +242,28 @@ def test_pagina_identifica_eventos_con_valores_fuera_de_rango(
         "M",
         "Chile",
     )
+    evento_dist = agencies._evento_agencia(
+        "USGS",
+        "2026-10-01T00:00:01",
+        -30.4,
+        -71.0,
+        55.0,
+        5.0,
+        "ML",
+        "Chile",
+    )
     monkeypatch.setattr(
         agencies,
         "descargar",
         lambda *args, **kwargs: {
-            "eventos": {"EMSC": [evento]},
-            "errores": {"EMSC": []},
+            "eventos": {"EMSC": [evento], "USGS": [evento_dist]},
+            "errores": {"EMSC": [], "USGS": []},
         },
     )
     agencies.generar(
         workspace,
         "eventquery",
-        ["EMSC"],
+        ["EMSC", "USGS"],
         datetime(2026, 10, 1, tzinfo=UTC),
         datetime(2026, 10, 31, 23, 59, 59, tzinfo=UTC),
         4.0,
@@ -264,6 +274,41 @@ def test_pagina_identifica_eventos_con_valores_fuera_de_rango(
 
     assert "Fuera de rango" in html
     assert "Tiempo fuera de rango: EMSC" in html
+    assert "Distancia fuera de rango: USGS" in html
+    assert "Profundidad fuera de rango: USGS" in html
     assert "Magnitud fuera de rango: EMSC" in html
+    assert "Tipo de magnitud distinto: EMSC" in html
     assert ">tiempo</span>" in html
+    assert ">dist</span>" in html
+    assert ">prof</span>" in html
     assert ">mag</span>" in html
+    assert ">tipo</span>" in html
+
+
+def test_fila_vista_calcula_flags_en_resultados_anteriores():
+    from app.blueprints import agencies as agencies_blueprint
+
+    fila = {
+        "tipo_mag": "MLv",
+        "agencias": [
+            {
+                "agencia": "GFZ",
+                "dt_seg": 2.0,
+                "dist_km": 45.0,
+                "dprof": 25.0,
+                "dmag": 0.1,
+                "tipo_mag": "mb",
+            }
+        ],
+    }
+    vista = agencies_blueprint._fila_vista(fila)
+    detalle = vista["agencias_detalle"][0]
+    assert detalle["flag_tiempo"] is False
+    assert detalle["flag_dist"] is True
+    assert detalle["flag_prof"] is True
+    assert detalle["flag_mag"] is False
+    assert detalle["flag_tipo_mag"] is True
+    assert vista["tiene_fuera_rango"] is True
+    assert vista["agencias_fuera_dist"] == ["GFZ"]
+    assert vista["agencias_fuera_prof"] == ["GFZ"]
+    assert vista["agencias_fuera_tipo_mag"] == ["GFZ"]
