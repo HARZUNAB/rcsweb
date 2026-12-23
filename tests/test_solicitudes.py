@@ -433,6 +433,9 @@ def test_detalle_muestra_indicador_de_descarga(client, login, app):
     assert "data-solicitud-inicio=" in html
     assert "Progreso" in html
     assert "42%" in html
+    assert "col-12 col-lg-8" in html
+    assert "col-12 col-lg-4" in html
+    assert 'class="log-panel mb-0"' in html
 
 
 def test_detalle_muestra_sin_datos_para_catalogo_vacio(
