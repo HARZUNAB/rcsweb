@@ -381,10 +381,12 @@ footer {
   z-index: 1;
 }
 
-/* Catálogos: filas compactas de una línea; la ubicación y el botón de
-   miniaturas comparten la columna fija sin apilarse. */
+/* Catálogos: filas compactas de una línea; la ubicación, el evento y la fecha
+   comparten las columnas fijas izquierdas. */
 .tabla-resultados.tabla-catalogos {
   --perfil-ancho: 270px;
+  --evento-ancho: 250px;
+  --fecha-ancho: 9.5rem;
 }
 
 .tabla-catalogos tbody td {
@@ -398,6 +400,43 @@ footer {
 .tabla-catalogos tbody td:nth-child(2) .small {
   display: inline;
   margin-left: 0.25rem;
+}
+
+.tabla-catalogos thead th:nth-child(2),
+.tabla-catalogos tbody td:nth-child(2) {
+  width: var(--evento-ancho);
+  min-width: var(--evento-ancho);
+  max-width: var(--evento-ancho);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabla-catalogos thead th.col-fecha,
+.tabla-catalogos tbody td.col-fecha {
+  position: sticky;
+  left: calc(var(--perfil-ancho) + var(--evento-ancho));
+  z-index: 3;
+  width: var(--fecha-ancho);
+  min-width: var(--fecha-ancho);
+  max-width: var(--fecha-ancho);
+  background-color: #fff;
+  background-clip: padding-box;
+  isolation: isolate;
+  box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.18);
+}
+
+.tabla-catalogos thead th.col-fecha {
+  z-index: 4;
+  background: #eef4fa;
+}
+
+.tabla-catalogos tbody tr:hover td.col-fecha {
+  background-color: var(--fila-hover) !important;
+}
+
+.tabla-catalogos tbody tr.table-active td.col-fecha,
+.tabla-catalogos tbody tr:has(.seleccion-evento:checked) td.col-fecha {
+  background-color: var(--fila-activa) !important;
 }
 
 .tabla-catalogos .celda-ubicacion .d-flex {
@@ -629,6 +668,7 @@ footer {
 .tabla-listado-scroll > table.tabla-paneles-fija:not(.con-seleccion) > thead th:nth-child(1),
 .tabla-listado-scroll > table.tabla-resultados > thead th:nth-child(1),
 .tabla-listado-scroll > table.tabla-resultados > thead th:nth-child(2),
+.tabla-listado-scroll > table.tabla-resultados > thead th.col-fecha,
 .tabla-listado-scroll > table.tabla-resultados > thead th:last-child {
   z-index: 12;
 }

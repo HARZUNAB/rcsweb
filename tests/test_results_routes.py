@@ -983,6 +983,7 @@ def test_catalogo_lista_con_las_mismas_prestaciones(client, login):
     assert "data-src=" in html
     assert "2026-10-01" in html
     assert "tabla-resultados tabla-catalogos" in html
+    assert "text-nowrap col-fecha" in html
 
 
 def test_catalogo_detalle_de_evento(client, login):
