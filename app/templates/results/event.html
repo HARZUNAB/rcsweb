@@ -955,6 +955,8 @@
         <strong>P+S</strong> exige coherencia P y S en al menos dos bandas.
         <strong>Solo P</strong> y <strong>Solo S</strong> son indicios, no
         señal clara. <strong>Débil</strong> queda bajo el umbral.
+        Las métricas espectrales son evidencia complementaria de diagnóstico y
+        no cambian la clasificación.
       </div>
       <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
@@ -984,16 +986,25 @@
                 {% if fila.p_cc_max is not none %}<span class="ms-1">CC {{ '%.2f'|format(fila.p_cc_max) }}</span>{% endif %}
                 {% if fila.p_sta_lta_max is not none %}<span class="ms-1">STA/LTA {{ '%.1f'|format(fila.p_sta_lta_max) }}</span>{% endif %}
                 {% if fila.p_lag_s is not none %}<span class="ms-1">lag {{ '%.2f'|format(fila.p_lag_s) }} s</span>{% endif %}
-                {% if not fila.p_canal and fila.p_sta_lta_max is none %}—{% endif %}
+                {% if fila.p_espectral_snr_db is not none %}
+                <span class="ms-1" title="Banda {{ fila.p_espectral_banda }} · entropía {{ '%.2f'|format(fila.p_espectral_entropia or 0) }} · planitud {{ '%.2f'|format(fila.p_espectral_planitud or 0) }} · f {{ '%.2f'|format(fila.p_espectral_frecuencia_hz or 0) }} Hz · ancho {{ '%.2f'|format(fila.p_espectral_ancho_banda_hz or 0) }} Hz">SNR esp. {{ '%.1f'|format(fila.p_espectral_snr_db) }} dB</span>
+                {% endif %}
+                {% if fila.coherencia_ref is not none %}
+                <span class="ms-1" title="Coherencia espectral con la estación de referencia">coh ref {{ '%.2f'|format(fila.coherencia_ref) }}</span>
+                {% endif %}
+                {% if not fila.p_canal and fila.p_sta_lta_max is none and fila.p_espectral_snr_db is none %}—{% endif %}
               </td>
               <td class="text-nowrap">
                 {% if fila.s_canal %}<code>{{ fila.s_canal }}</code>{% endif %}
                 {% if fila.s_ventana %}<span class="ms-1 text-secondary">{{ 'emerg.' if fila.s_ventana == 'emergente' else 'impuls.' }}</span>{% endif %}
                 {% if fila.s_sta_lta_max is not none %}<span class="ms-1">STA/LTA {{ '%.1f'|format(fila.s_sta_lta_max) }}</span>{% endif %}
+                {% if fila.s_espectral_snr_db is not none %}
+                <span class="ms-1" title="Banda {{ fila.s_espectral_banda }} · entropía {{ '%.2f'|format(fila.s_espectral_entropia or 0) }} · planitud {{ '%.2f'|format(fila.s_espectral_planitud or 0) }} · f {{ '%.2f'|format(fila.s_espectral_frecuencia_hz or 0) }} Hz · ancho {{ '%.2f'|format(fila.s_espectral_ancho_banda_hz or 0) }} Hz">SNR esp. {{ '%.1f'|format(fila.s_espectral_snr_db) }} dB</span>
+                {% endif %}
                 {% if fila.s_p_observado_s is not none and fila.s_p_esperado_s is not none %}
                 <span class="ms-1">S-P {{ '%.1f'|format(fila.s_p_observado_s) }}/{{ '%.1f'|format(fila.s_p_esperado_s) }} s</span>
                 {% endif %}
-                {% if not fila.s_canal %}—{% endif %}
+                {% if not fila.s_canal and fila.s_espectral_snr_db is none %}—{% endif %}
               </td>
               <td class="text-nowrap" title="{{ fila.motivo }}">
                 <span class="badge text-bg-{{ fila.clase }}">{{ fila.estado }}</span>

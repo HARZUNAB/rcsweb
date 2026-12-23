@@ -18,8 +18,9 @@ import time
 from datetime import UTC, datetime
 
 import numpy as np
+from scipy import signal as scipy_signal
 
-VERSION = 1
+VERSION = 2
 
 ESTADO_CON_DATOS = "CON_DATOS"
 ESTADO_SIN_DATOS = "SIN_DATOS"
@@ -42,6 +43,10 @@ ETIQUETAS = {
 MAX_CANDIDATOS = 500
 MAX_VENTANA_S = 600.0
 MIN_MUESTRAS = 50
+VENTANA_RUIDO_S = 8.0
+VENTANA_EVENTO_ANTES_S = 0.5
+VENTANA_EVENTO_DESPUES_S = 3.0
+NPERSEG_ESPECTRAL = 256
 
 
 class ErrorCorrelacion(ValueError):
@@ -347,6 +352,306 @@ def racha_sobre_umbral(
     return (derecha - izquierda + 1) / float(fs)
 
 
+def _psd_ventana(
+    datos: np.ndarray,
+    fs: float,
+    banda: tuple[float, float],
+) -> tuple[np.ndarray | None, np.ndarray | None, float | None]:
+    """PSD de una ventana dentro de la banda; devuelve frecuencias, PSD y df."""
+    datos = np.asarray(datos, dtype=float)
+    if datos.size < 16 or fs <= 0:
+        return None, None, None
+    datos = np.nan_to_num(datos, nan=0.0, posinf=0.0, neginf=0.0)
+    nperseg = max(8, min(datos.size, NPERSEG_ESPECTRAL))
+    noverlap = nperseg // 2
+    try:
+        freqs, psd = scipy_signal.welch(
+            datos,
+            fs=fs,
+            window="hann",
+            nperseg=nperseg,
+            noverlap=noverlap,
+            detrend="linear",
+            scaling="density",
+        )
+    except ValueError:
+        return None, None, None
+    fmin, fmax = banda
+    mascara = (
+        (freqs >= fmin)
+        & (freqs <= fmax)
+        & np.isfinite(psd)
+    )
+    if int(np.count_nonzero(mascara)) < 2:
+        mascara = (freqs > 0) & np.isfinite(psd)
+    if int(np.count_nonzero(mascara)) < 2:
+        return None, None, None
+    freqs = freqs[mascara]
+    psd = np.maximum(psd[mascara], 0.0)
+    df = (
+        float(freqs[1] - freqs[0])
+        if freqs.size > 1
+        else float(fs / max(1, nperseg))
+    )
+    return freqs, psd, df
+
+
+def metricas_espectrales(
+    datos,
+    fs: float,
+    banda: tuple[float, float],
+) -> dict | None:
+    """Forma espectral y potencia integrada de una ventana en la banda."""
+    datos = np.asarray(datos, dtype=float)
+    freqs, psd, df = _psd_ventana(datos, fs, banda)
+    if freqs is None or psd is None or df is None:
+        return None
+    total = float(np.sum(psd))
+    potencia = float(total * df)
+    if not math.isfinite(potencia) or potencia <= 0:
+        return None
+    p = psd / total
+    eps = 1e-12
+    if p.size > 1:
+        entropia = float(-np.sum(p * np.log(p + eps)) / math.log(p.size))
+    else:
+        entropia = 0.0
+    entropia = min(1.0, max(0.0, entropia))
+    media = float(np.mean(psd))
+    if media > 0:
+        planitud = float(np.exp(np.mean(np.log(psd + eps))) / (media + eps))
+    else:
+        planitud = 0.0
+    planitud = min(1.0, max(0.0, planitud))
+    centro = float(np.sum(freqs * p))
+    ancho = float(
+        math.sqrt(
+            max(0.0, float(np.sum(p * (freqs - centro) ** 2)))
+        )
+    )
+    indice = int(np.argmax(psd))
+    return {
+        "potencia": potencia,
+        "entropia": round(entropia, 4),
+        "planitud": round(planitud, 4),
+        "frecuencia_dominante_hz": round(float(freqs[indice]), 3),
+        "ancho_banda_hz": round(ancho, 3),
+        "concentracion": round(float(psd[indice] / total), 4),
+        "muestras": int(datos.size),
+    }
+
+
+def _coherencia_espectral(
+    referencia: np.ndarray,
+    candidata: np.ndarray,
+    fs: float,
+    banda: tuple[float, float],
+) -> tuple[float | None, float | None]:
+    """Coherencia y similitud de forma espectral contra la referencia."""
+    ref = np.asarray(referencia, dtype=float)
+    cand = np.asarray(candidata, dtype=float)
+    n = min(ref.size, cand.size)
+    if n < 16 or fs <= 0:
+        return None, None
+    ref = np.nan_to_num(ref[:n], nan=0.0, posinf=0.0, neginf=0.0)
+    cand = np.nan_to_num(cand[:n], nan=0.0, posinf=0.0, neginf=0.0)
+    nperseg = max(8, min(n, NPERSEG_ESPECTRAL))
+    noverlap = nperseg // 2
+    try:
+        freqs, coh = scipy_signal.coherence(
+            ref,
+            cand,
+            fs=fs,
+            window="hann",
+            nperseg=nperseg,
+            noverlap=noverlap,
+            detrend="linear",
+        )
+    except ValueError:
+        coh = None
+    coherencia = None
+    if coh is not None:
+        fmin, fmax = banda
+        mascara = (
+            (freqs >= fmin)
+            & (freqs <= fmax)
+            & np.isfinite(coh)
+        )
+        if int(np.count_nonzero(mascara)) < 2:
+            mascara = (freqs > 0) & np.isfinite(coh)
+        if np.any(mascara):
+            coherencia = float(np.nanmean(coh[mascara]))
+    _freqs_r, p_ref, _df_r = _psd_ventana(ref, fs, banda)
+    _freqs_c, p_cand, _df_c = _psd_ventana(cand, fs, banda)
+    similitud = None
+    if (
+        p_ref is not None
+        and p_cand is not None
+        and p_ref.shape == p_cand.shape
+    ):
+        norma_r = float(np.linalg.norm(p_ref))
+        norma_c = float(np.linalg.norm(p_cand))
+        if norma_r > 0 and norma_c > 0:
+            similitud = float(
+                np.dot(p_ref, p_cand) / (norma_r * norma_c)
+            )
+    return coherencia, similitud
+
+
+def _metricas_espectrales_candidato(
+    traza: dict,
+    template: dict | None,
+    ventana_cc: dict | None,
+    *,
+    esperado: float,
+    esperado_s: float | None,
+    sta_time: float | None,
+    s_sta_time: float | None,
+    fs: float,
+    banda: tuple[float, float],
+    max_lag_s: float,
+    lag_s: float | None,
+) -> dict:
+    """Métricas espectrales de ruido, P y S para diagnóstico."""
+    datos = traza["datos"]
+    inicio = float(traza["inicio"])
+    fin = inicio + datos.size / float(fs)
+
+    def _segmento(desde: float, hasta: float) -> np.ndarray | None:
+        a = max(0, int(round((desde - inicio) * fs)))
+        b = min(datos.size, int(round((hasta - inicio) * fs)))
+        if b - a < 16:
+            return None
+        return datos[a:b]
+
+    def _snr_db(
+        evento: dict | None,
+        ruido: dict | None,
+    ) -> float | None:
+        if not evento or not ruido:
+            return None
+        potencia_evento = _numero(evento.get("potencia"))
+        potencia_ruido = _numero(ruido.get("potencia"))
+        if (
+            potencia_evento is None
+            or potencia_ruido is None
+            or potencia_evento <= 0
+            or potencia_ruido <= 0
+        ):
+            return None
+        return round(
+            10.0 * math.log10(potencia_evento / potencia_ruido), 2
+        )
+
+    ruido_fin = min(fin, esperado - 1.5)
+    ruido_inicio = max(inicio, ruido_fin - VENTANA_RUIDO_S)
+    ruido_datos = _segmento(ruido_inicio, ruido_fin)
+    if ruido_datos is None:
+        ruido_fin = min(fin, esperado - 0.5)
+        ruido_inicio = max(inicio, ruido_fin - 4.0)
+        ruido_datos = _segmento(ruido_inicio, ruido_fin)
+    ruido = (
+        metricas_espectrales(ruido_datos, fs, banda)
+        if ruido_datos is not None
+        else None
+    )
+
+    tiempo_p = sta_time if sta_time is not None else esperado
+    p_inicio = tiempo_p - VENTANA_EVENTO_ANTES_S
+    p_fin = min(fin, tiempo_p + VENTANA_EVENTO_DESPUES_S)
+    p_datos = _segmento(p_inicio, p_fin)
+    p_espectral = (
+        metricas_espectrales(p_datos, fs, banda)
+        if p_datos is not None
+        else None
+    )
+
+    s_espectral = None
+    s_datos = None
+    tiempo_s = s_sta_time if s_sta_time is not None else esperado_s
+    if tiempo_s is not None:
+        s_inicio = tiempo_s - VENTANA_EVENTO_ANTES_S
+        s_fin = min(fin, tiempo_s + VENTANA_EVENTO_DESPUES_S)
+        s_datos = _segmento(s_inicio, s_fin)
+        if s_datos is not None:
+            s_espectral = metricas_espectrales(s_datos, fs, banda)
+
+    coherencia = None
+    similitud = None
+    if (
+        template is not None
+        and ventana_cc is not None
+        and lag_s is not None
+    ):
+        ref_datos = template.get("datos")
+        ref_datos = (
+            np.asarray(ref_datos, dtype=float)
+            if ref_datos is not None
+            else np.asarray([], dtype=float)
+        )
+        cand_datos = ventana_cc.get("datos")
+        cand_datos = (
+            np.asarray(cand_datos, dtype=float)
+            if cand_datos is not None
+            else np.asarray([], dtype=float)
+        )
+        desplazamiento = int(round((max_lag_s + lag_s) * fs))
+        if (
+            ref_datos.size >= 16
+            and 0 <= desplazamiento
+            and desplazamiento + ref_datos.size <= cand_datos.size
+        ):
+            alineada = cand_datos[
+                desplazamiento : desplazamiento + ref_datos.size
+            ]
+            coherencia, similitud = _coherencia_espectral(
+                ref_datos, alineada, fs, banda
+            )
+
+    def _campos(prefijo: str, valores: dict | None) -> dict:
+        if not valores:
+            return {
+                f"{prefijo}_snr_db": None,
+                f"{prefijo}_entropia": None,
+                f"{prefijo}_planitud": None,
+                f"{prefijo}_frecuencia_dominante_hz": None,
+                f"{prefijo}_ancho_banda_hz": None,
+                f"{prefijo}_concentracion": None,
+            }
+        return {
+            f"{prefijo}_snr_db": _snr_db(valores, ruido),
+            f"{prefijo}_entropia": valores.get("entropia"),
+            f"{prefijo}_planitud": valores.get("planitud"),
+            f"{prefijo}_frecuencia_dominante_hz": valores.get(
+                "frecuencia_dominante_hz"
+            ),
+            f"{prefijo}_ancho_banda_hz": valores.get("ancho_banda_hz"),
+            f"{prefijo}_concentracion": valores.get("concentracion"),
+        }
+
+    return {
+        **_campos("p", p_espectral),
+        **_campos("s", s_espectral),
+        "coherencia_ref": (
+            round(coherencia, 4) if coherencia is not None else None
+        ),
+        "similitud_espectral_ref": (
+            round(similitud, 4) if similitud is not None else None
+        ),
+        "ventana_ruido_s": (
+            round(ruido_fin - ruido_inicio, 2)
+            if ruido_datos is not None
+            else 0.0
+        ),
+        "ventana_p_s": (
+            round(len(p_datos) / fs, 2) if p_datos is not None else 0.0
+        ),
+        "ventana_s_s": (
+            round(len(s_datos) / fs, 2) if s_datos is not None else 0.0
+        ),
+    }
+
+
 def clasificar(
     *,
     cc_max: float | None,
@@ -550,6 +855,7 @@ def analizar(payload: dict) -> dict:
             "s_p_esperado_s": None,
             "muestras": 0,
             "motivo": "",
+            "espectral": {},
         }
         try:
             parse_stream(stream)
@@ -669,6 +975,19 @@ def analizar(payload: dict) -> dict:
             if sta_time is not None and s_sta_time is not None:
                 s_p_observado = s_sta_time - sta_time
             s_p_esperado = esperado_s - esperado
+        espectral = _metricas_espectrales_candidato(
+            traza,
+            template,
+            ventana_cc,
+            esperado=esperado,
+            esperado_s=esperado_s,
+            sta_time=sta_time,
+            s_sta_time=s_sta_time,
+            fs=fs,
+            banda=banda,
+            max_lag_s=max_lag,
+            lag_s=lag_s,
+        )
         clasificacion, motivo = clasificar(
             cc_max=cc_max,
             lag_s=lag_s,
@@ -699,6 +1018,7 @@ def analizar(payload: dict) -> dict:
                 "clasificacion": clasificacion,
                 "etiqueta": ETIQUETAS[clasificacion],
                 "motivo": motivo,
+                "espectral": espectral,
             }
         )
         resultados.append(item)
@@ -746,6 +1066,7 @@ __all__ = [
     "clasificar",
     "correlacion_max",
     "media_movil",
+    "metricas_espectrales",
     "parse_stream",
     "racha_sobre_umbral",
     "sta_lta_ratio",

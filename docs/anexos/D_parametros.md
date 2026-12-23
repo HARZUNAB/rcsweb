@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 81 variables de entorno, 116 constantes y 29 parámetros de scripts.
+Resumen: 81 variables de entorno, 120 constantes y 29 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -188,10 +188,14 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Constante | Módulo | Valor | Ámbito | Efecto |
 |---|---|---|---|---|
-| `MAX_CANDIDATOS` | `core/correlacion.py:42` | `500` | operación | Máximo de candidatas por consulta al sidecar; cubre 400 km con tres componentes. |
-| `MAX_VENTANA_S` | `core/correlacion.py:43` | `600.0` | operación | Duración máxima de la ventana analizada, en segundos. |
-| `MIN_MUESTRAS` | `core/correlacion.py:44` | `50` | operación | Muestras mínimas para calcular métricas. |
-| `VERSION` | `core/correlacion.py:22` | `1` | operación | Versión del contrato de correlación. |
+| `MAX_CANDIDATOS` | `core/correlacion.py:43` | `500` | operación | Máximo de candidatas por consulta al sidecar; cubre 400 km con tres componentes. |
+| `MAX_VENTANA_S` | `core/correlacion.py:44` | `600.0` | operación | Duración máxima de la ventana analizada, en segundos. |
+| `MIN_MUESTRAS` | `core/correlacion.py:45` | `50` | operación | Muestras mínimas para calcular métricas. |
+| `NPERSEG_ESPECTRAL` | `core/correlacion.py:49` | `256` | operación | Muestras por segmento del PSD de Welch para las métricas espectrales. |
+| `VENTANA_EVENTO_ANTES_S` | `core/correlacion.py:47` | `0.5` | operación | Margen previo al tiempo P o S usado en la ventana espectral del evento. |
+| `VENTANA_EVENTO_DESPUES_S` | `core/correlacion.py:48` | `3.0` | operación | Duración posterior al tiempo P o S de la ventana espectral del evento. |
+| `VENTANA_RUIDO_S` | `core/correlacion.py:46` | `8.0` | operación | Duración de la ventana de ruido previa usada como referencia espectral. |
+| `VERSION` | `core/correlacion.py:23` | `2` | operación | Versión del contrato de correlación. |
 
 **Cruces y comparación**
 

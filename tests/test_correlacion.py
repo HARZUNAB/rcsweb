@@ -233,3 +233,52 @@ def test_analizar_calcula_s_y_sp_observado(monkeypatch):
     assert item["s_sta_lta_max"] > 3.0
     assert item["s_p_esperado_s"] == 20.0
     assert abs(item["s_p_observado_s"] - 20.0) < 2.0
+    espectral = item["espectral"]
+    assert espectral["p_snr_db"] is not None
+    assert espectral["p_entropia"] is not None
+    assert espectral["s_snr_db"] is not None
+    assert espectral["coherencia_ref"] is not None
+    assert 0.0 <= espectral["coherencia_ref"] <= 1.0
+
+
+def test_metricas_espectrales_distinguen_pulso_y_ruido():
+    fs = 100.0
+    rng = np.random.default_rng(17)
+    ruido = rng.normal(0.0, 0.01, int(8 * fs))
+    t = np.arange(int(4 * fs)) / fs
+    pulso = np.exp(-t / 1.2) * (
+        np.sin(2 * np.pi * 3.0 * t)
+        + 0.6 * np.sin(2 * np.pi * 6.0 * t)
+        + 0.3 * np.sin(2 * np.pi * 9.0 * t)
+    )
+    m_ruido = correlacion.metricas_espectrales(ruido, fs, (1.0, 10.0))
+    m_pulso = correlacion.metricas_espectrales(pulso, fs, (1.0, 10.0))
+
+    assert m_ruido is not None and m_pulso is not None
+    assert m_pulso["potencia"] > m_ruido["potencia"] * 100
+    assert 0.0 <= m_pulso["entropia"] <= 1.0
+    assert 0.0 <= m_pulso["planitud"] <= 1.0
+    assert 1.0 <= m_pulso["frecuencia_dominante_hz"] <= 10.0
+    assert m_pulso["ancho_banda_hz"] > 0.0
+
+
+def test_coherencia_espectral_compara_referencia_y_ruido():
+    fs = 100.0
+    rng = np.random.default_rng(23)
+    t = np.arange(int(8 * fs)) / fs
+    ref = np.exp(-t / 1.5) * (
+        np.sin(2 * np.pi * 2.0 * t) + np.sin(2 * np.pi * 4.0 * t)
+    )
+    ruido = rng.normal(0.0, 0.5, ref.size)
+
+    coh_igual, sim_igual = correlacion._coherencia_espectral(
+        ref, ref, fs, (1.0, 10.0)
+    )
+    coh_ruido, sim_ruido = correlacion._coherencia_espectral(
+        ref, ruido, fs, (1.0, 10.0)
+    )
+
+    assert coh_igual == pytest.approx(1.0, abs=1e-6)
+    assert sim_igual == pytest.approx(1.0, abs=1e-6)
+    assert coh_ruido is not None and coh_ruido < 0.5
+    assert sim_ruido is not None and sim_ruido < 0.9

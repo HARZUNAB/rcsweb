@@ -1478,6 +1478,88 @@ def test_detalle_ui_resume_metricas_por_estacion():
     assert resumen["banda"] == "1-10"
 
 
+def test_resumen_metricas_incluye_evidencia_espectral():
+    espectral = {
+        "p_snr_db": 12.34,
+        "p_entropia": 0.61,
+        "p_planitud": 0.22,
+        "p_frecuencia_dominante_hz": 4.2,
+        "p_ancho_banda_hz": 2.1,
+        "p_concentracion": 0.31,
+        "s_snr_db": 7.8,
+        "s_entropia": 0.68,
+        "s_planitud": 0.18,
+        "s_frecuencia_dominante_hz": 5.1,
+        "s_ancho_banda_hz": 2.7,
+        "s_concentracion": 0.25,
+        "coherencia_ref": 0.74,
+        "similitud_espectral_ref": 0.86,
+    }
+    detalle = {
+        "claras": {"C1.X": ["1-10", "2-15"]},
+        "distancias": {"C1.X": 30.0},
+        "origenes": {"C1.X": "sin_picar"},
+        "metricas": {
+            "C1.X..HNZ": {
+                "1-10": {
+                    "componente": "vertical",
+                    "sta_lta_max": 6.0,
+                    "espectral": {**espectral, "p_snr_db": 8.0},
+                },
+                "2-15": {
+                    "componente": "vertical",
+                    "sta_lta_max": 9.0,
+                    "espectral": espectral,
+                },
+            }
+        },
+    }
+
+    resumen = picks_signal.detalle_ui(detalle)["metricas"]["C1.X"]
+    assert resumen["p_espectral_snr_db"] == 12.34
+    assert resumen["p_espectral_banda"] == "2-15"
+    assert resumen["p_espectral_entropia"] == 0.61
+    assert resumen["s_espectral_snr_db"] == 7.8
+    assert resumen["s_espectral_ancho_banda_hz"] == 2.7
+    assert resumen["coherencia_ref"] == 0.74
+    assert resumen["similitud_espectral_ref"] == 0.86
+
+    filas = picks_signal.filas_senal(detalle)
+    fila = next(item for item in filas if item["etiqueta"] == "C1.X")
+    assert fila["p_espectral_snr_db"] == 12.34
+    assert fila["s_espectral_snr_db"] == 7.8
+    assert fila["coherencia_ref"] == 0.74
+
+
+def test_combinar_conserva_metricas_espectrales():
+    def respuesta(payload):
+        datos = _respuesta_con_s("CAND")
+        datos["resultados"][0]["espectral"] = {
+            "p_snr_db": 11.5,
+            "p_entropia": 0.55,
+            "coherencia_ref": 0.7,
+        }
+        return datos
+
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=respuesta,
+    )
+
+    assert resultado["senal_n"] == 1
+    metricas = resultado["detalle"]["metricas"]["C1.CAND..HNZ"]
+    assert metricas
+    assert any(
+        (info.get("espectral") or {}).get("p_snr_db") == 11.5
+        for info in metricas.values()
+    )
+    resumen = picks_signal.detalle_ui(resultado["detalle"])["metricas"]
+    assert resumen["C1.CAND"]["p_espectral_snr_db"] == 11.5
+    assert resumen["C1.CAND"]["coherencia_ref"] == 0.7
+
+
 def test_verificacion_sp_confirma_si_p_y_s_coinciden():
     resultado = picks_signal.analizar_evento(
         _evento(),

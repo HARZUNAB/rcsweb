@@ -649,7 +649,23 @@ def test_detalle_resume_senal_sin_lista_corrida(
                 "C1.B02": "sin_picar",
                 "C1.B03": "sin_picar",
             },
-            "metricas": {},
+            "metricas": {
+                "C1.A..HNZ": {
+                    "1-10": {
+                        "componente": "vertical",
+                        "sta_lta_max": 8.4,
+                        "espectral": {
+                            "p_snr_db": 11.2,
+                            "p_entropia": 0.58,
+                            "p_frecuencia_dominante_hz": 4.0,
+                            "p_ancho_banda_hz": 2.0,
+                            "s_snr_db": 6.4,
+                            "s_entropia": 0.65,
+                            "coherencia_ref": 0.68,
+                        },
+                    }
+                }
+            },
             "s_verificada": True,
         }
 
@@ -668,6 +684,8 @@ def test_detalle_resume_senal_sin_lista_corrida(
     assert 'class="badge text-bg-info text-dark">1 solo S</span>' in html
     assert "Verificación P+S activa" in html
     assert "Ver detalle por estación" in html
+    assert "SNR esp. 11.2 dB" in html
+    assert "coh ref 0.68" in html
     assert "Ver estaciones con señal" not in html
     assert "C1.B01I (1-10,2-15); C1.A (1-5,1-10)" not in html
     assert "C1.A" in html

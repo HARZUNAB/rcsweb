@@ -140,9 +140,21 @@
       if (Number.isFinite(lag)) {
         evidencia.push("lag " + lag.toFixed(2) + " s");
       }
+      var snrP = Number(metrica.p_espectral_snr_db);
+      if (Number.isFinite(snrP)) {
+        evidencia.push("SNR esp. P " + snrP.toFixed(1) + " dB");
+      }
+      var cohRef = Number(metrica.coherencia_ref);
+      if (Number.isFinite(cohRef)) {
+        evidencia.push("coh ref " + cohRef.toFixed(2));
+      }
       var sSta = Number(metrica.s_sta_lta_max);
       if (Number.isFinite(sSta)) {
         evidencia.push("S STA/LTA " + sSta.toFixed(1));
+      }
+      var snrS = Number(metrica.s_espectral_snr_db);
+      if (Number.isFinite(snrS)) {
+        evidencia.push("SNR esp. S " + snrS.toFixed(1) + " dB");
       }
       var spObs = Number(metrica.s_p_observado_s);
       var spEsp = Number(metrica.s_p_esperado_s);
@@ -157,6 +169,23 @@
         detalleEvidencia +=
           (detalleEvidencia ? " · banda " : "banda ") + metrica.banda;
       }
+      [
+        ["entropía P", metrica.p_espectral_entropia, 2],
+        ["planitud P", metrica.p_espectral_planitud, 2],
+        ["f P", metrica.p_espectral_frecuencia_hz, 2],
+        ["ancho P", metrica.p_espectral_ancho_banda_hz, 2],
+        ["entropía S", metrica.s_espectral_entropia, 2],
+        ["planitud S", metrica.s_espectral_planitud, 2],
+        ["f S", metrica.s_espectral_frecuencia_hz, 2],
+        ["ancho S", metrica.s_espectral_ancho_banda_hz, 2],
+      ].forEach(function (item) {
+        var valor = Number(item[1]);
+        if (Number.isFinite(valor)) {
+          detalleEvidencia +=
+            (detalleEvidencia ? " · " : "") +
+            item[0] + " " + valor.toFixed(item[2]);
+        }
+      });
       var diferencia = Number(metrica.s_p_diferencia_s);
       if (Number.isFinite(diferencia)) {
         detalleEvidencia +=
