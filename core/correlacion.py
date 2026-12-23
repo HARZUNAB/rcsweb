@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 import numpy as np
 from scipy import signal as scipy_signal
 
-VERSION = 2
+VERSION = 3
 
 ESTADO_CON_DATOS = "CON_DATOS"
 ESTADO_SIN_DATOS = "SIN_DATOS"
@@ -513,9 +513,13 @@ def _metricas_espectrales_candidato(
     lag_s: float | None,
 ) -> dict:
     """Métricas espectrales de ruido, P y S para diagnóstico."""
-    datos = traza["datos"]
+    datos = traza.get("datos_anchos")
+    if datos is None:
+        datos = traza["datos"]
+    datos = np.asarray(datos, dtype=float)
     inicio = float(traza["inicio"])
     fin = inicio + datos.size / float(fs)
+    banda_espectral = (0.5, min(25.0, max(1.0, fs / 2.0)))
 
     def _segmento(desde: float, hasta: float) -> np.ndarray | None:
         a = max(0, int(round((desde - inicio) * fs)))
@@ -551,30 +555,30 @@ def _metricas_espectrales_candidato(
         ruido_inicio = max(inicio, ruido_fin - 4.0)
         ruido_datos = _segmento(ruido_inicio, ruido_fin)
     ruido = (
-        metricas_espectrales(ruido_datos, fs, banda)
+        metricas_espectrales(ruido_datos, fs, banda_espectral)
         if ruido_datos is not None
         else None
     )
 
-    tiempo_p = sta_time if sta_time is not None else esperado
+    tiempo_p = esperado
     p_inicio = tiempo_p - VENTANA_EVENTO_ANTES_S
     p_fin = min(fin, tiempo_p + VENTANA_EVENTO_DESPUES_S)
     p_datos = _segmento(p_inicio, p_fin)
     p_espectral = (
-        metricas_espectrales(p_datos, fs, banda)
+        metricas_espectrales(p_datos, fs, banda_espectral)
         if p_datos is not None
         else None
     )
 
     s_espectral = None
     s_datos = None
-    tiempo_s = s_sta_time if s_sta_time is not None else esperado_s
+    tiempo_s = esperado_s if esperado_s is not None else s_sta_time
     if tiempo_s is not None:
         s_inicio = tiempo_s - VENTANA_EVENTO_ANTES_S
         s_fin = min(fin, tiempo_s + VENTANA_EVENTO_DESPUES_S)
         s_datos = _segmento(s_inicio, s_fin)
         if s_datos is not None:
-            s_espectral = metricas_espectrales(s_datos, fs, banda)
+            s_espectral = metricas_espectrales(s_datos, fs, banda_espectral)
 
     coherencia = None
     similitud = None
@@ -583,13 +587,17 @@ def _metricas_espectrales_candidato(
         and ventana_cc is not None
         and lag_s is not None
     ):
-        ref_datos = template.get("datos")
+        ref_datos = template.get("datos_anchos")
+        if ref_datos is None:
+            ref_datos = template.get("datos")
         ref_datos = (
             np.asarray(ref_datos, dtype=float)
             if ref_datos is not None
             else np.asarray([], dtype=float)
         )
-        cand_datos = ventana_cc.get("datos")
+        cand_datos = ventana_cc.get("datos_anchos")
+        if cand_datos is None:
+            cand_datos = ventana_cc.get("datos")
         cand_datos = (
             np.asarray(cand_datos, dtype=float)
             if cand_datos is not None
@@ -605,7 +613,7 @@ def _metricas_espectrales_candidato(
                 desplazamiento : desplazamiento + ref_datos.size
             ]
             coherencia, similitud = _coherencia_espectral(
-                ref_datos, alineada, fs, banda
+                ref_datos, alineada, fs, banda_espectral
             )
 
     def _campos(prefijo: str, valores: dict | None) -> dict:
@@ -703,12 +711,15 @@ def _ventana(traza: dict, desde: float, hasta: float):
     b = min(datos.size, int(round((hasta - inicio) * fs)))
     if b - a < MIN_MUESTRAS:
         return None
-    return {
+    resultado = {
         "datos": datos[a:b],
         "inicio": inicio + a / fs,
         "fs": fs,
         "stream": traza["stream"],
     }
+    if "datos_anchos" in traza:
+        resultado["datos_anchos"] = traza["datos_anchos"][a:b]
+    return resultado
 
 
 def _leer_ventana(stream: str, desde: float, hasta: float, fs: float, banda):
@@ -717,7 +728,13 @@ def _leer_ventana(stream: str, desde: float, hasta: float, fs: float, banda):
     if hasta - desde > MAX_VENTANA_S:
         hasta = desde + MAX_VENTANA_S
     st = leer_traza(stream, desde, hasta)
-    return preparar_traza(st, fs=fs, banda=banda)
+    traza = preparar_traza(st, fs=fs, banda=banda)
+    if traza is None:
+        return None
+    ancha = preparar_traza(st, fs=fs, banda=(0.0, 0.0))
+    if ancha is not None:
+        traza["datos_anchos"] = ancha["datos"]
+    return traza
 
 
 def _validar(payload: dict) -> dict:

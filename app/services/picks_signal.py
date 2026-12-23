@@ -2005,6 +2005,10 @@ def _resumen_metricas(metricas) -> dict:
                 "s_espectral_banda": "",
                 "coherencia_ref": None,
                 "similitud_espectral_ref": None,
+                "_espectral_p": [],
+                "_espectral_s": [],
+                "_coherencias": [],
+                "_similitudes": [],
             },
         )
         for banda, info in bandas.items():
@@ -2064,64 +2068,63 @@ def _resumen_metricas(metricas) -> dict:
             espectral = info.get("espectral")
             if isinstance(espectral, dict):
                 p_snr = _numero(espectral.get("p_snr_db"))
-                if p_snr is not None and (
-                    registro["p_espectral_snr_db"] is None
-                    or p_snr > registro["p_espectral_snr_db"]
-                ):
-                    registro["p_espectral_snr_db"] = p_snr
-                    registro["p_espectral_entropia"] = _numero(
-                        espectral.get("p_entropia")
+                if p_snr is not None:
+                    registro["_espectral_p"].append(
+                        (p_snr, _texto(banda), espectral)
                     )
-                    registro["p_espectral_planitud"] = _numero(
-                        espectral.get("p_planitud")
-                    )
-                    registro["p_espectral_frecuencia_hz"] = _numero(
-                        espectral.get("p_frecuencia_dominante_hz")
-                    )
-                    registro["p_espectral_ancho_banda_hz"] = _numero(
-                        espectral.get("p_ancho_banda_hz")
-                    )
-                    registro["p_espectral_concentracion"] = _numero(
-                        espectral.get("p_concentracion")
-                    )
-                    registro["p_espectral_banda"] = _texto(banda)
                 s_snr = _numero(espectral.get("s_snr_db"))
-                if s_snr is not None and (
-                    registro["s_espectral_snr_db"] is None
-                    or s_snr > registro["s_espectral_snr_db"]
-                ):
-                    registro["s_espectral_snr_db"] = s_snr
-                    registro["s_espectral_entropia"] = _numero(
-                        espectral.get("s_entropia")
+                if s_snr is not None:
+                    registro["_espectral_s"].append(
+                        (s_snr, _texto(banda), espectral)
                     )
-                    registro["s_espectral_planitud"] = _numero(
-                        espectral.get("s_planitud")
-                    )
-                    registro["s_espectral_frecuencia_hz"] = _numero(
-                        espectral.get("s_frecuencia_dominante_hz")
-                    )
-                    registro["s_espectral_ancho_banda_hz"] = _numero(
-                        espectral.get("s_ancho_banda_hz")
-                    )
-                    registro["s_espectral_concentracion"] = _numero(
-                        espectral.get("s_concentracion")
-                    )
-                    registro["s_espectral_banda"] = _texto(banda)
                 coherencia = _numero(espectral.get("coherencia_ref"))
-                if coherencia is not None and (
-                    registro["coherencia_ref"] is None
-                    or coherencia > registro["coherencia_ref"]
-                ):
-                    registro["coherencia_ref"] = coherencia
+                if coherencia is not None:
+                    registro["_coherencias"].append(coherencia)
                 similitud = _numero(
                     espectral.get("similitud_espectral_ref")
                 )
-                if similitud is not None and (
-                    registro["similitud_espectral_ref"] is None
-                    or similitud > registro["similitud_espectral_ref"]
-                ):
-                    registro["similitud_espectral_ref"] = similitud
+                if similitud is not None:
+                    registro["_similitudes"].append(similitud)
+
+    def _mediana(valores):
+        if not valores:
+            return None
+        ordenados = sorted(valores)
+        return ordenados[len(ordenados) // 2]
+
+    def _resumir_espectral(registro, lado):
+        lista = registro.pop(f"_espectral_{lado}", [])
+        if not lista:
+            return
+        lista.sort(key=lambda item: item[0])
+        snr, banda, espectral = lista[len(lista) // 2]
+        registro[f"{lado}_espectral_snr_db"] = snr
+        registro[f"{lado}_espectral_banda"] = banda
+        registro[f"{lado}_espectral_entropia"] = _numero(
+            espectral.get(f"{lado}_entropia")
+        )
+        registro[f"{lado}_espectral_planitud"] = _numero(
+            espectral.get(f"{lado}_planitud")
+        )
+        registro[f"{lado}_espectral_frecuencia_hz"] = _numero(
+            espectral.get(f"{lado}_frecuencia_dominante_hz")
+        )
+        registro[f"{lado}_espectral_ancho_banda_hz"] = _numero(
+            espectral.get(f"{lado}_ancho_banda_hz")
+        )
+        registro[f"{lado}_espectral_concentracion"] = _numero(
+            espectral.get(f"{lado}_concentracion")
+        )
+
     for registro in acumulado.values():
+        _resumir_espectral(registro, "p")
+        _resumir_espectral(registro, "s")
+        registro["coherencia_ref"] = _mediana(
+            registro.pop("_coherencias", [])
+        )
+        registro["similitud_espectral_ref"] = _mediana(
+            registro.pop("_similitudes", [])
+        )
         registro["sta_lta_max"] = registro["p_sta_lta_max"]
         for clave in ("cc_max", "p_cc_max"):
             if registro[clave] is not None:

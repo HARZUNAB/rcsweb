@@ -262,6 +262,48 @@ def test_metricas_espectrales_distinguen_pulso_y_ruido():
     assert m_pulso["ancho_banda_hz"] > 0.0
 
 
+def test_metricas_espectrales_usan_traza_ancha_y_tiempos_esperados():
+    fs = 100.0
+    n = int(30 * fs)
+    rng = np.random.default_rng(31)
+    datos = rng.normal(0.0, 0.01, n)
+    t = np.arange(n) / fs
+    for centro in (10.0, 20.0):
+        i = int((centro - 0.2) * fs)
+        j = int((centro + 3.0) * fs)
+        tt = t[i:j] - centro
+        datos[i:j] += np.exp(-np.maximum(tt, 0.0) / 1.0) * (
+            np.sin(2 * np.pi * 3.0 * tt)
+            + 0.5 * np.sin(2 * np.pi * 6.0 * tt)
+        )
+    traza = {
+        "datos": np.zeros(n),
+        "datos_anchos": datos,
+        "inicio": 0.0,
+        "fs": fs,
+        "stream": "CX.PRUEBA..HHZ",
+    }
+    espectral = correlacion._metricas_espectrales_candidato(
+        traza,
+        None,
+        None,
+        esperado=10.0,
+        esperado_s=20.0,
+        sta_time=12.0,
+        s_sta_time=22.0,
+        fs=fs,
+        banda=(1.0, 10.0),
+        max_lag_s=5.0,
+        lag_s=None,
+    )
+
+    assert espectral["p_snr_db"] is not None
+    assert espectral["p_snr_db"] > 0
+    assert espectral["s_snr_db"] is not None
+    assert espectral["s_snr_db"] > 0
+    assert espectral["p_frecuencia_dominante_hz"] is not None
+
+
 def test_coherencia_espectral_compara_referencia_y_ruido():
     fs = 100.0
     rng = np.random.default_rng(23)
