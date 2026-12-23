@@ -381,6 +381,63 @@ footer {
   z-index: 1;
 }
 
+/* Catálogos: filas compactas de una línea; la ubicación y el botón de
+   miniaturas comparten la columna fija sin apilarse. */
+.tabla-resultados.tabla-catalogos {
+  --perfil-ancho: 270px;
+}
+
+.tabla-catalogos tbody td {
+  padding-top: 0.16rem;
+  padding-bottom: 0.16rem;
+  font-size: 0.74rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tabla-catalogos tbody td:nth-child(2) .small {
+  display: inline;
+  margin-left: 0.25rem;
+}
+
+.tabla-catalogos .celda-ubicacion .d-flex {
+  align-items: center;
+}
+
+.tabla-catalogos .celda-ubicacion .flex-grow-1 {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.tabla-catalogos .ficha-ubicacion {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.tabla-catalogos .detalle-ubicacion {
+  max-width: 4.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tabla-catalogos .btn-miniaturas {
+  flex: 0 0 auto;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.65rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.tabla-catalogos .seleccion-evento {
+  margin-top: 0 !important;
+}
+
 
 
 /* Mapa general de agencias: encuadre ajustado a los eventos, centrado y sin

@@ -182,7 +182,7 @@
 
       <div class="table-responsive tabla-listado-scroll">
         {# La selección se guarda por trabajo/tabla/opción en el navegador. #}
-        <table class="table table-sm table-hover align-middle tabla-resultados mb-0"
+        <table class="table table-sm table-hover align-middle tabla-resultados{% if clave == 'catalogos' %} tabla-catalogos{% endif %} mb-0"
                data-miniaturas-tabla
                data-seleccion-clave="{{ job.id }}:{{ tabla }}:{{ opcion }}"
                data-url-seleccionados="{{ url_exportar_seleccionados() }}">
@@ -266,7 +266,7 @@
                   <div class="ficha-ubicacion">
                     <span class="badge badge-ubicacion {{ clase_badge }}">{{ ubic.texto }}</span>
                     {% if ubic.detalle %}
-                    <span class="detalle-ubicacion">{{ ubic.detalle }}</span>
+                    <span class="detalle-ubicacion" title="{{ ubic.detalle }}">{{ ubic.detalle }}</span>
                     {% endif %}
                   </div>
                 {% else %}
