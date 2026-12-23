@@ -233,7 +233,13 @@
       }
       const abrir = !caja.classList.contains("abierta");
       caja.classList.toggle("abierta", abrir);
-      boton.textContent = abrir ? "Ocultar miniaturas" : "Ver miniaturas";
+      const etiqueta = abrir ? "Ocultar miniaturas" : "Ver miniaturas";
+      if (boton.classList.contains("btn-miniaturas-icono")) {
+        boton.setAttribute("aria-label", etiqueta);
+        boton.setAttribute("title", etiqueta);
+      } else {
+        boton.textContent = etiqueta;
+      }
       boton.setAttribute("aria-expanded", String(abrir));
       const tabla = boton.closest("[data-miniaturas-tabla]");
       if (tabla) {

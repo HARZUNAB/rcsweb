@@ -384,7 +384,7 @@ footer {
 /* Catálogos: filas compactas de una línea; la ubicación, el evento y la fecha
    comparten las columnas fijas izquierdas. */
 .tabla-resultados.tabla-catalogos {
-  --perfil-ancho: 270px;
+  --perfil-ancho: 215px;
   --evento-ancho: 250px;
   --fecha-ancho: 9.5rem;
 }
@@ -458,7 +458,7 @@ footer {
 }
 
 .tabla-catalogos .detalle-ubicacion {
-  max-width: 4.5rem;
+  max-width: 3.25rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -471,6 +471,19 @@ footer {
   font-size: 0.65rem;
   line-height: 1.1;
   white-space: nowrap;
+}
+
+.tabla-catalogos .btn-miniaturas-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+}
+
+.miniatura-ojo-icono {
+  display: block;
 }
 
 .tabla-catalogos .seleccion-evento {
