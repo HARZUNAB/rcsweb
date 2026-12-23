@@ -112,7 +112,7 @@
                  aria-label="Buscar" style="min-width: 240px;">
           <button class="btn btn-sm btn-outline-secondary" type="submit">Aplicar</button>
           <a class="btn btn-sm btn-outline-secondary" href="{{ url_tab(opcion) }}">Limpiar</a>
-          {% if not catalogo_restringido %}
+          {% if not catalogo_restringido and clave != 'excluidos' %}
           <div class="form-check form-switch d-flex align-items-center mb-0"
                title="Mostrar u ocultar las miniaturas del perfil y el mini mapa">
             <input class="form-check-input mt-0" type="checkbox" role="switch"
@@ -161,6 +161,7 @@
             Descargar filtrado ({{ tabla.total }})
           </a>
           {% endif %}
+          {% if clave != 'excluidos' %}
           <button class="btn btn-sm btn-outline-secondary" type="button"
                   data-descargar-seleccionados disabled>
             Descargar seleccionados
@@ -169,6 +170,7 @@
                   data-limpiar-seleccion>
             Limpiar selección
           </button>
+          {% endif %}
           {% endif %}
         </div>
       </div>
@@ -182,12 +184,13 @@
 
       <div class="table-responsive tabla-listado-scroll">
         {# La selección se guarda por trabajo/tabla/opción en el navegador. #}
-        <table class="table table-sm table-hover align-middle tabla-resultados{% if clave == 'catalogos' %} tabla-catalogos{% endif %} mb-0"
-               data-miniaturas-tabla
+        <table class="table table-sm table-hover align-middle tabla-resultados{% if clave == 'catalogos' %} tabla-catalogos{% endif %}{% if clave == 'excluidos' %} tabla-excluidos{% endif %} mb-0"
+               {% if clave != 'excluidos' %}data-miniaturas-tabla
                data-seleccion-clave="{{ job.id }}:{{ tabla }}:{{ opcion }}"
-               data-url-seleccionados="{{ url_exportar_seleccionados() }}">
+               data-url-seleccionados="{{ url_exportar_seleccionados() }}"{% endif %}>
           <thead class="table-light">
             <tr>
+              {% if clave != 'excluidos' %}
               <th class="text-nowrap">
                 {% if puede('resultados.exportar') and not catalogo_restringido %}
                 <input class="form-check-input me-1" type="checkbox"
@@ -197,6 +200,7 @@
                 Ubicación
               </th>
               <th class="text-nowrap">Evento</th>
+              {% endif %}
               {% for clave, titulo in columnas %}
               <th class="text-nowrap{% if clave in ('Fecha_Hora', 'fecha_hora', 'fecha_local', 'fecha_eventquery') %} col-fecha{% endif %}">
                 <a class="text-decoration-none text-reset"
@@ -207,16 +211,18 @@
                 </a>
               </th>
               {% endfor %}
-              {% if puede_ver_revisiones %}
+              {% if puede_ver_revisiones and clave != 'excluidos' %}
               <th title="Estado de la solicitud de revisión; incluye solicitudes de otros trabajos con el mismo evento">Solicitud</th>
               {% endif %}
-              {% if not catalogo_restringido %}
+              {% if not catalogo_restringido and clave != 'excluidos' %}
               <th class="text-end">Detalle</th>
               {% endif %}
             </tr>
             <tr class="fila-filtros">
+              {% if clave != 'excluidos' %}
               <th></th>
               <th></th>
+              {% endif %}
               {% for clave, titulo in columnas %}
               <th>
                 <input class="form-control form-control-sm"
@@ -228,10 +234,10 @@
                        aria-label="Filtrar {{ titulo }}">
               </th>
               {% endfor %}
-              {% if puede_ver_revisiones %}
+              {% if puede_ver_revisiones and clave != 'excluidos' %}
               <th></th>
               {% endif %}
-              {% if not catalogo_restringido %}
+              {% if not catalogo_restringido and clave != 'excluidos' %}
               <th></th>
               {% endif %}
             </tr>
@@ -239,6 +245,7 @@
           <tbody>
             {% for fila in tabla.filas %}
             <tr>
+              {% if clave != 'excluidos' %}
               <td class="celda-ubicacion">
                 <div class="d-flex align-items-start gap-2">
                   {% if puede('resultados.exportar') and not catalogo_restringido %}
@@ -294,6 +301,7 @@
                      fila.get('_fuente')
                 ) }}
               </td>
+              {% endif %}
               {% for clave, _titulo in columnas %}
               <td{% if clave in ('Fecha_Hora', 'fecha_hora', 'fecha_local', 'fecha_eventquery') %} class="col-fecha"{% endif %}>
                 {% if clave == 'revision' %}
@@ -305,12 +313,12 @@
                 {% endif %}
               </td>
               {% endfor %}
-              {% if puede_ver_revisiones %}
+              {% if puede_ver_revisiones and clave != 'excluidos' %}
               <td class="text-nowrap">
                 {{ estado_revision(fila.get('revision_info'), puede_ver_revisiones, fila.get('revision_solicitudes')) }}
               </td>
               {% endif %}
-              {% if not catalogo_restringido %}
+              {% if not catalogo_restringido and clave != 'excluidos' %}
               <td class="text-end text-nowrap">
                 <div class="acciones-lista">
                   <a class="btn btn-sm btn-outline-primary"
@@ -337,6 +345,8 @@
           <div class="mb-1">
             {% if clave == 'repetidos' %}
               Sin repetidos en el período.
+            {% elif clave == 'excluidos' %}
+              Sin eventos excluidos en el período.
             {% else %}
               No hay eventos con estos filtros.
             {% endif %}

@@ -381,10 +381,33 @@ footer {
   z-index: 1;
 }
 
+/* Excluidos: solo listado; sin columnas fijas ni miniaturas. */
+.tabla-resultados.tabla-excluidos thead th,
+.tabla-resultados.tabla-excluidos tbody td,
+.tabla-resultados.tabla-excluidos tbody tr:hover td,
+.tabla-resultados.tabla-excluidos tbody tr.table-active td,
+.tabla-resultados.tabla-excluidos tbody tr:has(.seleccion-evento:checked) td {
+  position: static;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  box-shadow: none;
+  background-color: transparent;
+  white-space: nowrap;
+}
+
+.tabla-resultados.tabla-excluidos thead th {
+  background: #eef4fa;
+}
+
+.tabla-resultados.tabla-excluidos tbody tr:hover td {
+  background-color: var(--fila-hover);
+}
+
 /* Catálogos: filas compactas de una línea; la ubicación, el evento y la fecha
    comparten las columnas fijas izquierdas. */
 .tabla-resultados.tabla-catalogos {
-  --perfil-ancho: 215px;
+  --perfil-ancho: 175px;
   --evento-ancho: 250px;
   --fecha-ancho: 9.5rem;
 }
@@ -458,10 +481,7 @@ footer {
 }
 
 .tabla-catalogos .detalle-ubicacion {
-  max-width: 3.25rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: none;
 }
 
 .tabla-catalogos .btn-miniaturas {
@@ -473,13 +493,45 @@ footer {
   white-space: nowrap;
 }
 
-.tabla-catalogos .btn-miniaturas-icono {
+.tabla-catalogos .btn-miniaturas-icono,
+.tabla-revision .btn-miniaturas-icono {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 1.15rem;
   height: 1.15rem;
   padding: 0;
+  vertical-align: middle;
+}
+
+.tabla-revision .evento-revision-celda {
+  position: relative;
+  padding-right: 1.25rem;
+}
+
+.tabla-revision .evento-revision-datos {
+  min-width: 0;
+}
+
+.tabla-revision .evento-revision-celda .btn-miniaturas {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin-left: 0;
+}
+
+.tabla-revision .evento-revision-celda .btn-miniaturas-icono {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.tabla-revision .evento-revision-celda .miniatura-ojo-icono {
+  width: 100%;
+  height: 100%;
+}
+
+.tabla-revision .evento-revision-celda .miniaturas-fila {
+  margin-top: 0.15rem;
 }
 
 .miniatura-ojo-icono {

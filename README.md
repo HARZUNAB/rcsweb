@@ -319,6 +319,8 @@ Permisos y comparación:
 - `No publicados` solo incluye `Publicado = No` y sin cruce con Eventquery;
 - `No actualizados` incluye publicados y locales con diferencias;
 - `Repetidos` se calcula sobre el catálogo completo;
+- `Excluidos` lista los eventos descartados por fuentes con capacidad
+  `excluidos` (Seisan), con los datos disponibles y sin mapa ni miniaturas;
 - los eventos publicados de Eventquery sin cruce local, por tiempo o por
   espacio, se escriben en
   `informes/publicados_sin_cruce_<fuente>_<filtro>.txt`.

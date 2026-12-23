@@ -167,10 +167,12 @@ conservan los resultados anteriores y la evidencia del seguimiento de calidad.
 
 ## Resultados
 
-Las tablas **No publicados**, **No actualizados** y **Repetidos** permiten
-revisar los eventos. En **No publicados**, “no publicado” significa que el evento
+Las tablas **No publicados**, **No actualizados**, **Repetidos** y **Excluidos**
+permiten revisar los eventos. En **No publicados**, “no publicado” significa que el evento
 local no encontró un cruce con Eventquery; es una estimación, no una declaración
-de la fuente local.
+de la fuente local. **Excluidos** lista los eventos descartados por la fuente
+local con los datos disponibles (por ejemplo, fecha y analista); no se grafican
+ni se usan en paneles.
 
 Estos tres listados consideran únicamente **soluciones preferidas**. Las
 soluciones no preferentes no se muestran como eventos independientes: quedan

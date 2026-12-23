@@ -344,6 +344,48 @@ def _job_repetidos(login):
     return job
 
 
+def test_tabla_excluidos_lista_sin_mapa_ni_miniaturas(client, login):
+    job = _job_con_tabla(login)
+    workspace = ruta_workspace(job.id)
+    (workspace / "datos").mkdir(parents=True, exist_ok=True)
+    (workspace / "datos" / "excluidos.csv").write_text(
+        ",Fecha_Hora,Analista\n"
+        "0,2026-10-01  00:00:00,ana\n"
+        "1,2026-10-02  03:04:05,beto\n",
+        encoding="utf-8",
+    )
+
+    respuesta = client.get(f"/jobs/{job.id}/resultados/excluidos")
+
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    sopa = BeautifulSoup(html, "html.parser")
+    tabla = sopa.select_one("table.tabla-excluidos")
+    assert tabla is not None
+    encabezados = [
+        th.get_text(" ", strip=True)
+        for th in tabla.select("thead tr:first-child th")
+    ]
+    assert encabezados == ["Fecha y hora", "Analista"]
+    assert "2026-10-01  00:00:00" in html
+    assert "beto" in html
+    assert not tabla.select(".celda-ubicacion")
+    assert not tabla.select("[data-toggle-miniaturas-fila]")
+    assert not tabla.select('a[href$="/miniatura.png"]')
+    assert not tabla.select('a[href$="/mapa.png"]')
+    assert f"/jobs/{job.id}/resultados/excluidos/seisan/0" not in html
+
+    exportacion = client.get(
+        f"/jobs/{job.id}/resultados/excluidos/exportar",
+        query_string={"fuente": "seisan"},
+    )
+    assert exportacion.status_code == 200
+    texto = exportacion.get_data(as_text=True)
+    assert "Fecha_Hora,Analista" in texto
+    assert "ID_fuente" not in texto
+    assert "beto" in texto
+
+
 def test_repetidos_agrupa_opciones(client, login):
     job = _job_repetidos(login)
 

@@ -337,6 +337,57 @@ def test_leer_csv_cache_entrega_copias_y_se_invalida(tmp_path):
     assert filas4[0]["A"] == "999"
 
 
+def test_construir_resultados_copia_excluidos(app, tmp_path):
+    workspace = _preparar_workspace(tmp_path)
+    _escribir(
+        workspace,
+        "datos/excluidos.csv",
+        ",Fecha_Hora,Analista\n"
+        "0,2026-10-01  00:00:00,ana\n"
+        "1,2026-10-02  03:04:05,beto\n",
+    )
+
+    with app.app_context():
+        indice = construir_resultados(workspace)
+
+    info = indice["excluidos"]["seisan"]
+    assert info["filas"] == 2
+    assert info["archivo"] == "excluidos_seisan.csv"
+    archivo = workspace / "resultados" / "excluidos_seisan.csv"
+    assert archivo.is_file()
+    texto = archivo.read_text(encoding="utf-8-sig")
+    assert "Fecha_Hora,Analista" in texto
+    assert "ana" in texto
+    assert "beto" in texto
+
+
+def test_cargar_indice_agrega_excluidos_de_trabajo_anterior(tmp_path):
+    _escribir(
+        tmp_path,
+        "datos/excluidos.csv",
+        ",Fecha_Hora,Analista\n0,2026-10-01  00:00:00,ana\n",
+    )
+    resultados = tmp_path / "resultados"
+    resultados.mkdir()
+    (resultados / "indice.json").write_text(
+        json.dumps(
+            {
+                "no_publicados": {},
+                "no_actualizados": {},
+                "repetidos": {},
+                "catalogos": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    indice = cargar_indice(tmp_path)
+
+    assert indice["excluidos"]["seisan"]["archivo"] == "datos/excluidos.csv"
+    assert indice["excluidos"]["seisan"]["filas"] == 1
+    assert indice["excluidos"]["seisan"]["columnas"] == ["Fecha_Hora", "Analista"]
+
+
 def test_cargar_indice_cache_entrega_copias_y_se_invalida(tmp_path):
     resultados = tmp_path / "resultados"
     resultados.mkdir()

@@ -169,6 +169,16 @@ TABLAS = {
         "opciones": [],
         "archivo": "repetidos_{clave}.csv",
     },
+    "excluidos": {
+        "titulo": "Excluidos",
+        "descripcion": (
+            "Eventos excluidos por la fuente local. Solo se listan; no se "
+            "grafican ni se usan en paneles."
+        ),
+        "tipo": "fuentes",
+        "opciones": [],
+        "archivo": "excluidos_{clave}.csv",
+    },
 }
 
 PER_PAGE = 50
@@ -519,6 +529,7 @@ def construir_resultados(workspace: Path, fuentes: list[str] | None = None) -> d
         "no_publicados": {},
         "no_actualizados": {},
         "repetidos": {},
+        "excluidos": {},
         "catalogos": {},
     }
 
@@ -595,6 +606,24 @@ def construir_resultados(workspace: Path, fuentes: list[str] | None = None) -> d
 
     for fuente in fuentes:
         adapter = adaptador_fuente(fuente)
+        if "excluidos" not in adapter.capacidades:
+            continue
+        origen = workspace / "datos" / "excluidos.csv"
+        if not origen.is_file():
+            continue
+        columnas, filas = leer_csv(origen)
+        if not columnas:
+            continue
+        destino = resultados / f"excluidos_{fuente}.csv"
+        escribir_csv(destino, columnas, filas)
+        indice["excluidos"][fuente] = {
+            "archivo": destino.name,
+            "filas": len(filas),
+            "columnas": columnas,
+        }
+
+    for fuente in fuentes:
+        adapter = adaptador_fuente(fuente)
         ruta = workspace / adapter.catalogo(None, "")
         if ruta.is_file():
             indice["catalogos"][fuente] = {
@@ -637,6 +666,7 @@ def _escribir_indice(workspace: Path, indice: dict) -> None:
 
 def _normalizar_indice(indice: dict) -> dict:
     """Alias de compatibilidad entre ids actuales y claves históricas."""
+    indice.setdefault("excluidos", {})
     catalogos = indice.setdefault("catalogos", {})
     referencia = fuentes_manifest.referencia()
     claves_ref = (referencia.format, _alias_formato(referencia.format))
@@ -775,16 +805,47 @@ def _actualizar_resultados_preferidos(workspace: Path, indice: dict) -> dict:
     return indice
 
 
+def _excluidos_fallback(workspace: Path) -> dict:
+    """Excluidos de fuentes locales en trabajos anteriores al índice nuevo."""
+    ruta = workspace / "datos" / "excluidos.csv"
+    if not ruta.is_file():
+        return {}
+    columnas, filas = leer_csv(ruta)
+    if not columnas:
+        return {}
+    info = {
+        "archivo": "datos/excluidos.csv",
+        "filas": len(filas),
+        "columnas": columnas,
+    }
+    return {
+        definicion.id: dict(info)
+        for definicion in fuentes_manifest.locales()
+        if "excluidos" in definicion.capacidades
+    }
+
+
+def _completar_excluidos(workspace: Path, indice: dict) -> dict:
+    seccion = indice.get("excluidos")
+    if not isinstance(seccion, dict):
+        seccion = {}
+        indice["excluidos"] = seccion
+    for fuente, info in _excluidos_fallback(workspace).items():
+        seccion.setdefault(fuente, info)
+    return indice
+
+
 def cargar_indice(workspace: Path) -> dict:
     ruta = workspace / "resultados" / "indice.json"
     vacio = {
         "no_publicados": {},
         "no_actualizados": {},
         "repetidos": {},
+        "excluidos": {},
         "catalogos": {},
     }
     if not ruta.is_file():
-        return vacio
+        return _completar_excluidos(workspace, vacio)
     clave = _firma_archivo(ruta)
     if clave is not None:
         with _INDICE_LOCK:
@@ -795,12 +856,15 @@ def cargar_indice(workspace: Path) -> dict:
                 == preferred_results.VERSION
             ):
                 _INDICE_CACHE.move_to_end(clave)
-                return copy.deepcopy(guardado)
+                return _completar_excluidos(
+                    workspace, copy.deepcopy(guardado)
+                )
     try:
         indice = json.loads(ruta.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return vacio
+        return _completar_excluidos(workspace, vacio)
     indice = _normalizar_indice(indice)
+    indice = _completar_excluidos(workspace, indice)
     if indice.get("resultados_preferidas") != preferred_results.VERSION:
         indice = _actualizar_resultados_preferidos(workspace, indice)
         clave = _firma_archivo(ruta)

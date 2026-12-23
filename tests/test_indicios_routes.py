@@ -250,7 +250,10 @@ def test_lista_y_detalle_de_indicios(app, client, login):
     assert 'class="table-responsive tabla-listado-scroll"' in html
     assert "¿Qué significan estos términos?" in html
     assert "Mostrar miniaturas de perfil y planta" in html
-    assert "Ver miniaturas" in html
+    assert "evento-revision-celda" in html
+    assert "btn-miniaturas-icono" in html
+    assert 'aria-label="Ver miniaturas"' in html
+    assert ">Ver miniaturas<" not in html
     assert "Ver bandeja" in html
     assert "volver_etiqueta=Volver" in html
     assert 'id="bandeja-modal"' in html

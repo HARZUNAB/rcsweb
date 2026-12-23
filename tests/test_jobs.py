@@ -442,6 +442,43 @@ def test_detalle_explica_pasos_omitidos(client, login):
     assert "sin residuales" in html
 
 
+def test_detalle_muestra_tarjeta_excluidos(client, login):
+    login()
+    job = Job(
+        id=nuevo_uuid(),
+        period_start=datetime(2026, 10, 1, tzinfo=UTC),
+        period_end=datetime(2026, 10, 31, tzinfo=UTC),
+        status="done",
+    )
+    db.session.add(job)
+    db.session.commit()
+    workspace = crear_workspace(job.id)
+    (workspace / "datos").mkdir(parents=True, exist_ok=True)
+    (workspace / "datos" / "excluidos.csv").write_text(
+        ",Fecha_Hora,Analista\n0,2026-10-01  00:00:00,ana\n",
+        encoding="utf-8",
+    )
+    resultados = workspace / "resultados"
+    resultados.mkdir(exist_ok=True)
+    (resultados / "indice.json").write_text(
+        json.dumps(
+            {
+                "no_publicados": {},
+                "no_actualizados": {},
+                "repetidos": {},
+                "catalogos": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    html = client.get(f"/jobs/{job.id}").get_data(as_text=True)
+
+    assert "Excluidos" in html
+    assert "Solo listado, sin mapas" in html
+    assert f"/jobs/{job.id}/resultados/excluidos" in html
+
+
 def test_detalle_muestra_posible_relacion_ampliada(client, login, monkeypatch):
     login()
     job = Job(

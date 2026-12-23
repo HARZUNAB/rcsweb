@@ -138,6 +138,7 @@ ENDPOINTS = {
     "no_publicados": "results.no_publicados",
     "no_actualizados": "results.no_actualizados",
     "repetidos": "results.repetidos",
+    "excluidos": "results.excluidos",
     "catalogos": "results.catalogos",
 }
 
@@ -145,6 +146,7 @@ PARAMETROS = {
     "no_publicados": "fuente",
     "no_actualizados": "fuente",
     "repetidos": "clave",
+    "excluidos": "fuente",
     "catalogos": "catalogo",
 }
 
@@ -259,15 +261,24 @@ def _alias(job: Job, codigo: str) -> str:
 
 
 def _opciones(tabla: str, job: Job) -> list[tuple[str, str]]:
-    if tabla == "catalogos":
+    if tabla in ("catalogos", "excluidos"):
         indice = cargar_indice(ruta_workspace(job.id))
-        disponibles = indice.get("catalogos") or {}
-        orden = [
-            definicion.id
-            for definicion in fuentes_manifest.fuentes()
-            if definicion.id in disponibles
+        if tabla == "catalogos":
+            disponibles = indice.get("catalogos") or {}
+            orden = [
+                definicion.id
+                for definicion in fuentes_manifest.fuentes()
+                if definicion.id in disponibles
+            ]
+            return [
+                (clave, fuentes_manifest.etiqueta(clave)) for clave in orden
+            ]
+        disponibles = indice.get("excluidos") or {}
+        return [
+            (codigo, _alias(job, codigo))
+            for codigo in _fuentes_job(job)
+            if codigo in disponibles
         ]
-        return [(clave, fuentes_manifest.etiqueta(clave)) for clave in orden]
     fuentes = _fuentes_job(job)
     if tabla == "repetidos":
         labels = {codigo: _alias(job, codigo) for codigo in fuentes}
@@ -284,6 +295,9 @@ def _archivo_tabla(tabla: str, opcion: str, job: Job) -> str | None:
     indice = cargar_indice(ruta_workspace(job.id))
     if tabla == "catalogos":
         info = (indice.get("catalogos") or {}).get(opcion)
+        return info.get("archivo") if info else None
+    if tabla == "excluidos":
+        info = (indice.get("excluidos") or {}).get(opcion)
         return info.get("archivo") if info else None
     return TABLAS[tabla]["archivo"].format(clave=opcion)
 
@@ -2730,12 +2744,13 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
     )
     filtros = tabla_datos["filtros"]
     tabla_datos["rangos"] = _rangos_de_filtros(filtros)
-    _anotar_identificadores(
-        ruta_workspace(job.id),
-        tabla,
-        opcion,
-        tabla_datos["filas"],
-    )
+    if tabla != "excluidos":
+        _anotar_identificadores(
+            ruta_workspace(job.id),
+            tabla,
+            opcion,
+            tabla_datos["filas"],
+        )
     columnas = [(columna, titulo_columna(columna)) for columna in tabla_datos["columnas"]]
     if catalogo_restringido:
         columnas = [
@@ -2744,7 +2759,9 @@ def _render_tabla(job_id: str, tabla: str, opcion: str):
             if columna not in ocultas
         ]
     claves_mapa = claves_frontera(tabla_datos["columnas"])
-    if tabla == "repetidos":
+    if tabla == "excluidos":
+        fuente_mapa = ""
+    elif tabla == "repetidos":
         fuente_mapa = _fuente_de_repetidos(opcion)
     else:
         fuente_mapa = opcion
@@ -3092,6 +3109,15 @@ def no_actualizados(job_id: str):
 @permiso_requerido("resultados.ver")
 def repetidos(job_id: str):
     return _render_tabla(job_id, "repetidos", request.args.get("clave", "publica_amplio"))
+
+
+@results_bp.get("/jobs/<job_id>/resultados/excluidos")
+@login_required
+@permiso_requerido("resultados.ver")
+def excluidos(job_id: str):
+    return _render_tabla(
+        job_id, "excluidos", request.args.get("fuente") or ""
+    )
 
 
 @results_bp.get("/jobs/<job_id>/catalogos")
@@ -4341,8 +4367,10 @@ def exportar(job_id: str, tabla: str):
             if usuario_restringido(current_user) and tabla != "catalogos"
             else None
         ),
-        anotar=_anotar_exportacion(
-            ruta_workspace(job.id), tabla, opcion
+        anotar=(
+            None
+            if tabla == "excluidos"
+            else _anotar_exportacion(ruta_workspace(job.id), tabla, opcion)
         ),
     )
     if not datos:
@@ -4399,8 +4427,10 @@ def exportar_seleccionados(job_id: str, tabla: str):
             if usuario_restringido(current_user) and tabla != "catalogos"
             else None
         ),
-        anotar=_anotar_exportacion(
-            ruta_workspace(job.id), tabla, opcion
+        anotar=(
+            None
+            if tabla == "excluidos"
+            else _anotar_exportacion(ruta_workspace(job.id), tabla, opcion)
         ),
     )
     if not datos or not total:
@@ -4435,6 +4465,8 @@ def miniatura(job_id: str, tabla: str, opcion: str, fila: int):
     if tabla != "catalogos" and not tiene_permiso(current_user, "resultados.ver"):
         abort(403)
     if tabla not in TABLAS:
+        abort(404)
+    if tabla == "excluidos":
         abort(404)
     if opcion not in [clave for clave, _titulo in _opciones(tabla, job)]:
         abort(404)
@@ -4561,6 +4593,8 @@ def mapa(job_id: str, tabla: str, opcion: str, fila: int):
     job = _job(job_id)
     if tabla not in TABLAS:
         abort(404)
+    if tabla == "excluidos":
+        abort(404)
     if opcion not in [clave for clave, _titulo in _opciones(tabla, job)]:
         abort(404)
     archivo = _archivo_tabla(tabla, opcion, job)
@@ -4608,6 +4642,8 @@ def detalle(job_id: str, tabla: str, opcion: str, fila: int):
     if tabla != "catalogos" and not tiene_permiso(current_user, "resultados.ver"):
         abort(403)
     if tabla not in TABLAS:
+        abort(404)
+    if tabla == "excluidos":
         abort(404)
     config = TABLAS[tabla]
     opciones_detalle = _opciones(tabla, job)

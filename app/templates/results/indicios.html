@@ -731,20 +731,25 @@
             {% endif %}
             <td class="col-fecha" data-sort-value="{{ fila.fecha_hora }}">{{ fila.fecha_hora }}</td>
             <td data-sort-value="{{ fila.id_evento_fuente or fila.evento }}">
-              {% if fila.url_detalle %}
-              <a href="{{ fila.url_detalle }}">{{ identificador_evento(fila.evento, fila.id_evento_fuente) }}</a>
-              {% else %}
-              {{ identificador_evento(fila.evento, fila.id_evento_fuente) }}
-              {% endif %}
-              {% if fila.region %}
-              <div class="small text-secondary">{{ fila.region }}</div>
-              {% endif %}
-              {{ miniaturas_fila(
-                   fila.url_miniatura,
-                   fila.get('_mapa'),
-                   fila.get('_mapa_color'),
-                   (fila.get('_mapa') or {}).get('ubicacion', '')
-              ) }}
+              <div class="evento-revision-celda">
+                <div class="evento-revision-datos">
+                  {% if fila.url_detalle %}
+                  <a href="{{ fila.url_detalle }}">{{ identificador_evento(fila.evento, fila.id_evento_fuente) }}</a>
+                  {% else %}
+                  {{ identificador_evento(fila.evento, fila.id_evento_fuente) }}
+                  {% endif %}
+                  {% if fila.region %}
+                  <div class="small text-secondary">{{ fila.region }}</div>
+                  {% endif %}
+                </div>
+                {{ miniaturas_fila(
+                     fila.url_miniatura,
+                     fila.get('_mapa'),
+                     fila.get('_mapa_color'),
+                     (fila.get('_mapa') or {}).get('ubicacion', ''),
+                     true
+                ) }}
+              </div>
             </td>
             <td class="text-end text-nowrap" data-sort-value="{{ fila.magnitud or '' }}">{{ fila.magnitud or '' }}</td>
             <td class="text-nowrap" data-sort-value="{% if fila.mina %}{{ fila.mina.distancia_km }}{% endif %}">

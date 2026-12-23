@@ -228,7 +228,7 @@
   {% if job.status == 'done' %}
   {% if puede('resultados.ver') %}
   <div class="row g-3 mt-1" id="resultados">
-    <div class="col-12 col-lg-4">
+    <div class="col-12 col-md-6 col-xl-3">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body">
           <div class="text-secondary small text-uppercase mb-2">No publicados</div>
@@ -246,7 +246,7 @@
         </div>
       </div>
     </div>
-    <div class="col-12 col-lg-4">
+    <div class="col-12 col-md-6 col-xl-3">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body">
           <div class="text-secondary small text-uppercase mb-2">No actualizados</div>
@@ -264,7 +264,7 @@
         </div>
       </div>
     </div>
-    <div class="col-12 col-lg-4">
+    <div class="col-12 col-md-6 col-xl-3">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body">
           <div class="text-secondary small text-uppercase mb-2">Repetidos</div>
@@ -276,6 +276,26 @@
           </div>
           <div class="small text-secondary mt-2">
             {{ indice.repetidos|length }} informes generados
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-secondary small text-uppercase mb-2">Excluidos</div>
+          {% for fuente, info in (indice.get('excluidos') or {}).items() %}
+          <div class="d-flex justify-content-between">
+            <a href="{{ url_for('results.excluidos', job_id=job.id, fuente=fuente) }}">
+              {{ aliases.get(fuente, etiquetas.get(fuente, fuente)) }}
+            </a>
+            <strong>{{ info.get('filas', 0) }}</strong>
+          </div>
+          {% else %}
+          <div class="text-secondary small">Sin datos.</div>
+          {% endfor %}
+          <div class="small text-secondary mt-2">
+            Solo listado, sin mapas
           </div>
         </div>
       </div>
