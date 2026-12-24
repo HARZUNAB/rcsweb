@@ -1568,6 +1568,79 @@ def test_combinar_conserva_metricas_espectrales():
     assert resumen["C1.CAND"]["coherencia_ref"] == 0.7
 
 
+def test_confirmacion_espectral_por_planitud():
+    assert picks_signal._confirma_espectral_por_planitud(
+        {"s_planitud_min": 0.06, "p_vertical_pos": 5}
+    )
+    assert picks_signal._confirma_espectral_por_planitud(
+        {"s_planitud_min": 0.04, "p_vertical_pos": 0}
+    )
+    assert not picks_signal._confirma_espectral_por_planitud(
+        {"s_planitud_min": 0.04, "p_vertical_pos": 5}
+    )
+    assert not picks_signal._confirma_espectral_por_planitud(
+        {"s_planitud_min": 0.01, "p_vertical_pos": 0}
+    )
+    assert not picks_signal._confirma_espectral_por_planitud({})
+
+
+def test_verificacion_espectral_degrada_p_s_si_falla(
+    app, monkeypatch
+):
+    monkeypatch.setattr(picks_signal, "_espectral_activa", lambda: True)
+
+    def respuesta(payload):
+        datos = _respuesta_con_s("CAND")
+        datos["resultados"][0]["espectral"] = {
+            "p_snr_db": 2.0,
+            "s_snr_db": 2.0,
+            "p_planitud": 0.1,
+            "s_planitud": 0.01,
+        }
+        return datos
+
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=respuesta,
+    )
+
+    assert resultado["senal_n"] == 0
+    assert "C1.CAND" not in resultado["detalle"]["claras"]
+    assert "C1.CAND" in resultado["detalle"]["dudosas"]
+    assert (
+        resultado["detalle"]["dudosas"]["C1.CAND"]["senal"]
+        == "Dudosa: planitud espectral insuficiente"
+    )
+
+
+def test_verificacion_espectral_conserva_p_s_si_confirma(
+    app, monkeypatch
+):
+    monkeypatch.setattr(picks_signal, "_espectral_activa", lambda: True)
+
+    def respuesta(payload):
+        datos = _respuesta_con_s("CAND")
+        datos["resultados"][0]["espectral"] = {
+            "p_snr_db": 2.0,
+            "s_snr_db": 2.0,
+            "p_planitud": 0.1,
+            "s_planitud": 0.1,
+        }
+        return datos
+
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=respuesta,
+    )
+
+    assert resultado["senal_n"] == 1
+    assert "C1.CAND" in resultado["detalle"]["claras"]
+
+
 def test_verificacion_sp_confirma_si_p_y_s_coinciden():
     resultado = picks_signal.analizar_evento(
         _evento(),

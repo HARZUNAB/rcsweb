@@ -507,6 +507,17 @@ descripcion = "Agrega una segunda escala STA/LTA para fases emergentes o lejanas
 seccion = "D.1"
 
 [[parametros]]
+nombre = "RCS_SENAL_ESPECTRAL"
+tipo = "entorno"
+modulo = "app/config.py"
+simbolo = "RCS_SENAL_ESPECTRAL"
+defecto = "0"
+ambito = "regla"
+grupo = "Cobertura de picks"
+descripcion = "Activa la verificación de planitud espectral para confirmar P+S; 0 deja solo el diagnóstico."
+seccion = "D.1"
+
+[[parametros]]
 nombre = "RCS_TIMEZONE"
 tipo = "entorno"
 modulo = "app/config.py"

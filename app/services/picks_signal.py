@@ -62,6 +62,8 @@ MAX_CANDIDATAS = 30
 VP_VS_DEFECTO = 1.73
 SP_TOLERANCIA_DEFECTO = 6.0
 SP_MIN_BANDAS = 2
+SENAL_ESPECTRAL_PLANITUD_MIN = 0.052
+SENAL_ESPECTRAL_PLANITUD_MIN_SIN_VERTICAL = 0.03
 ESTADOS_SENAL = {"podria_picarse", "senal_detectada"}
 ESTADOS_TERMINALES = {"analizado", "sin_datos", "sin_candidatas"}
 
@@ -156,6 +158,27 @@ def _emergente_activa() -> bool:
             current_app.config.get("RCS_SENAL_EMERGENTE", True)
         )
     return True
+
+
+def _espectral_activa() -> bool:
+    if has_app_context():
+        return bool(
+            current_app.config.get("RCS_SENAL_ESPECTRAL", False)
+        )
+    return False
+
+
+def _confirma_espectral_por_planitud(resumen: dict) -> bool:
+    planitud = _numero(resumen.get("s_planitud_min"))
+    if planitud is None:
+        return False
+    if planitud >= SENAL_ESPECTRAL_PLANITUD_MIN:
+        return True
+    vertical_p = int(resumen.get("p_vertical_pos") or 0)
+    return (
+        planitud >= SENAL_ESPECTRAL_PLANITUD_MIN_SIN_VERTICAL
+        and vertical_p == 0
+    )
 
 
 def _p_after(item: dict) -> float:
@@ -468,6 +491,11 @@ def huella_regla() -> str:
         "vp_vs": _vp_vs(),
         "sp_tolerancia_s": _sp_tolerancia(),
         "sp_verificar": _sp_verificar(),
+        "espectral": _espectral_activa(),
+        "espectral_planitud_min": SENAL_ESPECTRAL_PLANITUD_MIN,
+        "espectral_planitud_min_sin_vertical": (
+            SENAL_ESPECTRAL_PLANITUD_MIN_SIN_VERTICAL
+        ),
     }
     crudo = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(crudo.encode("utf-8")).hexdigest()[:16]
@@ -1496,6 +1524,23 @@ def _combinar(
             "canales_sin_senal": sin_senal,
         }
         claras.pop(etiqueta)
+    if _espectral_activa():
+        resumen_espectral = _resumen_metricas(metricas)
+        for etiqueta, valores in list(claras.items()):
+            if _confirma_espectral_por_planitud(
+                resumen_espectral.get(etiqueta) or {}
+            ):
+                continue
+            claras.pop(etiqueta)
+            dudosas[etiqueta] = {
+                "senal": "Dudosa: planitud espectral insuficiente",
+                "stream": "",
+                "bandas": valores,
+                "canales_con_datos": sorted(
+                    canales_con_datos.get(etiqueta, set())
+                ),
+                "canales_sin_senal": [],
+            }
     solo_p: dict[str, dict] = {}
     s_verificada = bool(_sp_verificar() and s_disponible)
     if s_verificada:
