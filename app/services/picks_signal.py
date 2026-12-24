@@ -1995,6 +1995,9 @@ def _resumen_metricas(metricas) -> dict:
                 "p_espectral_frecuencia_hz": None,
                 "p_espectral_ancho_banda_hz": None,
                 "p_espectral_concentracion": None,
+                "p_espectral_pendiente_espectral": None,
+                "p_espectral_kurtosis": None,
+                "p_espectral_crest_factor": None,
                 "p_espectral_banda": "",
                 "s_espectral_snr_db": None,
                 "s_espectral_entropia": None,
@@ -2002,13 +2005,20 @@ def _resumen_metricas(metricas) -> dict:
                 "s_espectral_frecuencia_hz": None,
                 "s_espectral_ancho_banda_hz": None,
                 "s_espectral_concentracion": None,
+                "s_espectral_pendiente_espectral": None,
+                "s_espectral_kurtosis": None,
+                "s_espectral_crest_factor": None,
                 "s_espectral_banda": "",
                 "coherencia_ref": None,
                 "similitud_espectral_ref": None,
+                "coherencia_multitaper_ref": None,
+                "correlacion_envolvente_ref": None,
                 "_espectral_p": [],
                 "_espectral_s": [],
                 "_coherencias": [],
+                "_coherencias_mt": [],
                 "_similitudes": [],
+                "_envolventes": [],
             },
         )
         for banda, info in bandas.items():
@@ -2080,11 +2090,21 @@ def _resumen_metricas(metricas) -> dict:
                 coherencia = _numero(espectral.get("coherencia_ref"))
                 if coherencia is not None:
                     registro["_coherencias"].append(coherencia)
+                coherencia_mt = _numero(
+                    espectral.get("coherencia_multitaper_ref")
+                )
+                if coherencia_mt is not None:
+                    registro["_coherencias_mt"].append(coherencia_mt)
                 similitud = _numero(
                     espectral.get("similitud_espectral_ref")
                 )
                 if similitud is not None:
                     registro["_similitudes"].append(similitud)
+                envolvente = _numero(
+                    espectral.get("correlacion_envolvente_ref")
+                )
+                if envolvente is not None:
+                    registro["_envolventes"].append(envolvente)
 
     def _mediana(valores):
         if not valores:
@@ -2115,6 +2135,15 @@ def _resumen_metricas(metricas) -> dict:
         registro[f"{lado}_espectral_concentracion"] = _numero(
             espectral.get(f"{lado}_concentracion")
         )
+        registro[f"{lado}_espectral_pendiente_espectral"] = _numero(
+            espectral.get(f"{lado}_pendiente_espectral")
+        )
+        registro[f"{lado}_espectral_kurtosis"] = _numero(
+            espectral.get(f"{lado}_kurtosis")
+        )
+        registro[f"{lado}_espectral_crest_factor"] = _numero(
+            espectral.get(f"{lado}_crest_factor")
+        )
 
     for registro in acumulado.values():
         _resumir_espectral(registro, "p")
@@ -2124,6 +2153,12 @@ def _resumen_metricas(metricas) -> dict:
         )
         registro["similitud_espectral_ref"] = _mediana(
             registro.pop("_similitudes", [])
+        )
+        registro["coherencia_multitaper_ref"] = _mediana(
+            registro.pop("_coherencias_mt", [])
+        )
+        registro["correlacion_envolvente_ref"] = _mediana(
+            registro.pop("_envolventes", [])
         )
         registro["sta_lta_max"] = registro["p_sta_lta_max"]
         for clave in ("cc_max", "p_cc_max"):
@@ -2143,6 +2178,8 @@ def _resumen_metricas(metricas) -> dict:
             "s_espectral_snr_db",
             "coherencia_ref",
             "similitud_espectral_ref",
+            "coherencia_multitaper_ref",
+            "correlacion_envolvente_ref",
         ):
             if registro[clave] is not None:
                 registro[clave] = round(float(registro[clave]), 2)
@@ -2153,6 +2190,16 @@ def _resumen_metricas(metricas) -> dict:
             "s_espectral_entropia",
             "s_espectral_planitud",
             "s_espectral_concentracion",
+        ):
+            if registro[clave] is not None:
+                registro[clave] = round(float(registro[clave]), 3)
+        for clave in (
+            "p_espectral_pendiente_espectral",
+            "p_espectral_kurtosis",
+            "p_espectral_crest_factor",
+            "s_espectral_pendiente_espectral",
+            "s_espectral_kurtosis",
+            "s_espectral_crest_factor",
         ):
             if registro[clave] is not None:
                 registro[clave] = round(float(registro[clave]), 3)
@@ -2271,6 +2318,13 @@ def filas_senal(detalle) -> list[dict]:
                 "p_espectral_frecuencia_hz": met.get("p_espectral_frecuencia_hz"),
                 "p_espectral_ancho_banda_hz": met.get("p_espectral_ancho_banda_hz"),
                 "p_espectral_concentracion": met.get("p_espectral_concentracion"),
+                "p_espectral_pendiente_espectral": met.get(
+                    "p_espectral_pendiente_espectral"
+                ),
+                "p_espectral_kurtosis": met.get("p_espectral_kurtosis"),
+                "p_espectral_crest_factor": met.get(
+                    "p_espectral_crest_factor"
+                ),
                 "p_espectral_banda": _texto(met.get("p_espectral_banda")),
                 "s_espectral_snr_db": met.get("s_espectral_snr_db"),
                 "s_espectral_entropia": met.get("s_espectral_entropia"),
@@ -2278,9 +2332,22 @@ def filas_senal(detalle) -> list[dict]:
                 "s_espectral_frecuencia_hz": met.get("s_espectral_frecuencia_hz"),
                 "s_espectral_ancho_banda_hz": met.get("s_espectral_ancho_banda_hz"),
                 "s_espectral_concentracion": met.get("s_espectral_concentracion"),
+                "s_espectral_pendiente_espectral": met.get(
+                    "s_espectral_pendiente_espectral"
+                ),
+                "s_espectral_kurtosis": met.get("s_espectral_kurtosis"),
+                "s_espectral_crest_factor": met.get(
+                    "s_espectral_crest_factor"
+                ),
                 "s_espectral_banda": _texto(met.get("s_espectral_banda")),
                 "coherencia_ref": met.get("coherencia_ref"),
                 "similitud_espectral_ref": met.get("similitud_espectral_ref"),
+                "coherencia_multitaper_ref": met.get(
+                    "coherencia_multitaper_ref"
+                ),
+                "correlacion_envolvente_ref": met.get(
+                    "correlacion_envolvente_ref"
+                ),
             }
         )
     filas.sort(

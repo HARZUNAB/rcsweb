@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 81 variables de entorno, 120 constantes y 29 parámetros de scripts.
+Resumen: 81 variables de entorno, 120 constantes y 32 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -195,7 +195,7 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `VENTANA_EVENTO_ANTES_S` | `core/correlacion.py:47` | `0.5` | operación | Margen previo al tiempo P o S usado en la ventana espectral del evento. |
 | `VENTANA_EVENTO_DESPUES_S` | `core/correlacion.py:48` | `3.0` | operación | Duración posterior al tiempo P o S de la ventana espectral del evento. |
 | `VENTANA_RUIDO_S` | `core/correlacion.py:46` | `8.0` | operación | Duración de la ventana de ruido previa usada como referencia espectral. |
-| `VERSION` | `core/correlacion.py:23` | `4` | operación | Versión del contrato de correlación. |
+| `VERSION` | `core/correlacion.py:23` | `5` | operación | Versión del contrato de correlación. |
 
 **Cruces y comparación**
 
@@ -344,6 +344,9 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Flag | Script | Defecto | Efecto |
 |---|---|---|---|
+| `--fecha` | `calibrar_senal_espectral.py` | `—` | Filtra un único evento del fixture por fecha_hora exacta. |
+| `--fixture` | `calibrar_senal_espectral.py` | `tests/fixtures/senal_calibracion.json` | Fixture JSON con las etiquetas visuales de estaciones para calibrar la señal. |
+| `--salida` | `calibrar_senal_espectral.py` | `—` | Archivo de salida .json o .csv con la matriz de calibración; si está vacío solo imprime el avance. |
 | `--catalogo` | `capturar_manual.py` | `seiscomp` | Catálogo usado en la captura de la sección Catálogos. |
 | `--clave` | `capturar_manual.py` | `os.environ.get('RCS_CAPTURA_CLAVE', '')` | Contraseña del usuario principal de capturas. |
 | `--clave-alertas` | `capturar_manual.py` | `os.environ.get('RCS_CAPTURA_CLAVE_ALERTAS', '')` | Contraseña del usuario de alertas para la captura de Mi perfil. |

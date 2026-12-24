@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 import numpy as np
 from scipy import signal as scipy_signal
 
-VERSION = 4
+VERSION = 5
 
 ESTADO_CON_DATOS = "CON_DATOS"
 ESTADO_SIN_DATOS = "SIN_DATOS"
@@ -425,6 +425,31 @@ def metricas_espectrales(
         )
     )
     indice = int(np.argmax(psd))
+    varianza = float(np.var(datos - float(np.mean(datos))))
+    if varianza > 0:
+        cuarto = float(np.mean((datos - float(np.mean(datos))) ** 4))
+        kurtosis = round(cuarto / (varianza * varianza) - 3.0, 3)
+        rms = math.sqrt(varianza)
+        crest = float(np.max(np.abs(datos - np.mean(datos))) / rms)
+        crest_factor = round(crest, 3)
+    else:
+        kurtosis = None
+        crest_factor = None
+    pendiente = None
+    if freqs.size >= 2 and np.all(freqs > 0):
+        try:
+            pendiente = round(
+                float(
+                    np.polyfit(
+                        np.log(freqs),
+                        np.log(psd + eps),
+                        1,
+                    )[0]
+                ),
+                3,
+            )
+        except (ValueError, TypeError):
+            pendiente = None
     return {
         "potencia": potencia,
         "entropia": round(entropia, 4),
@@ -432,8 +457,87 @@ def metricas_espectrales(
         "frecuencia_dominante_hz": round(float(freqs[indice]), 3),
         "ancho_banda_hz": round(ancho, 3),
         "concentracion": round(float(psd[indice] / total), 4),
+        "pendiente_espectral": pendiente,
+        "kurtosis": kurtosis,
+        "crest_factor": crest_factor,
         "muestras": int(datos.size),
     }
+
+
+def _correlacion_envolvente(
+    referencia: np.ndarray,
+    candidata: np.ndarray,
+    fs: float,
+    ventana_s: float = 0.25,
+) -> float | None:
+    """Correlación de envolventes RMS en ventanas cortas alineadas."""
+    ref = np.asarray(referencia, dtype=float)
+    cand = np.asarray(candidata, dtype=float)
+    n = min(ref.size, cand.size)
+    if n < 16 or fs <= 0:
+        return None
+    paso = max(1, int(round(ventana_s * fs)))
+    cantidad = n // paso
+    if cantidad < 4:
+        return None
+    r = ref[: cantidad * paso].reshape(cantidad, paso)
+    c = cand[: cantidad * paso].reshape(cantidad, paso)
+    env_r = np.sqrt(np.mean(r * r, axis=1))
+    env_c = np.sqrt(np.mean(c * c, axis=1))
+    env_r = env_r - np.mean(env_r)
+    env_c = env_c - np.mean(env_c)
+    nr = float(np.linalg.norm(env_r))
+    nc = float(np.linalg.norm(env_c))
+    if nr <= 0 or nc <= 0:
+        return None
+    return round(float(np.dot(env_r, env_c) / (nr * nc)), 4)
+
+
+def _coherencia_multitaper(
+    referencia: np.ndarray,
+    candidata: np.ndarray,
+    fs: float,
+    banda: tuple[float, float],
+) -> float | None:
+    """Coherencia cruzada multitaper en la banda indicada."""
+    ref = np.asarray(referencia, dtype=float)
+    cand = np.asarray(candidata, dtype=float)
+    n = min(ref.size, cand.size)
+    if n < 32 or fs <= 0:
+        return None
+    ref = np.nan_to_num(ref[:n], nan=0.0, posinf=0.0, neginf=0.0)
+    cand = np.nan_to_num(cand[:n], nan=0.0, posinf=0.0, neginf=0.0)
+    try:
+        tapers = scipy_signal.windows.dpss(n, 2.0, Kmax=3, sym=False)
+    except (ValueError, TypeError):
+        return None
+    sxx = np.zeros(n // 2 + 1, dtype=float)
+    syy = np.zeros(n // 2 + 1, dtype=float)
+    sxy = np.zeros(n // 2 + 1, dtype=complex)
+    for taper in tapers:
+        x = np.fft.rfft(ref * taper)
+        y = np.fft.rfft(cand * taper)
+        sxx += np.abs(x) ** 2
+        syy += np.abs(y) ** 2
+        sxy += x * np.conj(y)
+    freqs = np.fft.rfftfreq(n, d=1.0 / fs)
+    fmin, fmax = banda
+    mascara = (
+        (freqs >= fmin)
+        & (freqs <= fmax)
+        & (sxx > 0)
+        & (syy > 0)
+        & np.isfinite(sxx)
+        & np.isfinite(syy)
+    )
+    if int(np.count_nonzero(mascara)) < 2:
+        return None
+    coh = (np.abs(sxy[mascara]) ** 2) / (
+        sxx[mascara] * syy[mascara]
+    )
+    if not np.any(np.isfinite(coh)):
+        return None
+    return round(float(np.nanmean(coh)), 4)
 
 
 def _coherencia_espectral(
@@ -590,6 +694,8 @@ def _metricas_espectrales_candidato(
 
     coherencia = None
     similitud = None
+    coherencia_mt = None
+    envolvente = None
     if (
         template is not None
         and ventana_cc is not None
@@ -623,6 +729,12 @@ def _metricas_espectrales_candidato(
             coherencia, similitud = _coherencia_espectral(
                 ref_datos, alineada, fs, banda
             )
+            coherencia_mt = _coherencia_multitaper(
+                ref_datos, alineada, fs, banda
+            )
+            envolvente = _correlacion_envolvente(
+                ref_datos, alineada, fs
+            )
 
     def _campos(prefijo: str, valores: dict | None) -> dict:
         if not valores:
@@ -633,6 +745,9 @@ def _metricas_espectrales_candidato(
                 f"{prefijo}_frecuencia_dominante_hz": None,
                 f"{prefijo}_ancho_banda_hz": None,
                 f"{prefijo}_concentracion": None,
+                f"{prefijo}_pendiente_espectral": None,
+                f"{prefijo}_kurtosis": None,
+                f"{prefijo}_crest_factor": None,
             }
         return {
             f"{prefijo}_snr_db": _snr_db(valores, ruido),
@@ -643,6 +758,11 @@ def _metricas_espectrales_candidato(
             ),
             f"{prefijo}_ancho_banda_hz": valores.get("ancho_banda_hz"),
             f"{prefijo}_concentracion": valores.get("concentracion"),
+            f"{prefijo}_pendiente_espectral": valores.get(
+                "pendiente_espectral"
+            ),
+            f"{prefijo}_kurtosis": valores.get("kurtosis"),
+            f"{prefijo}_crest_factor": valores.get("crest_factor"),
         }
 
     return {
@@ -653,6 +773,14 @@ def _metricas_espectrales_candidato(
         ),
         "similitud_espectral_ref": (
             round(similitud, 4) if similitud is not None else None
+        ),
+        "coherencia_multitaper_ref": (
+            round(coherencia_mt, 4)
+            if coherencia_mt is not None
+            else None
+        ),
+        "correlacion_envolvente_ref": (
+            round(envolvente, 4) if envolvente is not None else None
         ),
         "ventana_ruido_s": (
             round(ruido_fin - ruido_inicio, 2)
