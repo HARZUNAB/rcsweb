@@ -1523,12 +1523,20 @@ def test_resumen_metricas_incluye_evidencia_espectral():
     assert resumen["s_espectral_ancho_banda_hz"] == 2.7
     assert resumen["coherencia_ref"] == 0.74
     assert resumen["similitud_espectral_ref"] == 0.86
+    assert resumen["p_vertical_max"] == 12.34
+    assert resumen["p_vertical_pos"] == 2
+    assert resumen["p_vertical_n"] == 2
+    assert resumen["p_horizontal_n"] == 0
+    assert resumen["componentes_p_pos"] == 1
+    assert resumen["p_planitud_min"] == 0.22
 
     filas = picks_signal.filas_senal(detalle)
     fila = next(item for item in filas if item["etiqueta"] == "C1.X")
     assert fila["p_espectral_snr_db"] == 12.34
     assert fila["s_espectral_snr_db"] == 7.8
     assert fila["coherencia_ref"] == 0.74
+    assert fila["p_vertical_max"] == 12.34
+    assert fila["p_vertical_pos"] == 2
 
 
 def test_combinar_conserva_metricas_espectrales():

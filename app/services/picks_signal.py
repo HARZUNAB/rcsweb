@@ -1999,6 +1999,14 @@ def _resumen_metricas(metricas) -> dict:
                 "p_espectral_kurtosis": None,
                 "p_espectral_crest_factor": None,
                 "p_espectral_banda": "",
+                "p_vertical_max": None,
+                "p_vertical_median": None,
+                "p_vertical_pos": 0,
+                "p_vertical_n": 0,
+                "p_horizontal_max": None,
+                "p_horizontal_median": None,
+                "p_horizontal_pos": 0,
+                "p_horizontal_n": 0,
                 "s_espectral_snr_db": None,
                 "s_espectral_entropia": None,
                 "s_espectral_planitud": None,
@@ -2009,6 +2017,20 @@ def _resumen_metricas(metricas) -> dict:
                 "s_espectral_kurtosis": None,
                 "s_espectral_crest_factor": None,
                 "s_espectral_banda": "",
+                "s_vertical_max": None,
+                "s_vertical_median": None,
+                "s_vertical_pos": 0,
+                "s_vertical_n": 0,
+                "s_horizontal_max": None,
+                "s_horizontal_median": None,
+                "s_horizontal_pos": 0,
+                "s_horizontal_n": 0,
+                "p_planitud_min": None,
+                "p_planitud_median": None,
+                "s_planitud_min": None,
+                "s_planitud_median": None,
+                "componentes_p_pos": 0,
+                "componentes_s_pos": 0,
                 "coherencia_ref": None,
                 "similitud_espectral_ref": None,
                 "coherencia_multitaper_ref": None,
@@ -2019,6 +2041,12 @@ def _resumen_metricas(metricas) -> dict:
                 "_coherencias_mt": [],
                 "_similitudes": [],
                 "_envolventes": [],
+                "_p_vertical_snr": [],
+                "_p_horizontal_snr": [],
+                "_s_vertical_snr": [],
+                "_s_horizontal_snr": [],
+                "_p_planitud": [],
+                "_s_planitud": [],
             },
         )
         for banda, info in bandas.items():
@@ -2087,6 +2115,22 @@ def _resumen_metricas(metricas) -> dict:
                     registro["_espectral_s"].append(
                         (s_snr, _texto(banda), espectral)
                     )
+                if p_snr is not None:
+                    if componente == "vertical":
+                        registro["_p_vertical_snr"].append(p_snr)
+                    else:
+                        registro["_p_horizontal_snr"].append(p_snr)
+                if s_snr is not None:
+                    if componente == "vertical":
+                        registro["_s_vertical_snr"].append(s_snr)
+                    else:
+                        registro["_s_horizontal_snr"].append(s_snr)
+                planitud_p = _numero(espectral.get("p_planitud"))
+                if planitud_p is not None:
+                    registro["_p_planitud"].append(planitud_p)
+                planitud_s = _numero(espectral.get("s_planitud"))
+                if planitud_s is not None:
+                    registro["_s_planitud"].append(planitud_s)
                 coherencia = _numero(espectral.get("coherencia_ref"))
                 if coherencia is not None:
                     registro["_coherencias"].append(coherencia)
@@ -2160,6 +2204,28 @@ def _resumen_metricas(metricas) -> dict:
         registro["correlacion_envolvente_ref"] = _mediana(
             registro.pop("_envolventes", [])
         )
+        for lado, lista in (
+            ("p_vertical", registro.pop("_p_vertical_snr", [])),
+            ("p_horizontal", registro.pop("_p_horizontal_snr", [])),
+            ("s_vertical", registro.pop("_s_vertical_snr", [])),
+            ("s_horizontal", registro.pop("_s_horizontal_snr", [])),
+        ):
+            if lista:
+                registro[f"{lado}_max"] = max(lista)
+                registro[f"{lado}_median"] = _mediana(lista)
+                registro[f"{lado}_pos"] = sum(1 for x in lista if x > 0)
+                registro[f"{lado}_n"] = len(lista)
+        for lado, clave in (("p", "_p_planitud"), ("s", "_s_planitud")):
+            lista = registro.pop(clave, [])
+            if lista:
+                registro[f"{lado}_planitud_min"] = min(lista)
+                registro[f"{lado}_planitud_median"] = _mediana(lista)
+        registro["componentes_p_pos"] = int(
+            registro.get("p_vertical_pos", 0) > 0
+        ) + int(registro.get("p_horizontal_pos", 0) > 0)
+        registro["componentes_s_pos"] = int(
+            registro.get("s_vertical_pos", 0) > 0
+        ) + int(registro.get("s_horizontal_pos", 0) > 0)
         registro["sta_lta_max"] = registro["p_sta_lta_max"]
         for clave in ("cc_max", "p_cc_max"):
             if registro[clave] is not None:
@@ -2180,9 +2246,25 @@ def _resumen_metricas(metricas) -> dict:
             "similitud_espectral_ref",
             "coherencia_multitaper_ref",
             "correlacion_envolvente_ref",
+            "p_vertical_max",
+            "p_vertical_median",
+            "p_horizontal_max",
+            "p_horizontal_median",
+            "s_vertical_max",
+            "s_vertical_median",
+            "s_horizontal_max",
+            "s_horizontal_median",
         ):
             if registro[clave] is not None:
                 registro[clave] = round(float(registro[clave]), 2)
+        for clave in (
+            "p_planitud_min",
+            "p_planitud_median",
+            "s_planitud_min",
+            "s_planitud_median",
+        ):
+            if registro[clave] is not None:
+                registro[clave] = round(float(registro[clave]), 3)
         for clave in (
             "p_espectral_entropia",
             "p_espectral_planitud",
@@ -2348,6 +2430,28 @@ def filas_senal(detalle) -> list[dict]:
                 "correlacion_envolvente_ref": met.get(
                     "correlacion_envolvente_ref"
                 ),
+                "p_vertical_max": met.get("p_vertical_max"),
+                "p_vertical_median": met.get("p_vertical_median"),
+                "p_vertical_pos": met.get("p_vertical_pos", 0),
+                "p_vertical_n": met.get("p_vertical_n", 0),
+                "p_horizontal_max": met.get("p_horizontal_max"),
+                "p_horizontal_median": met.get("p_horizontal_median"),
+                "p_horizontal_pos": met.get("p_horizontal_pos", 0),
+                "p_horizontal_n": met.get("p_horizontal_n", 0),
+                "s_vertical_max": met.get("s_vertical_max"),
+                "s_vertical_median": met.get("s_vertical_median"),
+                "s_vertical_pos": met.get("s_vertical_pos", 0),
+                "s_vertical_n": met.get("s_vertical_n", 0),
+                "s_horizontal_max": met.get("s_horizontal_max"),
+                "s_horizontal_median": met.get("s_horizontal_median"),
+                "s_horizontal_pos": met.get("s_horizontal_pos", 0),
+                "s_horizontal_n": met.get("s_horizontal_n", 0),
+                "p_planitud_min": met.get("p_planitud_min"),
+                "p_planitud_median": met.get("p_planitud_median"),
+                "s_planitud_min": met.get("s_planitud_min"),
+                "s_planitud_median": met.get("s_planitud_median"),
+                "componentes_p_pos": met.get("componentes_p_pos", 0),
+                "componentes_s_pos": met.get("componentes_s_pos", 0),
             }
         )
     filas.sort(
