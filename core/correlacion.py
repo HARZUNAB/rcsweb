@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 import numpy as np
 from scipy import signal as scipy_signal
 
-VERSION = 3
+VERSION = 4
 
 ESTADO_CON_DATOS = "CON_DATOS"
 ESTADO_SIN_DATOS = "SIN_DATOS"
@@ -357,24 +357,24 @@ def _psd_ventana(
     fs: float,
     banda: tuple[float, float],
 ) -> tuple[np.ndarray | None, np.ndarray | None, float | None]:
-    """PSD de una ventana dentro de la banda; devuelve frecuencias, PSD y df."""
+    """PSD multitaper de una ventana dentro de la banda."""
     datos = np.asarray(datos, dtype=float)
     if datos.size < 16 or fs <= 0:
         return None, None, None
     datos = np.nan_to_num(datos, nan=0.0, posinf=0.0, neginf=0.0)
-    nperseg = max(8, min(datos.size, NPERSEG_ESPECTRAL))
-    noverlap = nperseg // 2
+    n = datos.size
     try:
-        freqs, psd = scipy_signal.welch(
-            datos,
-            fs=fs,
-            window="hann",
-            nperseg=nperseg,
-            noverlap=noverlap,
-            detrend="linear",
-            scaling="density",
+        tapers = scipy_signal.windows.dpss(
+            n, 2.0, Kmax=3, sym=False
         )
-    except ValueError:
+        freqs = np.fft.rfftfreq(n, d=1.0 / fs)
+        psd = np.zeros(freqs.size, dtype=float)
+        for taper in tapers:
+            espectro = np.fft.rfft(datos * taper)
+            psd += np.abs(espectro) ** 2
+        psd *= 2.0 / (tapers.shape[0] * fs)
+        df = float(fs / n)
+    except (ValueError, TypeError):
         return None, None, None
     fmin, fmax = banda
     mascara = (
@@ -388,11 +388,6 @@ def _psd_ventana(
         return None, None, None
     freqs = freqs[mascara]
     psd = np.maximum(psd[mascara], 0.0)
-    df = (
-        float(freqs[1] - freqs[0])
-        if freqs.size > 1
-        else float(fs / max(1, nperseg))
-    )
     return freqs, psd, df
 
 
@@ -519,7 +514,6 @@ def _metricas_espectrales_candidato(
     datos = np.asarray(datos, dtype=float)
     inicio = float(traza["inicio"])
     fin = inicio + datos.size / float(fs)
-    banda_espectral = (0.5, min(25.0, max(1.0, fs / 2.0)))
 
     def _segmento(desde: float, hasta: float) -> np.ndarray | None:
         a = max(0, int(round((desde - inicio) * fs)))
@@ -547,38 +541,52 @@ def _metricas_espectrales_candidato(
             10.0 * math.log10(potencia_evento / potencia_ruido), 2
         )
 
-    ruido_fin = min(fin, esperado - 1.5)
+    tiempo_p_det = sta_time if sta_time is not None else esperado
+    ancla_p = min(esperado, tiempo_p_det)
+    ruido_fin = min(fin, ancla_p - 1.5)
     ruido_inicio = max(inicio, ruido_fin - VENTANA_RUIDO_S)
     ruido_datos = _segmento(ruido_inicio, ruido_fin)
     if ruido_datos is None:
-        ruido_fin = min(fin, esperado - 0.5)
+        ruido_fin = min(fin, ancla_p - 0.5)
         ruido_inicio = max(inicio, ruido_fin - 4.0)
         ruido_datos = _segmento(ruido_inicio, ruido_fin)
     ruido = (
-        metricas_espectrales(ruido_datos, fs, banda_espectral)
+        metricas_espectrales(ruido_datos, fs, banda)
         if ruido_datos is not None
         else None
     )
 
-    tiempo_p = esperado
-    p_inicio = tiempo_p - VENTANA_EVENTO_ANTES_S
-    p_fin = min(fin, tiempo_p + VENTANA_EVENTO_DESPUES_S)
+    p_inicio = ancla_p - VENTANA_EVENTO_ANTES_S
+    p_fin = min(
+        fin,
+        max(esperado, tiempo_p_det) + VENTANA_EVENTO_DESPUES_S,
+    )
     p_datos = _segmento(p_inicio, p_fin)
     p_espectral = (
-        metricas_espectrales(p_datos, fs, banda_espectral)
+        metricas_espectrales(p_datos, fs, banda)
         if p_datos is not None
         else None
     )
 
     s_espectral = None
     s_datos = None
-    tiempo_s = esperado_s if esperado_s is not None else s_sta_time
-    if tiempo_s is not None:
-        s_inicio = tiempo_s - VENTANA_EVENTO_ANTES_S
-        s_fin = min(fin, tiempo_s + VENTANA_EVENTO_DESPUES_S)
+    ancla_s = None
+    fin_s = None
+    if esperado_s is not None or s_sta_time is not None:
+        tiempo_s_det = (
+            s_sta_time if s_sta_time is not None else esperado_s
+        )
+        if esperado_s is not None:
+            ancla_s = min(esperado_s, tiempo_s_det)
+            fin_s = max(esperado_s, tiempo_s_det)
+        else:
+            ancla_s = tiempo_s_det
+            fin_s = tiempo_s_det
+        s_inicio = ancla_s - VENTANA_EVENTO_ANTES_S
+        s_fin = min(fin, fin_s + VENTANA_EVENTO_DESPUES_S)
         s_datos = _segmento(s_inicio, s_fin)
         if s_datos is not None:
-            s_espectral = metricas_espectrales(s_datos, fs, banda_espectral)
+            s_espectral = metricas_espectrales(s_datos, fs, banda)
 
     coherencia = None
     similitud = None
@@ -613,7 +621,7 @@ def _metricas_espectrales_candidato(
                 desplazamiento : desplazamiento + ref_datos.size
             ]
             coherencia, similitud = _coherencia_espectral(
-                ref_datos, alineada, fs, banda_espectral
+                ref_datos, alineada, fs, banda
             )
 
     def _campos(prefijo: str, valores: dict | None) -> dict:

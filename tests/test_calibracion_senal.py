@@ -1,0 +1,47 @@
+"""Validación del fixture de ejemplos visuales para calibrar señal."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+FIXTURE = Path(__file__).parent / "fixtures" / "senal_calibracion.json"
+
+
+def _fixture() -> dict:
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+
+def test_fixture_calibracion_tiene_estructura_valida():
+    datos = _fixture()
+    assert datos["version"] == 1
+    assert "clara_p_s" in datos["etiquetas"]
+    assert "sin_senal" in datos["etiquetas"]
+    fechas = [evento["fecha_hora"] for evento in datos["eventos"]]
+    assert len(fechas) == len(set(fechas))
+    total = 0
+    for evento in datos["eventos"]:
+        assert evento["fecha_hora"]
+        assert evento["fuente"] == "seiscomp"
+        assert evento["estaciones"]
+        for estacion in evento["estaciones"]:
+            assert estacion["codigo"]
+            assert estacion["etiqueta"] in datos["etiquetas"]
+            total += 1
+    assert total >= 60
+
+
+def test_fixture_calibracion_incluye_casos_conocidos():
+    datos = _fixture()
+    por_fecha = {
+        evento["fecha_hora"]: {
+            estacion["codigo"]: estacion["etiqueta"]
+            for estacion in evento["estaciones"]
+        }
+        for evento in datos["eventos"]
+    }
+    assert por_fecha["2026-12-02 20:58:56"]["PB01"] == "clara_p_s"
+    assert por_fecha["2026-12-02 20:58:56"]["PB16"] == "sin_senal"
+    assert por_fecha["2026-12-02 14:22:20"]["GO01"] == "sin_senal"
+    assert por_fecha["2026-11-19 12:00:24"]["GO02"] == "clara_p_s"
+    assert por_fecha["2026-11-28 15:16:58"]["PB15"] == "clara_p_s"

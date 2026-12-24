@@ -195,7 +195,7 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `VENTANA_EVENTO_ANTES_S` | `core/correlacion.py:47` | `0.5` | operación | Margen previo al tiempo P o S usado en la ventana espectral del evento. |
 | `VENTANA_EVENTO_DESPUES_S` | `core/correlacion.py:48` | `3.0` | operación | Duración posterior al tiempo P o S de la ventana espectral del evento. |
 | `VENTANA_RUIDO_S` | `core/correlacion.py:46` | `8.0` | operación | Duración de la ventana de ruido previa usada como referencia espectral. |
-| `VERSION` | `core/correlacion.py:23` | `3` | operación | Versión del contrato de correlación. |
+| `VERSION` | `core/correlacion.py:23` | `4` | operación | Versión del contrato de correlación. |
 
 **Cruces y comparación**
 
