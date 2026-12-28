@@ -684,6 +684,8 @@ def test_detalle_resume_senal_sin_lista_corrida(
     assert 'class="badge text-bg-info text-dark">1 solo S</span>' in html
     assert "Verificación P+S activa" in html
     assert "Ver detalle por estación" in html
+    assert "tabla-senal-fija" in html
+    assert html.index("tabla-senal-fija") < html.index("SNR esp. 11.2 dB")
     assert "SNR esp. 11.2 dB" in html
     assert "coh ref 0.68" in html
     assert "Ver estaciones con señal" not in html

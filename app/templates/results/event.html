@@ -959,26 +959,29 @@
         ruido acompañan la confirmación o el descarte de fases; una estación sin
         fase claramente identificable queda como Dudosa.
       </div>
-      <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0">
+      <div class="table-responsive tabla-senal-scroll">
+        <table class="table table-sm table-hover align-middle mb-0 tabla-senal-fija">
           <thead class="table-light">
             <tr>
-              <th class="text-end">Dist. (km)</th>
               <th>Estación</th>
+              <th>Estado</th>
+              <th class="text-end">Dist. (km)</th>
               <th>Origen</th>
               <th>Bandas (Hz)</th>
               <th>Evidencia P</th>
               <th>Evidencia S</th>
-              <th>Estado</th>
             </tr>
           </thead>
           <tbody>
             {% for fila in senal_estaciones.filas %}
             <tr>
+              <td class="text-nowrap fw-semibold">{{ fila.etiqueta }}</td>
+              <td class="text-nowrap" title="{{ fila.motivo }}">
+                <span class="badge text-bg-{{ fila.clase }}">{{ fila.estado }}</span>
+              </td>
               <td class="text-end text-nowrap">
                 {% if fila.distancia_km is not none %}{{ '%.1f'|format(fila.distancia_km) }}{% else %}—{% endif %}
               </td>
-              <td class="text-nowrap">{{ fila.etiqueta }}</td>
               <td class="text-nowrap">{{ fila.origen }}</td>
               <td class="text-nowrap">{{ fila.bandas|join(', ') or '—' }}</td>
               <td class="text-nowrap">
@@ -1006,9 +1009,6 @@
                 <span class="ms-1">S-P {{ '%.1f'|format(fila.s_p_observado_s) }}/{{ '%.1f'|format(fila.s_p_esperado_s) }} s</span>
                 {% endif %}
                 {% if not fila.s_canal and fila.s_espectral_snr_db is none %}—{% endif %}
-              </td>
-              <td class="text-nowrap" title="{{ fila.motivo }}">
-                <span class="badge text-bg-{{ fila.clase }}">{{ fila.estado }}</span>
               </td>
             </tr>
             {% endfor %}

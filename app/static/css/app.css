@@ -276,6 +276,51 @@ footer {
   background: #eef4fa;
 }
 
+/* Detalle de señal: Estación y Estado quedan fijos al desplazar la evidencia
+   P/S en horizontal. */
+.tabla-senal-fija {
+  --senal-estacion-ancho: 9rem;
+  --senal-estado-ancho: 7rem;
+}
+
+.tabla-senal-fija thead th:nth-child(1),
+.tabla-senal-fija tbody td:nth-child(1) {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: var(--senal-estacion-ancho);
+  min-width: var(--senal-estacion-ancho);
+  max-width: var(--senal-estacion-ancho);
+  background-color: #fff;
+  background-clip: padding-box;
+  isolation: isolate;
+  box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.18);
+}
+
+.tabla-senal-fija thead th:nth-child(1) {
+  z-index: 5;
+  background: #eef4fa;
+}
+
+.tabla-senal-fija thead th:nth-child(2),
+.tabla-senal-fija tbody td:nth-child(2) {
+  position: sticky;
+  left: var(--senal-estacion-ancho);
+  z-index: 3;
+  width: var(--senal-estado-ancho);
+  min-width: var(--senal-estado-ancho);
+  max-width: var(--senal-estado-ancho);
+  background-color: #fff;
+  background-clip: padding-box;
+  isolation: isolate;
+  box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.18);
+}
+
+.tabla-senal-fija thead th:nth-child(2) {
+  z-index: 5;
+  background: #eef4fa;
+}
+
 /* Vista compacta: oculta las columnas secundarias sin perder el modo
    completo, que se recupera con el mismo interruptor. */
 .tabla-revision.compacta .col-secundaria {
