@@ -16,6 +16,9 @@ def test_fixture_calibracion_tiene_estructura_valida():
     datos = _fixture()
     assert datos["version"] == 1
     assert "clara_p_s" in datos["etiquetas"]
+    assert "clara_p" in datos["etiquetas"]
+    assert "clara_s" in datos["etiquetas"]
+    assert "dudosa" in datos["etiquetas"]
     assert "sin_senal" in datos["etiquetas"]
     fechas = [evento["fecha_hora"] for evento in datos["eventos"]]
     assert len(fechas) == len(set(fechas))
@@ -42,6 +45,11 @@ def test_fixture_calibracion_incluye_casos_conocidos():
     }
     assert por_fecha["2026-12-02 20:58:56"]["PB01"] == "clara_p_s"
     assert por_fecha["2026-12-02 20:58:56"]["PB16"] == "sin_senal"
+    assert por_fecha["2026-12-02 20:58:56"]["A13F"] == "sin_senal"
+    assert por_fecha["2026-12-02 20:58:56"]["TA03"] == "menos_clara"
     assert por_fecha["2026-12-02 14:22:20"]["GO01"] == "sin_senal"
+    assert por_fecha["2026-12-02 14:22:20"]["A14F"] == "sin_senal"
     assert por_fecha["2026-11-19 12:00:24"]["GO02"] == "clara_p_s"
+    assert por_fecha["2026-11-19 12:00:24"]["A13F"] == "dudosa"
+    assert por_fecha["2026-11-19 12:00:24"]["PB22"] == "sin_senal"
     assert por_fecha["2026-11-28 15:16:58"]["PB15"] == "clara_p_s"

@@ -7,7 +7,8 @@
     "menos_clara": "Fases visibles pero no claras, emergentes o con ruido",
     "sin_senal": "No se observa señal del evento",
     "no_encontrada": "Estación no encontrada o sin datos",
-    "dudosa": "No concluyente"
+    "dudosa": "No concluyente",
+    "clara_s": "Solo S clara"
   },
   "eventos": [
     {
@@ -331,6 +332,26 @@
           "codigo": "GO02",
           "etiqueta": "clara_p_s",
           "nota": "Se ve claramente sin filtro; P aproximadamente 12:00:43.56; algo de ruido"
+        },
+        {
+          "codigo": "A13F",
+          "etiqueta": "dudosa",
+          "nota": "Revisado sin filtro y con 1-5 Hz: muy dudosa"
+        },
+        {
+          "codigo": "A20F",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "GO03",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB22",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
         }
       ],
       "job_id": "43852481-e941-48f0-991c-b8b289658df2"
@@ -400,6 +421,36 @@
           "codigo": "GO01",
           "etiqueta": "sin_senal",
           "nota": "Detectada por la regla anterior a 121.5 km; el analista y el usuario no la identifican"
+        },
+        {
+          "codigo": "A13F",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A14F",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "T24A",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "TA02",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB15",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB19",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
         }
       ],
       "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519"
@@ -487,6 +538,46 @@
           "codigo": "A32C",
           "etiqueta": "sin_senal",
           "nota": "Fuera del radio de 400 km"
+        },
+        {
+          "codigo": "A13F",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A20F",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "T24A",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "TA02",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "TA03",
+          "etiqueta": "menos_clara",
+          "nota": "Solo se ve con filtro 1-5 Hz; sin filtro no se ve"
+        },
+        {
+          "codigo": "PB06",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB10",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB19",
+          "etiqueta": "sin_senal",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
         }
       ],
       "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519"
