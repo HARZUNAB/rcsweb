@@ -109,7 +109,7 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:164` | `60` | regla | Máximo de estaciones candidatas por evento. |
 | `RCS_PICKS_RADIO_KM` | `app/config.py:158` | `400` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
 | `RCS_SENAL_EMERGENTE` | `app/config.py:179` | `1` | regla | Agrega una segunda escala STA/LTA para fases emergentes o lejanas. |
-| `RCS_SENAL_ESPECTRAL` | `app/config.py:182` | `0` | regla | Activa la verificación de planitud espectral para confirmar P+S; 0 deja solo el diagnóstico. |
+| `RCS_SENAL_ESPECTRAL` | `app/config.py:182` | `0` | regla | Activa el criterio espectral para confirmar o descartar fases P, S y P+S por estación; 0 deja solo el diagnóstico. |
 | `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:167` | `120` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
 | `RCS_SENAL_SP_TOLERANCIA_S` | `app/config.py:173` | `6` | regla | Tolerancia en segundos entre S-P observado y esperado. |
 | `RCS_SENAL_SP_VERIFICAR` | `app/config.py:176` | `1` | regla | Exige coherencia P+S para contar una estación como señal clara. |
@@ -196,7 +196,7 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 | `VENTANA_EVENTO_ANTES_S` | `core/correlacion.py:47` | `0.5` | operación | Margen previo al tiempo P o S usado en la ventana espectral del evento. |
 | `VENTANA_EVENTO_DESPUES_S` | `core/correlacion.py:48` | `3.0` | operación | Duración posterior al tiempo P o S de la ventana espectral del evento. |
 | `VENTANA_RUIDO_S` | `core/correlacion.py:46` | `8.0` | operación | Duración de la ventana de ruido previa usada como referencia espectral. |
-| `VERSION` | `core/correlacion.py:23` | `5` | operación | Versión del contrato de correlación. |
+| `VERSION` | `core/correlacion.py:23` | `6` | operación | Versión del contrato de correlación. |
 
 **Cruces y comparación**
 

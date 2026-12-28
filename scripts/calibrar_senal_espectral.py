@@ -62,6 +62,13 @@ COLUMNAS_RESUMEN = [
     "p_planitud_median",
     "s_planitud_min",
     "s_planitud_median",
+    "ruido_planitud_min",
+    "ruido_planitud_median",
+    "ruido_entropia_median",
+    "ruido_concentracion_median",
+    "ruido_pendiente_espectral_median",
+    "ruido_potencia_max",
+    "ruido_potencia_median",
     "componentes_p_pos",
     "componentes_s_pos",
     "bandas_p",
@@ -261,6 +268,23 @@ def _evaluar_evento(app, evento_fixture: dict) -> dict:
                 "p_planitud_median": resumen.get("p_planitud_median"),
                 "s_planitud_min": resumen.get("s_planitud_min"),
                 "s_planitud_median": resumen.get("s_planitud_median"),
+                "ruido_planitud_min": resumen.get("ruido_planitud_min"),
+                "ruido_planitud_median": resumen.get(
+                    "ruido_planitud_median"
+                ),
+                "ruido_entropia_median": resumen.get(
+                    "ruido_entropia_median"
+                ),
+                "ruido_concentracion_median": resumen.get(
+                    "ruido_concentracion_median"
+                ),
+                "ruido_pendiente_espectral_median": resumen.get(
+                    "ruido_pendiente_espectral_median"
+                ),
+                "ruido_potencia_max": resumen.get("ruido_potencia_max"),
+                "ruido_potencia_median": resumen.get(
+                    "ruido_potencia_median"
+                ),
                 "componentes_p_pos": resumen.get("componentes_p_pos", 0),
                 "componentes_s_pos": resumen.get("componentes_s_pos", 0),
                 "bandas_p": resumen.get("p_espectral_banda") or "",

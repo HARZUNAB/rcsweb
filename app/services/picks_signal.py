@@ -64,6 +64,10 @@ SP_TOLERANCIA_DEFECTO = 6.0
 SP_MIN_BANDAS = 2
 SENAL_ESPECTRAL_PLANITUD_MIN = 0.052
 SENAL_ESPECTRAL_PLANITUD_MIN_SIN_VERTICAL = 0.03
+SENAL_ESPECTRAL_PLANITUD_FASE_MIN = 0.03
+SENAL_ESPECTRAL_S_PLANITUD_MEDIANA_MIN = 0.5
+SENAL_ESPECTRAL_SNR_FASE_MIN = 3.0
+SENAL_ESPECTRAL_SNR_MEDIANA_FASE = 6.5
 ESTADOS_SENAL = {"podria_picarse", "senal_detectada"}
 ESTADOS_TERMINALES = {"analizado", "sin_datos", "sin_candidatas"}
 
@@ -179,6 +183,67 @@ def _confirma_espectral_por_planitud(resumen: dict) -> bool:
         planitud >= SENAL_ESPECTRAL_PLANITUD_MIN_SIN_VERTICAL
         and vertical_p == 0
     )
+
+
+def _max_p_espectral(resumen: dict) -> float | None:
+    valores = [
+        valor
+        for valor in (
+            _numero(resumen.get("p_vertical_max")),
+            _numero(resumen.get("p_horizontal_max")),
+        )
+        if valor is not None
+    ]
+    return max(valores) if valores else None
+
+
+def _rescata_p_espectral(resumen: dict) -> bool:
+    """Recupera una P clara cuando la regla temporal no la confirmó."""
+    if not resumen or not _confirma_espectral_por_planitud(resumen):
+        return False
+    planitud_p = _numero(resumen.get("p_planitud_min"))
+    if (
+        planitud_p is not None
+        and planitud_p < SENAL_ESPECTRAL_PLANITUD_FASE_MIN
+    ):
+        return False
+    maximo_p = _max_p_espectral(resumen)
+    return (
+        maximo_p is not None
+        and maximo_p >= SENAL_ESPECTRAL_SNR_FASE_MIN
+    )
+
+
+def _rescata_s_espectral(resumen: dict) -> bool:
+    """Recupera una S clara cuando la regla temporal no la confirmó."""
+    if not resumen or not _confirma_espectral_por_planitud(resumen):
+        return False
+    pos_p = int(resumen.get("p_vertical_pos") or 0) + int(
+        resumen.get("p_horizontal_pos") or 0
+    )
+    if pos_p < 2:
+        return False
+    planitud_mediana = _numero(resumen.get("s_planitud_median"))
+    return (
+        planitud_mediana is not None
+        and planitud_mediana >= SENAL_ESPECTRAL_S_PLANITUD_MEDIANA_MIN
+    )
+
+
+def _confirma_fase_espectral(resumen: dict, lado: str) -> bool:
+    """Exige evidencia espectral mediana consistente en ambos componentes."""
+    vertical = _numero(resumen.get(f"{lado}_vertical_median"))
+    horizontal = _numero(resumen.get(f"{lado}_horizontal_median"))
+    if vertical is None or horizontal is None:
+        return False
+    if (
+        vertical < SENAL_ESPECTRAL_SNR_MEDIANA_FASE
+        or horizontal < SENAL_ESPECTRAL_SNR_MEDIANA_FASE
+    ):
+        return False
+    if lado == "s":
+        return _confirma_espectral_por_planitud(resumen)
+    return True
 
 
 def _p_after(item: dict) -> float:
@@ -495,6 +560,14 @@ def huella_regla() -> str:
         "espectral_planitud_min": SENAL_ESPECTRAL_PLANITUD_MIN,
         "espectral_planitud_min_sin_vertical": (
             SENAL_ESPECTRAL_PLANITUD_MIN_SIN_VERTICAL
+        ),
+        "espectral_planitud_fase_min": SENAL_ESPECTRAL_PLANITUD_FASE_MIN,
+        "espectral_s_planitud_mediana_min": (
+            SENAL_ESPECTRAL_S_PLANITUD_MEDIANA_MIN
+        ),
+        "espectral_snr_fase_min": SENAL_ESPECTRAL_SNR_FASE_MIN,
+        "espectral_snr_mediana_fase": (
+            SENAL_ESPECTRAL_SNR_MEDIANA_FASE
         ),
     }
     crudo = json.dumps(payload, sort_keys=True, ensure_ascii=False)
@@ -1524,6 +1597,7 @@ def _combinar(
             "canales_sin_senal": sin_senal,
         }
         claras.pop(etiqueta)
+    resumen_espectral: dict = {}
     if _espectral_activa():
         resumen_espectral = _resumen_metricas(metricas)
         for etiqueta, valores in list(claras.items()):
@@ -1557,6 +1631,26 @@ def _combinar(
                 ),
             }
             claras.pop(etiqueta)
+    if _espectral_activa():
+        for etiqueta, info in list(solo_p.items()):
+            resumen = resumen_espectral.get(etiqueta) or {}
+            if _rescata_s_espectral(resumen):
+                claras[etiqueta] = sorted(
+                    set(info.get("bandas") or [])
+                    | set(s_bandas.get(etiqueta, set()))
+                )
+                solo_p.pop(etiqueta)
+            elif not _confirma_fase_espectral(resumen, "p"):
+                solo_p.pop(etiqueta)
+                dudosas[etiqueta] = {
+                    "senal": "Dudosa: no identificable",
+                    "stream": "",
+                    "bandas": info.get("bandas") or [],
+                    "canales_con_datos": sorted(
+                        canales_con_datos.get(etiqueta, set())
+                    ),
+                    "canales_sin_senal": [],
+                }
     solo_s: dict[str, dict] = {}
     if s_verificada:
         for etiqueta, valores in s_confirma.items():
@@ -1572,6 +1666,26 @@ def _combinar(
                 "bandas": sorted(valores),
                 "motivo": "S sin P consistente",
             }
+    if _espectral_activa():
+        for etiqueta, info in list(solo_s.items()):
+            resumen = resumen_espectral.get(etiqueta) or {}
+            if _rescata_p_espectral(resumen):
+                claras[etiqueta] = sorted(
+                    set(info.get("bandas") or [])
+                    | set(bandas.get(etiqueta, set()))
+                )
+                solo_s.pop(etiqueta)
+            elif not _confirma_fase_espectral(resumen, "s"):
+                solo_s.pop(etiqueta)
+                dudosas[etiqueta] = {
+                    "senal": "Dudosa: no identificable",
+                    "stream": "",
+                    "bandas": info.get("bandas") or [],
+                    "canales_con_datos": sorted(
+                        canales_con_datos.get(etiqueta, set())
+                    ),
+                    "canales_sin_senal": [],
+                }
     debiles_final = {
         etiqueta: sorted(valores)
         for etiqueta, valores in debiles.items()
@@ -2074,6 +2188,13 @@ def _resumen_metricas(metricas) -> dict:
                 "p_planitud_median": None,
                 "s_planitud_min": None,
                 "s_planitud_median": None,
+                "ruido_planitud_min": None,
+                "ruido_planitud_median": None,
+                "ruido_entropia_median": None,
+                "ruido_concentracion_median": None,
+                "ruido_pendiente_espectral_median": None,
+                "ruido_potencia_max": None,
+                "ruido_potencia_median": None,
                 "componentes_p_pos": 0,
                 "componentes_s_pos": 0,
                 "coherencia_ref": None,
@@ -2092,6 +2213,11 @@ def _resumen_metricas(metricas) -> dict:
                 "_s_horizontal_snr": [],
                 "_p_planitud": [],
                 "_s_planitud": [],
+                "_ruido_planitud": [],
+                "_ruido_entropia": [],
+                "_ruido_concentracion": [],
+                "_ruido_pendiente_espectral": [],
+                "_ruido_potencia": [],
             },
         )
         for banda, info in bandas.items():
@@ -2176,6 +2302,19 @@ def _resumen_metricas(metricas) -> dict:
                 planitud_s = _numero(espectral.get("s_planitud"))
                 if planitud_s is not None:
                     registro["_s_planitud"].append(planitud_s)
+                for campo, clave in (
+                    ("ruido_planitud", "_ruido_planitud"),
+                    ("ruido_entropia", "_ruido_entropia"),
+                    ("ruido_concentracion", "_ruido_concentracion"),
+                    (
+                        "ruido_pendiente_espectral",
+                        "_ruido_pendiente_espectral",
+                    ),
+                    ("ruido_potencia", "_ruido_potencia"),
+                ):
+                    valor = _numero(espectral.get(campo))
+                    if valor is not None:
+                        registro[clave].append(valor)
                 coherencia = _numero(espectral.get("coherencia_ref"))
                 if coherencia is not None:
                     registro["_coherencias"].append(coherencia)
@@ -2265,6 +2404,25 @@ def _resumen_metricas(metricas) -> dict:
             if lista:
                 registro[f"{lado}_planitud_min"] = min(lista)
                 registro[f"{lado}_planitud_median"] = _mediana(lista)
+        ruido_planitud = registro.pop("_ruido_planitud", [])
+        if ruido_planitud:
+            registro["ruido_planitud_min"] = min(ruido_planitud)
+            registro["ruido_planitud_median"] = _mediana(ruido_planitud)
+        ruido_potencia = registro.pop("_ruido_potencia", [])
+        if ruido_potencia:
+            registro["ruido_potencia_max"] = max(ruido_potencia)
+            registro["ruido_potencia_median"] = _mediana(ruido_potencia)
+        for campo, clave in (
+            ("ruido_entropia_median", "_ruido_entropia"),
+            ("ruido_concentracion_median", "_ruido_concentracion"),
+            (
+                "ruido_pendiente_espectral_median",
+                "_ruido_pendiente_espectral",
+            ),
+        ):
+            lista = registro.pop(clave, [])
+            if lista:
+                registro[campo] = _mediana(lista)
         registro["componentes_p_pos"] = int(
             registro.get("p_vertical_pos", 0) > 0
         ) + int(registro.get("p_horizontal_pos", 0) > 0)
@@ -2307,6 +2465,8 @@ def _resumen_metricas(metricas) -> dict:
             "p_planitud_median",
             "s_planitud_min",
             "s_planitud_median",
+            "ruido_planitud_min",
+            "ruido_planitud_median",
         ):
             if registro[clave] is not None:
                 registro[clave] = round(float(registro[clave]), 3)
@@ -2317,6 +2477,8 @@ def _resumen_metricas(metricas) -> dict:
             "s_espectral_entropia",
             "s_espectral_planitud",
             "s_espectral_concentracion",
+            "ruido_entropia_median",
+            "ruido_concentracion_median",
         ):
             if registro[clave] is not None:
                 registro[clave] = round(float(registro[clave]), 3)
@@ -2327,9 +2489,13 @@ def _resumen_metricas(metricas) -> dict:
             "s_espectral_pendiente_espectral",
             "s_espectral_kurtosis",
             "s_espectral_crest_factor",
+            "ruido_pendiente_espectral_median",
         ):
             if registro[clave] is not None:
                 registro[clave] = round(float(registro[clave]), 3)
+        for clave in ("ruido_potencia_max", "ruido_potencia_median"):
+            if registro[clave] is not None:
+                registro[clave] = round(float(registro[clave]), 6)
         for clave in (
             "p_espectral_frecuencia_hz",
             "p_espectral_ancho_banda_hz",
@@ -2495,6 +2661,19 @@ def filas_senal(detalle) -> list[dict]:
                 "p_planitud_median": met.get("p_planitud_median"),
                 "s_planitud_min": met.get("s_planitud_min"),
                 "s_planitud_median": met.get("s_planitud_median"),
+                "ruido_planitud_min": met.get("ruido_planitud_min"),
+                "ruido_planitud_median": met.get("ruido_planitud_median"),
+                "ruido_entropia_median": met.get(
+                    "ruido_entropia_median"
+                ),
+                "ruido_concentracion_median": met.get(
+                    "ruido_concentracion_median"
+                ),
+                "ruido_pendiente_espectral_median": met.get(
+                    "ruido_pendiente_espectral_median"
+                ),
+                "ruido_potencia_max": met.get("ruido_potencia_max"),
+                "ruido_potencia_median": met.get("ruido_potencia_median"),
                 "componentes_p_pos": met.get("componentes_p_pos", 0),
                 "componentes_s_pos": met.get("componentes_s_pos", 0),
             }

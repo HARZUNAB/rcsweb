@@ -1494,6 +1494,11 @@ def test_resumen_metricas_incluye_evidencia_espectral():
         "s_concentracion": 0.25,
         "coherencia_ref": 0.74,
         "similitud_espectral_ref": 0.86,
+        "ruido_planitud": 0.42,
+        "ruido_entropia": 0.88,
+        "ruido_concentracion": 0.05,
+        "ruido_pendiente_espectral": -1.1,
+        "ruido_potencia": 0.0004,
     }
     detalle = {
         "claras": {"C1.X": ["1-10", "2-15"]},
@@ -1529,6 +1534,13 @@ def test_resumen_metricas_incluye_evidencia_espectral():
     assert resumen["p_horizontal_n"] == 0
     assert resumen["componentes_p_pos"] == 1
     assert resumen["p_planitud_min"] == 0.22
+    assert resumen["ruido_planitud_min"] == 0.42
+    assert resumen["ruido_planitud_median"] == 0.42
+    assert resumen["ruido_entropia_median"] == 0.88
+    assert resumen["ruido_concentracion_median"] == 0.05
+    assert resumen["ruido_pendiente_espectral_median"] == -1.1
+    assert resumen["ruido_potencia_max"] == 0.0004
+    assert resumen["ruido_potencia_median"] == 0.0004
 
     filas = picks_signal.filas_senal(detalle)
     fila = next(item for item in filas if item["etiqueta"] == "C1.X")
@@ -1537,6 +1549,8 @@ def test_resumen_metricas_incluye_evidencia_espectral():
     assert fila["coherencia_ref"] == 0.74
     assert fila["p_vertical_max"] == 12.34
     assert fila["p_vertical_pos"] == 2
+    assert fila["ruido_planitud_median"] == 0.42
+    assert fila["ruido_entropia_median"] == 0.88
 
 
 def test_combinar_conserva_metricas_espectrales():
@@ -1582,6 +1596,159 @@ def test_confirmacion_espectral_por_planitud():
         {"s_planitud_min": 0.01, "p_vertical_pos": 0}
     )
     assert not picks_signal._confirma_espectral_por_planitud({})
+
+
+def test_rescate_espectral_de_p_y_s():
+    resumen_s = {
+        "s_planitud_min": 0.12,
+        "s_planitud_median": 0.55,
+        "p_planitud_min": 0.08,
+        "p_vertical_max": 1.5,
+        "p_horizontal_max": 4.5,
+        "p_vertical_pos": 2,
+        "p_horizontal_pos": 4,
+    }
+    assert picks_signal._rescata_p_espectral(resumen_s)
+    assert not picks_signal._rescata_p_espectral(
+        {**resumen_s, "p_horizontal_max": 2.0}
+    )
+    assert not picks_signal._rescata_p_espectral(
+        {**resumen_s, "p_planitud_min": 0.01}
+    )
+
+    resumen_p = {
+        "s_planitud_min": 0.04,
+        "s_planitud_median": 0.65,
+        "p_vertical_pos": 0,
+        "p_horizontal_pos": 5,
+    }
+    assert picks_signal._rescata_s_espectral(resumen_p)
+    assert not picks_signal._rescata_s_espectral(
+        {**resumen_p, "p_vertical_pos": 0, "p_horizontal_pos": 0}
+    )
+    assert not picks_signal._rescata_s_espectral(
+        {**resumen_p, "s_planitud_median": 0.2}
+    )
+
+
+def test_confirma_fase_espectral_exige_ambos_componentes():
+    resumen = {
+        "p_vertical_median": 7.0,
+        "p_horizontal_median": 6.5,
+        "s_vertical_median": 8.0,
+        "s_horizontal_median": 8.1,
+        "s_planitud_min": 0.1,
+    }
+    assert picks_signal._confirma_fase_espectral(resumen, "p")
+    assert picks_signal._confirma_fase_espectral(resumen, "s")
+    assert not picks_signal._confirma_fase_espectral(
+        {**resumen, "p_horizontal_median": 2.0}, "p"
+    )
+    assert not picks_signal._confirma_fase_espectral(
+        {**resumen, "s_vertical_median": None}, "s"
+    )
+    assert not picks_signal._confirma_fase_espectral(
+        {**resumen, "s_planitud_min": 0.01}, "s"
+    )
+
+
+def test_verificacion_espectral_rescata_s_clara(app, monkeypatch):
+    monkeypatch.setattr(picks_signal, "_espectral_activa", lambda: True)
+
+    def respuesta(payload):
+        datos = _respuesta_con_s("CAND", s_sta=1.0)
+        datos["resultados"][0]["espectral"] = {
+            "p_snr_db": 4.0,
+            "p_planitud": 0.2,
+            "s_planitud": 0.6,
+        }
+        return datos
+
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=respuesta,
+    )
+
+    assert resultado["senal_n"] == 1
+    assert "C1.CAND" in resultado["detalle"]["claras"]
+    assert resultado["detalle"]["solo_p"] == {}
+
+
+def test_verificacion_espectral_rescata_p_clara(app, monkeypatch):
+    monkeypatch.setattr(picks_signal, "_espectral_activa", lambda: True)
+
+    def respuesta(payload):
+        item = _respuesta("CAND", clasificacion="sin_senal", racha=0.0)[
+            "resultados"
+        ][0]
+        inicio = datetime.fromisoformat(
+            payload["candidates"][0]["expected_time"].replace("Z", "+00:00")
+        )
+        fin = datetime.fromisoformat(
+            payload["candidates"][0]["expected_s_time"].replace("Z", "+00:00")
+        )
+        item.update(
+            {
+                "expected_time": payload["candidates"][0]["expected_time"],
+                "expected_s_time": payload["candidates"][0]["expected_s_time"],
+                "sta_lta_max": 0.1,
+                "s_sta_lta_max": 8.0,
+                "s_sta_lta_racha_s": 1.5,
+                "s_sta_lta_time": fin.isoformat(),
+                "s_p_observado_s": None,
+                "s_p_esperado_s": (fin - inicio).total_seconds(),
+                "espectral": {
+                    "p_snr_db": 4.0,
+                    "p_planitud": 0.2,
+                    "s_planitud": 0.3,
+                },
+            }
+        )
+        return {"resultados": [item]}
+
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=respuesta,
+    )
+
+    assert resultado["senal_n"] == 1
+    assert "C1.CAND" in resultado["detalle"]["claras"]
+    assert resultado["detalle"]["solo_s"] == {}
+
+
+def test_verificacion_espectral_degrada_fases_no_identificables(
+    app, monkeypatch
+):
+    monkeypatch.setattr(picks_signal, "_espectral_activa", lambda: True)
+
+    def respuesta(payload):
+        datos = _respuesta_con_s("CAND", s_sta=1.0)
+        datos["resultados"][0]["espectral"] = {
+            "p_snr_db": -1.0,
+            "p_planitud": 0.2,
+            "s_planitud": 0.2,
+        }
+        return datos
+
+    resultado = picks_signal.analizar_evento(
+        _evento(),
+        _detalle_candidata(),
+        _tres_picks(),
+        correlacionar_fn=respuesta,
+    )
+
+    assert resultado["senal_n"] == 0
+    assert resultado["detalle"]["solo_p"] == {}
+    assert resultado["detalle"]["solo_s"] == {}
+    assert "C1.CAND" in resultado["detalle"]["dudosas"]
+    assert (
+        resultado["detalle"]["dudosas"]["C1.CAND"]["senal"]
+        == "Dudosa: no identificable"
+    )
 
 
 def test_verificacion_espectral_degrada_p_s_si_falla(

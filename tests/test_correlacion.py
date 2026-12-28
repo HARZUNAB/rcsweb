@@ -239,6 +239,12 @@ def test_analizar_calcula_s_y_sp_observado(monkeypatch):
     assert espectral["s_snr_db"] is not None
     assert espectral["coherencia_ref"] is not None
     assert 0.0 <= espectral["coherencia_ref"] <= 1.0
+    assert espectral["ruido_valido"] is True
+    assert espectral["ruido_potencia"] is not None
+    assert espectral["ruido_planitud"] is not None
+    assert espectral["ruido_entropia"] is not None
+    assert espectral["ruido_muestras"] is not None
+    assert 0.0 <= espectral["ruido_planitud"] <= 1.0
 
 
 def test_metricas_espectrales_distinguen_pulso_y_ruido():

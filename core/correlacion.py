@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 import numpy as np
 from scipy import signal as scipy_signal
 
-VERSION = 5
+VERSION = 6
 
 ESTADO_CON_DATOS = "CON_DATOS"
 ESTADO_SIN_DATOS = "SIN_DATOS"
@@ -781,6 +781,39 @@ def _metricas_espectrales_candidato(
         ),
         "correlacion_envolvente_ref": (
             round(envolvente, 4) if envolvente is not None else None
+        ),
+        "ruido_valido": ruido is not None,
+        "ruido_potencia": (
+            ruido.get("potencia") if ruido is not None else None
+        ),
+        "ruido_entropia": (
+            ruido.get("entropia") if ruido is not None else None
+        ),
+        "ruido_planitud": (
+            ruido.get("planitud") if ruido is not None else None
+        ),
+        "ruido_frecuencia_dominante_hz": (
+            ruido.get("frecuencia_dominante_hz")
+            if ruido is not None
+            else None
+        ),
+        "ruido_ancho_banda_hz": (
+            ruido.get("ancho_banda_hz") if ruido is not None else None
+        ),
+        "ruido_concentracion": (
+            ruido.get("concentracion") if ruido is not None else None
+        ),
+        "ruido_pendiente_espectral": (
+            ruido.get("pendiente_espectral") if ruido is not None else None
+        ),
+        "ruido_kurtosis": (
+            ruido.get("kurtosis") if ruido is not None else None
+        ),
+        "ruido_crest_factor": (
+            ruido.get("crest_factor") if ruido is not None else None
+        ),
+        "ruido_muestras": (
+            ruido.get("muestras") if ruido is not None else None
         ),
         "ventana_ruido_s": (
             round(ruido_fin - ruido_inicio, 2)
