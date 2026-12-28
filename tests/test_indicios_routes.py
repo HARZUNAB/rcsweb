@@ -8,6 +8,7 @@ import json
 import re
 import zipfile
 from datetime import UTC, datetime
+from pathlib import Path
 
 import numpy as np
 from docx import Document
@@ -210,6 +211,19 @@ def test_listado_marca_wadati_invalido(app, client, login):
         html,
     )
     assert "Vp/Vs inválido" in html
+
+
+def test_popover_senal_fija_estacion_y_estado():
+    js = (
+        Path(__file__).parents[1]
+        / "app"
+        / "static"
+        / "js"
+        / "senal_picks.js"
+    ).read_text(encoding="utf-8")
+    assert "rcs-senal-tabla-fija" in js
+    assert js.index("<th>Estación</th>") < js.index("<th>Estado</th>")
+    assert js.index("<th>Estado</th>") < js.index("<th class='text-end'>Dist.</th>")
 
 
 def test_lista_y_detalle_de_indicios(app, client, login):

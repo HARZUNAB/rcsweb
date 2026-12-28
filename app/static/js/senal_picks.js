@@ -111,14 +111,14 @@
       return a.etiqueta.localeCompare(b.etiqueta);
     });
     var html =
-      "<table class='table table-sm align-middle mb-0 rcs-senal-tabla'>" +
+      "<table class='table table-sm align-middle mb-0 rcs-senal-tabla rcs-senal-tabla-fija'>" +
       "<thead><tr>" +
-      "<th class='text-end'>Dist.</th>" +
       "<th>Estación</th>" +
+      "<th>Estado</th>" +
+      "<th class='text-end'>Dist.</th>" +
       "<th>Origen</th>" +
       "<th>Bandas (Hz)</th>" +
       "<th>Evidencia</th>" +
-      "<th>Estado</th>" +
       "</tr></thead><tbody>";
     filas.forEach(function (fila) {
       var distancia = Number(distancias[fila.etiqueta]);
@@ -196,11 +196,22 @@
       }
       html +=
         "<tr>" +
+        "<td class='text-nowrap fw-semibold'>" +
+        escaparSenal(fila.etiqueta) +
+        "</td>" +
+        "<td class='text-nowrap'" +
+        (fila.motivo
+          ? " title='" + escaparSenal(fila.motivo) + "'"
+          : "") +
+        ">" +
+        "<span class='badge " +
+        claseEstadoSenal(fila.estado) +
+        "'>" +
+        escaparSenal(fila.estado) +
+        "</span>" +
+        "</td>" +
         "<td class='text-end text-nowrap'>" +
         escaparSenal(textoDistancia) +
-        "</td>" +
-        "<td class='text-nowrap'>" +
-        escaparSenal(fila.etiqueta) +
         "</td>" +
         "<td class='text-nowrap'>" +
         escaparSenal(origen) +
@@ -214,17 +225,6 @@
           : "") +
         ">" +
         escaparSenal(textoEvidencia) +
-        "</td>" +
-        "<td class='text-nowrap'" +
-        (fila.motivo
-          ? " title='" + escaparSenal(fila.motivo) + "'"
-          : "") +
-        ">" +
-        "<span class='badge " +
-        claseEstadoSenal(fila.estado) +
-        "'>" +
-        escaparSenal(fila.estado) +
-        "</span>" +
         "</td>" +
         "</tr>";
     });
