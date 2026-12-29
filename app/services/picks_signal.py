@@ -66,7 +66,13 @@ SENAL_ESPECTRAL_PLANITUD_MIN = 0.052
 SENAL_ESPECTRAL_PLANITUD_MIN_SIN_VERTICAL = 0.03
 SENAL_ESPECTRAL_PLANITUD_FASE_MIN = 0.03
 SENAL_ESPECTRAL_S_PLANITUD_MEDIANA_MIN = 0.5
+SENAL_ESPECTRAL_P_PLANITUD_MAX = 0.6
+SENAL_ESPECTRAL_P_PLANITUD_MIN = 0.06
+SENAL_ESPECTRAL_P_PLANITUD_MEDIANA_MIN = 0.25
+SENAL_ESPECTRAL_S_DOMINANTE_MEDIANA = 3.0
+SENAL_ESPECTRAL_P_MAX_DOMINANTE = 3.0
 SENAL_ESPECTRAL_SNR_FASE_MIN = 3.0
+SENAL_ESPECTRAL_SNR_P_RESCATE_MIN = 8.0
 SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE = 3.0
 SENAL_ESPECTRAL_SNR_MEDIANA_FASE = 6.5
 ESTADOS_SENAL = {"podria_picarse", "senal_detectada"}
@@ -186,6 +192,33 @@ def _confirma_espectral_por_planitud(resumen: dict) -> bool:
     )
 
 
+def _confirma_p_s_espectral(resumen: dict) -> bool:
+    """Confirma P+S rechazando espectros dominados por ruido o solo S."""
+    if not resumen or not _confirma_espectral_por_planitud(resumen):
+        return False
+    p_min = _numero(resumen.get("p_planitud_min"))
+    p_med = _numero(resumen.get("p_planitud_median"))
+    if p_min is not None and p_min > SENAL_ESPECTRAL_P_PLANITUD_MAX:
+        return False
+    if (
+        p_min is not None
+        and p_med is not None
+        and p_min < SENAL_ESPECTRAL_P_PLANITUD_MIN
+        and p_med < SENAL_ESPECTRAL_P_PLANITUD_MEDIANA_MIN
+    ):
+        return False
+    s_v_med = _numero(resumen.get("s_vertical_median"))
+    p_max = _max_p_espectral(resumen)
+    if (
+        s_v_med is not None
+        and s_v_med >= SENAL_ESPECTRAL_S_DOMINANTE_MEDIANA
+        and p_max is not None
+        and p_max < SENAL_ESPECTRAL_P_MAX_DOMINANTE
+    ):
+        return False
+    return True
+
+
 def _max_p_espectral(resumen: dict) -> float | None:
     valores = [
         valor
@@ -230,12 +263,17 @@ def _rescata_s_espectral(resumen: dict) -> bool:
     if pos_s > 0:
         vertical = _numero(resumen.get("s_vertical_median"))
         horizontal = _numero(resumen.get("s_horizontal_median"))
-        return (
-            vertical is not None
-            and vertical >= SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE
-        ) or (
-            horizontal is not None
-            and horizontal >= SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE
+        mediana_s = (
+            (vertical is not None and vertical >= SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE)
+            or (
+                horizontal is not None
+                and horizontal >= SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE
+            )
+        )
+        maximo_p = _max_p_espectral(resumen)
+        return mediana_s or (
+            maximo_p is not None
+            and maximo_p >= SENAL_ESPECTRAL_SNR_P_RESCATE_MIN
         )
     planitud_mediana = _numero(resumen.get("s_planitud_median"))
     return (
@@ -579,7 +617,19 @@ def huella_regla() -> str:
         "espectral_s_planitud_mediana_min": (
             SENAL_ESPECTRAL_S_PLANITUD_MEDIANA_MIN
         ),
+        "espectral_p_planitud_max": SENAL_ESPECTRAL_P_PLANITUD_MAX,
+        "espectral_p_planitud_min": SENAL_ESPECTRAL_P_PLANITUD_MIN,
+        "espectral_p_planitud_mediana_min": (
+            SENAL_ESPECTRAL_P_PLANITUD_MEDIANA_MIN
+        ),
+        "espectral_s_dominante_mediana": (
+            SENAL_ESPECTRAL_S_DOMINANTE_MEDIANA
+        ),
+        "espectral_p_max_dominante": SENAL_ESPECTRAL_P_MAX_DOMINANTE,
         "espectral_snr_fase_min": SENAL_ESPECTRAL_SNR_FASE_MIN,
+        "espectral_snr_p_rescate_min": (
+            SENAL_ESPECTRAL_SNR_P_RESCATE_MIN
+        ),
         "espectral_snr_mediana_rescate": (
             SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE
         ),
@@ -1719,6 +1769,22 @@ def _combinar(
                     ),
                     "canales_sin_senal": [],
                 }
+    if _espectral_activa():
+        for etiqueta, valores in list(claras.items()):
+            if _confirma_p_s_espectral(
+                resumen_espectral.get(etiqueta) or {}
+            ):
+                continue
+            claras.pop(etiqueta)
+            dudosas[etiqueta] = {
+                "senal": "Dudosa: no identificable",
+                "stream": "",
+                "bandas": valores,
+                "canales_con_datos": sorted(
+                    canales_con_datos.get(etiqueta, set())
+                ),
+                "canales_sin_senal": [],
+            }
     debiles_final = {
         etiqueta: sorted(valores)
         for etiqueta, valores in debiles.items()

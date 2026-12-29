@@ -712,6 +712,53 @@
           "nota": "P y S visibles con filtro 1-5 Hz; sin filtro solo se distingue el comienzo de P"
         }
       ]
+    },
+    {
+      "fecha_hora": "2026-12-01 04:31:19",
+      "fuente": "seiscomp",
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "estaciones": [
+        {
+          "codigo": "C15O",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; sin filtro la estación tiene mucho ruido"
+        },
+        {
+          "codigo": "A26C",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; ruido alto"
+        },
+        {
+          "codigo": "C26O",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; ruido alto"
+        },
+        {
+          "codigo": "VCA",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; ruido menor que en los casos anteriores"
+        },
+        {
+          "codigo": "A04C",
+          "etiqueta": "dudosa",
+          "nota": "Podría ser P y S pero es muy dudoso; no se usaría para picar"
+        },
+        {
+          "codigo": "V08A",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "V06A",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "R27M",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se logran distinguir las fases"
+        }
+      ]
     }
   ]
 }

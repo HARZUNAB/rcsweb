@@ -1713,10 +1713,44 @@ def test_rescate_espectral_de_p_y_s():
         "s_horizontal_pos": 1,
         "s_vertical_median": 0.7,
         "s_horizontal_median": -0.8,
+        "p_vertical_max": 2.0,
+        "p_horizontal_max": 2.0,
     }
     assert not picks_signal._rescata_s_espectral(debil_positiva)
     assert picks_signal._rescata_s_espectral(
         {**debil_positiva, "s_vertical_median": 3.5}
+    )
+    assert picks_signal._rescata_s_espectral(
+        {**debil_positiva, "p_horizontal_max": 12.0}
+    )
+
+
+def test_confirma_p_s_espectral_rechaza_ruido_y_s_dominante():
+    validos = {
+        "s_planitud_min": 0.2,
+        "p_planitud_min": 0.3,
+        "p_planitud_median": 0.5,
+        "p_vertical_max": 4.0,
+        "p_horizontal_max": 2.0,
+        "s_vertical_median": 1.0,
+    }
+    assert picks_signal._confirma_p_s_espectral(validos)
+    assert picks_signal._confirma_p_s_espectral(
+        {**validos, "s_vertical_median": 13.6, "p_horizontal_max": 4.99}
+    )
+    assert not picks_signal._confirma_p_s_espectral(
+        {**validos, "p_planitud_min": 0.707, "p_planitud_median": 0.844}
+    )
+    assert not picks_signal._confirma_p_s_espectral(
+        {**validos, "p_planitud_min": 0.045, "p_planitud_median": 0.203}
+    )
+    assert not picks_signal._confirma_p_s_espectral(
+        {
+            **validos,
+            "p_vertical_max": 1.83,
+            "p_horizontal_max": 1.12,
+            "s_vertical_median": 5.04,
+        }
     )
 
 
