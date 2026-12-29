@@ -67,6 +67,7 @@ SENAL_ESPECTRAL_PLANITUD_MIN_SIN_VERTICAL = 0.03
 SENAL_ESPECTRAL_PLANITUD_FASE_MIN = 0.03
 SENAL_ESPECTRAL_S_PLANITUD_MEDIANA_MIN = 0.5
 SENAL_ESPECTRAL_SNR_FASE_MIN = 3.0
+SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE = 3.0
 SENAL_ESPECTRAL_SNR_MEDIANA_FASE = 6.5
 ESTADOS_SENAL = {"podria_picarse", "senal_detectada"}
 ESTADOS_TERMINALES = {"analizado", "sin_datos", "sin_candidatas"}
@@ -223,6 +224,19 @@ def _rescata_s_espectral(resumen: dict) -> bool:
     )
     if pos_p < 2:
         return False
+    pos_s = int(resumen.get("s_vertical_pos") or 0) + int(
+        resumen.get("s_horizontal_pos") or 0
+    )
+    if pos_s > 0:
+        vertical = _numero(resumen.get("s_vertical_median"))
+        horizontal = _numero(resumen.get("s_horizontal_median"))
+        return (
+            vertical is not None
+            and vertical >= SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE
+        ) or (
+            horizontal is not None
+            and horizontal >= SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE
+        )
     planitud_mediana = _numero(resumen.get("s_planitud_median"))
     return (
         planitud_mediana is not None
@@ -566,6 +580,9 @@ def huella_regla() -> str:
             SENAL_ESPECTRAL_S_PLANITUD_MEDIANA_MIN
         ),
         "espectral_snr_fase_min": SENAL_ESPECTRAL_SNR_FASE_MIN,
+        "espectral_snr_mediana_rescate": (
+            SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE
+        ),
         "espectral_snr_mediana_fase": (
             SENAL_ESPECTRAL_SNR_MEDIANA_FASE
         ),

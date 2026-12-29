@@ -638,6 +638,80 @@
         }
       ],
       "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519"
+    },
+    {
+      "fecha_hora": "2026-12-09 02:55:19",
+      "fuente": "seiscomp",
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "estaciones": [
+        {
+          "codigo": "A15F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S; ruido alto"
+        },
+        {
+          "codigo": "A19F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S; ruido alto"
+        },
+        {
+          "codigo": "A14F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A17P",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A22F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB19",
+          "etiqueta": "menos_clara",
+          "nota": "Solo se distingue S con filtro 1-5 Hz"
+        },
+        {
+          "codigo": "PSGCX",
+          "etiqueta": "menos_clara",
+          "nota": "Se ven P y S con y sin filtro; señal no clara posiblemente por la distancia"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-12-10 08:55:24",
+      "fuente": "seiscomp",
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "estaciones": [
+        {
+          "codigo": "MT03",
+          "etiqueta": "sin_senal",
+          "nota": "No tiene señal sísmica"
+        },
+        {
+          "codigo": "A32C",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; nivel de ruido alto"
+        },
+        {
+          "codigo": "B05O",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "C21O",
+          "etiqueta": "menos_clara",
+          "nota": "Sin filtro no se ven fases; con filtro 1-5 Hz muy poco claras P y S"
+        },
+        {
+          "codigo": "VCA",
+          "etiqueta": "menos_clara",
+          "nota": "P y S visibles con filtro 1-5 Hz; sin filtro solo se distingue el comienzo de P"
+        }
+      ]
     }
   ]
 }

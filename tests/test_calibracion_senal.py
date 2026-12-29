@@ -33,7 +33,7 @@ def test_fixture_calibracion_tiene_estructura_valida():
             assert estacion["codigo"]
             assert estacion["etiqueta"] in datos["etiquetas"]
             total += 1
-    assert total >= 100
+    assert total >= 115
 
 
 def test_fixture_calibracion_incluye_casos_conocidos():
@@ -62,3 +62,10 @@ def test_fixture_calibracion_incluye_casos_conocidos():
     assert por_fecha["2026-11-28 15:16:58"]["GO02"] == "clara_p_s"
     assert por_fecha["2026-11-28 15:16:58"]["PB15"] == "clara_p_s"
     assert por_fecha["2026-12-03 15:53:29"]["BO01"] == "clara_p_s"
+    assert por_fecha["2026-12-09 02:55:19"]["A15F"] == "no_identificable"
+    assert por_fecha["2026-12-09 02:55:19"]["PB19"] == "menos_clara"
+    assert por_fecha["2026-12-09 02:55:19"]["PSGCX"] == "menos_clara"
+    assert por_fecha["2026-12-10 08:55:24"]["MT03"] == "sin_senal"
+    assert por_fecha["2026-12-10 08:55:24"]["A32C"] == "clara_p_s"
+    assert por_fecha["2026-12-10 08:55:24"]["C21O"] == "menos_clara"
+    assert por_fecha["2026-12-10 08:55:24"]["VCA"] == "menos_clara"

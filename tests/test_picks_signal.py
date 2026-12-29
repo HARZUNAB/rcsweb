@@ -1707,6 +1707,17 @@ def test_rescate_espectral_de_p_y_s():
     assert not picks_signal._rescata_s_espectral(
         {**resumen_p, "s_planitud_median": 0.2}
     )
+    debil_positiva = {
+        **resumen_p,
+        "s_vertical_pos": 5,
+        "s_horizontal_pos": 1,
+        "s_vertical_median": 0.7,
+        "s_horizontal_median": -0.8,
+    }
+    assert not picks_signal._rescata_s_espectral(debil_positiva)
+    assert picks_signal._rescata_s_espectral(
+        {**debil_positiva, "s_vertical_median": 3.5}
+    )
 
 
 def test_confirma_fase_espectral_exige_ambos_componentes():
