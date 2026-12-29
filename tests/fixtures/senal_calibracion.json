@@ -378,9 +378,25 @@
           "codigo": "PB15",
           "etiqueta": "clara_p_s",
           "nota": "P y S claramente visibles sin filtro"
+        },
+        {
+          "codigo": "A03F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; alto nivel de ruido"
+        },
+        {
+          "codigo": "A31C",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; alto nivel de ruido"
+        },
+        {
+          "codigo": "A21C",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; alto nivel de ruido"
         }
       ],
-      "job_id": "43852481-e941-48f0-991c-b8b289658df2"
+      "job_id": "43852481-e941-48f0-991c-b8b289658df2",
+      "observacion": "Estaciones revisadas con alto nivel de ruido."
     },
     {
       "fecha_hora": "2026-11-20 13:05:02",
@@ -492,9 +508,40 @@
           "codigo": "PB10",
           "etiqueta": "no_identificable",
           "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "T16A",
+          "etiqueta": "menos_clara",
+          "nota": "P y S visibles solo con filtro 1-5 Hz; señal con bastante ruido"
+        },
+        {
+          "codigo": "A06F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "A16F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "A17P",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "A03F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "A15F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
         }
       ],
-      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519"
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "observacion": "Estaciones revisadas con bastante ruido; magnitud menor del evento pudo dificultar distinguir fases."
     },
     {
       "fecha_hora": "2026-12-03 15:53:29",
@@ -635,9 +682,40 @@
           "codigo": "PB22",
           "etiqueta": "no_identificable",
           "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A16F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
+        },
+        {
+          "codigo": "A17P",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
+        },
+        {
+          "codigo": "A16P",
+          "etiqueta": "no_encontrada",
+          "nota": "No aparece esta estación en el evento"
+        },
+        {
+          "codigo": "A03F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
+        },
+        {
+          "codigo": "A09P",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
+        },
+        {
+          "codigo": "A15F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
         }
       ],
-      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519"
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "observacion": "Estaciones revisadas con ruido alto; la magnitud del evento también pudo dificultar distinguir fases."
     },
     {
       "fecha_hora": "2026-12-09 02:55:19",
