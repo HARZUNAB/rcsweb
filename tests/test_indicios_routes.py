@@ -224,6 +224,9 @@ def test_popover_senal_fija_estacion_y_estado():
     assert "rcs-senal-tabla-fija" in js
     assert js.index("<th>Estación</th>") < js.index("<th>Estado</th>")
     assert js.index("<th>Estado</th>") < js.index("<th class='text-end'>Dist.</th>")
+    assert "<th>Ruido</th>" in js
+    assert "origenes_detalle" in js
+    assert "textoRuido" in js
 
 
 def test_lista_y_detalle_de_indicios(app, client, login):

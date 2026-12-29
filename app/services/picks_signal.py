@@ -1052,6 +1052,9 @@ def _item_detalle(
         "streams": verticales + horizontales,
         "pick_time": _texto(pick_time),
         "pick_s_time": _texto(pick_s_time),
+        "pick_status": _texto(fila.get("pick_status")),
+        "pick_method": _texto(fila.get("pick_method")),
+        "pick_author": _texto(fila.get("pick_author")),
         "evidence": _texto(fila.get("evidence")),
         "waveform_status": _texto(fila.get("waveform_status")),
         "availability_source": _texto(fila.get("availability_source")),
@@ -1364,11 +1367,21 @@ def _candidatos(
                     "streams": [],
                     "vistos": set(),
                     "origen": _texto(item.get("tipo")) or "sin_picar",
+                    "pick_status": _texto(item.get("pick_status")),
+                    "pick_method": _texto(item.get("pick_method")),
+                    "pick_author": _texto(item.get("pick_author")),
                 },
             )
             grupo["distancia"] = min(grupo["distancia"], distancia)
             if _texto(item.get("tipo")) == "no_usada":
                 grupo["origen"] = "no_usada"
+                grupo["pick_status"] = _texto(item.get("pick_status"))
+                grupo["pick_method"] = _texto(item.get("pick_method"))
+                grupo["pick_author"] = _texto(item.get("pick_author"))
+            elif not grupo.get("pick_status"):
+                grupo["pick_status"] = _texto(item.get("pick_status"))
+                grupo["pick_method"] = _texto(item.get("pick_method"))
+                grupo["pick_author"] = _texto(item.get("pick_author"))
             if stream in grupo["vistos"]:
                 continue
             grupo["vistos"].add(stream)
@@ -1383,6 +1396,9 @@ def _candidatos(
                     "expected_s_time": esperado_s.isoformat(),
                     "etiqueta": _etiqueta(network, station),
                     "origen": grupo["origen"],
+                    "pick_status": grupo.get("pick_status", ""),
+                    "pick_method": grupo.get("pick_method", ""),
+                    "pick_author": grupo.get("pick_author", ""),
                     "componente": componente,
                     "pick_propio": bool(_texto(item.get("pick_time"))),
                     "_prioridad_canal": _prioridad_canal(stream),
@@ -1703,6 +1719,26 @@ def _combinar(
         candidato["etiqueta"]: candidato.get("origen") or "sin_picar"
         for candidato in candidatos
     }
+    origenes_detalle: dict[str, dict] = {}
+    for candidato in candidatos:
+        etiqueta = _texto(candidato.get("etiqueta"))
+        if not etiqueta:
+            continue
+        info = origenes_detalle.setdefault(
+            etiqueta,
+            {
+                "origen": _texto(candidato.get("origen")) or "sin_picar",
+                "pick_status": "",
+                "pick_method": "",
+                "pick_author": "",
+            },
+        )
+        if _texto(candidato.get("origen")) == "no_usada":
+            info["origen"] = "no_usada"
+        for campo in ("pick_status", "pick_method", "pick_author"):
+            valor = _texto(candidato.get(campo))
+            if valor and not info[campo]:
+                info[campo] = valor
     if referencia:
         etiqueta_referencia = _texto(referencia.get("station"))
         if not etiqueta_referencia:
@@ -1761,6 +1797,7 @@ def _combinar(
                 for etiqueta, valor in origenes.items()
                 if etiqueta
             },
+            "origenes_detalle": origenes_detalle,
             "referencia": (
                 _texto((referencia or {}).get("stream"))
                 if referencia
@@ -2535,8 +2572,86 @@ def detalle_ui(detalle) -> dict:
         "s_verificada": bool(detalle.get("s_verificada")),
         "distancias": detalle.get("distancias") or {},
         "origenes": detalle.get("origenes") or {},
+        "origenes_detalle": detalle.get("origenes_detalle") or {},
         "metricas": _resumen_metricas(detalle.get("metricas")),
     }
+
+
+def _formatear_origen_senal(origen: str, meta: dict | None) -> str:
+    base = {
+        "no_usada": "Picada no usada",
+        "sin_picar": "Sin picar",
+        "referencia": "Referencia",
+    }.get(origen, "—")
+    if origen != "no_usada":
+        return base
+    datos = meta if isinstance(meta, dict) else {}
+    estado = _texto(datos.get("pick_status")).lower()
+    metodo = _texto(datos.get("pick_method"))
+    etiqueta = {
+        "automatic": "Automática",
+        "automatica": "Automática",
+        "automática": "Automática",
+        "auto": "Automática",
+        "manual": "Manual",
+    }.get(estado, estado.capitalize() if estado else "")
+    if etiqueta:
+        base = f"{base} · {etiqueta}"
+        if metodo:
+            base = f"{base} ({metodo})"
+    return base
+
+
+def _titulo_origen_senal(origen: str, meta: dict | None) -> str:
+    if origen != "no_usada" or not isinstance(meta, dict):
+        return ""
+    partes = []
+    estado = _texto(meta.get("pick_status"))
+    if estado:
+        partes.append(f"Tipo de pick: {estado}")
+    metodo = _texto(meta.get("pick_method"))
+    if metodo:
+        partes.append(f"Método: {metodo}")
+    autor = _texto(meta.get("pick_author"))
+    if autor:
+        partes.append(f"Autor: {autor}")
+    return " · ".join(partes)
+
+
+def _ruido_texto_senal(met: dict) -> str:
+    planitud = _numero(met.get("ruido_planitud_median"))
+    entropia = _numero(met.get("ruido_entropia_median"))
+    if planitud is None and entropia is None:
+        return "—"
+    partes = []
+    if planitud is not None:
+        partes.append(f"plan. {planitud:.2f}")
+    if entropia is not None:
+        partes.append(f"ent. {entropia:.2f}")
+    return " · ".join(partes)
+
+
+def _ruido_titulo_senal(met: dict) -> str:
+    partes = []
+    for etiqueta, clave in (
+        ("Planitud", "ruido_planitud_median"),
+        ("Entropía", "ruido_entropia_median"),
+        ("Concentración", "ruido_concentracion_median"),
+        ("Pendiente", "ruido_pendiente_espectral_median"),
+    ):
+        valor = _numero(met.get(clave))
+        if valor is not None:
+            partes.append(f"{etiqueta} {valor:.2f}")
+    for etiqueta, clave in (
+        ("Potencia mediana", "ruido_potencia_median"),
+        ("Potencia máxima", "ruido_potencia_max"),
+    ):
+        valor = _numero(met.get(clave))
+        if valor is not None:
+            partes.append(f"{etiqueta} {valor:.4g}")
+    if not partes:
+        return ""
+    return "Diagnóstico de ruido · " + " · ".join(partes)
 
 
 def filas_senal(detalle) -> list[dict]:
@@ -2551,12 +2666,8 @@ def filas_senal(detalle) -> list[dict]:
     solo_s = resumen.get("solo_s") or {}
     distancias = resumen.get("distancias") or {}
     origenes = resumen.get("origenes") or {}
+    origenes_detalle = resumen.get("origenes_detalle") or {}
     metricas = resumen.get("metricas") or {}
-    textos_origen = {
-        "no_usada": "Picada no usada",
-        "sin_picar": "Sin picar",
-        "referencia": "Referencia",
-    }
     filas = []
     for etiqueta in set(claras) | set(solo_p) | set(solo_s) | set(debiles) | set(dudosas):
         met = metricas.get(etiqueta) or {}
@@ -2584,11 +2695,17 @@ def filas_senal(detalle) -> list[dict]:
             bandas = info.get("bandas") or []
             motivo = info.get("senal") or "Señal dudosa"
         origen = _texto(origenes.get(etiqueta))
+        meta_origen = origenes_detalle.get(etiqueta) or {}
         filas.append(
             {
                 "etiqueta": etiqueta,
                 "distancia_km": distancias.get(etiqueta),
-                "origen": textos_origen.get(origen, "—"),
+                "origen": _formatear_origen_senal(origen, meta_origen),
+                "origen_titulo": _titulo_origen_senal(
+                    origen, meta_origen
+                ),
+                "ruido_texto": _ruido_texto_senal(met),
+                "ruido_titulo": _ruido_titulo_senal(met),
                 "bandas": bandas or [],
                 "estado": estado,
                 "clase": clase,

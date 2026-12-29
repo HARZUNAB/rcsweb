@@ -958,6 +958,9 @@
         Con la verificación espectral activa, las métricas espectrales y de
         ruido acompañan la confirmación o el descarte de fases; una estación sin
         fase claramente identificable queda como Dudosa.
+        <strong>Origen</strong> indica si la picada no usada es automática o
+        manual; <strong>Ruido</strong> es un diagnóstico espectral (planitud y
+        entropía medianas) y no define por sí solo el estado.
       </div>
       <div class="table-responsive tabla-senal-scroll">
         <table class="table table-sm table-hover align-middle mb-0 tabla-senal-fija">
@@ -967,6 +970,7 @@
               <th>Estado</th>
               <th class="text-end">Dist. (km)</th>
               <th>Origen</th>
+              <th>Ruido</th>
               <th>Bandas (Hz)</th>
               <th>Evidencia P</th>
               <th>Evidencia S</th>
@@ -982,7 +986,8 @@
               <td class="text-end text-nowrap">
                 {% if fila.distancia_km is not none %}{{ '%.1f'|format(fila.distancia_km) }}{% else %}—{% endif %}
               </td>
-              <td class="text-nowrap">{{ fila.origen }}</td>
+              <td class="text-nowrap"{% if fila.origen_titulo %} title="{{ fila.origen_titulo }}"{% endif %}>{{ fila.origen }}</td>
+              <td class="text-nowrap"{% if fila.ruido_titulo %} title="{{ fila.ruido_titulo }}"{% endif %}>{{ fila.ruido_texto }}</td>
               <td class="text-nowrap">{{ fila.bandas|join(', ') or '—' }}</td>
               <td class="text-nowrap">
                 {% if fila.p_canal %}<code>{{ fila.p_canal }}</code>{% endif %}

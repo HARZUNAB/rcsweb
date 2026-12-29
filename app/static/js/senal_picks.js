@@ -38,14 +38,107 @@
     }
   }
 
-  function textoOrigen(origen) {
+  function textoOrigen(origen, meta) {
+    var datos = meta && typeof meta === "object" ? meta : {};
     if (origen === "no_usada") {
-      return "Picada no usada";
+      var base = "Picada no usada";
+      var estado = String(datos.pick_status || "").trim().toLowerCase();
+      var etiqueta = "";
+      if (
+        estado === "automatic" ||
+        estado === "automatica" ||
+        estado === "automática" ||
+        estado === "auto"
+      ) {
+        etiqueta = "Automática";
+      } else if (estado === "manual") {
+        etiqueta = "Manual";
+      } else if (estado) {
+        etiqueta = estado;
+      }
+      var metodo = String(datos.pick_method || "").trim();
+      if (etiqueta) {
+        base += " · " + etiqueta;
+        if (metodo) {
+          base += " (" + metodo + ")";
+        }
+      }
+      return base;
     }
     if (origen === "sin_picar") {
       return "Sin picar";
     }
     return "—";
+  }
+
+  function tituloOrigen(meta) {
+    var datos = meta && typeof meta === "object" ? meta : {};
+    var partes = [];
+    var estado = String(datos.pick_status || "").trim();
+    var metodo = String(datos.pick_method || "").trim();
+    var autor = String(datos.pick_author || "").trim();
+    if (estado) {
+      partes.push("Tipo de pick: " + estado);
+    }
+    if (metodo) {
+      partes.push("Método: " + metodo);
+    }
+    if (autor) {
+      partes.push("Autor: " + autor);
+    }
+    return partes.join(" · ");
+  }
+
+  function numeroOpcional(valor) {
+    if (valor === null || valor === undefined || valor === "") {
+      return null;
+    }
+    var numero = Number(valor);
+    return Number.isFinite(numero) ? numero : null;
+  }
+
+  function textoRuido(metrica) {
+    var planitud = numeroOpcional(metrica && metrica.ruido_planitud_median);
+    var entropia = numeroOpcional(metrica && metrica.ruido_entropia_median);
+    if (planitud === null && entropia === null) {
+      return "—";
+    }
+    var partes = [];
+    if (planitud !== null) {
+      partes.push("plan. " + planitud.toFixed(2));
+    }
+    if (entropia !== null) {
+      partes.push("ent. " + entropia.toFixed(2));
+    }
+    return partes.join(" · ");
+  }
+
+  function tituloRuido(metrica) {
+    if (!metrica || typeof metrica !== "object") {
+      return "";
+    }
+    var partes = [];
+    [
+      ["Planitud", "ruido_planitud_median", 2],
+      ["Entropía", "ruido_entropia_median", 2],
+      ["Concentración", "ruido_concentracion_median", 2],
+      ["Pendiente", "ruido_pendiente_espectral_median", 2],
+    ].forEach(function (item) {
+      var valor = numeroOpcional(metrica[item[1]]);
+      if (valor !== null) {
+        partes.push(item[0] + " " + valor.toFixed(item[2]));
+      }
+    });
+    [
+      ["Potencia mediana", "ruido_potencia_median"],
+      ["Potencia máxima", "ruido_potencia_max"],
+    ].forEach(function (item) {
+      var valor = numeroOpcional(metrica[item[1]]);
+      if (valor !== null) {
+        partes.push(item[0] + " " + valor.toPrecision(4));
+      }
+    });
+    return partes.length ? "Diagnóstico de ruido · " + partes.join(" · ") : "";
   }
 
   function etiquetaStream(stream) {
@@ -117,6 +210,7 @@
       "<th>Estado</th>" +
       "<th class='text-end'>Dist.</th>" +
       "<th>Origen</th>" +
+      "<th>Ruido</th>" +
       "<th>Bandas (Hz)</th>" +
       "<th>Evidencia</th>" +
       "</tr></thead><tbody>";
@@ -125,8 +219,16 @@
       var textoDistancia = Number.isFinite(distancia)
         ? distancia.toFixed(1) + " km"
         : "—";
-      var origen = textoOrigen((detalle.origenes || {})[fila.etiqueta]);
+      var origenMeta =
+        (detalle.origenes_detalle || {})[fila.etiqueta] || {};
+      var origen = textoOrigen(
+        (detalle.origenes || {})[fila.etiqueta],
+        origenMeta
+      );
+      var origenTitulo = tituloOrigen(origenMeta);
       var metrica = (detalle.metricas || {})[fila.etiqueta] || {};
+      var ruido = textoRuido(metrica);
+      var ruidoTitulo = tituloRuido(metrica);
       var evidencia = [];
       var cc = Number(metrica.cc_max);
       if (Number.isFinite(cc)) {
@@ -213,8 +315,19 @@
         "<td class='text-end text-nowrap'>" +
         escaparSenal(textoDistancia) +
         "</td>" +
-        "<td class='text-nowrap'>" +
+        "<td class='text-nowrap'" +
+        (origenTitulo
+          ? " title='" + escaparSenal(origenTitulo) + "'"
+          : "") +
+        ">" +
         escaparSenal(origen) +
+        "</td>" +
+        "<td class='text-nowrap'" +
+        (ruidoTitulo
+          ? " title='" + escaparSenal(ruidoTitulo) + "'"
+          : "") +
+        ">" +
+        escaparSenal(ruido) +
         "</td>" +
         "<td class='text-nowrap'>" +
         escaparSenal((fila.bandas || []).join(", ")) +
@@ -235,6 +348,10 @@
       "<span class='badge text-bg-warning text-dark'>Solo P / Dudosa</span> · " +
       "<span class='badge text-bg-info text-dark'>Solo S</span> · " +
       "<span class='badge text-bg-secondary'>Débil</span>" +
+      "</div>" +
+      "<div class='small text-secondary mb-1'>" +
+      "Origen: tipo de pick cuando no fue usada · " +
+      "Ruido: diagnóstico espectral (planitud · entropía)" +
       "</div>";
     html =
       (detalle.s_verificada

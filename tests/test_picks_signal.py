@@ -1478,6 +1478,82 @@ def test_detalle_ui_resume_metricas_por_estacion():
     assert resumen["banda"] == "1-10"
 
 
+def test_origen_no_usada_incluye_tipo_de_pick_y_ruido():
+    detalle = {
+        "claras": {"C1.X": ["1-5", "1-10"]},
+        "origenes": {"C1.X": "no_usada"},
+        "origenes_detalle": {
+            "C1.X": {
+                "origen": "no_usada",
+                "pick_status": "automatic",
+                "pick_method": "AIC",
+                "pick_author": "scautopic2",
+            }
+        },
+        "metricas": {
+            "C1.X..HHZ": {
+                "1-5": {
+                    "componente": "vertical",
+                    "sta_lta_max": 8.0,
+                    "espectral": {
+                        "p_snr_db": 12.0,
+                        "ruido_planitud": 0.69,
+                        "ruido_entropia": 0.92,
+                        "ruido_potencia": 2644.0,
+                    },
+                }
+            }
+        },
+    }
+    fila = picks_signal.filas_senal(detalle)[0]
+    assert fila["origen"] == "Picada no usada · Automática (AIC)"
+    assert "Tipo de pick: automatic" in fila["origen_titulo"]
+    assert "Método: AIC" in fila["origen_titulo"]
+    assert "Autor: scautopic2" in fila["origen_titulo"]
+    assert fila["ruido_texto"] == "plan. 0.69 · ent. 0.92"
+    assert "Planitud 0.69" in fila["ruido_titulo"]
+    assert "Entropía 0.92" in fila["ruido_titulo"]
+
+
+def test_detalle_ampliado_propaga_metadatos_del_pick():
+    evento = _evento()
+    arribo_p = _arribo("PB20", -30.4, segundos=12, usada=False)
+    arribo_p.update(
+        {
+            "pick_time": "2026-01-01 00:00:10.250000",
+            "pick_status": "automatic",
+            "pick_method": "AIC",
+            "pick_author": "scautopic2",
+        }
+    )
+    detalle = picks_signal.detalle_ampliado(
+        evento,
+        [],
+        [*_tres_picks(), arribo_p],
+        [],
+        400.0,
+    )
+    item = next(item for item in detalle if item["station"] == "PB20")
+    assert item["tipo"] == "no_usada"
+    assert item["pick_status"] == "automatic"
+    assert item["pick_method"] == "AIC"
+    assert item["pick_author"] == "scautopic2"
+
+    resultado = picks_signal.analizar_evento(
+        evento,
+        detalle,
+        [*_tres_picks(), arribo_p],
+        correlacionar_fn=lambda payload: _respuesta_con_s("PB20"),
+    )
+    info = resultado["detalle"]["origenes_detalle"]["C1.PB20"]
+    assert info == {
+        "origen": "no_usada",
+        "pick_status": "automatic",
+        "pick_method": "AIC",
+        "pick_author": "scautopic2",
+    }
+
+
 def test_resumen_metricas_incluye_evidencia_espectral():
     espectral = {
         "p_snr_db": 12.34,
@@ -1551,6 +1627,8 @@ def test_resumen_metricas_incluye_evidencia_espectral():
     assert fila["p_vertical_pos"] == 2
     assert fila["ruido_planitud_median"] == 0.42
     assert fila["ruido_entropia_median"] == 0.88
+    assert fila["ruido_texto"] == "plan. 0.42 · ent. 0.88"
+    assert "Diagnóstico de ruido" in fila["ruido_titulo"]
 
 
 def test_combinar_conserva_metricas_espectrales():
