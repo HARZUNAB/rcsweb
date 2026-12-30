@@ -896,7 +896,7 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert detalle.status_code == 200
     html = detalle.get_data(as_text=True)
     assert "Trazabilidad de revisiones anteriores" in html
-    assert "Ver trazabilidad completa" in html
+    assert "Ver todos los eventos y filtros" in html
     assert f"/jobs/{job.id}/seguimiento" in html
     assert "Total: 55" in html
     assert "Discrepancias: 10" in html
@@ -905,15 +905,14 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert "Verificación previa en otro trabajo: 0" in html
     assert "¿Qué significa el seguimiento de calidad?" in html
     assert "Verificación" in html
-    assert "#1054" in html
-    assert "No coincide" in html
-    assert "pidió revisar este evento" in html
-    assert "Respuesta del analista" in html
-    assert "comprobó el evento" in html
-    assert "Trabajo actual" in html
-    assert "Ver historia entre trabajos" in html
-    assert "Última comprobación:" in html
-    assert '<details class="mt-2" open' not in html
+    assert "Ver discrepancias (10)" in html
+    assert "Ver pendientes (8)" in html
+    assert f"/jobs/{job.id}/seguimiento?estado=discrepancia" in html
+    assert f"/jobs/{job.id}/seguimiento?estado=pendiente" in html
+    assert "#1054" not in html
+    assert "pidió revisar este evento" not in html
+    assert "Respuesta del analista" not in html
+    assert "Ver historia entre trabajos" not in html
     assert "#1005" not in html
     assert "Se muestran los primeros" not in html
 
@@ -933,7 +932,7 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert "Ver detalle técnico y cambios" in html1
     assert "Ver tabla técnica detallada" in html1
     assert "Trabajo actual" in html1
-    assert "1 / 2" in html1
+    assert "1 / 3" in html1
     assert "#1054" in html1
     assert "#1005" not in html1
 
@@ -942,9 +941,18 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     )
     assert pagina2.status_code == 200
     html2 = pagina2.get_data(as_text=True)
-    assert "2 / 2" in html2
-    assert "#1005" in html2
+    assert "2 / 3" in html2
     assert "#1054" not in html2
+    assert "#1005" not in html2
+
+    pagina3 = client.get(
+        f"/jobs/{job.id}/seguimiento", query_string={"pagina": 3}
+    )
+    assert pagina3.status_code == 200
+    html3 = pagina3.get_data(as_text=True)
+    assert "3 / 3" in html3
+    assert "#1005" in html3
+    assert "#1054" not in html3
 
     filtrado = client.get(
         f"/jobs/{job.id}/seguimiento",
@@ -1042,6 +1050,7 @@ def test_trabajo_de_otro_supervisor_muestra_verificacion_previa(
     assert "Pendientes: 1" in job_html
     assert "Verificado en este trabajo: 0" in job_html
     assert "Verificación previa en otro trabajo: 1" in job_html
+    assert "Ver pendientes (1)" in job_html
     assert f"/jobs/{otro_job.id}/seguimiento" in job_html
 
     seguimiento_html = client.get(
@@ -1094,11 +1103,11 @@ def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(
 
     job_html = client.get(f"/jobs/{new_job.id}").get_data(as_text=True)
     assert "Trazabilidad de revisiones anteriores" in job_html
-    assert "Ver trazabilidad completa" in job_html
+    assert "Ver todos los eventos y filtros" in job_html
     assert f"/jobs/{new_job.id}/seguimiento" in job_html
     assert "Confirmados: 1" in job_html
-    assert f"#{solicitud.id}" in job_html
-    assert "Coincide" in job_html
+    assert f"#{solicitud.id}" not in job_html
+    assert "Ver historia entre trabajos" not in job_html
 
     with app.test_request_context():
         url_revision = url_for(
@@ -1332,8 +1341,12 @@ def test_historia_completa_entre_cuatro_trabajos(app, client):
     assert "Sin cambios detectados" in html
 
     job_html = client.get(f"/jobs/{job_b.id}").get_data(as_text=True)
-    assert job_d.id[:8] in job_html
-    assert "Historia entre 4 trabajos" in job_html
+    assert "Ver todos los eventos y filtros" in job_html
+    assert "Ver discrepancias (1)" in job_html
+    assert "Total: 1" in job_html
+    assert "Discrepancias: 1" in job_html
+    assert job_d.id[:8] not in job_html
+    assert "Ver historia entre trabajos" not in job_html
 
     with app.test_request_context():
         revision_url = url_for(

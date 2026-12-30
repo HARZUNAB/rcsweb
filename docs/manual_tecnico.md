@@ -1007,13 +1007,15 @@ trabajos anteriores o posteriores; si no existe observación, el evento aparece
 pendiente. Un episodio confirmado o con discrepancia no se vuelve a verificar
 ni se duplica.
 
-En el detalle del trabajo el panel muestra el resumen por estado, el desglose
-entre verificaciones de este trabajo y verificaciones previas de otro trabajo,
-las primeras cinco historias de eventos y el enlace a
-`GET /jobs/<job_id>/seguimiento`. La tarjeta muestra un resumen visible
-(resultado reciente, número de solicitudes y trabajos, y última comprobación) y
-deja la línea de tiempo dentro de un `<details>` cerrado por defecto con el
-texto **Ver historia entre trabajos**. La historia se arma con `HistoriaCaso`
+En el detalle del trabajo el panel muestra solo el resumen por estado, el
+desglose entre verificaciones de este trabajo y verificaciones previas de otro
+trabajo, el enlace a `GET /jobs/<job_id>/seguimiento` y accesos directos con
+`?estado=discrepancia` o `?estado=pendiente`. No renderiza tarjetas de eventos
+para evitar que la ficha crezca con la historia. La vista dedicada pagina de a
+20 eventos. Cada tarjeta muestra un resumen visible (resultado reciente, número
+de solicitudes y trabajos, y última comprobación) y deja la línea de tiempo
+dentro de un `<details>` cerrado por defecto con el texto **Ver historia entre
+trabajos**. La historia se arma con `HistoriaCaso`
 e `HitoTrazabilidad`: reúne todos los episodios del `EventCase` y todas sus
 `EventCaseObservation`, no solo la última, y los ordena cronológicamente. Cada
 hito puede ser una solicitud (trabajo origen), una respuesta del analista o una
@@ -1021,9 +1023,10 @@ comprobación (trabajo verificador); el trabajo actual se marca con
 `es_trabajo_actual`. La identidad visible usa `episodio_contexto`, mientras que
 `item_relacionado` conserva la relación con el trabajo consultado para los
 conteos de verificación propia o previa. `listar_observaciones_trabajo()`
-agrupa por caso, pagina de a 50 eventos, prioriza discrepancias, pendientes,
-ambiguos y luego confirmados, y usa el resultado de la observación más reciente
-del evento para el filtro `estado`. El texto busca en todos los episodios y
+agrupa por caso, la ruta `GET /jobs/<job_id>/seguimiento` pide páginas de 20
+eventos, prioriza discrepancias, pendientes, ambiguos y luego confirmados, y
+usa el resultado de la observación más reciente del evento para el filtro
+`estado`. El texto busca en todos los episodios y
 observaciones de la historia, incluidas solicitudes y trabajos posteriores. La
 respuesta incluye `filas_tecnicas` con todas las observaciones (y una fila
 pendiente por episodio sin observación) para **Ver tabla técnica detallada**,

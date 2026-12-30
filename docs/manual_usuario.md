@@ -1628,24 +1628,28 @@ semana, con filtros de fecha, fuente, analista, revisor, estado y agrupación.
 
 En el detalle de un trabajo, los supervisores ven **Trazabilidad de revisiones
 anteriores**: solicitudes cerradas cuyos eventos caen dentro del período del
-trabajo y cuya fuente está disponible en él. El resumen distingue los casos
-verificados por este trabajo de los que tienen una verificación previa en otro
-trabajo, muestra los casos más importantes como tarjetas y enlaza al listado
-paginado `/jobs/<job_id>/seguimiento`. Cada tarjeta muestra primero un
-**resumen del evento**: resultado más reciente, cantidad de solicitudes y
-trabajos, y última comprobación. La **historia completa entre trabajos** se
-abre con **Ver historia entre trabajos** y ordena los pasos: solicitud creada
-y trabajo origen, respuesta del analista, trabajo que comprobó el evento y
-cualquier nueva solicitud o comprobación posterior sobre el mismo evento. El
-trabajo actual se resalta dentro de la historia. Cada comprobación tiene un
-detalle desplegable con evidencia y cambios detectados; la tabla técnica se
-conserva en **Ver tabla técnica detallada**. La vista dedicada permite filtrar por
-resultado más reciente del evento, fuente, analista original, revisor y texto,
-y prioriza discrepancias y pendientes; también permite buscar por cualquier
-trabajo o solicitud de la historia. En el detalle de cada solicitud,
-**Seguimiento posterior** muestra la misma historia completa por evento,
-incluidos trabajos posteriores que hayan revisado o comprobado nuevamente ese
-evento.
+trabajo y cuya fuente está disponible en él. El bloque muestra solo el
+**resumen**: total de eventos, verificados por este trabajo, verificaciones
+previas en otro trabajo y conteos por resultado. No despliega la lista de
+eventos para que la ficha no crezca con nuevos trabajos. Incluye el botón
+**Ver todos los eventos y filtros** hacia `/jobs/<job_id>/seguimiento` y
+accesos directos a los eventos con discrepancia o pendientes.
+
+La vista dedicada `/jobs/<job_id>/seguimiento` lista todos los eventos
+paginados de a 20. Cada tarjeta muestra primero un **resumen del evento**:
+resultado más reciente, cantidad de solicitudes y trabajos, y última
+comprobación. La **historia completa entre trabajos** se abre con **Ver
+historia entre trabajos** y ordena los pasos: solicitud creada y trabajo
+origen, respuesta del analista, trabajo que comprobó el evento y cualquier
+nueva solicitud o comprobación posterior sobre el mismo evento. El trabajo
+actual se resalta dentro de la historia. Cada comprobación tiene un detalle
+desplegable con evidencia y cambios detectados; la tabla técnica se conserva
+en **Ver tabla técnica detallada**. La vista permite filtrar por resultado más
+reciente del evento, fuente, analista original, revisor y texto, y prioriza
+discrepancias y pendientes; también permite buscar por cualquier trabajo o
+solicitud de la historia. En el detalle de cada solicitud, **Seguimiento
+posterior** muestra la misma historia completa por evento, incluidos trabajos
+posteriores que hayan revisado o comprobado nuevamente ese evento.
 
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus

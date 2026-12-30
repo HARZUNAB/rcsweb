@@ -98,14 +98,10 @@ def _contexto_detalle(job: Job) -> dict:
             )
     puede_seguimiento = tiene_rol(current_user, "supervisor")
     seguimiento_resumen = {"total": 0}
-    seguimiento_muestra = {"items": []}
     if job.status == "done" and puede_seguimiento:
-        seguimiento_muestra = (
-            quality_tracking.listar_observaciones_trabajo(
-                job.id, page=1, per_page=5
-            )
+        seguimiento_resumen = (
+            quality_tracking.resumen_observaciones_trabajo(job.id)
         )
-        seguimiento_resumen = seguimiento_muestra["resumen"]
     cambios_preferencia = {"total": 0, "cambios": [], "trabajo_anterior": None}
     if job.status == "done" and tiene_permiso(current_user, "resultados.ver"):
         cambios_preferencia = preference_changes.cambios_de_trabajo(
@@ -129,7 +125,6 @@ def _contexto_detalle(job: Job) -> dict:
         "agencias_estado": agencies.leer_estado(workspace),
         "puede_seguimiento": puede_seguimiento,
         "seguimiento_resumen": seguimiento_resumen,
-        "seguimiento_muestra": seguimiento_muestra,
         "cambios_preferencia": cambios_preferencia,
     }
 
@@ -163,7 +158,7 @@ def seguimiento(job_id: str):
     datos = quality_tracking.listar_observaciones_trabajo(
         job.id,
         page=page,
-        per_page=50,
+        per_page=20,
         estado=request.args.get("estado", ""),
         fuente=request.args.get("fuente", ""),
         analista=request.args.get("analista", ""),
