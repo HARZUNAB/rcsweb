@@ -1631,13 +1631,15 @@ anteriores**: solicitudes cerradas cuyos eventos caen dentro del período del
 trabajo y cuya fuente está disponible en él. El resumen distingue los casos
 verificados por este trabajo de los que tienen una verificación previa en otro
 trabajo, muestra los casos más importantes como tarjetas y enlaza al listado
-paginado `/jobs/<job_id>/seguimiento`. Cada tarjeta cuenta la **historia
-completa del evento entre trabajos**, en orden: solicitud creada y trabajo
-origen, respuesta del analista, trabajo que comprobó el evento y cualquier
-nueva solicitud o comprobación posterior sobre el mismo evento. El trabajo
-actual se resalta dentro de la historia. Cada comprobación tiene un detalle
-desplegable con evidencia y cambios detectados; la tabla técnica se conserva
-en **Ver tabla técnica detallada**. La vista dedicada permite filtrar por
+paginado `/jobs/<job_id>/seguimiento`. Cada tarjeta muestra primero un
+**resumen del evento**: resultado más reciente, cantidad de solicitudes y
+trabajos, y última comprobación. La **historia completa entre trabajos** se
+abre con **Ver historia entre trabajos** y ordena los pasos: solicitud creada
+y trabajo origen, respuesta del analista, trabajo que comprobó el evento y
+cualquier nueva solicitud o comprobación posterior sobre el mismo evento. El
+trabajo actual se resalta dentro de la historia. Cada comprobación tiene un
+detalle desplegable con evidencia y cambios detectados; la tabla técnica se
+conserva en **Ver tabla técnica detallada**. La vista dedicada permite filtrar por
 resultado más reciente del evento, fuente, analista original, revisor y texto,
 y prioriza discrepancias y pendientes; también permite buscar por cualquier
 trabajo o solicitud de la historia. En el detalle de cada solicitud,

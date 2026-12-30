@@ -911,6 +911,9 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert "Respuesta del analista" in html
     assert "comprobó el evento" in html
     assert "Trabajo actual" in html
+    assert "Ver historia entre trabajos" in html
+    assert "Última comprobación:" in html
+    assert '<details class="mt-2" open' not in html
     assert "#1005" not in html
     assert "Se muestran los primeros" not in html
 
@@ -1320,6 +1323,10 @@ def test_historia_completa_entre_cuatro_trabajos(app, client):
     assert f"#{request_a.id}" in html
     assert f"#{request_c.id}" in html
     assert "Historia entre 4 trabajos" in html
+    assert "2 solicitudes" in html
+    assert "4 trabajos" in html
+    assert "Ver historia entre trabajos (6 pasos)" in html
+    assert "Última comprobación:" in html
     assert "Trabajo actual" in html
     assert "No coincide" in html
     assert "Sin cambios detectados" in html

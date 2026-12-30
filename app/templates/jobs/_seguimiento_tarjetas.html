@@ -52,7 +52,26 @@
       <span class="badge {{ info_actual.clase }}">{{ info_actual.texto }}</span>
     </div>
 
-    <ol class="list-unstyled small mt-3 mb-2 border-start ps-3">
+    <div class="small text-secondary mt-2">
+      {{ historia.episodios|length }} solicitud{{ '' if historia.episodios|length == 1 else 'es' }}
+      · {{ historia.trabajos|length }} trabajo{{ '' if historia.trabajos|length == 1 else 's' }}
+      {% if historia.observation %}
+      · Última comprobación:
+      <a href="{{ url_for('jobs.detalle', job_id=historia.job_id) }}"
+         title="{{ historia.job_id }}">{{ historia.job_id[:8] }}</a>
+      {% if historia.observed_at %}
+      el {{ historia.observed_at.strftime('%Y-%m-%d %H:%M') }}
+      {% endif %}
+      {% else %}
+      · Aún no se revisa
+      {% endif %}
+    </div>
+
+    <details class="mt-2">
+      <summary class="small fw-semibold">
+        Ver historia entre trabajos ({{ historia.hitos|length }} pasos)
+      </summary>
+      <ol class="list-unstyled small mt-2 mb-2 border-start ps-3">
       {% for hito in historia.hitos %}
       {% set episodio = hito.episode %}
       {% set observacion = hito.observation %}
@@ -180,19 +199,20 @@
         {% endif %}
       </li>
       {% endfor %}
-    </ol>
+      </ol>
 
-    {% set ns = namespace(tiene_verificacion=false) %}
-    {% for hito in historia.hitos %}
-      {% if hito.tipo == 'verificacion' %}
-        {% set ns.tiene_verificacion = true %}
+      {% set ns = namespace(tiene_verificacion=false) %}
+      {% for hito in historia.hitos %}
+        {% if hito.tipo == 'verificacion' %}
+          {% set ns.tiene_verificacion = true %}
+        {% endif %}
+      {% endfor %}
+      {% if not ns.tiene_verificacion %}
+      <div class="alert alert-light border small py-2 mt-2 mb-0">
+        Aún no hay un trabajo posterior que haya comprobado este evento.
+      </div>
       {% endif %}
-    {% endfor %}
-    {% if not ns.tiene_verificacion %}
-    <div class="alert alert-light border small py-2 mt-2 mb-0">
-      Aún no hay un trabajo posterior que haya comprobado este evento.
-    </div>
-    {% endif %}
+    </details>
 
     {% if not compact %}
     <details class="small mt-2">

@@ -1010,8 +1010,11 @@ ni se duplica.
 En el detalle del trabajo el panel muestra el resumen por estado, el desglose
 entre verificaciones de este trabajo y verificaciones previas de otro trabajo,
 las primeras cinco historias de eventos y el enlace a
-`GET /jobs/<job_id>/seguimiento`. La historia se arma con `HistoriaCaso` e
-`HitoTrazabilidad`: reúne todos los episodios del `EventCase` y todas sus
+`GET /jobs/<job_id>/seguimiento`. La tarjeta muestra un resumen visible
+(resultado reciente, número de solicitudes y trabajos, y última comprobación) y
+deja la línea de tiempo dentro de un `<details>` cerrado por defecto con el
+texto **Ver historia entre trabajos**. La historia se arma con `HistoriaCaso`
+e `HitoTrazabilidad`: reúne todos los episodios del `EventCase` y todas sus
 `EventCaseObservation`, no solo la última, y los ordena cronológicamente. Cada
 hito puede ser una solicitud (trabajo origen), una respuesta del analista o una
 comprobación (trabajo verificador); el trabajo actual se marca con
