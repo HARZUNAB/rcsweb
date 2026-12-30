@@ -895,14 +895,14 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     detalle = client.get(f"/jobs/{job.id}")
     assert detalle.status_code == 200
     html = detalle.get_data(as_text=True)
-    assert "Solicitudes anteriores relacionadas" in html
+    assert "Trazabilidad de revisiones anteriores" in html
     assert "Ver todas las solicitudes relacionadas" in html
     assert f"/jobs/{job.id}/seguimiento" in html
     assert "Total: 55" in html
     assert "Discrepancias: 10" in html
     assert "Pendientes: 8" in html
-    assert "Por este trabajo: 55" in html
-    assert "Verificación previa: 0" in html
+    assert "Verificado en este trabajo: 55" in html
+    assert "Verificación previa en otro trabajo: 0" in html
     assert "¿Qué significa el seguimiento de calidad?" in html
     assert "Verificación" in html
     assert "#1054" not in html
@@ -914,8 +914,11 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     html1 = pagina1.get_data(as_text=True)
     assert "55 registros" in html1
     assert "¿Qué significan estos resultados?" in html1
+    assert "Lectura rápida de la tabla" in html1
+    assert "Resultado informado" in html1
+    assert "Verificación de calidad" in html1
     assert "Estado observado" in html1
-    assert "Trabajo verificador" in html1
+    assert "Verificado por" in html1
     assert "Este trabajo" in html1
     assert "1 / 2" in html1
     assert "#1054" in html1
@@ -1020,12 +1023,12 @@ def test_trabajo_de_otro_supervisor_muestra_verificacion_previa(
         data={"username": "cgonzalez", "password": "secret"},
     )
     job_html = client.get(f"/jobs/{otro_job.id}").get_data(as_text=True)
-    assert "Solicitudes anteriores relacionadas" in job_html
+    assert "Trazabilidad de revisiones anteriores" in job_html
     assert "Total: 2" in job_html
     assert "Confirmados: 1" in job_html
     assert "Pendientes: 1" in job_html
-    assert "Por este trabajo: 0" in job_html
-    assert "Verificación previa: 1" in job_html
+    assert "Verificado en este trabajo: 0" in job_html
+    assert "Verificación previa en otro trabajo: 1" in job_html
     assert f"/jobs/{otro_job.id}/seguimiento" in job_html
 
     seguimiento_html = client.get(
@@ -1034,7 +1037,7 @@ def test_trabajo_de_otro_supervisor_muestra_verificacion_previa(
     assert f"#{solicitud.id}" in seguimiento_html
     assert f"#{pendiente.id}" in seguimiento_html
     assert job_verificador.id[:8] in seguimiento_html
-    assert "Trabajo verificador" in seguimiento_html
+    assert "Verificado por" in seguimiento_html
     assert "Previo" in seguimiento_html
     assert "Sin observación" in seguimiento_html
     assert "Pendiente" in seguimiento_html
@@ -1077,7 +1080,7 @@ def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(
     assert respuesta.status_code == 302
 
     job_html = client.get(f"/jobs/{new_job.id}").get_data(as_text=True)
-    assert "Solicitudes anteriores relacionadas" in job_html
+    assert "Trazabilidad de revisiones anteriores" in job_html
     assert "Ver todas las solicitudes relacionadas" in job_html
     assert f"/jobs/{new_job.id}/seguimiento" in job_html
     assert "Confirmados: 1" in job_html

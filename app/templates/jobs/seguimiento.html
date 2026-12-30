@@ -13,7 +13,7 @@
       </a>
       · Seguimiento de calidad
     </div>
-    <h1 class="h3 mb-1">Solicitudes anteriores relacionadas</h1>
+    <h1 class="h3 mb-1">Trazabilidad de revisiones anteriores</h1>
     <p class="text-secondary mb-0">
       {{ datos.total }} registro{{ '' if datos.total == 1 else 's' }}
       para el trabajo {{ job.id }}
@@ -22,9 +22,9 @@
       {% endif %}
     </p>
     <p class="small text-secondary mb-0 mt-1">
-      Solicitudes cerradas del período que usan fuentes disponibles en este
-      trabajo. Se muestra la última verificación, aunque la haya realizado otro
-      trabajo.
+      Relación entre solicitudes cerradas del período y su verificación posterior.
+      Aquí se ve qué se informó en la solicitud, qué cambió después y qué trabajo
+      verificó el resultado, aunque haya sido otro trabajo anterior.
     </p>
   </div>
   <a class="btn btn-outline-secondary"
@@ -37,6 +37,16 @@
   "verificacion_discrepancia", "verificacion_pendiente",
   "verificacion_ambiguo", "verificacion_no_verificable"
 ]) }}
+
+<div class="alert alert-light border small mb-3">
+  <strong>Lectura rápida de la tabla:</strong>
+  <ul class="mb-0 ps-3">
+    <li><strong>Resultado informado</strong>: lo que se reportó al cerrar la solicitud.</li>
+    <li><strong>Estado del evento</strong>: cómo quedó el evento después (actualizado, despublicado, sin cambios, ambiguo o no verificable).</li>
+    <li><strong>Verificación de calidad</strong>: resultado de comprobar la evidencia posterior (confirmado, discrepancia, pendiente, ambiguo o no verificable).</li>
+    <li><strong>Verificado por</strong>: trabajo que generó la última observación; indica si fue este trabajo o uno previo.</li>
+  </ul>
+</div>
 
 <div class="d-flex flex-wrap gap-2 mb-3">
   <span class="badge text-bg-light text-dark">
@@ -56,11 +66,11 @@
     {{ datos.resumen.get('ambiguo', 0) + datos.resumen.get('no_verificable', 0) }}
   </span>
   <span class="badge text-bg-primary">
-    Verificados por este trabajo:
+    Verificado en este trabajo:
     {{ datos.resumen.get('de_este_trabajo', 0) }}
   </span>
   <span class="badge text-bg-info text-dark">
-    Verificación previa de otro trabajo:
+    Verificación previa en otro trabajo:
     {{ datos.resumen.get('en_otro_trabajo', 0) }}
   </span>
   {% if datos.resumen.get('sin_observacion', 0) %}
@@ -75,7 +85,7 @@
   <div class="card-body">
     <form method="get" class="row g-2 align-items-end">
       <div class="col-6 col-md-2">
-        <label class="form-label small text-secondary mb-1" for="seg-job-estado">Verificación</label>
+        <label class="form-label small text-secondary mb-1" for="seg-job-estado">Resultado de verificación</label>
         <select class="form-select form-select-sm" id="seg-job-estado" name="estado">
           <option value="">Todas</option>
           {% for clave, etiqueta in [

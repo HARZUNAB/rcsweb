@@ -996,7 +996,7 @@ flask --app app verify-quality-cases
 flask --app app verify-quality-cases --job <job_id>
 ```
 
-Los supervisores ven el panel **Solicitudes anteriores relacionadas** en el
+Los supervisores ven el panel **Trazabilidad de revisiones anteriores** en el
 detalle del trabajo y el bloque **Seguimiento posterior** en el detalle de cada
 solicitud. El panel del trabajo relaciona los episodios de solicitudes cerradas
 cuyo evento cae dentro del período y cuya fuente está disponible (`status="ok"`)
@@ -1011,9 +1011,10 @@ desglose entre verificaciones de este trabajo y verificaciones previas de otro
 trabajo, y el enlace a `GET /jobs/<job_id>/seguimiento`, sin tabla de detalle.
 Esa vista dedicada, también exclusiva para supervisores, pagina de a 50
 registros, prioriza discrepancias, pendientes, ambiguos y luego confirmados,
-muestra la columna **Trabajo verificador** y permite filtrar por estado de
-verificación, fuente, analista original, revisor y texto (evento, solicitud,
-`source_event_id` o identidad local). En `/revisiones/seguimiento`, el listado
+muestra las columnas **Resultado informado**, **Estado del evento**,
+**Verificación de calidad**, **Cambios detectados** y **Verificado por**, y
+permite filtrar por resultado de verificación, fuente, analista original,
+revisor y texto (evento, solicitud, `source_event_id` o identidad local). En `/revisiones/seguimiento`, el listado
 de casos reincidentes se limita a los primeros 20 ordenados por cantidad de
 episodios y muestra el total disponible.
 

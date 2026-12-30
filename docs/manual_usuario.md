@@ -1626,17 +1626,20 @@ temporal y el tiempo hasta verificación usan el mismo criterio adaptativo que
 suficientes. También lista los casos reincidentes y la tendencia por mes o
 semana, con filtros de fecha, fuente, analista, revisor, estado y agrupación.
 
-En el detalle de un trabajo, los supervisores ven **Solicitudes anteriores
-relacionadas**: solicitudes cerradas cuyos eventos caen dentro del período del
+En el detalle de un trabajo, los supervisores ven **Trazabilidad de revisiones
+anteriores**: solicitudes cerradas cuyos eventos caen dentro del período del
 trabajo y cuya fuente está disponible en él. El resumen distingue los casos
-verificados por este trabajo de los que tienen una verificación previa de otro
+verificados por este trabajo de los que tienen una verificación previa en otro
 trabajo, y enlaza al listado paginado `/jobs/<job_id>/seguimiento`. Esa vista
-permite filtrar por estado de verificación, fuente, analista original, revisor
-y texto, y muestra la última observación de cada episodio junto con el trabajo
-verificador, aunque lo haya realizado un trabajo anterior. Los episodios
-relacionados que aún no tienen observación aparecen como **Pendiente**. En el
-detalle de cada solicitud, **Seguimiento posterior** muestra la respuesta
-informada, la última observación y el trabajo que la verificó.
+permite filtrar por resultado de verificación, fuente, analista original,
+revisor y texto, y muestra la última observación de cada episodio junto con
+quién verificó, aunque lo haya realizado un trabajo anterior. La tabla separa
+**Resultado informado**, **Estado del evento**, **Verificación de calidad**,
+**Cambios detectados** y **Verificado por**, además de la fecha, la solicitud
+y el evento revisado. Los episodios relacionados que aún no tienen observación
+aparecen como **Pendiente**. En el detalle de cada solicitud, **Seguimiento
+posterior** muestra el resultado informado, la última verificación y quién la
+realizó.
 
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus

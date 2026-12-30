@@ -20,11 +20,11 @@
         <th>Fecha</th>
         <th>Solicitud</th>
         <th>Evento revisado</th>
-        <th>Respuesta informada</th>
-        <th>Estado observado</th>
-        <th>Verificación</th>
+        <th>Resultado informado</th>
+        <th>Estado del evento</th>
+        <th>Verificación de calidad</th>
         <th>Cambios detectados</th>
-        <th>Trabajo verificador</th>
+        <th>Verificado por</th>
       </tr>
     </thead>
     <tbody>
@@ -62,7 +62,7 @@
             {{ etiquetas_observado.get(episodio.reported_outcome, episodio.reported_outcome|replace('_', ' ')|capitalize) }}
           </span>
           {% else %}
-          <span class="text-secondary">Sin resultado estructurado</span>
+          <span class="text-secondary">Sin respuesta informada</span>
           {% endif %}
           {% if episodio.reported_observation %}
           <div class="text-secondary mt-1">{{ episodio.reported_observation }}</div>
@@ -105,7 +105,8 @@
         </td>
         <td class="small text-nowrap">
           {% if observacion.job_id %}
-          <a href="{{ url_for('jobs.detalle', job_id=observacion.job_id) }}">
+          <a href="{{ url_for('jobs.detalle', job_id=observacion.job_id) }}"
+             title="{{ observacion.job_id }}">
             {{ observacion.job_id[:8] }}
           </a>
           {% if observacion.job_id == job_actual_id %}

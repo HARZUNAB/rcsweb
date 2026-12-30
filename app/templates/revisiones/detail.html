@@ -482,8 +482,8 @@
       Seguimiento posterior
     </h2>
     <p class="small text-secondary mb-3">
-      Estado de los eventos de esta solicitud al compararlos con trabajos
-      posteriores que cubren sus fechas.
+      Trazabilidad de los eventos de esta solicitud: qué se informó al
+      cerrar, qué se observó después y qué trabajo lo verificó.
     </p>
     {{ ayuda_panel("¿Cómo se verifica el seguimiento?", [
       "seguimiento_calidad", "episodio_calidad", "resultado_observado",
@@ -496,9 +496,9 @@
         <thead class="table-light">
           <tr>
             <th>Evento</th>
-            <th>Respuesta informada</th>
-            <th>Última observación</th>
-            <th>Trabajo</th>
+            <th>Resultado informado</th>
+            <th>Última verificación</th>
+            <th>Verificado por</th>
           </tr>
         </thead>
         <tbody>
@@ -523,7 +523,7 @@
                 {{ seguimiento.episodio.reported_outcome|replace('_', ' ')|capitalize }}
               </span>
               {% else %}
-              <span class="text-secondary">Sin resultado estructurado</span>
+              <span class="text-secondary">Sin respuesta informada</span>
               {% endif %}
               {% if evento.observation %}
               <div class="text-secondary mt-1">{{ evento.observation }}</div>
@@ -546,7 +546,8 @@
             </td>
             <td class="text-nowrap small">
               {% if seguimiento and seguimiento.observacion %}
-              <a href="{{ url_for('jobs.detalle', job_id=seguimiento.observacion.job_id) }}">
+              <a href="{{ url_for('jobs.detalle', job_id=seguimiento.observacion.job_id) }}"
+                 title="{{ seguimiento.observacion.job_id }}">
                 {{ seguimiento.observacion.job_id[:8] }}
               </a>
               <div class="text-secondary">
