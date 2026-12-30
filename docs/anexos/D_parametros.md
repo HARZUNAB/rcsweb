@@ -109,7 +109,7 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:164` | `60` | regla | Máximo de estaciones candidatas por evento. |
 | `RCS_PICKS_RADIO_KM` | `app/config.py:158` | `400` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
 | `RCS_SENAL_EMERGENTE` | `app/config.py:179` | `1` | regla | Agrega una segunda escala STA/LTA para fases emergentes o lejanas. |
-| `RCS_SENAL_ESPECTRAL` | `app/config.py:182` | `0` | regla | Activa el criterio espectral para confirmar o descartar fases P, S y P+S por estación; 0 deja solo el diagnóstico. |
+| `RCS_SENAL_ESPECTRAL` | `app/config.py:182` | `1` | regla | Activa el criterio espectral para confirmar o descartar fases P, S y P+S por estación; 0 deja solo el diagnóstico. |
 | `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:167` | `120` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
 | `RCS_SENAL_SP_TOLERANCIA_S` | `app/config.py:173` | `6` | regla | Tolerancia en segundos entre S-P observado y esperado. |
 | `RCS_SENAL_SP_VERIFICAR` | `app/config.py:176` | `1` | regla | Exige coherencia P+S para contar una estación como señal clara. |
