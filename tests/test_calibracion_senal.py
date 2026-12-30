@@ -33,7 +33,7 @@ def test_fixture_calibracion_tiene_estructura_valida():
             assert estacion["codigo"]
             assert estacion["etiqueta"] in datos["etiquetas"]
             total += 1
-    assert total >= 145
+    assert total >= 146
 
 
 def test_fixture_calibracion_incluye_casos_conocidos():
@@ -91,3 +91,4 @@ def test_fixture_calibracion_incluye_casos_conocidos():
     assert por_fecha["2026-12-02 14:22:20"]["PX02"] == "no_identificable"
     assert por_fecha["2026-12-02 14:22:20"]["GO01"] == "no_identificable"
     assert por_fecha["2026-12-02 14:22:20"]["T16A"] == "no_identificable"
+    assert por_fecha["2026-12-02 14:22:20"]["A18P"] == "no_identificable"

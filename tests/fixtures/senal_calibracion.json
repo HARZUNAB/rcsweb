@@ -558,6 +558,11 @@
           "codigo": "PX02",
           "etiqueta": "no_identificable",
           "nota": "No se distinguen fases; probablemente por ruido y baja magnitud del evento"
+        },
+        {
+          "codigo": "A18P",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; ruido alto"
         }
       ],
       "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
