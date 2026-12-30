@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 81 variables de entorno, 116 constantes y 29 parámetros de scripts.
+Resumen: 82 variables de entorno, 120 constantes y 32 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -109,11 +109,12 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `RCS_PICKS_MAX_CANDIDATAS` | `app/config.py:164` | `60` | regla | Máximo de estaciones candidatas por evento. |
 | `RCS_PICKS_RADIO_KM` | `app/config.py:158` | `400` | regla | Radio de búsqueda de estaciones cercanas, en kilómetros. |
 | `RCS_SENAL_EMERGENTE` | `app/config.py:179` | `1` | regla | Agrega una segunda escala STA/LTA para fases emergentes o lejanas. |
+| `RCS_SENAL_ESPECTRAL` | `app/config.py:182` | `1` | regla | Activa el criterio espectral para confirmar o descartar fases P, S y P+S por estación; 0 deja solo el diagnóstico. |
 | `RCS_SENAL_MAX_CANDIDATAS` | `app/config.py:167` | `120` | regla | Máximo de estaciones candidatas por evento en el análisis de señal. |
 | `RCS_SENAL_SP_TOLERANCIA_S` | `app/config.py:173` | `6` | regla | Tolerancia en segundos entre S-P observado y esperado. |
 | `RCS_SENAL_SP_VERIFICAR` | `app/config.py:176` | `1` | regla | Exige coherencia P+S para contar una estación como señal clara. |
 | `RCS_SENAL_VP_VS` | `app/config.py:170` | `1.73` | regla | Relación Vp/Vs usada para estimar el tiempo S esperado. |
-| `RCS_TIMEZONE` | `app/config.py:182` | `America/Santiago` | regla | Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC. |
+| `RCS_TIMEZONE` | `app/config.py:185` | `America/Santiago` | regla | Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC. |
 
 **Disponibilidad de ondas**
 
@@ -188,10 +189,14 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Constante | Módulo | Valor | Ámbito | Efecto |
 |---|---|---|---|---|
-| `MAX_CANDIDATOS` | `core/correlacion.py:42` | `500` | operación | Máximo de candidatas por consulta al sidecar; cubre 400 km con tres componentes. |
-| `MAX_VENTANA_S` | `core/correlacion.py:43` | `600.0` | operación | Duración máxima de la ventana analizada, en segundos. |
-| `MIN_MUESTRAS` | `core/correlacion.py:44` | `50` | operación | Muestras mínimas para calcular métricas. |
-| `VERSION` | `core/correlacion.py:22` | `1` | operación | Versión del contrato de correlación. |
+| `MAX_CANDIDATOS` | `core/correlacion.py:43` | `500` | operación | Máximo de candidatas por consulta al sidecar; cubre 400 km con tres componentes. |
+| `MAX_VENTANA_S` | `core/correlacion.py:44` | `600.0` | operación | Duración máxima de la ventana analizada, en segundos. |
+| `MIN_MUESTRAS` | `core/correlacion.py:45` | `50` | operación | Muestras mínimas para calcular métricas. |
+| `NPERSEG_ESPECTRAL` | `core/correlacion.py:49` | `256` | operación | Muestras por segmento del PSD de Welch para las métricas espectrales. |
+| `VENTANA_EVENTO_ANTES_S` | `core/correlacion.py:47` | `0.5` | operación | Margen previo al tiempo P o S usado en la ventana espectral del evento. |
+| `VENTANA_EVENTO_DESPUES_S` | `core/correlacion.py:48` | `3.0` | operación | Duración posterior al tiempo P o S de la ventana espectral del evento. |
+| `VENTANA_RUIDO_S` | `core/correlacion.py:46` | `8.0` | operación | Duración de la ventana de ruido previa usada como referencia espectral. |
+| `VERSION` | `core/correlacion.py:23` | `6` | operación | Versión del contrato de correlación. |
 
 **Cruces y comparación**
 
@@ -340,6 +345,9 @@ Son valores de código. Cambiarlos exige modificar el módulo, revisar las prueb
 
 | Flag | Script | Defecto | Efecto |
 |---|---|---|---|
+| `--fecha` | `calibrar_senal_espectral.py` | `—` | Filtra un único evento del fixture por fecha_hora exacta. |
+| `--fixture` | `calibrar_senal_espectral.py` | `tests/fixtures/senal_calibracion.json` | Fixture JSON con las etiquetas visuales de estaciones para calibrar la señal. |
+| `--salida` | `calibrar_senal_espectral.py` | `—` | Archivo de salida .json o .csv con la matriz de calibración; si está vacío solo imprime el avance. |
 | `--catalogo` | `capturar_manual.py` | `seiscomp` | Catálogo usado en la captura de la sección Catálogos. |
 | `--clave` | `capturar_manual.py` | `os.environ.get('RCS_CAPTURA_CLAVE', '')` | Contraseña del usuario principal de capturas. |
 | `--clave-alertas` | `capturar_manual.py` | `os.environ.get('RCS_CAPTURA_CLAVE_ALERTAS', '')` | Contraseña del usuario de alertas para la captura de Mi perfil. |

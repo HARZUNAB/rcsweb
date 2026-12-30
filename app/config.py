@@ -179,6 +179,9 @@ class Config:
     RCS_SENAL_EMERGENTE = (
         os.environ.get("RCS_SENAL_EMERGENTE", "1") or "1"
     ).lower() not in ("0", "false", "no")
+    RCS_SENAL_ESPECTRAL = (
+        os.environ.get("RCS_SENAL_ESPECTRAL", "1") or "1"
+    ).lower() not in ("0", "false", "no")
     RCS_TIMEZONE = (
         os.environ.get("RCS_TIMEZONE") or "America/Santiago"
     )
@@ -187,6 +190,7 @@ class Config:
 class TestConfig(Config):
     TESTING = True
     SECRET_KEY = "test"
+    RCS_SENAL_ESPECTRAL = False
     SQLALCHEMY_DATABASE_URI = "sqlite://"
     RCS_REABRIR_REVISIONES_ACTIVO = False
     SQLALCHEMY_ENGINE_OPTIONS = {

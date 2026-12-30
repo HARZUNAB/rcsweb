@@ -1,0 +1,867 @@
+{
+  "version": 1,
+  "descripcion": "Etiquetas visuales de calibración de señal recopiladas durante las pruebas del proyecto. La observación se hizo sobre las formas de onda, con filtro indicado o sin filtro.",
+  "etiquetas": {
+    "clara_p_s": "P y S claras",
+    "clara_p": "Solo P identificable",
+    "menos_clara": "Fases visibles pero no claras, emergentes o con ruido",
+    "sin_senal": "No se observa señal en el tramo analizado del registro (al menos visualmente); no implica ausencia física de la señal del evento",
+    "no_encontrada": "Estación no encontrada o sin datos",
+    "dudosa": "No concluyente",
+    "clara_s": "Solo S identificable",
+    "no_identificable": "No es posible identificar P o S con la evidencia disponible"
+  },
+  "eventos": [
+    {
+      "fecha_hora": "2026-10-06 06:16:32",
+      "fuente": "seiscomp",
+      "filtros": "sin filtro / 1-5 Hz",
+      "observacion": "Ejemplo claro de estaciones con buen registro que no fueron picadas por el analista.",
+      "estaciones": [
+        {
+          "codigo": "PB01",
+          "etiqueta": "clara_p_s",
+          "nota": "P emergente, se ve claramente"
+        },
+        {
+          "codigo": "PB08",
+          "etiqueta": "clara_p_s",
+          "nota": "P impulsiva, sin filtro"
+        },
+        {
+          "codigo": "PB02",
+          "etiqueta": "clara_p_s",
+          "nota": "P impulsiva, sin filtro"
+        },
+        {
+          "codigo": "PB21",
+          "etiqueta": "clara_p_s",
+          "nota": "P aproximadamente 06:17:03.87"
+        },
+        {
+          "codigo": "PB20",
+          "etiqueta": "clara_p_s",
+          "nota": "P aproximadamente 06:16:52.28, sin filtro"
+        },
+        {
+          "codigo": "PX03",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "PB07",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "A18F",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "A11F",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "LVC",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "T07A",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "PATCX",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "GO01",
+          "etiqueta": "sin_senal",
+          "nota": "Señal plana"
+        },
+        {
+          "codigo": "T06A",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "T17A",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "T11A",
+          "etiqueta": "sin_senal"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-10-17 22:51:52",
+      "fuente": "seiscomp",
+      "filtros": "sin filtro / 1-5 Hz",
+      "observacion": "Varias estaciones claras, algunas ruidosas y varias sin señal.",
+      "estaciones": [
+        {
+          "codigo": "ML02",
+          "etiqueta": "clara_p_s",
+          "nota": "P aproximadamente 22:52:06.90, filtro 1-5 Hz"
+        },
+        {
+          "codigo": "ML03",
+          "etiqueta": "clara_p_s",
+          "nota": "P aproximadamente 22:52:12.75, sin filtro"
+        },
+        {
+          "codigo": "M01L",
+          "etiqueta": "menos_clara",
+          "nota": "No se ve claramente, señal ruidosa"
+        },
+        {
+          "codigo": "M05L",
+          "etiqueta": "menos_clara",
+          "nota": "Se ve algo, señal sucia y ruidosa"
+        },
+        {
+          "codigo": "GO05",
+          "etiqueta": "menos_clara",
+          "nota": "Igual que M05L"
+        },
+        {
+          "codigo": "R08M",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "MT19",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "B090",
+          "etiqueta": "sin_senal"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-10-03 08:54:49",
+      "fuente": "seiscomp",
+      "filtros": "sin filtro / 1-5 Hz",
+      "estaciones": [
+        {
+          "codigo": "GO05",
+          "etiqueta": "menos_clara",
+          "nota": "Se ve P y S, no tan claro"
+        },
+        {
+          "codigo": "ML03",
+          "etiqueta": "menos_clara",
+          "nota": "Se ve P y S, mejor sin filtro"
+        },
+        {
+          "codigo": "B02O",
+          "etiqueta": "sin_senal",
+          "nota": "Solo ruido, nada que parezca sismo"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-10-03 21:15:58",
+      "fuente": "seiscomp",
+      "filtros": "sin filtro / 1-5 Hz",
+      "estaciones": [
+        {
+          "codigo": "BI04",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "LC02",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "B11I",
+          "etiqueta": "menos_clara",
+          "nota": "Evento muy pobre"
+        },
+        {
+          "codigo": "BI07",
+          "etiqueta": "menos_clara",
+          "nota": "Se ve algo con 1-5 Hz, pobre"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-10-06 09:38:28",
+      "fuente": "seiscomp",
+      "filtros": "sin filtro / 1-5 Hz",
+      "estaciones": [
+        {
+          "codigo": "AC05",
+          "etiqueta": "clara_p_s",
+          "nota": "Claramente visible sin filtro y con 1-5 Hz"
+        },
+        {
+          "codigo": "A09C",
+          "etiqueta": "menos_clara",
+          "nota": "Sin filtro no se distingue; con 1-5 Hz deficientemente"
+        },
+        {
+          "codigo": "LCO",
+          "etiqueta": "no_encontrada",
+          "nota": "No carga datos"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-10-07 16:10:37",
+      "fuente": "seiscomp",
+      "filtros": "sin filtro / 1-5 Hz",
+      "estaciones": [
+        {
+          "codigo": "PB01",
+          "etiqueta": "clara_p_s",
+          "nota": "Se ve claramente sin filtro y con 1-5 Hz"
+        },
+        {
+          "codigo": "PX03",
+          "etiqueta": "sin_senal",
+          "nota": "No se distingue claramente, deficiente"
+        },
+        {
+          "codigo": "T07A",
+          "etiqueta": "sin_senal",
+          "nota": "No se distingue claramente, deficiente"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-10-04 13:57:38",
+      "fuente": "seiscomp",
+      "estaciones": [
+        {
+          "codigo": "LR02",
+          "etiqueta": "no_encontrada",
+          "nota": "No fue cargada"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-10-19 17:00:29",
+      "fuente": "seiscomp",
+      "estaciones": [
+        {
+          "codigo": "LR02",
+          "etiqueta": "no_encontrada",
+          "nota": "No está cargada dentro del radio"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-11-02 04:01:34",
+      "fuente": "seiscomp",
+      "estaciones": [
+        {
+          "codigo": "L09C",
+          "etiqueta": "dudosa",
+          "nota": "Al inicio parecía sin señal; luego se indicó que con ventana más larga se vería"
+        },
+        {
+          "codigo": "L10R",
+          "etiqueta": "clara_p_s",
+          "nota": "Se ve el sismo con P y S"
+        }
+      ],
+      "job_id": "43852481-e941-48f0-991c-b8b289658df2"
+    },
+    {
+      "fecha_hora": "2026-11-11 11:36:50",
+      "fuente": "seiscomp",
+      "estaciones": [
+        {
+          "codigo": "A13F",
+          "etiqueta": "clara_p_s",
+          "nota": "Se ve claramente con P y S"
+        },
+        {
+          "codigo": "A04F",
+          "etiqueta": "clara_p_s",
+          "nota": "Se ve claramente con P y S"
+        }
+      ],
+      "job_id": "43852481-e941-48f0-991c-b8b289658df2"
+    },
+    {
+      "fecha_hora": "2026-11-13 23:55:16",
+      "fuente": "seiscomp",
+      "estaciones": [
+        {
+          "codigo": "BI04",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "LC02",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "B19I",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "L04C",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "B03I",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "B18I",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "L04R",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "LR02",
+          "etiqueta": "no_encontrada"
+        },
+        {
+          "codigo": "L12R",
+          "etiqueta": "no_encontrada"
+        }
+      ],
+      "job_id": "43852481-e941-48f0-991c-b8b289658df2"
+    },
+    {
+      "fecha_hora": "2026-11-19 12:00:24",
+      "fuente": "seiscomp",
+      "estaciones": [
+        {
+          "codigo": "GO02",
+          "etiqueta": "clara_p_s",
+          "nota": "Se ve claramente sin filtro; P aproximadamente 12:00:43.56; algo de ruido"
+        },
+        {
+          "codigo": "A13F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: muy dudosa"
+        },
+        {
+          "codigo": "A20F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "GO03",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB22",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "AF01",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A15F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A19F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB03",
+          "etiqueta": "menos_clara",
+          "nota": "Sin filtro se ve P pero el comienzo no es claro"
+        },
+        {
+          "codigo": "PB15",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S claramente visibles sin filtro"
+        },
+        {
+          "codigo": "A03F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; alto nivel de ruido"
+        },
+        {
+          "codigo": "A31C",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; alto nivel de ruido"
+        },
+        {
+          "codigo": "A21C",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; alto nivel de ruido"
+        }
+      ],
+      "job_id": "43852481-e941-48f0-991c-b8b289658df2",
+      "observacion": "Estaciones revisadas con alto nivel de ruido."
+    },
+    {
+      "fecha_hora": "2026-11-20 13:05:02",
+      "fuente": "seiscomp",
+      "filtros": "sin filtro / 1-5 Hz",
+      "observacion": "Evento pequeño; con filtro se ve señal en algunas estaciones, pero el ruido impide identificar fases claras.",
+      "estaciones": [
+        {
+          "codigo": "M08L",
+          "etiqueta": "no_identificable",
+          "nota": "Con filtro 1-5 Hz se ve que el sismo existe, pero no se identifican fases por ruido alto"
+        },
+        {
+          "codigo": "ML03",
+          "etiqueta": "menos_clara",
+          "nota": "Con filtro se ve algo del evento, pero no se atrevería a identificar fases; hay otras más claras"
+        },
+        {
+          "codigo": "M15L",
+          "etiqueta": "menos_clara",
+          "nota": "Con filtro 1-5 Hz se ve el sismo entre mucho ruido; fases no claras"
+        }
+      ],
+      "job_id": "43852481-e941-48f0-991c-b8b289658df2"
+    },
+    {
+      "fecha_hora": "2026-11-28 15:16:58",
+      "fuente": "seiscomp",
+      "observacion": "Sismo superficial; estaciones lejanas con fases emergentes.",
+      "estaciones": [
+        {
+          "codigo": "GO02",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S claramente visibles sin filtro"
+        },
+        {
+          "codigo": "TA03",
+          "etiqueta": "menos_clara",
+          "nota": "Se ve pero las fases no se identifican tan bien por la distancia"
+        },
+        {
+          "codigo": "PB08",
+          "etiqueta": "menos_clara",
+          "nota": "Se ve pero las fases no se identifican tan bien por la distancia"
+        },
+        {
+          "codigo": "HMBCX",
+          "etiqueta": "menos_clara",
+          "nota": "P muy emergente pero visible; S no clara por la distancia hipocentral"
+        },
+        {
+          "codigo": "PB15",
+          "etiqueta": "clara_p_s",
+          "nota": "P muy clara sin filtro"
+        }
+      ],
+      "job_id": "43852481-e941-48f0-991c-b8b289658df2"
+    },
+    {
+      "fecha_hora": "2026-12-02 14:22:20",
+      "fuente": "seiscomp",
+      "estaciones": [
+        {
+          "codigo": "GO01",
+          "etiqueta": "no_identificable",
+          "nota": "No se logran distinguir las fases; más que dudosa"
+        },
+        {
+          "codigo": "A13F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A14F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "T24A",
+          "etiqueta": "no_identificable",
+          "nota": "No se logran distinguir las fases"
+        },
+        {
+          "codigo": "TA02",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB15",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB19",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A16P",
+          "etiqueta": "no_encontrada",
+          "nota": "No aparece esta estación en el evento"
+        },
+        {
+          "codigo": "A11P",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB10",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "T16A",
+          "etiqueta": "no_identificable",
+          "nota": "No se logran distinguir las fases"
+        },
+        {
+          "codigo": "A06F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "A16F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "A17P",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "A03F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "A15F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "T10A",
+          "etiqueta": "no_identificable",
+          "nota": "No se pueden distinguir fases"
+        },
+        {
+          "codigo": "T14A",
+          "etiqueta": "no_identificable",
+          "nota": "No se logran distinguir las fases"
+        },
+        {
+          "codigo": "T09A",
+          "etiqueta": "no_identificable",
+          "nota": "No se logran distinguir las fases"
+        },
+        {
+          "codigo": "PX02",
+          "etiqueta": "no_identificable",
+          "nota": "No se distinguen fases; probablemente por ruido y baja magnitud del evento"
+        },
+        {
+          "codigo": "A18P",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; ruido alto"
+        }
+      ],
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "observacion": "Revisión posterior: estaciones con mucho ruido y evento de magnitud pequeña; las fases no se logran distinguir visualmente."
+    },
+    {
+      "fecha_hora": "2026-12-03 15:53:29",
+      "fuente": "seiscomp",
+      "estaciones": [
+        {
+          "codigo": "BO01",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S claramente visibles sin filtro"
+        },
+        {
+          "codigo": "BO02",
+          "etiqueta": "clara_p_s",
+          "nota": "P aproximadamente 15:53:39.38 y S aproximadamente 15:53:49.03; S menos clara"
+        }
+      ],
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519"
+    },
+    {
+      "fecha_hora": "2026-12-02 20:58:56",
+      "fuente": "seiscomp",
+      "filtros": "sin filtros",
+      "estaciones": [
+        {
+          "codigo": "PB01",
+          "etiqueta": "clara_p_s"
+        },
+        {
+          "codigo": "PB08",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S claramente visibles con y sin filtro 1-5 Hz"
+        },
+        {
+          "codigo": "PB02",
+          "etiqueta": "clara_p_s"
+        },
+        {
+          "codigo": "HMBCX",
+          "etiqueta": "clara_p_s"
+        },
+        {
+          "codigo": "PB03",
+          "etiqueta": "clara_p_s"
+        },
+        {
+          "codigo": "PB23",
+          "etiqueta": "clara_p_s"
+        },
+        {
+          "codigo": "PATCX",
+          "etiqueta": "menos_clara",
+          "nota": "Se ven las fases, no tan claras"
+        },
+        {
+          "codigo": "PB21",
+          "etiqueta": "menos_clara",
+          "nota": "Se ven las fases, no tan claras"
+        },
+        {
+          "codigo": "PSGCX",
+          "etiqueta": "menos_clara",
+          "nota": "Se ven las fases, no tan claras"
+        },
+        {
+          "codigo": "PB20",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "PB09",
+          "etiqueta": "sin_senal",
+          "nota": "Se ve algo la S pero no clara"
+        },
+        {
+          "codigo": "PB16",
+          "etiqueta": "sin_senal"
+        },
+        {
+          "codigo": "TOQ0",
+          "etiqueta": "sin_senal",
+          "nota": "Fuera del radio de 400 km"
+        },
+        {
+          "codigo": "A32C",
+          "etiqueta": "sin_senal",
+          "nota": "Fuera del radio de 400 km"
+        },
+        {
+          "codigo": "A13F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A20F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "T24A",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "TA02",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "TA03",
+          "etiqueta": "menos_clara",
+          "nota": "Solo se ve con filtro 1-5 Hz; sin filtro no se ve"
+        },
+        {
+          "codigo": "PB06",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB10",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB19",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "AP01",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A11P",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB22",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A16F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
+        },
+        {
+          "codigo": "A17P",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
+        },
+        {
+          "codigo": "A16P",
+          "etiqueta": "no_encontrada",
+          "nota": "No aparece esta estación en el evento"
+        },
+        {
+          "codigo": "A03F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
+        },
+        {
+          "codigo": "A09P",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
+        },
+        {
+          "codigo": "A15F",
+          "etiqueta": "no_identificable",
+          "nota": "No se identifica ninguna fase; mucho ruido"
+        }
+      ],
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "observacion": "Estaciones revisadas con ruido alto; la magnitud del evento también pudo dificultar distinguir fases."
+    },
+    {
+      "fecha_hora": "2026-12-09 02:55:19",
+      "fuente": "seiscomp",
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "estaciones": [
+        {
+          "codigo": "A15F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S; ruido alto"
+        },
+        {
+          "codigo": "A19F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S; ruido alto"
+        },
+        {
+          "codigo": "A14F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A17P",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "A22F",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "PB19",
+          "etiqueta": "menos_clara",
+          "nota": "Solo se distingue S con filtro 1-5 Hz"
+        },
+        {
+          "codigo": "PSGCX",
+          "etiqueta": "menos_clara",
+          "nota": "Se ven P y S con y sin filtro; señal no clara posiblemente por la distancia"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-12-10 08:55:24",
+      "fuente": "seiscomp",
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "estaciones": [
+        {
+          "codigo": "MT03",
+          "etiqueta": "sin_senal",
+          "nota": "No tiene señal sísmica"
+        },
+        {
+          "codigo": "A32C",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; nivel de ruido alto"
+        },
+        {
+          "codigo": "B05O",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "C21O",
+          "etiqueta": "menos_clara",
+          "nota": "Sin filtro no se ven fases; con filtro 1-5 Hz muy poco claras P y S"
+        },
+        {
+          "codigo": "VCA",
+          "etiqueta": "menos_clara",
+          "nota": "P y S visibles con filtro 1-5 Hz; sin filtro solo se distingue el comienzo de P"
+        }
+      ]
+    },
+    {
+      "fecha_hora": "2026-12-01 04:31:19",
+      "fuente": "seiscomp",
+      "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
+      "estaciones": [
+        {
+          "codigo": "C15O",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; sin filtro la estación tiene mucho ruido"
+        },
+        {
+          "codigo": "A26C",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; ruido alto"
+        },
+        {
+          "codigo": "C26O",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; ruido alto"
+        },
+        {
+          "codigo": "VCA",
+          "etiqueta": "clara_p_s",
+          "nota": "P y S visibles con y sin filtro; ruido menor que en los casos anteriores"
+        },
+        {
+          "codigo": "A04C",
+          "etiqueta": "dudosa",
+          "nota": "Podría ser P y S pero es muy dudoso; no se usaría para picar"
+        },
+        {
+          "codigo": "V08A",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "V06A",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+        },
+        {
+          "codigo": "R27M",
+          "etiqueta": "no_identificable",
+          "nota": "Revisado sin filtro y con 1-5 Hz: no se logran distinguir las fases"
+        }
+      ]
+    }
+  ]
+}
