@@ -1762,7 +1762,20 @@ def test_confirma_p_s_espectral_rechaza_ruido_y_s_dominante():
         {
             **validos,
             "ruido_pendiente_espectral_median": 1.9,
-            "p_vertical_median": 2.5,
+            "p_vertical_median": 3.5,
+        }
+    )
+    assert not picks_signal._confirma_p_s_espectral(
+        {**validos, "p_planitud_median": 0.8}
+    )
+    assert not picks_signal._confirma_p_s_espectral(
+        {
+            **validos,
+            "s_vertical_median": 0.2,
+            "s_horizontal_max": 5.0,
+            "s_planitud_median": 0.65,
+            "p_vertical_max": 1.2,
+            "p_horizontal_max": 2.0,
         }
     )
 

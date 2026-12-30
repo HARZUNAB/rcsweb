@@ -33,7 +33,7 @@ def test_fixture_calibracion_tiene_estructura_valida():
             assert estacion["codigo"]
             assert estacion["etiqueta"] in datos["etiquetas"]
             total += 1
-    assert total >= 140
+    assert total >= 145
 
 
 def test_fixture_calibracion_incluye_casos_conocidos():
@@ -51,7 +51,7 @@ def test_fixture_calibracion_incluye_casos_conocidos():
     assert por_fecha["2026-12-02 20:58:56"]["A13F"] == "no_identificable"
     assert por_fecha["2026-12-02 20:58:56"]["PB22"] == "no_identificable"
     assert por_fecha["2026-12-02 20:58:56"]["TA03"] == "menos_clara"
-    assert por_fecha["2026-12-02 14:22:20"]["GO01"] == "sin_senal"
+    assert por_fecha["2026-12-02 14:22:20"]["GO01"] == "no_identificable"
     assert por_fecha["2026-12-02 14:22:20"]["A14F"] == "no_identificable"
     assert por_fecha["2026-12-02 14:22:20"]["A16P"] == "no_encontrada"
     assert por_fecha["2026-11-19 12:00:24"]["GO02"] == "clara_p_s"
@@ -79,9 +79,15 @@ def test_fixture_calibracion_incluye_casos_conocidos():
     assert por_fecha["2026-12-02 20:58:56"]["A16F"] == "no_identificable"
     assert por_fecha["2026-12-02 20:58:56"]["A16P"] == "no_encontrada"
     assert por_fecha["2026-12-02 20:58:56"]["A09P"] == "no_identificable"
-    assert por_fecha["2026-12-02 14:22:20"]["T16A"] == "menos_clara"
+    assert por_fecha["2026-12-02 14:22:20"]["T16A"] == "no_identificable"
     assert por_fecha["2026-12-02 14:22:20"]["A06F"] == "no_identificable"
     assert por_fecha["2026-11-19 12:00:24"]["A21C"] == "no_identificable"
     assert por_fecha["2026-11-20 13:05:02"]["M08L"] == "no_identificable"
     assert por_fecha["2026-11-20 13:05:02"]["ML03"] == "menos_clara"
     assert por_fecha["2026-11-20 13:05:02"]["M15L"] == "menos_clara"
+    assert por_fecha["2026-12-02 14:22:20"]["T10A"] == "no_identificable"
+    assert por_fecha["2026-12-02 14:22:20"]["T14A"] == "no_identificable"
+    assert por_fecha["2026-12-02 14:22:20"]["T09A"] == "no_identificable"
+    assert por_fecha["2026-12-02 14:22:20"]["PX02"] == "no_identificable"
+    assert por_fecha["2026-12-02 14:22:20"]["GO01"] == "no_identificable"
+    assert por_fecha["2026-12-02 14:22:20"]["T16A"] == "no_identificable"

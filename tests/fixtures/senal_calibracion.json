@@ -461,8 +461,8 @@
       "estaciones": [
         {
           "codigo": "GO01",
-          "etiqueta": "sin_senal",
-          "nota": "Detectada por la regla anterior a 121.5 km; el analista y el usuario no la identifican"
+          "etiqueta": "no_identificable",
+          "nota": "No se logran distinguir las fases; más que dudosa"
         },
         {
           "codigo": "A13F",
@@ -477,7 +477,7 @@
         {
           "codigo": "T24A",
           "etiqueta": "no_identificable",
-          "nota": "Revisado sin filtro y con 1-5 Hz: no se ve P ni S"
+          "nota": "No se logran distinguir las fases"
         },
         {
           "codigo": "TA02",
@@ -511,8 +511,8 @@
         },
         {
           "codigo": "T16A",
-          "etiqueta": "menos_clara",
-          "nota": "P y S visibles solo con filtro 1-5 Hz; señal con bastante ruido"
+          "etiqueta": "no_identificable",
+          "nota": "No se logran distinguir las fases"
         },
         {
           "codigo": "A06F",
@@ -538,10 +538,30 @@
           "codigo": "A15F",
           "etiqueta": "no_identificable",
           "nota": "No se identifica ninguna fase; bastante ruido"
+        },
+        {
+          "codigo": "T10A",
+          "etiqueta": "no_identificable",
+          "nota": "No se pueden distinguir fases"
+        },
+        {
+          "codigo": "T14A",
+          "etiqueta": "no_identificable",
+          "nota": "No se logran distinguir las fases"
+        },
+        {
+          "codigo": "T09A",
+          "etiqueta": "no_identificable",
+          "nota": "No se logran distinguir las fases"
+        },
+        {
+          "codigo": "PX02",
+          "etiqueta": "no_identificable",
+          "nota": "No se distinguen fases; probablemente por ruido y baja magnitud del evento"
         }
       ],
       "job_id": "820c3625-1cbd-4499-a53a-eb0be411c519",
-      "observacion": "Estaciones revisadas con bastante ruido; magnitud menor del evento pudo dificultar distinguir fases."
+      "observacion": "Revisión posterior: estaciones con mucho ruido y evento de magnitud pequeña; las fases no se logran distinguir visualmente."
     },
     {
       "fecha_hora": "2026-12-03 15:53:29",

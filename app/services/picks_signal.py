@@ -67,12 +67,13 @@ SENAL_ESPECTRAL_PLANITUD_MIN_SIN_VERTICAL = 0.03
 SENAL_ESPECTRAL_PLANITUD_FASE_MIN = 0.03
 SENAL_ESPECTRAL_S_PLANITUD_MEDIANA_MIN = 0.5
 SENAL_ESPECTRAL_P_PLANITUD_MAX = 0.6
+SENAL_ESPECTRAL_P_PLANITUD_MEDIANA_MAX = 0.75
 SENAL_ESPECTRAL_P_PLANITUD_MIN = 0.06
 SENAL_ESPECTRAL_P_PLANITUD_MEDIANA_MIN = 0.25
 SENAL_ESPECTRAL_S_DOMINANTE_MEDIANA = 3.0
 SENAL_ESPECTRAL_P_MAX_DOMINANTE = 3.0
 SENAL_ESPECTRAL_RUIDO_PENDIENTE_MAX = 1.8
-SENAL_ESPECTRAL_SNR_MEDIANA_RUIDO = 2.0
+SENAL_ESPECTRAL_SNR_MEDIANA_RUIDO = 3.0
 SENAL_ESPECTRAL_SNR_FASE_MIN = 3.0
 SENAL_ESPECTRAL_SNR_P_RESCATE_MIN = 8.0
 SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE = 3.0
@@ -222,6 +223,8 @@ def _confirma_p_s_espectral(resumen: dict) -> bool:
             return False
     p_min = _numero(resumen.get("p_planitud_min"))
     p_med = _numero(resumen.get("p_planitud_median"))
+    if p_med is not None and p_med > SENAL_ESPECTRAL_P_PLANITUD_MEDIANA_MAX:
+        return False
     if p_min is not None and p_min > SENAL_ESPECTRAL_P_PLANITUD_MAX:
         return False
     if (
@@ -238,6 +241,21 @@ def _confirma_p_s_espectral(resumen: dict) -> bool:
         and s_v_med >= SENAL_ESPECTRAL_S_DOMINANTE_MEDIANA
         and p_max is not None
         and p_max < SENAL_ESPECTRAL_P_MAX_DOMINANTE
+    ):
+        return False
+    s_h_max = _numero(resumen.get("s_horizontal_max"))
+    s_f_med = _numero(resumen.get("s_planitud_median"))
+    if (
+        s_v_med is not None
+        and s_v_med < 0.5
+        and s_h_max is not None
+        and s_h_max >= 4.0
+        and s_f_med is not None
+        and s_f_med >= 0.6
+        and (
+            _numero(resumen.get("p_vertical_max")) is not None
+            and _numero(resumen.get("p_vertical_max")) < 1.5
+        )
     ):
         return False
     return True
@@ -642,6 +660,9 @@ def huella_regla() -> str:
             SENAL_ESPECTRAL_S_PLANITUD_MEDIANA_MIN
         ),
         "espectral_p_planitud_max": SENAL_ESPECTRAL_P_PLANITUD_MAX,
+        "espectral_p_planitud_mediana_max": (
+            SENAL_ESPECTRAL_P_PLANITUD_MEDIANA_MAX
+        ),
         "espectral_p_planitud_min": SENAL_ESPECTRAL_P_PLANITUD_MIN,
         "espectral_p_planitud_mediana_min": (
             SENAL_ESPECTRAL_P_PLANITUD_MEDIANA_MIN
