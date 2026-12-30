@@ -402,22 +402,22 @@
       "fecha_hora": "2026-11-20 13:05:02",
       "fuente": "seiscomp",
       "filtros": "sin filtro / 1-5 Hz",
-      "observacion": "Evento muy pequeño, no es un buen ejemplo.",
+      "observacion": "Evento pequeño; con filtro se ve señal en algunas estaciones, pero el ruido impide identificar fases claras.",
       "estaciones": [
         {
           "codigo": "M08L",
-          "etiqueta": "menos_clara",
-          "nota": "Se ve muy poco"
+          "etiqueta": "no_identificable",
+          "nota": "Con filtro 1-5 Hz se ve que el sismo existe, pero no se identifican fases por ruido alto"
         },
         {
           "codigo": "ML03",
           "etiqueta": "menos_clara",
-          "nota": "Se ve muy poco"
+          "nota": "Con filtro se ve algo del evento, pero no se atrevería a identificar fases; hay otras más claras"
         },
         {
           "codigo": "M15L",
           "etiqueta": "menos_clara",
-          "nota": "Se ve muy poco"
+          "nota": "Con filtro 1-5 Hz se ve el sismo entre mucho ruido; fases no claras"
         }
       ],
       "job_id": "43852481-e941-48f0-991c-b8b289658df2"

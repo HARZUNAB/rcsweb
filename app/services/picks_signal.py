@@ -71,6 +71,7 @@ SENAL_ESPECTRAL_P_PLANITUD_MIN = 0.06
 SENAL_ESPECTRAL_P_PLANITUD_MEDIANA_MIN = 0.25
 SENAL_ESPECTRAL_S_DOMINANTE_MEDIANA = 3.0
 SENAL_ESPECTRAL_P_MAX_DOMINANTE = 3.0
+SENAL_ESPECTRAL_RUIDO_PENDIENTE_MAX = 1.6
 SENAL_ESPECTRAL_SNR_FASE_MIN = 3.0
 SENAL_ESPECTRAL_SNR_P_RESCATE_MIN = 8.0
 SENAL_ESPECTRAL_SNR_MEDIANA_RESCATE = 3.0
@@ -195,6 +196,14 @@ def _confirma_espectral_por_planitud(resumen: dict) -> bool:
 def _confirma_p_s_espectral(resumen: dict) -> bool:
     """Confirma P+S rechazando espectros dominados por ruido o solo S."""
     if not resumen or not _confirma_espectral_por_planitud(resumen):
+        return False
+    pendiente_ruido = _numero(
+        resumen.get("ruido_pendiente_espectral_median")
+    )
+    if (
+        pendiente_ruido is not None
+        and pendiente_ruido > SENAL_ESPECTRAL_RUIDO_PENDIENTE_MAX
+    ):
         return False
     p_min = _numero(resumen.get("p_planitud_min"))
     p_med = _numero(resumen.get("p_planitud_median"))
@@ -626,6 +635,9 @@ def huella_regla() -> str:
             SENAL_ESPECTRAL_S_DOMINANTE_MEDIANA
         ),
         "espectral_p_max_dominante": SENAL_ESPECTRAL_P_MAX_DOMINANTE,
+        "espectral_ruido_pendiente_max": (
+            SENAL_ESPECTRAL_RUIDO_PENDIENTE_MAX
+        ),
         "espectral_snr_fase_min": SENAL_ESPECTRAL_SNR_FASE_MIN,
         "espectral_snr_p_rescate_min": (
             SENAL_ESPECTRAL_SNR_P_RESCATE_MIN

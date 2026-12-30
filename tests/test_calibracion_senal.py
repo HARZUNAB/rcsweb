@@ -82,3 +82,6 @@ def test_fixture_calibracion_incluye_casos_conocidos():
     assert por_fecha["2026-12-02 14:22:20"]["T16A"] == "menos_clara"
     assert por_fecha["2026-12-02 14:22:20"]["A06F"] == "no_identificable"
     assert por_fecha["2026-11-19 12:00:24"]["A21C"] == "no_identificable"
+    assert por_fecha["2026-11-20 13:05:02"]["M08L"] == "no_identificable"
+    assert por_fecha["2026-11-20 13:05:02"]["ML03"] == "menos_clara"
+    assert por_fecha["2026-11-20 13:05:02"]["M15L"] == "menos_clara"
