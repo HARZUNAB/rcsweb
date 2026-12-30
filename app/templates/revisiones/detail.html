@@ -496,6 +496,7 @@
         <thead class="table-light">
           <tr>
             <th>Evento</th>
+            <th>Trabajo origen</th>
             <th>Resultado informado</th>
             <th>Última verificación</th>
             <th>Verificado por</th>
@@ -511,6 +512,16 @@
               <div class="text-secondary">
                 {{ seguimiento.episodio.source_id }} · {{ evento.event_time }}
               </div>
+              {% endif %}
+            </td>
+            <td class="small text-nowrap">
+              {% if seguimiento and seguimiento.episodio.job_id %}
+              <a href="{{ url_for('jobs.detalle', job_id=seguimiento.episodio.job_id) }}"
+                 title="{{ seguimiento.episodio.job_id }}">
+                {{ seguimiento.episodio.job_id[:8] }}
+              </a>
+              {% else %}
+              <span class="text-secondary">—</span>
               {% endif %}
             </td>
             <td class="small">

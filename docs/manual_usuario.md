@@ -1630,16 +1630,16 @@ En el detalle de un trabajo, los supervisores ven **Trazabilidad de revisiones
 anteriores**: solicitudes cerradas cuyos eventos caen dentro del período del
 trabajo y cuya fuente está disponible en él. El resumen distingue los casos
 verificados por este trabajo de los que tienen una verificación previa en otro
-trabajo, y enlaza al listado paginado `/jobs/<job_id>/seguimiento`. Esa vista
-permite filtrar por resultado de verificación, fuente, analista original,
-revisor y texto, y muestra la última observación de cada episodio junto con
-quién verificó, aunque lo haya realizado un trabajo anterior. La tabla separa
-**Resultado informado**, **Estado del evento**, **Verificación de calidad**,
-**Cambios detectados** y **Verificado por**, además de la fecha, la solicitud
-y el evento revisado. Los episodios relacionados que aún no tienen observación
-aparecen como **Pendiente**. En el detalle de cada solicitud, **Seguimiento
-posterior** muestra el resultado informado, la última verificación y quién la
-realizó.
+trabajo, muestra los casos más importantes como tarjetas y enlaza al listado
+paginado `/jobs/<job_id>/seguimiento`. Cada tarjeta cuenta la historia del
+evento en pasos: **se pidió revisar** (solicitud y trabajo origen), **respuesta
+del analista** y **comprobación posterior** (trabajo que comprobó, fecha y
+resultado). El detalle desplegable muestra evidencia y cambios detectados; la
+tabla técnica se conserva en **Ver tabla técnica detallada**. La vista dedicada
+permite filtrar por resultado, fuente, analista original, revisor y texto, y
+prioriza discrepancias y pendientes. En el detalle de cada solicitud,
+**Seguimiento posterior** muestra el trabajo origen, el resultado informado, la
+última verificación y qué trabajo la realizó.
 
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% from "jobs/_seguimiento_tabla.html" import tabla_observaciones %}
+{% from "jobs/_seguimiento_tarjetas.html" import tarjeta_trazabilidad %}
 {% block title %}Seguimiento del trabajo {{ job.id[:8] }} · RCS Web{% endblock %}
 
 {% block content %}
@@ -39,12 +40,11 @@
 ]) }}
 
 <div class="alert alert-light border small mb-3">
-  <strong>Lectura rápida de la tabla:</strong>
+  <strong>Cómo leer esta información:</strong>
   <ul class="mb-0 ps-3">
-    <li><strong>Resultado informado</strong>: lo que se reportó al cerrar la solicitud.</li>
-    <li><strong>Estado del evento</strong>: cómo quedó el evento después (actualizado, despublicado, sin cambios, ambiguo o no verificable).</li>
-    <li><strong>Verificación de calidad</strong>: resultado de comprobar la evidencia posterior (confirmado, discrepancia, pendiente, ambiguo o no verificable).</li>
-    <li><strong>Verificado por</strong>: trabajo que generó la última observación; indica si fue este trabajo o uno previo.</li>
+    <li><strong>Respuesta del analista</strong>: lo que se informó al cerrar la solicitud.</li>
+    <li><strong>Comprobación posterior</strong>: si un trabajo posterior encontró ese cambio en los datos.</li>
+    <li><strong>Resultado</strong>: <em>Coincide</em>, <em>No coincide</em>, <em>Aún no se revisa</em> o <em>No se puede confirmar</em>.</li>
   </ul>
 </div>
 
@@ -81,19 +81,43 @@
   {% endif %}
 </div>
 
-<div class="card border-0 shadow-sm mb-3">
-  <div class="card-body">
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-sm {{ 'btn-primary' if not filtros.estado else 'btn-outline-secondary' }}"
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+    Todos
+  </a>
+  <a class="btn btn-sm {{ 'btn-danger' if filtros.estado == 'discrepancia' else 'btn-outline-danger' }}"
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='discrepancia', fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+    No coincide
+  </a>
+  <a class="btn btn-sm {{ 'btn-warning' if filtros.estado == 'pendiente' else 'btn-outline-warning text-dark' }}"
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='pendiente', fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+    Aún no se revisa
+  </a>
+  <a class="btn btn-sm {{ 'btn-success' if filtros.estado == 'confirmado' else 'btn-outline-success' }}"
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='confirmado', fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+    Coincide
+  </a>
+  <a class="btn btn-sm {{ 'btn-secondary' if filtros.estado in ('ambiguo', 'no_verificable') else 'btn-outline-secondary' }}"
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='ambiguo', fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+    No se puede confirmar
+  </a>
+</div>
+
+<details class="card border-0 shadow-sm mb-3">
+  <summary class="card-body py-2 small fw-semibold">Filtros avanzados</summary>
+  <div class="card-body pt-0">
     <form method="get" class="row g-2 align-items-end">
       <div class="col-6 col-md-2">
-        <label class="form-label small text-secondary mb-1" for="seg-job-estado">Resultado de verificación</label>
+        <label class="form-label small text-secondary mb-1" for="seg-job-estado">Resultado</label>
         <select class="form-select form-select-sm" id="seg-job-estado" name="estado">
           <option value="">Todas</option>
           {% for clave, etiqueta in [
-            ('confirmado', 'Confirmado'),
-            ('discrepancia', 'Discrepancia'),
-            ('pendiente', 'Pendiente'),
-            ('ambiguo', 'Ambiguo'),
-            ('no_verificable', 'No verificable')
+            ('confirmado', 'Coincide'),
+            ('discrepancia', 'No coincide'),
+            ('pendiente', 'Aún no se revisa'),
+            ('ambiguo', 'No se puede confirmar (ambiguo)'),
+            ('no_verificable', 'No se puede confirmar')
           ] %}
           <option value="{{ clave }}" {% if filtros.estado == clave %}selected{% endif %}>{{ etiqueta }}</option>
           {% endfor %}
@@ -139,19 +163,28 @@
       </div>
     </form>
   </div>
-</div>
+</details>
 
-<div class="card border-0 shadow-sm">
-  <div class="card-body">
-    {% if datos["items"] %}
+{% if datos["items"] %}
+<div class="mb-3">
+  <h2 class="h6 text-uppercase text-secondary mb-2">Eventos y verificaciones</h2>
+  {% for item in datos["items"] %}
+  {{ tarjeta_trazabilidad(item, job.id) }}
+  {% endfor %}
+</div>
+<details class="card border-0 shadow-sm">
+  <summary class="card-body py-2 small fw-semibold">Ver tabla técnica detallada</summary>
+  <div class="card-body pt-0">
     {{ tabla_observaciones(datos["items"], job.id) }}
-    {% else %}
-    <div class="text-center text-secondary py-5">
-      No hay registros de seguimiento con estos filtros.
-    </div>
-    {% endif %}
+  </div>
+</details>
+{% else %}
+<div class="card border-0 shadow-sm">
+  <div class="card-body text-center text-secondary py-5">
+    No hay registros de seguimiento con estos filtros.
   </div>
 </div>
+{% endif %}
 
 {% if datos.pages > 1 %}
 <nav class="mt-3" aria-label="Paginación de seguimiento del trabajo">

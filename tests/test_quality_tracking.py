@@ -896,7 +896,7 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert detalle.status_code == 200
     html = detalle.get_data(as_text=True)
     assert "Trazabilidad de revisiones anteriores" in html
-    assert "Ver todas las solicitudes relacionadas" in html
+    assert "Ver trazabilidad completa" in html
     assert f"/jobs/{job.id}/seguimiento" in html
     assert "Total: 55" in html
     assert "Discrepancias: 10" in html
@@ -905,7 +905,11 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert "Verificación previa en otro trabajo: 0" in html
     assert "¿Qué significa el seguimiento de calidad?" in html
     assert "Verificación" in html
-    assert "#1054" not in html
+    assert "#1054" in html
+    assert "No coincide" in html
+    assert "Se pidió revisar este evento" in html
+    assert "Respuesta del analista" in html
+    assert "Comprobación posterior" in html
     assert "#1005" not in html
     assert "Se muestran los primeros" not in html
 
@@ -914,11 +918,16 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     html1 = pagina1.get_data(as_text=True)
     assert "55 registros" in html1
     assert "¿Qué significan estos resultados?" in html1
-    assert "Lectura rápida de la tabla" in html1
+    assert "Cómo leer esta información" in html1
     assert "Resultado informado" in html1
     assert "Verificación de calidad" in html1
     assert "Estado observado" in html1
     assert "Verificado por" in html1
+    assert "Se pidió revisar este evento" in html1
+    assert "Respuesta del analista" in html1
+    assert "Comprobación posterior" in html1
+    assert "Ver detalle técnico y cambios" in html1
+    assert "Ver tabla técnica detallada" in html1
     assert "Este trabajo" in html1
     assert "1 / 2" in html1
     assert "#1054" in html1
@@ -1081,10 +1090,11 @@ def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(
 
     job_html = client.get(f"/jobs/{new_job.id}").get_data(as_text=True)
     assert "Trazabilidad de revisiones anteriores" in job_html
-    assert "Ver todas las solicitudes relacionadas" in job_html
+    assert "Ver trazabilidad completa" in job_html
     assert f"/jobs/{new_job.id}/seguimiento" in job_html
     assert "Confirmados: 1" in job_html
-    assert f"#{solicitud.id}" not in job_html
+    assert f"#{solicitud.id}" in job_html
+    assert "Coincide" in job_html
 
     with app.test_request_context():
         url_revision = url_for(

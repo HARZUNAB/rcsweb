@@ -1006,15 +1006,19 @@ haya generado este trabajo u otro anterior— y se indica el trabajo verificador
 si no existe observación, el episodio aparece pendiente. Un episodio confirmado
 o con discrepancia no se vuelve a verificar ni se duplica.
 
-En el detalle del trabajo el panel muestra únicamente el resumen por estado, el
-desglose entre verificaciones de este trabajo y verificaciones previas de otro
-trabajo, y el enlace a `GET /jobs/<job_id>/seguimiento`, sin tabla de detalle.
-Esa vista dedicada, también exclusiva para supervisores, pagina de a 50
-registros, prioriza discrepancias, pendientes, ambiguos y luego confirmados,
-muestra las columnas **Resultado informado**, **Estado del evento**,
-**Verificación de calidad**, **Cambios detectados** y **Verificado por**, y
-permite filtrar por resultado de verificación, fuente, analista original,
-revisor y texto (evento, solicitud, `source_event_id` o identidad local). En `/revisiones/seguimiento`, el listado
+En el detalle del trabajo el panel muestra el resumen por estado, el desglose
+entre verificaciones de este trabajo y verificaciones previas de otro trabajo,
+las primeras cinco tarjetas de trazabilidad y el enlace a
+`GET /jobs/<job_id>/seguimiento`. Las tarjetas usan `SeguimientoTrabajo` y
+exponen `origen_job_id` (trabajo que creó la solicitud) y el `job_id` de la
+observación verificadora. Esa vista dedicada, también exclusiva para
+supervisores, pagina de a 50 registros, prioriza discrepancias, pendientes,
+ambiguos y luego confirmados, presenta las tarjetas paso a paso y conserva la
+tabla técnica dentro de **Ver tabla técnica detallada** con las columnas
+**Resultado informado**, **Estado del evento**, **Verificación de calidad**,
+**Cambios detectados** y **Verificado por**. Permite filtrar por resultado de
+verificación, fuente, analista original, revisor y texto (evento, solicitud,
+`source_event_id` o identidad local). En `/revisiones/seguimiento`, el listado
 de casos reincidentes se limita a los primeros 20 ordenados por cantidad de
 episodios y muestra el total disponible.
 

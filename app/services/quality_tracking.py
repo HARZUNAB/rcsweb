@@ -541,6 +541,7 @@ class SeguimientoTrabajo:
         self.episode = episodio
         self.case = episodio.case
         self.observation = observacion
+        self.origen_job_id = episodio.job_id
         self.job_id = observacion.job_id if observacion else None
         self.observed_at = (
             observacion.observed_at if observacion else None
