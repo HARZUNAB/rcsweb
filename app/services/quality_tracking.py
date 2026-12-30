@@ -7,7 +7,7 @@ import json
 import logging
 import math
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import case, select
@@ -736,6 +736,175 @@ def _timestamp_orden(valor: datetime | None) -> float:
     return _fecha_orden(valor).timestamp()
 
 
+def _parse_fecha(valor) -> date | None:
+    if valor in (None, ""):
+        return None
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    texto = _texto(valor)
+    if not texto:
+        return None
+    try:
+        return datetime.strptime(texto[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _rango_fechas(
+    desde, hasta
+) -> tuple[date | None, date | None]:
+    fecha_desde = _parse_fecha(desde)
+    fecha_hasta = _parse_fecha(hasta)
+    if (
+        fecha_desde is not None
+        and fecha_hasta is not None
+        and fecha_desde > fecha_hasta
+    ):
+        fecha_desde, fecha_hasta = fecha_hasta, fecha_desde
+    return fecha_desde, fecha_hasta
+
+
+def _historia_en_rango(
+    historia: HistoriaCaso,
+    fecha_desde: date | None,
+    fecha_hasta: date | None,
+) -> bool:
+    if fecha_desde is None and fecha_hasta is None:
+        return True
+    fecha = _parse_fecha(historia.event_time)
+    if fecha is None:
+        return False
+    if fecha_desde is not None and fecha < fecha_desde:
+        return False
+    if fecha_hasta is not None and fecha > fecha_hasta:
+        return False
+    return True
+
+
+def _historia_coincide_filtros(
+    historia: HistoriaCaso,
+    *,
+    fecha_desde: date | None,
+    fecha_hasta: date | None,
+    estado: str,
+    fuente: str,
+    analista: str,
+    revisor: str,
+    termino: str,
+) -> bool:
+    if not _historia_en_rango(historia, fecha_desde, fecha_hasta):
+        return False
+    if estado and historia.verification_status != estado:
+        return False
+    episodios = historia.episodios
+    if fuente and not any(
+        _texto(episodio.source_id) == fuente
+        for episodio in episodios
+    ):
+        return False
+    if analista and not any(
+        _texto(episodio.analyst) == analista
+        for episodio in episodios
+    ):
+        return False
+    if revisor and not any(
+        _texto(episodio.created_by_username) == revisor
+        for episodio in episodios
+    ):
+        return False
+    if termino:
+        caso = historia.case
+        valores = [
+            caso.local_source_id if caso else "",
+            caso.local_source_event_id if caso else "",
+            caso.source_id if caso else "",
+        ]
+        for episodio in episodios:
+            snapshot = (
+                episodio.snapshot
+                if isinstance(episodio.snapshot, dict)
+                else {}
+            )
+            valores.extend(
+                [
+                    episodio.source_id,
+                    str(episodio.request_id),
+                    episodio.job_id or "",
+                    snapshot.get("event_id", ""),
+                    snapshot.get("source_event_id", ""),
+                ]
+            )
+        valores.extend(
+            observacion.job_id or ""
+            for observacion in historia.observaciones
+        )
+        if not any(
+            termino in _texto(valor).casefold()
+            for valor in valores
+        ):
+            return False
+    return True
+
+
+def _opciones_filtros_historias(
+    historias: list[HistoriaCaso],
+) -> dict:
+    episodios = [
+        episodio
+        for historia in historias
+        for episodio in historia.episodios
+    ]
+    return {
+        "fuentes": sorted({
+            _texto(episodio.source_id)
+            for episodio in episodios
+            if _texto(episodio.source_id)
+        }),
+        "analistas": sorted({
+            _texto(episodio.analyst)
+            for episodio in episodios
+            if _texto(episodio.analyst)
+        }),
+        "revisores": sorted({
+            _texto(episodio.created_by_username)
+            for episodio in episodios
+            if _texto(episodio.created_by_username)
+        }),
+    }
+
+
+def _filas_tecnicas_historias(
+    historias: list[HistoriaCaso],
+    job_id_actual: str = "",
+) -> list:
+    filas = []
+    for historia in historias:
+        observaciones_por_episodio: dict[
+            int, list[EventCaseObservation]
+        ] = {}
+        for observacion in historia.observaciones:
+            observaciones_por_episodio.setdefault(
+                observacion.episode_id, []
+            ).append(observacion)
+        for episodio in historia.episodios:
+            observaciones = observaciones_por_episodio.get(
+                episodio.id, []
+            )
+            if observaciones:
+                filas.extend(observaciones)
+            else:
+                filas.append(
+                    SeguimientoTrabajo(
+                        episodio,
+                        None,
+                        job_id_actual=job_id_actual,
+                    )
+                )
+    return filas
+
+
 def _clave_hito(hito: HitoTrazabilidad) -> tuple:
     prioridad = {
         "solicitud": 0,
@@ -976,6 +1145,8 @@ def listar_observaciones_trabajo(
     *,
     page: int = 1,
     per_page: int = 50,
+    desde: str = "",
+    hasta: str = "",
     estado: str = "",
     fuente: str = "",
     analista: str = "",
@@ -988,70 +1159,26 @@ def listar_observaciones_trabajo(
     estado = _texto(estado).lower()
     if estado not in ESTADOS_VERIFICACION:
         estado = ""
+    fecha_desde, fecha_hasta = _rango_fechas(desde, hasta)
     fuente = _texto(fuente)
     analista = _texto(analista)
     revisor = _texto(revisor)
     termino = _texto(q).casefold()
     historias = _historias_relacionadas_trabajo(job_id)
     resumen = _resumen_historias_trabajo(historias, job_id)
-
-    def coincide(historia: HistoriaCaso) -> bool:
-        if (
-            estado
-            and historia.verification_status != estado
-        ):
-            return False
-        episodios = historia.episodios
-        if fuente and not any(
-            _texto(episodio.source_id) == fuente
-            for episodio in episodios
-        ):
-            return False
-        if analista and not any(
-            _texto(episodio.analyst) == analista
-            for episodio in episodios
-        ):
-            return False
-        if revisor and not any(
-            _texto(episodio.created_by_username) == revisor
-            for episodio in episodios
-        ):
-            return False
-        if termino:
-            caso = historia.case
-            valores = [
-                caso.local_source_id if caso else "",
-                caso.local_source_event_id if caso else "",
-                caso.source_id if caso else "",
-            ]
-            for episodio in episodios:
-                snapshot = (
-                    episodio.snapshot
-                    if isinstance(episodio.snapshot, dict)
-                    else {}
-                )
-                valores.extend(
-                    [
-                        episodio.source_id,
-                        str(episodio.request_id),
-                        episodio.job_id or "",
-                        snapshot.get("event_id", ""),
-                        snapshot.get("source_event_id", ""),
-                    ]
-                )
-            valores.extend(
-                observacion.job_id or ""
-                for observacion in historia.observaciones
-            )
-            if not any(
-                termino in _texto(valor).casefold()
-                for valor in valores
-            ):
-                return False
-        return True
-
     filtrados = [
-        historia for historia in historias if coincide(historia)
+        historia
+        for historia in historias
+        if _historia_coincide_filtros(
+            historia,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            estado=estado,
+            fuente=fuente,
+            analista=analista,
+            revisor=revisor,
+            termino=termino,
+        )
     ]
     filtrados.sort(
         key=lambda historia: (
@@ -1073,38 +1200,17 @@ def listar_observaciones_trabajo(
         page = pages
     inicio = (page - 1) * per_page
     pagina = filtrados[inicio:inicio + per_page]
-    filas_tecnicas = []
-    for historia in pagina:
-        observaciones_por_episodio: dict[
-            int, list[EventCaseObservation]
-        ] = {}
-        for observacion in historia.observaciones:
-            observaciones_por_episodio.setdefault(
-                observacion.episode_id, []
-            ).append(observacion)
-        for episodio in historia.episodios:
-            observaciones = observaciones_por_episodio.get(
-                episodio.id, []
-            )
-            if observaciones:
-                filas_tecnicas.extend(observaciones)
-            else:
-                filas_tecnicas.append(
-                    SeguimientoTrabajo(
-                        episodio,
-                        None,
-                        job_id_actual=job_id,
-                    )
-                )
     return {
         "items": pagina,
-        "filas_tecnicas": filas_tecnicas,
+        "filas_tecnicas": _filas_tecnicas_historias(pagina, job_id),
         "total": total,
         "page": page,
         "pages": pages,
         "per_page": per_page,
         "resumen": resumen,
         "filtros": {
+            "desde": fecha_desde.isoformat() if fecha_desde else "",
+            "hasta": fecha_hasta.isoformat() if fecha_hasta else "",
             "estado": estado,
             "fuente": fuente,
             "analista": analista,
@@ -1157,31 +1263,146 @@ def _orden_verificacion(estado: str) -> int:
 
 def opciones_filtros_trabajo(job_id: str) -> dict:
     """Opciones de filtros para los eventos relacionados con un trabajo."""
-    historias = _historias_relacionadas_trabajo(job_id)
-    episodios = [
-        episodio
+    return _opciones_filtros_historias(
+        _historias_relacionadas_trabajo(job_id)
+    )
+
+
+def _clave_episodio_contexto(episodio: EventCaseEpisode) -> tuple:
+    return (
+        _fecha_orden(episodio.opened_at or episodio.created_at),
+        episodio.id or 0,
+    )
+
+
+def _cargar_historias_de_casos(
+    casos: list[EventCase],
+    *,
+    job_id_actual: str | None = None,
+) -> list[HistoriaCaso]:
+    eps_por_caso, obs_por_episodio = _cargar_historial_por_casos(
+        [caso.id for caso in casos]
+    )
+    historias = []
+    for caso in casos:
+        episodios = eps_por_caso.get(caso.id, [])
+        if not episodios:
+            continue
+        contexto = max(episodios, key=_clave_episodio_contexto)
+        historias.append(
+            HistoriaCaso(
+                caso,
+                episodios,
+                obs_por_episodio,
+                job_id_actual=job_id_actual,
+                episodio_contexto=contexto,
+            )
+        )
+    return historias
+
+
+def _resumen_historias_globales(
+    historias: list[HistoriaCaso],
+) -> dict:
+    conteos = {clave: 0 for clave in ESTADOS_VERIFICACION}
+    for historia in historias:
+        estado = _texto(historia.verification_status)
+        if estado in conteos:
+            conteos[estado] += 1
+    return {"total": len(historias), **conteos, "otros": 0}
+
+
+def _clave_evento_historia(historia: HistoriaCaso) -> tuple:
+    return (
+        _parse_fecha(historia.event_time) or date.min,
+        historia.case.id if historia.case is not None else 0,
+    )
+
+
+def listar_historias_eventos(
+    *,
+    page: int = 1,
+    per_page: int = 20,
+    desde: str = "",
+    hasta: str = "",
+    estado: str = "",
+    fuente: str = "",
+    analista: str = "",
+    revisor: str = "",
+    q: str = "",
+) -> dict:
+    """Historias de eventos filtradas por fecha del evento, sin trabajo fijo."""
+    page = max(1, int(page or 1))
+    per_page = max(1, min(int(per_page or 20), 100))
+    estado = _texto(estado).lower()
+    if estado not in ESTADOS_VERIFICACION:
+        estado = ""
+    fecha_desde, fecha_hasta = _rango_fechas(desde, hasta)
+    fuente = _texto(fuente)
+    analista = _texto(analista)
+    revisor = _texto(revisor)
+    termino = _texto(q).casefold()
+
+    consulta = select(EventCase).where(
+        EventCase.id.in_(select(EventCaseEpisode.case_id))
+    )
+    if fecha_desde is not None:
+        consulta = consulta.where(
+            EventCase.event_time >= fecha_desde.isoformat()
+        )
+    if fecha_hasta is not None:
+        limite = fecha_hasta + timedelta(days=1)
+        consulta = consulta.where(
+            EventCase.event_time < limite.isoformat()
+        )
+    casos = list(
+        db.session.execute(consulta).scalars().all()
+    )
+    historias = _cargar_historias_de_casos(casos)
+    opciones = _opciones_filtros_historias(historias)
+    resumen = _resumen_historias_globales(historias)
+    filtrados = [
+        historia
         for historia in historias
-        for episodio in historia.episodios
+        if _historia_coincide_filtros(
+            historia,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            estado=estado,
+            fuente=fuente,
+            analista=analista,
+            revisor=revisor,
+            termino=termino,
+        )
     ]
-    fuentes = sorted({
-        _texto(episodio.source_id)
-        for episodio in episodios
-        if _texto(episodio.source_id)
-    })
-    analistas = sorted({
-        _texto(episodio.analyst)
-        for episodio in episodios
-        if _texto(episodio.analyst)
-    })
-    revisores = sorted({
-        _texto(episodio.created_by_username)
-        for episodio in episodios
-        if _texto(episodio.created_by_username)
-    })
+    filtrados.sort(
+        key=_clave_evento_historia,
+        reverse=True,
+    )
+    total = len(filtrados)
+    pages = (total + per_page - 1) // per_page if total else 0
+    if pages and page > pages:
+        page = pages
+    inicio = (page - 1) * per_page
+    pagina = filtrados[inicio:inicio + per_page]
     return {
-        "fuentes": fuentes,
-        "analistas": analistas,
-        "revisores": revisores,
+        "items": pagina,
+        "filas_tecnicas": _filas_tecnicas_historias(pagina),
+        "total": total,
+        "page": page,
+        "pages": pages,
+        "per_page": per_page,
+        "resumen": resumen,
+        "opciones": opciones,
+        "filtros": {
+            "desde": fecha_desde.isoformat() if fecha_desde else "",
+            "hasta": fecha_hasta.isoformat() if fecha_hasta else "",
+            "estado": estado,
+            "fuente": fuente,
+            "analista": analista,
+            "revisor": revisor,
+            "q": _texto(q),
+        },
     }
 
 

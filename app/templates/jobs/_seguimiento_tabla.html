@@ -109,10 +109,12 @@
              title="{{ observacion.job_id }}">
             {{ observacion.job_id[:8] }}
           </a>
+          {% if job_actual_id %}
           {% if observacion.job_id == job_actual_id %}
           <span class="badge text-bg-primary">Este trabajo</span>
           {% else %}
           <span class="badge text-bg-light text-dark">Previo</span>
+          {% endif %}
           {% endif %}
           {% if observacion.observed_at %}
           <div class="text-secondary">

@@ -159,6 +159,8 @@ def seguimiento(job_id: str):
         job.id,
         page=page,
         per_page=20,
+        desde=request.args.get("desde", ""),
+        hasta=request.args.get("hasta", ""),
         estado=request.args.get("estado", ""),
         fuente=request.args.get("fuente", ""),
         analista=request.args.get("analista", ""),

@@ -25,11 +25,24 @@
     <p class="small text-secondary mb-0 mt-1">
       Historia completa de cada evento entre trabajos: quién pidió revisarlo,
       qué respondió el analista y qué trabajos lo comprobaron después, incluso
-      si la cadena continuó en trabajos posteriores.
+      si la cadena continuó en trabajos posteriores. El filtro de fechas usa
+      la fecha del evento.
     </p>
+    {% if filtros.desde or filtros.hasta %}
+    <p class="small text-secondary mb-0 mt-1">
+      Fecha del evento:
+      {{ filtros.desde or 'sin límite' }} → {{ filtros.hasta or 'sin límite' }}
+    </p>
+    {% endif %}
   </div>
-  <a class="btn btn-outline-secondary"
-     href="{{ url_for('jobs.detalle', job_id=job.id) }}">Volver al trabajo</a>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary"
+       href="{{ url_for('revisiones.seguimiento_eventos', desde=filtros.desde, hasta=filtros.hasta) }}">
+      Ver eventos de todos los trabajos
+    </a>
+    <a class="btn btn-outline-secondary"
+       href="{{ url_for('jobs.detalle', job_id=job.id) }}">Volver al trabajo</a>
+  </div>
 </div>
 
 {{ ayuda_panel("¿Qué significan estos resultados?", [
@@ -84,23 +97,23 @@
 
 <div class="d-flex flex-wrap gap-2 mb-3">
   <a class="btn btn-sm {{ 'btn-primary' if not filtros.estado else 'btn-outline-secondary' }}"
-     href="{{ url_for('jobs.seguimiento', job_id=job.id, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
     Todos
   </a>
   <a class="btn btn-sm {{ 'btn-danger' if filtros.estado == 'discrepancia' else 'btn-outline-danger' }}"
-     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='discrepancia', fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='discrepancia', desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
     No coincide
   </a>
   <a class="btn btn-sm {{ 'btn-warning' if filtros.estado == 'pendiente' else 'btn-outline-warning text-dark' }}"
-     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='pendiente', fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='pendiente', desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
     Aún no se revisa
   </a>
   <a class="btn btn-sm {{ 'btn-success' if filtros.estado == 'confirmado' else 'btn-outline-success' }}"
-     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='confirmado', fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='confirmado', desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
     Coincide
   </a>
   <a class="btn btn-sm {{ 'btn-secondary' if filtros.estado in ('ambiguo', 'no_verificable') else 'btn-outline-secondary' }}"
-     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='ambiguo', fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+     href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='ambiguo', desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
     No se puede confirmar
   </a>
 </div>
@@ -109,6 +122,16 @@
   <summary class="card-body py-2 small fw-semibold">Filtros avanzados</summary>
   <div class="card-body pt-0">
     <form method="get" class="row g-2 align-items-end">
+      <div class="col-6 col-md-2">
+        <label class="form-label small text-secondary mb-1" for="seg-job-desde">Desde (evento)</label>
+        <input class="form-control form-control-sm" type="date" id="seg-job-desde"
+               name="desde" value="{{ filtros.desde }}">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small text-secondary mb-1" for="seg-job-hasta">Hasta (evento)</label>
+        <input class="form-control form-control-sm" type="date" id="seg-job-hasta"
+               name="hasta" value="{{ filtros.hasta }}">
+      </div>
       <div class="col-6 col-md-2">
         <label class="form-label small text-secondary mb-1" for="seg-job-estado">Resultado</label>
         <select class="form-select form-select-sm" id="seg-job-estado" name="estado">
@@ -192,13 +215,13 @@
   <ul class="pagination pagination-sm justify-content-center mb-0">
     <li class="page-item {% if datos.page <= 1 %}disabled{% endif %}">
       <a class="page-link"
-         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=1, estado=filtros.estado, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=1, estado=filtros.estado, desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
         Primera
       </a>
     </li>
     <li class="page-item {% if datos.page <= 1 %}disabled{% endif %}">
       <a class="page-link"
-         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=datos.page - 1, estado=filtros.estado, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=datos.page - 1, estado=filtros.estado, desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
         Anterior
       </a>
     </li>
@@ -207,13 +230,13 @@
     </li>
     <li class="page-item {% if datos.page >= datos.pages %}disabled{% endif %}">
       <a class="page-link"
-         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=datos.page + 1, estado=filtros.estado, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=datos.page + 1, estado=filtros.estado, desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
         Siguiente
       </a>
     </li>
     <li class="page-item {% if datos.page >= datos.pages %}disabled{% endif %}">
       <a class="page-link"
-         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=datos.pages, estado=filtros.estado, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
+         href="{{ url_for('jobs.seguimiento', job_id=job.id, pagina=datos.pages, estado=filtros.estado, desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
         Última
       </a>
     </li>

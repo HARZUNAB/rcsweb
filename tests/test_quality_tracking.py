@@ -1358,3 +1358,242 @@ def test_historia_completa_entre_cuatro_trabajos(app, client):
     assert job_c.id[:8] in revision_html
     assert job_d.id[:8] in revision_html
     assert "Historia entre 4 trabajos" in revision_html
+
+
+def test_trazabilidad_global_filtra_por_fecha_del_evento(app, client):
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    (
+        job_a,
+        request_a,
+        job_b,
+        job_c,
+        request_c,
+        job_d,
+    ) = _escenario_cadena_cuatro_trabajos(admin, asignado)
+
+    actualizado = _evento_seiscomp(
+        event_time="2026-12-09 00:27:54",
+        latitude=-18.272,
+        longitude=-69.176,
+        depth_km=95.2,
+        magnitude=2.6,
+        origin_id="NLL.new",
+    )
+    job_e = _trabajo(
+        admin,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2027, 1, 31, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2027, 1, 10, 9, 0, tzinfo=UTC),
+        fuentes=("seiscomp",),
+    )
+    _local_seiscomp(job_e, actualizado)
+    request_e = _solicitud(
+        job_e,
+        admin,
+        asignado,
+        [
+            {
+                **actualizado,
+                "observation": (
+                    "Evento actualizado nuevamente en enero"
+                ),
+            }
+        ],
+        status="cerrada",
+        closing_note="Actualizado en enero",
+        closed_at=datetime(2027, 1, 11, 12, 0, tzinfo=UTC),
+        created_at=datetime(2027, 1, 10, 10, 0, tzinfo=UTC),
+    )
+    quality_tracking.registrar_episodio_solicitud(request_e)
+
+    diciembre = quality_tracking.listar_historias_eventos(
+        desde="2026-12-01",
+        hasta="2026-12-31",
+    )
+    assert diciembre["total"] == 1
+    assert diciembre["resumen"]["total"] == 1
+    assert diciembre["resumen"]["discrepancia"] == 1
+    historia = diciembre["items"][0]
+    assert historia.verification_status == "discrepancia"
+    assert len(historia.episodios) == 3
+    assert any(
+        episodio.request_id == request_e.id
+        for episodio in historia.episodios
+    )
+    assert historia.trabajos == [
+        job_a.id,
+        job_b.id,
+        job_c.id,
+        job_d.id,
+        job_e.id,
+    ]
+    assert any(
+        hito.tipo == "solicitud" and hito.job_id == job_e.id
+        for hito in historia.hitos
+    )
+
+    enero = quality_tracking.listar_historias_eventos(
+        desde="2027-01-01",
+        hasta="2027-01-31",
+    )
+    assert enero["total"] == 0
+
+    rango_cruce = quality_tracking.listar_historias_eventos(
+        desde="2026-12-09",
+        hasta="2027-01-15",
+    )
+    assert rango_cruce["total"] == 1
+    invertido = quality_tracking.listar_historias_eventos(
+        desde="2027-01-15",
+        hasta="2026-12-09",
+    )
+    assert invertido["total"] == 1
+    assert invertido["filtros"]["desde"] == "2026-12-09"
+    assert invertido["filtros"]["hasta"] == "2027-01-15"
+
+    assert quality_tracking.listar_historias_eventos(
+        fuente="seiscomp"
+    )["total"] == 1
+    assert quality_tracking.listar_historias_eventos(
+        fuente="eventquery"
+    )["total"] == 0
+    assert quality_tracking.listar_historias_eventos(
+        estado="confirmado"
+    )["total"] == 0
+    assert quality_tracking.listar_historias_eventos(
+        estado="discrepancia"
+    )["total"] == 1
+    assert quality_tracking.listar_historias_eventos(
+        q=str(request_e.id)
+    )["total"] == 1
+    assert quality_tracking.listar_historias_eventos(
+        q=job_e.id[:8]
+    )["total"] == 1
+
+    assert quality_tracking.listar_observaciones_trabajo(
+        job_b.id, desde="2027-01-01", hasta="2027-01-31"
+    )["total"] == 0
+    assert quality_tracking.listar_observaciones_trabajo(
+        job_b.id, desde="2026-12-01", hasta="2026-12-31"
+    )["total"] == 1
+
+    supervisor = User(
+        username="supervisor",
+        role="supervisor",
+        analyst_code="sup",
+        email="supervisor@example.org",
+    )
+    supervisor.set_password("secret")
+    db.session.add(supervisor)
+    db.session.commit()
+
+    client.post("/logout")
+    client.post(
+        "/login",
+        data={"username": "supervisor", "password": "secret"},
+    )
+    indicadores = client.get("/revisiones/seguimiento").get_data(
+        as_text=True
+    )
+    assert "/revisiones/seguimiento/eventos" in indicadores
+
+    html = client.get(
+        "/revisiones/seguimiento/eventos",
+        query_string={
+            "desde": "2026-12-01",
+            "hasta": "2026-12-31",
+            "estado": "discrepancia",
+            "fuente": "seiscomp",
+            "q": str(request_e.id),
+        },
+    ).get_data(as_text=True)
+    assert "Trazabilidad de eventos" in html
+    assert "1 evento" in html
+    assert "con fecha entre 2026-12-01 y 2026-12-31" in html
+    assert "Historia entre 5 trabajos" in html
+    assert "Ver historia entre trabajos (8 pasos)" in html
+    assert f"#{request_a.id}" in html
+    assert f"#{request_c.id}" in html
+    assert f"#{request_e.id}" in html
+    assert "No hay eventos de seguimiento con estos filtros." not in html
+
+    vacio = client.get(
+        "/revisiones/seguimiento/eventos",
+        query_string={"desde": "2027-01-01", "hasta": "2027-01-31"},
+    ).get_data(as_text=True)
+    assert "0 eventos" in vacio
+    assert "No hay eventos de seguimiento con estos filtros." in vacio
+
+    job_html = client.get(
+        f"/jobs/{job_b.id}/seguimiento",
+        query_string={"desde": "2026-12-01", "hasta": "2026-12-31"},
+    ).get_data(as_text=True)
+    assert "1 evento" in job_html
+    assert f"#{request_a.id}" in job_html
+
+    job_vacio = client.get(
+        f"/jobs/{job_b.id}/seguimiento",
+        query_string={"desde": "2027-01-01", "hasta": "2027-01-31"},
+    ).get_data(as_text=True)
+    assert "0 eventos" in job_vacio
+    assert "No hay registros de seguimiento con estos filtros." in job_vacio
+
+    client.post("/logout")
+    client.post(
+        "/login",
+        data={"username": "tester", "password": "secret"},
+    )
+    assert client.get("/revisiones/seguimiento/eventos").status_code == 403
+
+
+def test_trazabilidad_global_pagina_eventos_por_fecha(app):
+    base = datetime(2026, 12, 1, tzinfo=UTC)
+    for indice in range(22):
+        momento = base + timedelta(hours=indice)
+        event_time = momento.strftime("%Y-%m-%d %H:%M:%S")
+        caso = EventCase(
+            source_id="seiscomp",
+            local_source_id="seiscomp",
+            local_source_event_id=f"csn_global_{indice}",
+            fingerprint=f"{indice:064d}",
+            event_time=event_time,
+            original_analyst="Jere",
+            snapshot={
+                "event_id": f"seiscomp:{indice:06d}",
+            },
+            status="pendiente_verificacion",
+        )
+        episodio = EventCaseEpisode(
+            case=caso,
+            request_id=5000 + indice,
+            request_event_id=6000 + indice,
+            job_id=None,
+            source_id="seiscomp",
+            event_time=event_time,
+            analyst="Jere",
+            created_by_username="supervisor",
+            request_status="cerrada",
+            episode_status="pendiente_verificacion",
+            snapshot={
+                "event_id": f"seiscomp:{indice:06d}",
+            },
+            opened_at=momento,
+            closed_at=momento + timedelta(hours=1),
+        )
+        db.session.add_all([caso, episodio])
+    db.session.commit()
+
+    primera = quality_tracking.listar_historias_eventos(per_page=20)
+    assert primera["total"] == 22
+    assert primera["pages"] == 2
+    assert len(primera["items"]) == 20
+    assert primera["items"][0].event_id == "seiscomp:000021"
+    assert primera["items"][-1].event_id == "seiscomp:000002"
+
+    segunda = quality_tracking.listar_historias_eventos(
+        page=2, per_page=20
+    )
+    assert len(segunda["items"]) == 2
+    assert segunda["items"][0].event_id == "seiscomp:000001"
+    assert segunda["items"][1].event_id == "seiscomp:000000"

@@ -1644,12 +1644,24 @@ origen, respuesta del analista, trabajo que comprobó el evento y cualquier
 nueva solicitud o comprobación posterior sobre el mismo evento. El trabajo
 actual se resalta dentro de la historia. Cada comprobación tiene un detalle
 desplegable con evidencia y cambios detectados; la tabla técnica se conserva
-en **Ver tabla técnica detallada**. La vista permite filtrar por resultado más
-reciente del evento, fuente, analista original, revisor y texto, y prioriza
-discrepancias y pendientes; también permite buscar por cualquier trabajo o
-solicitud de la historia. En el detalle de cada solicitud, **Seguimiento
-posterior** muestra la misma historia completa por evento, incluidos trabajos
-posteriores que hayan revisado o comprobado nuevamente ese evento.
+en **Ver tabla técnica detallada**. La vista permite filtrar por **fecha del
+evento** (Desde/Hasta), resultado más reciente, fuente, analista original,
+revisor y texto, y prioriza discrepancias y pendientes; también permite buscar
+por cualquier trabajo o solicitud de la historia.
+
+Además, en **Revisiones → Seguimiento → Trazabilidad de eventos** existe una
+vista global, también solo para supervisores, que reúne los eventos de todos
+los trabajos. Sus filtros **Desde/Hasta** usan la fecha del evento, no la fecha
+de la solicitud: al elegir, por ejemplo, del 1 al 31 de diciembre de 2026 se
+ven los eventos de ese período con toda su historia, aunque tengan solicitudes
+o comprobaciones de enero de 2027 o posteriores. También permite filtrar por
+fuente, analista original, revisor, resultado más reciente y texto, y pagina de
+a 20 eventos. Solo aparecen eventos con alguna solicitud de revisión
+registrada; si un evento de diciembre recibe su primera solicitud en enero,
+aparecerá al filtrar el rango que incluya diciembre. En el detalle de cada
+solicitud, **Seguimiento posterior** muestra la misma historia completa por
+evento, incluidos trabajos posteriores que hayan revisado o comprobado
+nuevamente ese evento.
 
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus

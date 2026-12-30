@@ -381,6 +381,36 @@ def seguimiento():
     )
 
 
+@revisiones_bp.get("/seguimiento/eventos")
+@login_required
+@permiso_requerido("revisiones.ver")
+def seguimiento_eventos():
+    """Trazabilidad de eventos filtrada por fecha del evento."""
+    if not tiene_rol(current_user, "supervisor"):
+        abort(403)
+    try:
+        page = max(1, int(request.args.get("pagina", "1")))
+    except ValueError:
+        page = 1
+    datos = quality_tracking.listar_historias_eventos(
+        page=page,
+        per_page=20,
+        desde=request.args.get("desde", ""),
+        hasta=request.args.get("hasta", ""),
+        estado=request.args.get("estado", ""),
+        fuente=request.args.get("fuente", ""),
+        analista=request.args.get("analista", ""),
+        revisor=request.args.get("revisor", ""),
+        q=request.args.get("q", ""),
+    )
+    return render_template(
+        "revisiones/seguimiento_eventos.html",
+        datos=datos,
+        filtros=datos["filtros"],
+        opciones=datos["opciones"],
+    )
+
+
 def _historial_solicitudes(solicitud_id: int | None = None):
     if not tiene_rol(current_user, "supervisor"):
         abort(403)

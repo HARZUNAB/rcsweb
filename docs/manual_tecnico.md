@@ -1023,11 +1023,24 @@ comprobación (trabajo verificador); el trabajo actual se marca con
 `es_trabajo_actual`. La identidad visible usa `episodio_contexto`, mientras que
 `item_relacionado` conserva la relación con el trabajo consultado para los
 conteos de verificación propia o previa. `listar_observaciones_trabajo()`
-agrupa por caso, la ruta `GET /jobs/<job_id>/seguimiento` pide páginas de 20
-eventos, prioriza discrepancias, pendientes, ambiguos y luego confirmados, y
-usa el resultado de la observación más reciente del evento para el filtro
-`estado`. El texto busca en todos los episodios y
-observaciones de la historia, incluidas solicitudes y trabajos posteriores. La
+agrupa por caso, acepta `desde`/`hasta` por fecha del evento, la ruta
+`GET /jobs/<job_id>/seguimiento` pide páginas de 20 eventos, prioriza
+discrepancias, pendientes, ambiguos y luego confirmados, y usa el resultado de
+la observación más reciente del evento para el filtro `estado`. El texto busca
+en todos los episodios y observaciones de la historia, incluidas solicitudes y
+trabajos posteriores.
+
+La vista global `GET /revisiones/seguimiento/eventos` usa
+`quality_tracking.listar_historias_eventos()`, disponible solo para
+supervisores. Selecciona los `EventCase` que tienen algún episodio y filtra
+por `EventCase.event_time` en el rango inclusivo `desde`/`hasta`; si las fechas
+llegan invertidas se intercambian. Luego carga todos los episodios y
+observaciones de esos casos para mostrar la cadena completa, aunque las
+solicitudes o comprobaciones estén fuera del rango. Ordena por fecha del evento
+descendente, pagina de a 20, calcula el resumen por estado y opciones de filtro
+sobre los casos del rango, y reutiliza las mismas tarjetas, búsqueda y tabla
+técnica. El filtro de fechas es por fecha del evento; la vista por trabajo
+también incorpora `desde`/`hasta` con el mismo criterio. La
 respuesta incluye `filas_tecnicas` con todas las observaciones (y una fila
 pendiente por episodio sin observación) para **Ver tabla técnica detallada**,
 que conserva las columnas **Resultado informado**, **Estado del evento**,
