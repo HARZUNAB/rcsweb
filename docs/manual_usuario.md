@@ -1631,15 +1631,19 @@ anteriores**: solicitudes cerradas cuyos eventos caen dentro del período del
 trabajo y cuya fuente está disponible en él. El resumen distingue los casos
 verificados por este trabajo de los que tienen una verificación previa en otro
 trabajo, muestra los casos más importantes como tarjetas y enlaza al listado
-paginado `/jobs/<job_id>/seguimiento`. Cada tarjeta cuenta la historia del
-evento en pasos: **se pidió revisar** (solicitud y trabajo origen), **respuesta
-del analista** y **comprobación posterior** (trabajo que comprobó, fecha y
-resultado). El detalle desplegable muestra evidencia y cambios detectados; la
-tabla técnica se conserva en **Ver tabla técnica detallada**. La vista dedicada
-permite filtrar por resultado, fuente, analista original, revisor y texto, y
-prioriza discrepancias y pendientes. En el detalle de cada solicitud,
-**Seguimiento posterior** muestra el trabajo origen, el resultado informado, la
-última verificación y qué trabajo la realizó.
+paginado `/jobs/<job_id>/seguimiento`. Cada tarjeta cuenta la **historia
+completa del evento entre trabajos**, en orden: solicitud creada y trabajo
+origen, respuesta del analista, trabajo que comprobó el evento y cualquier
+nueva solicitud o comprobación posterior sobre el mismo evento. El trabajo
+actual se resalta dentro de la historia. Cada comprobación tiene un detalle
+desplegable con evidencia y cambios detectados; la tabla técnica se conserva
+en **Ver tabla técnica detallada**. La vista dedicada permite filtrar por
+resultado más reciente del evento, fuente, analista original, revisor y texto,
+y prioriza discrepancias y pendientes; también permite buscar por cualquier
+trabajo o solicitud de la historia. En el detalle de cada solicitud,
+**Seguimiento posterior** muestra la misma historia completa por evento,
+incluidos trabajos posteriores que hayan revisado o comprobado nuevamente ese
+evento.
 
 Solo un administrador ve **Eliminar solicitud** en el detalle. El botón pide
 confirmación, advierte si la solicitud sigue activa y elimina la solicitud, sus

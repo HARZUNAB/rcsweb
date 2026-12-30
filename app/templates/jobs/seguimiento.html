@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% from "jobs/_seguimiento_tabla.html" import tabla_observaciones %}
-{% from "jobs/_seguimiento_tarjetas.html" import tarjeta_trazabilidad %}
+{% from "jobs/_seguimiento_tarjetas.html" import tarjeta_historia %}
 {% block title %}Seguimiento del trabajo {{ job.id[:8] }} · RCS Web{% endblock %}
 
 {% block content %}
@@ -16,16 +16,16 @@
     </div>
     <h1 class="h3 mb-1">Trazabilidad de revisiones anteriores</h1>
     <p class="text-secondary mb-0">
-      {{ datos.total }} registro{{ '' if datos.total == 1 else 's' }}
+      {{ datos.total }} evento{{ '' if datos.total == 1 else 's' }}
       para el trabajo {{ job.id }}
       {% if job.period_start and job.period_end %}
       · {{ job.period_start.strftime('%Y-%m-%d') }} → {{ job.period_end.strftime('%Y-%m-%d') }}
       {% endif %}
     </p>
     <p class="small text-secondary mb-0 mt-1">
-      Relación entre solicitudes cerradas del período y su verificación posterior.
-      Aquí se ve qué se informó en la solicitud, qué cambió después y qué trabajo
-      verificó el resultado, aunque haya sido otro trabajo anterior.
+      Historia completa de cada evento entre trabajos: quién pidió revisarlo,
+      qué respondió el analista y qué trabajos lo comprobaron después, incluso
+      si la cadena continuó en trabajos posteriores.
     </p>
   </div>
   <a class="btn btn-outline-secondary"
@@ -45,6 +45,7 @@
     <li><strong>Respuesta del analista</strong>: lo que se informó al cerrar la solicitud.</li>
     <li><strong>Comprobación posterior</strong>: si un trabajo posterior encontró ese cambio en los datos.</li>
     <li><strong>Resultado</strong>: <em>Coincide</em>, <em>No coincide</em>, <em>Aún no se revisa</em> o <em>No se puede confirmar</em>.</li>
+    <li><strong>Historia del evento</strong>: todos los trabajos que participaron, en orden, marcando el trabajo actual.</li>
   </ul>
 </div>
 
@@ -167,15 +168,15 @@
 
 {% if datos["items"] %}
 <div class="mb-3">
-  <h2 class="h6 text-uppercase text-secondary mb-2">Eventos y verificaciones</h2>
-  {% for item in datos["items"] %}
-  {{ tarjeta_trazabilidad(item, job.id) }}
+  <h2 class="h6 text-uppercase text-secondary mb-2">Historia de cada evento</h2>
+  {% for historia in datos["items"] %}
+  {{ tarjeta_historia(historia, job.id) }}
   {% endfor %}
 </div>
 <details class="card border-0 shadow-sm">
   <summary class="card-body py-2 small fw-semibold">Ver tabla técnica detallada</summary>
   <div class="card-body pt-0">
-    {{ tabla_observaciones(datos["items"], job.id) }}
+    {{ tabla_observaciones(datos["filas_tecnicas"], job.id) }}
   </div>
 </details>
 {% else %}

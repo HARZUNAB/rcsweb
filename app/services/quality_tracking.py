@@ -559,6 +559,322 @@ class SeguimientoTrabajo:
         )
 
 
+class HitoTrazabilidad:
+    """Paso de la historia de un evento entre distintos trabajos."""
+
+    def __init__(
+        self,
+        tipo: str,
+        fecha: datetime | None,
+        episodio: EventCaseEpisode,
+        *,
+        observacion: EventCaseObservation | None = None,
+        job_id_actual: str | None = None,
+    ) -> None:
+        self.tipo = tipo
+        self.fecha = fecha
+        self.episode = episodio
+        self.observation = observacion
+        self.job_id = (
+            observacion.job_id
+            if observacion is not None
+            else episodio.job_id
+        )
+        self.request_id = episodio.request_id
+        self.es_trabajo_actual = bool(
+            job_id_actual and self.job_id == job_id_actual
+        )
+
+
+class HistoriaCaso:
+    """Historia completa de un evento a través de varios trabajos."""
+
+    def __init__(
+        self,
+        caso: EventCase,
+        episodios: list[EventCaseEpisode],
+        observaciones_por_episodio: dict[
+            int, list[EventCaseObservation]
+        ],
+        *,
+        job_id_actual: str | None = None,
+        episodio_contexto: EventCaseEpisode | None = None,
+        item_relacionado: SeguimientoTrabajo | None = None,
+    ) -> None:
+        self.case = caso
+        self.episodios = list(episodios)
+        self.job_id_actual = job_id_actual
+        self.item = item_relacionado
+        self.episode = (
+            episodio_contexto
+            or (item_relacionado.episode if item_relacionado else None)
+            or (self.episodios[-1] if self.episodios else None)
+        )
+        hitos: list[HitoTrazabilidad] = []
+        observaciones: list[EventCaseObservation] = []
+        for episodio in self.episodios:
+            hitos.append(
+                HitoTrazabilidad(
+                    "solicitud",
+                    episodio.opened_at or episodio.created_at,
+                    episodio,
+                    job_id_actual=job_id_actual,
+                )
+            )
+            if (
+                episodio.closed_at is not None
+                or _texto(episodio.request_status) == "cerrada"
+            ):
+                hitos.append(
+                    HitoTrazabilidad(
+                        "respuesta",
+                        episodio.closed_at
+                        or episodio.updated_at
+                        or episodio.opened_at
+                        or episodio.created_at,
+                        episodio,
+                        job_id_actual=job_id_actual,
+                    )
+                )
+            for observacion in observaciones_por_episodio.get(
+                episodio.id, []
+            ):
+                observaciones.append(observacion)
+                hitos.append(
+                    HitoTrazabilidad(
+                        "verificacion",
+                        observacion.observed_at
+                        or observacion.created_at,
+                        episodio,
+                        observacion=observacion,
+                        job_id_actual=job_id_actual,
+                    )
+                )
+        hitos.sort(key=_clave_hito)
+        self.hitos = hitos
+        self.observaciones = sorted(
+            observaciones, key=_clave_observacion
+        )
+        self.observation = (
+            self.observaciones[-1] if self.observaciones else None
+        )
+        self.observed_at = (
+            self.observation.observed_at if self.observation else None
+        )
+        self.observed_status = (
+            self.observation.observed_status
+            if self.observation
+            else ""
+        )
+        self.verification_status = (
+            self.observation.verification_status
+            if self.observation
+            else "pendiente"
+        )
+        self.changes = (
+            self.observation.changes if self.observation else None
+        )
+        self.evidence = (
+            self.observation.evidence if self.observation else None
+        )
+        self.origen_job_id = (
+            self.episode.job_id if self.episode else None
+        )
+        self.job_id = (
+            self.observation.job_id if self.observation else None
+        )
+        self.trabajos: list[str] = []
+        for hito in self.hitos:
+            if hito.job_id and hito.job_id not in self.trabajos:
+                self.trabajos.append(hito.job_id)
+        self._definir_identidad()
+
+    def _definir_identidad(self) -> None:
+        episodio = self.episode
+        caso = self.case
+        snapshot = (
+            episodio.snapshot
+            if episodio is not None
+            and isinstance(episodio.snapshot, dict)
+            else {}
+        )
+        self.local_source_id = (
+            _texto(caso.local_source_id) if caso is not None else ""
+        )
+        self.local_source_event_id = (
+            _texto(caso.local_source_event_id)
+            if caso is not None
+            else ""
+        )
+        self.event_id = _texto(snapshot.get("event_id"))
+        if not self.event_id:
+            self.event_id = self.local_source_event_id
+        self.source_id = (
+            _texto(episodio.source_id) if episodio is not None else ""
+        )
+        if not self.source_id and caso is not None:
+            self.source_id = _texto(caso.source_id)
+        self.event_time = (
+            _texto(episodio.event_time) if episodio is not None else ""
+        )
+        if not self.event_time and caso is not None:
+            self.event_time = _texto(caso.event_time)
+        self.analyst = (
+            _texto(episodio.analyst) if episodio is not None else ""
+        )
+        if not self.analyst and caso is not None:
+            self.analyst = _texto(caso.original_analyst)
+
+
+def _fecha_orden(valor: datetime | None) -> datetime:
+    return _naive_utc(valor) or datetime.min
+
+
+def _timestamp_orden(valor: datetime | None) -> float:
+    if valor is None:
+        return 0.0
+    return _fecha_orden(valor).timestamp()
+
+
+def _clave_hito(hito: HitoTrazabilidad) -> tuple:
+    prioridad = {
+        "solicitud": 0,
+        "respuesta": 1,
+        "verificacion": 2,
+    }.get(hito.tipo, 9)
+    observacion_id = (
+        hito.observation.id if hito.observation is not None else 0
+    )
+    return (
+        _fecha_orden(hito.fecha),
+        prioridad,
+        hito.episode.id or 0,
+        observacion_id or 0,
+    )
+
+
+def _clave_observacion(
+    observacion: EventCaseObservation,
+) -> tuple:
+    return (
+        _fecha_orden(
+            observacion.observed_at or observacion.created_at
+        ),
+        observacion.id or 0,
+    )
+
+
+def _clave_item_relacionado(item: SeguimientoTrabajo) -> tuple:
+    observacion = item.observation
+    if observacion is not None:
+        return (
+            1,
+            _fecha_orden(
+                observacion.observed_at or observacion.created_at
+            ),
+            observacion.id or 0,
+            item.episode.id or 0,
+        )
+    return (
+        0,
+        _fecha_orden(
+            item.episode.closed_at
+            or item.episode.opened_at
+            or item.episode.created_at
+        ),
+        0,
+        item.episode.id or 0,
+    )
+
+
+def _cargar_historial_por_casos(
+    case_ids,
+) -> tuple[
+    dict[int, list[EventCaseEpisode]],
+    dict[int, list[EventCaseObservation]],
+]:
+    ids_casos = {
+        int(case_id) for case_id in case_ids if case_id is not None
+    }
+    if not ids_casos:
+        return {}, {}
+    episodios = (
+        db.session.execute(
+            select(EventCaseEpisode)
+            .where(EventCaseEpisode.case_id.in_(ids_casos))
+            .order_by(EventCaseEpisode.id)
+        )
+        .scalars()
+        .all()
+    )
+    por_caso: dict[int, list[EventCaseEpisode]] = {}
+    ids_episodios = []
+    for episodio in episodios:
+        por_caso.setdefault(episodio.case_id, []).append(episodio)
+        ids_episodios.append(episodio.id)
+    por_episodio: dict[int, list[EventCaseObservation]] = {
+        episodio_id: [] for episodio_id in ids_episodios
+    }
+    if ids_episodios:
+        observaciones = (
+            db.session.execute(
+                select(EventCaseObservation)
+                .where(
+                    EventCaseObservation.episode_id.in_(
+                        ids_episodios
+                    )
+                )
+                .order_by(EventCaseObservation.id)
+            )
+            .scalars()
+            .all()
+        )
+        for observacion in observaciones:
+            por_episodio.setdefault(
+                observacion.episode_id, []
+            ).append(observacion)
+    return por_caso, por_episodio
+
+
+def _historias_relacionadas_trabajo(
+    job_id: str,
+) -> list[HistoriaCaso]:
+    items = _items_relacionados_trabajo(job_id)
+    if not items:
+        return []
+    grupos: dict[int, list[SeguimientoTrabajo]] = {}
+    for item in items:
+        case_id = item.episode.case_id
+        if case_id is None and item.case is not None:
+            case_id = item.case.id
+        if case_id is None:
+            continue
+        grupos.setdefault(case_id, []).append(item)
+    eps_por_caso, obs_por_episodio = _cargar_historial_por_casos(
+        grupos.keys()
+    )
+    historias = []
+    for case_id, grupo in grupos.items():
+        representante = max(grupo, key=_clave_item_relacionado)
+        episodios = eps_por_caso.get(case_id, [])
+        caso = representante.case or (
+            representante.episode.case
+            if representante.episode is not None
+            else None
+        )
+        historia = HistoriaCaso(
+            caso,
+            episodios,
+            obs_por_episodio,
+            job_id_actual=job_id,
+            episodio_contexto=representante.episode,
+            item_relacionado=representante,
+        )
+        historia.items_relacionados = grupo
+        historias.append(historia)
+    return historias
+
+
 def _episodios_relacionados_trabajo(job_id: str) -> list[EventCaseEpisode]:
     job = db.session.get(Job, job_id)
     if job is None:
@@ -631,8 +947,10 @@ def _items_relacionados_trabajo(job_id: str) -> list[SeguimientoTrabajo]:
 
 
 def resumen_observaciones_trabajo(job_id: str) -> dict:
-    """Conteos de los episodios relacionados con un trabajo."""
-    return _resumen_items_trabajo(_items_relacionados_trabajo(job_id))
+    """Conteos de los eventos relacionados con un trabajo."""
+    return _resumen_historias_trabajo(
+        _historias_relacionadas_trabajo(job_id), job_id
+    )
 
 
 def observaciones_de_trabajo(
@@ -664,7 +982,7 @@ def listar_observaciones_trabajo(
     revisor: str = "",
     q: str = "",
 ) -> dict:
-    """Listado paginado de episodios relacionados con un trabajo."""
+    """Listado paginado de eventos con su historia completa entre trabajos."""
     page = max(1, int(page or 1))
     per_page = max(1, min(int(per_page or 50), 100))
     estado = _texto(estado).lower()
@@ -674,58 +992,113 @@ def listar_observaciones_trabajo(
     analista = _texto(analista)
     revisor = _texto(revisor)
     termino = _texto(q).casefold()
-    items = _items_relacionados_trabajo(job_id)
-    resumen = _resumen_items_trabajo(items)
+    historias = _historias_relacionadas_trabajo(job_id)
+    resumen = _resumen_historias_trabajo(historias, job_id)
 
-    def coincide(item: SeguimientoTrabajo) -> bool:
-        episodio = item.episode
-        caso = item.case
-        if estado and item.verification_status != estado:
+    def coincide(historia: HistoriaCaso) -> bool:
+        if (
+            estado
+            and historia.verification_status != estado
+        ):
             return False
-        if fuente and _texto(episodio.source_id) != fuente:
+        episodios = historia.episodios
+        if fuente and not any(
+            _texto(episodio.source_id) == fuente
+            for episodio in episodios
+        ):
             return False
-        if analista and _texto(episodio.analyst) != analista:
+        if analista and not any(
+            _texto(episodio.analyst) == analista
+            for episodio in episodios
+        ):
             return False
-        if revisor and _texto(episodio.created_by_username) != revisor:
+        if revisor and not any(
+            _texto(episodio.created_by_username) == revisor
+            for episodio in episodios
+        ):
             return False
         if termino:
-            snapshot = (
-                episodio.snapshot
-                if isinstance(episodio.snapshot, dict)
-                else {}
-            )
+            caso = historia.case
             valores = [
-                episodio.source_id,
-                str(episodio.request_id),
-                item.job_id or "",
                 caso.local_source_id if caso else "",
                 caso.local_source_event_id if caso else "",
                 caso.source_id if caso else "",
-                snapshot.get("event_id", ""),
-                snapshot.get("source_event_id", ""),
             ]
-            if not any(termino in _texto(valor).casefold() for valor in valores):
+            for episodio in episodios:
+                snapshot = (
+                    episodio.snapshot
+                    if isinstance(episodio.snapshot, dict)
+                    else {}
+                )
+                valores.extend(
+                    [
+                        episodio.source_id,
+                        str(episodio.request_id),
+                        episodio.job_id or "",
+                        snapshot.get("event_id", ""),
+                        snapshot.get("source_event_id", ""),
+                    ]
+                )
+            valores.extend(
+                observacion.job_id or ""
+                for observacion in historia.observaciones
+            )
+            if not any(
+                termino in _texto(valor).casefold()
+                for valor in valores
+            ):
                 return False
         return True
 
-    filtrados = [item for item in items if coincide(item)]
+    filtrados = [
+        historia for historia in historias if coincide(historia)
+    ]
     filtrados.sort(
-        key=lambda item: (
-            item.observed_at.timestamp() if item.observed_at else 0,
-            item.observation.id if item.observation else 0,
+        key=lambda historia: (
+            _timestamp_orden(historia.observed_at),
+            historia.observation.id
+            if historia.observation
+            else 0,
         ),
         reverse=True,
     )
     filtrados.sort(
-        key=lambda item: _orden_verificacion(item.verification_status)
+        key=lambda historia: _orden_verificacion(
+            historia.verification_status
+        )
     )
     total = len(filtrados)
     pages = (total + per_page - 1) // per_page if total else 0
     if pages and page > pages:
         page = pages
     inicio = (page - 1) * per_page
+    pagina = filtrados[inicio:inicio + per_page]
+    filas_tecnicas = []
+    for historia in pagina:
+        observaciones_por_episodio: dict[
+            int, list[EventCaseObservation]
+        ] = {}
+        for observacion in historia.observaciones:
+            observaciones_por_episodio.setdefault(
+                observacion.episode_id, []
+            ).append(observacion)
+        for episodio in historia.episodios:
+            observaciones = observaciones_por_episodio.get(
+                episodio.id, []
+            )
+            if observaciones:
+                filas_tecnicas.extend(observaciones)
+            else:
+                filas_tecnicas.append(
+                    SeguimientoTrabajo(
+                        episodio,
+                        None,
+                        job_id_actual=job_id,
+                    )
+                )
     return {
-        "items": filtrados[inicio:inicio + per_page],
+        "items": pagina,
+        "filas_tecnicas": filas_tecnicas,
         "total": total,
         "page": page,
         "pages": pages,
@@ -741,27 +1114,28 @@ def listar_observaciones_trabajo(
     }
 
 
-def _resumen_items_trabajo(items: list[SeguimientoTrabajo]) -> dict:
+def _resumen_historias_trabajo(
+    historias: list[HistoriaCaso], job_id: str
+) -> dict:
     conteos = {clave: 0 for clave in ESTADOS_VERIFICACION}
-    for item in items:
-        estado = _texto(item.verification_status)
+    for historia in historias:
+        estado = _texto(historia.verification_status)
         if estado in conteos:
             conteos[estado] += 1
-    total = len(items)
-    de_este = sum(
-        1 for item in items if item.verificada_por_trabajo_actual
-    )
-    en_otro = sum(
-        1
-        for item in items
-        if item.observation is not None
-        and not item.verificada_por_trabajo_actual
-    )
-    sin_observacion = sum(
-        1 for item in items if item.observation is None
-    )
+    de_este = 0
+    en_otro = 0
+    sin_observacion = 0
+    for historia in historias:
+        item = historia.item
+        observacion = item.observation if item is not None else None
+        if observacion is None:
+            sin_observacion += 1
+        elif observacion.job_id == job_id:
+            de_este += 1
+        else:
+            en_otro += 1
     return {
-        "total": total,
+        "total": len(historias),
         **conteos,
         "otros": 0,
         "de_este_trabajo": de_este,
@@ -782,22 +1156,27 @@ def _orden_verificacion(estado: str) -> int:
 
 
 def opciones_filtros_trabajo(job_id: str) -> dict:
-    """Opciones de filtros para los episodios relacionados de un trabajo."""
-    items = _items_relacionados_trabajo(job_id)
+    """Opciones de filtros para los eventos relacionados con un trabajo."""
+    historias = _historias_relacionadas_trabajo(job_id)
+    episodios = [
+        episodio
+        for historia in historias
+        for episodio in historia.episodios
+    ]
     fuentes = sorted({
-        _texto(item.episode.source_id)
-        for item in items
-        if _texto(item.episode.source_id)
+        _texto(episodio.source_id)
+        for episodio in episodios
+        if _texto(episodio.source_id)
     })
     analistas = sorted({
-        _texto(item.episode.analyst)
-        for item in items
-        if _texto(item.episode.analyst)
+        _texto(episodio.analyst)
+        for episodio in episodios
+        if _texto(episodio.analyst)
     })
     revisores = sorted({
-        _texto(item.episode.created_by_username)
-        for item in items
-        if _texto(item.episode.created_by_username)
+        _texto(episodio.created_by_username)
+        for episodio in episodios
+        if _texto(episodio.created_by_username)
     })
     return {
         "fuentes": fuentes,
@@ -806,8 +1185,10 @@ def opciones_filtros_trabajo(job_id: str) -> dict:
     }
 
 
-def seguimiento_solicitud(request_id: int) -> dict[int, dict]:
-    """Episodios de una solicitud con su última observación de seguimiento."""
+def seguimiento_solicitud(
+    request_id: int, *, job_id_actual: str | None = None
+) -> dict[int, HistoriaCaso]:
+    """Historia completa de cada evento de una solicitud."""
     episodios = (
         db.session.execute(
             select(EventCaseEpisode)
@@ -817,21 +1198,30 @@ def seguimiento_solicitud(request_id: int) -> dict[int, dict]:
         .scalars()
         .all()
     )
-    salida: dict[int, dict] = {}
+    if not episodios:
+        return {}
+    ids_casos = {episodio.case_id for episodio in episodios}
+    casos = {
+        caso.id: caso
+        for caso in db.session.execute(
+            select(EventCase).where(EventCase.id.in_(ids_casos))
+        )
+        .scalars()
+        .all()
+    }
+    eps_por_caso, obs_por_episodio = _cargar_historial_por_casos(
+        ids_casos
+    )
+    salida: dict[int, HistoriaCaso] = {}
     for episodio in episodios:
-        observacion = db.session.execute(
-            select(EventCaseObservation)
-            .where(EventCaseObservation.episode_id == episodio.id)
-            .order_by(
-                EventCaseObservation.observed_at.desc(),
-                EventCaseObservation.id.desc(),
-            )
-            .limit(1)
-        ).scalar_one_or_none()
-        salida[episodio.request_event_id] = {
-            "episodio": episodio,
-            "observacion": observacion,
-        }
+        historia = HistoriaCaso(
+            casos.get(episodio.case_id),
+            eps_por_caso.get(episodio.case_id, []),
+            obs_por_episodio,
+            job_id_actual=job_id_actual,
+            episodio_contexto=episodio,
+        )
+        salida[episodio.request_event_id] = historia
     return salida
 
 

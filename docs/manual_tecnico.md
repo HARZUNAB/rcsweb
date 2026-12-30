@@ -1001,24 +1001,33 @@ detalle del trabajo y el bloque **Seguimiento posterior** en el detalle de cada
 solicitud. El panel del trabajo relaciona los episodios de solicitudes cerradas
 cuyo evento cae dentro del período y cuya fuente está disponible (`status="ok"`)
 en ese trabajo, y exige que la solicitud se haya cerrado antes de crear el
-trabajo. Para cada episodio se muestra la última observación disponible —la
-haya generado este trabajo u otro anterior— y se indica el trabajo verificador;
-si no existe observación, el episodio aparece pendiente. Un episodio confirmado
-o con discrepancia no se vuelve a verificar ni se duplica.
+trabajo. El panel agrupa esos episodios por evento (`EventCase`) y reconstruye
+la cadena completa de solicitudes y comprobaciones, incluidas las de otros
+trabajos anteriores o posteriores; si no existe observación, el evento aparece
+pendiente. Un episodio confirmado o con discrepancia no se vuelve a verificar
+ni se duplica.
 
 En el detalle del trabajo el panel muestra el resumen por estado, el desglose
 entre verificaciones de este trabajo y verificaciones previas de otro trabajo,
-las primeras cinco tarjetas de trazabilidad y el enlace a
-`GET /jobs/<job_id>/seguimiento`. Las tarjetas usan `SeguimientoTrabajo` y
-exponen `origen_job_id` (trabajo que creó la solicitud) y el `job_id` de la
-observación verificadora. Esa vista dedicada, también exclusiva para
-supervisores, pagina de a 50 registros, prioriza discrepancias, pendientes,
-ambiguos y luego confirmados, presenta las tarjetas paso a paso y conserva la
-tabla técnica dentro de **Ver tabla técnica detallada** con las columnas
-**Resultado informado**, **Estado del evento**, **Verificación de calidad**,
-**Cambios detectados** y **Verificado por**. Permite filtrar por resultado de
-verificación, fuente, analista original, revisor y texto (evento, solicitud,
-`source_event_id` o identidad local). En `/revisiones/seguimiento`, el listado
+las primeras cinco historias de eventos y el enlace a
+`GET /jobs/<job_id>/seguimiento`. La historia se arma con `HistoriaCaso` e
+`HitoTrazabilidad`: reúne todos los episodios del `EventCase` y todas sus
+`EventCaseObservation`, no solo la última, y los ordena cronológicamente. Cada
+hito puede ser una solicitud (trabajo origen), una respuesta del analista o una
+comprobación (trabajo verificador); el trabajo actual se marca con
+`es_trabajo_actual`. La identidad visible usa `episodio_contexto`, mientras que
+`item_relacionado` conserva la relación con el trabajo consultado para los
+conteos de verificación propia o previa. `listar_observaciones_trabajo()`
+agrupa por caso, pagina de a 50 eventos, prioriza discrepancias, pendientes,
+ambiguos y luego confirmados, y usa el resultado de la observación más reciente
+del evento para el filtro `estado`. El texto busca en todos los episodios y
+observaciones de la historia, incluidas solicitudes y trabajos posteriores. La
+respuesta incluye `filas_tecnicas` con todas las observaciones (y una fila
+pendiente por episodio sin observación) para **Ver tabla técnica detallada**,
+que conserva las columnas **Resultado informado**, **Estado del evento**,
+**Verificación de calidad**, **Cambios detectados** y **Verificado por**.
+`seguimiento_solicitud()` devuelve un `HistoriaCaso` por evento de la solicitud
+con la misma cadena completa. En `/revisiones/seguimiento`, el listado
 de casos reincidentes se limita a los primeros 20 ordenados por cantidad de
 episodios y muestra el total disponible.
 

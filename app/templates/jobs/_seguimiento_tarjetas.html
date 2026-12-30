@@ -1,12 +1,5 @@
-{% macro tarjeta_trazabilidad(item, job_actual_id=None, compact=False) %}
-{% set episodio = item.episode %}
-{% set caso = item.case %}
-{% set observacion = item.observation %}
-{% set snapshot = episodio.snapshot or {} %}
-{% set event_id = snapshot.get('event_id', '') %}
-{% if not event_id and caso %}
-{% set event_id = caso.local_source_event_id or '' %}
-{% endif %}
+{% macro tarjeta_historia(historia, job_actual_id=None, compact=False) %}
+{% set caso = historia.case %}
 {% set etiquetas_resultado = {
   'actualizado': 'El analista indicó que el evento fue actualizado',
   'despublicado': 'El analista indicó que el evento fue despublicado o ya no aparece',
@@ -22,26 +15,24 @@
   'ambiguo': 'La observación no permite concluir con certeza.',
   'no_verificable': 'No fue posible comprobar el evento en este trabajo.'
 } %}
-{% if item.verification_status == 'confirmado' %}
-  {% set estado_ver = 'Coincide' %}
-  {% set clase_ver = 'text-bg-success' %}
-{% elif item.verification_status == 'discrepancia' %}
-  {% set estado_ver = 'No coincide' %}
-  {% set clase_ver = 'text-bg-danger' %}
-{% elif item.verification_status == 'pendiente' %}
-  {% set estado_ver = 'Aún no se revisa' %}
-  {% set clase_ver = 'text-bg-warning text-dark' %}
-{% elif item.verification_status == 'ambiguo' %}
-  {% set estado_ver = 'No se puede confirmar (ambiguo)' %}
-  {% set clase_ver = 'text-bg-secondary' %}
-{% elif item.verification_status == 'no_verificable' %}
-  {% set estado_ver = 'No se puede confirmar' %}
-  {% set clase_ver = 'text-bg-secondary' %}
-{% else %}
-  {% set estado_ver = item.verification_status|replace('_', ' ')|capitalize %}
-  {% set clase_ver = 'text-bg-secondary' %}
+{% set estados_ver = {
+  'confirmado': {'texto': 'Coincide', 'clase': 'text-bg-success'},
+  'discrepancia': {'texto': 'No coincide', 'clase': 'text-bg-danger'},
+  'pendiente': {'texto': 'Aún no se revisa', 'clase': 'text-bg-warning text-dark'},
+  'ambiguo': {'texto': 'No se puede confirmar (ambiguo)', 'clase': 'text-bg-secondary'},
+  'no_verificable': {'texto': 'No se puede confirmar', 'clase': 'text-bg-secondary'}
+} %}
+{% set info_actual = estados_ver.get(historia.verification_status) %}
+{% if not info_actual %}
+  {% set info_actual = {
+    'texto': historia.verification_status|replace('_', ' ')|capitalize,
+    'clase': 'text-bg-secondary'
+  } %}
 {% endif %}
-{% set origen_id = item.origen_job_id %}
+{% set event_id = historia.event_id %}
+{% if not event_id and caso %}
+  {% set event_id = caso.local_source_event_id or '' %}
+{% endif %}
 <div class="card border-0 shadow-sm mb-2">
   <div class="card-body py-3">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
@@ -50,99 +41,177 @@
           {{ event_id or 'Evento sin identificador' }}
         </div>
         <div class="small text-secondary">
-          {{ episodio.source_id or 'Sin fuente' }}
-          {% if episodio.event_time %} · {{ episodio.event_time }}{% endif %}
-          {% if episodio.analyst %} · Analista original: {{ episodio.analyst }}{% endif %}
+          {{ historia.source_id or 'Sin fuente' }}
+          {% if historia.event_time %} · {{ historia.event_time }}{% endif %}
+          {% if historia.analyst %} · Analista original: {{ historia.analyst }}{% endif %}
+          {% if historia.trabajos|length > 1 %}
+          · Historia entre {{ historia.trabajos|length }} trabajos
+          {% endif %}
         </div>
       </div>
-      <span class="badge {{ clase_ver }}">{{ estado_ver }}</span>
+      <span class="badge {{ info_actual.clase }}">{{ info_actual.texto }}</span>
     </div>
 
-    <ol class="small mt-2 mb-2 ps-3">
-      <li>
-        <strong>Se pidió revisar este evento.</strong>
-        Solicitud
-        <a href="{{ url_for('revisiones.detalle', request_id=episodio.request_id) }}">
-          #{{ episodio.request_id }}
-        </a>
-        {% if origen_id %}
-        · trabajo origen
-        <a href="{{ url_for('jobs.detalle', job_id=origen_id) }}"
-           title="{{ origen_id }}">
-          {{ origen_id[:8] }}
-        </a>
-        {% endif %}
-        {% if episodio.closed_at %}
-        · cerrada {{ episodio.closed_at.strftime('%Y-%m-%d %H:%M') }}
-        {% endif %}
-      </li>
-      <li>
-        <strong>Respuesta del analista:</strong>
-        {{ etiquetas_resultado.get(episodio.reported_outcome, 'Sin respuesta informada') }}
+    <ol class="list-unstyled small mt-3 mb-2 border-start ps-3">
+      {% for hito in historia.hitos %}
+      {% set episodio = hito.episode %}
+      {% set observacion = hito.observation %}
+      <li class="mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="text-secondary text-nowrap">
+            {% if hito.fecha %}
+            {{ hito.fecha.strftime('%Y-%m-%d %H:%M') }}
+            {% else %}
+            Sin fecha
+            {% endif %}
+          </span>
+          {% if hito.tipo == 'solicitud' %}
+          <strong>
+            Trabajo
+            {% if hito.job_id %}
+            <a href="{{ url_for('jobs.detalle', job_id=hito.job_id) }}"
+               title="{{ hito.job_id }}">{{ hito.job_id[:8] }}</a>
+            {% else %}
+            —
+            {% endif %}
+            pidió revisar este evento
+          </strong>
+          {% if hito.es_trabajo_actual %}
+          <span class="badge text-bg-primary">Trabajo actual</span>
+          {% endif %}
+          {% elif hito.tipo == 'respuesta' %}
+          <strong>Respuesta del analista</strong>
+          {% else %}
+          <strong>
+            Trabajo
+            {% if hito.job_id %}
+            <a href="{{ url_for('jobs.detalle', job_id=hito.job_id) }}"
+               title="{{ hito.job_id }}">{{ hito.job_id[:8] }}</a>
+            {% else %}
+            —
+            {% endif %}
+            comprobó el evento
+          </strong>
+          {% if hito.es_trabajo_actual %}
+          <span class="badge text-bg-primary">Trabajo actual</span>
+          {% endif %}
+          {% endif %}
+        </div>
+
+        {% if hito.tipo == 'solicitud' %}
+        <div class="mt-1">
+          Solicitud
+          <a href="{{ url_for('revisiones.detalle', request_id=episodio.request_id) }}">
+            #{{ episodio.request_id }}
+          </a>
+          {% if episodio.created_by_username %}
+          · solicitada por {{ episodio.created_by_username }}
+          {% endif %}
+        </div>
+        {% elif hito.tipo == 'respuesta' %}
+        <div class="mt-1">
+          {{ etiquetas_resultado.get(episodio.reported_outcome, 'Sin respuesta informada') }}
+        </div>
         {% if episodio.reported_observation %}
-        <div class="text-secondary">{{ episodio.reported_observation }}</div>
+        <div class="text-secondary mt-1">{{ episodio.reported_observation }}</div>
+        {% endif %}
+        {% if episodio.request_closing_note and episodio.request_closing_note != episodio.reported_observation %}
+        <div class="text-secondary mt-1">
+          Nota de cierre: {{ episodio.request_closing_note }}
+        </div>
         {% endif %}
         {% if episodio.reported_updated_url %}
-        <div class="text-secondary">URL informada: {{ episodio.reported_updated_url }}</div>
-        {% endif %}
-      </li>
-      <li>
-        <strong>Comprobación posterior:</strong>
-        {% if observacion %}
-        trabajo
-        <a href="{{ url_for('jobs.detalle', job_id=item.job_id) }}"
-           title="{{ item.job_id }}">
-          {{ item.job_id[:8] }}
-        </a>
-        {% if item.observed_at %}
-        el {{ item.observed_at.strftime('%Y-%m-%d %H:%M') }}
-        {% endif %}
         <div class="text-secondary mt-1">
-          {{ etiquetas_observado.get(item.observed_status, item.observed_status|replace('_', ' ')|capitalize) }}
+          URL informada: {{ episodio.reported_updated_url }}
         </div>
-        {% else %}
-        <span class="text-secondary">Aún no hay un trabajo posterior que lo haya comprobado.</span>
+        {% endif %}
+        {% elif observacion %}
+        {% set info_ver = estados_ver.get(observacion.verification_status) %}
+        {% if not info_ver %}
+          {% set info_ver = {
+            'texto': observacion.verification_status|replace('_', ' ')|capitalize,
+            'clase': 'text-bg-secondary'
+          } %}
+        {% endif %}
+        <div class="mt-1">
+          <span class="badge {{ info_ver.clase }}">{{ info_ver.texto }}</span>
+          <span class="text-secondary">
+            · {{ etiquetas_observado.get(observacion.observed_status, observacion.observed_status|replace('_', ' ')|capitalize) }}
+          </span>
+        </div>
+        {% if observacion.evidence and observacion.evidence.get('motivo') %}
+        <div class="text-secondary mt-1">
+          {{ observacion.evidence.get('motivo') }}
+        </div>
+        {% endif %}
+        <details class="mt-1">
+          <summary>Ver detalle técnico y cambios</summary>
+          <div class="mt-2">
+            <div>
+              <strong>Estado observado:</strong>
+              {{ etiquetas_observado.get(observacion.observed_status, observacion.observed_status|replace('_', ' ')|capitalize) }}
+            </div>
+            <div>
+              <strong>Resultado de la comprobación:</strong>
+              {{ info_ver.texto }}
+            </div>
+            {% if observacion.changes %}
+            <div class="mt-1"><strong>Cambios detectados:</strong></div>
+            <ul class="mb-0 ps-3">
+              {% for campo, cambio in observacion.changes.items() %}
+              <li>
+                <strong>{{ campo|replace('_', ' ') }}:</strong>
+                {% if cambio is mapping %}
+                  {{ cambio.antes }}{% if cambio.despues is defined %} → {{ cambio.despues }}{% endif %}
+                  {% if campo == 'distancia_km' %} km{% endif %}
+                {% else %}
+                  {{ cambio }}
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <div class="text-secondary mt-1">
+              Sin cambios detectados entre la revisión y esta comprobación.
+            </div>
+            {% endif %}
+          </div>
+        </details>
         {% endif %}
       </li>
+      {% endfor %}
     </ol>
 
-    {% if not compact or item.changes or item.evidence %}
-    <details class="small">
-      <summary>Ver detalle técnico y cambios</summary>
+    {% set ns = namespace(tiene_verificacion=false) %}
+    {% for hito in historia.hitos %}
+      {% if hito.tipo == 'verificacion' %}
+        {% set ns.tiene_verificacion = true %}
+      {% endif %}
+    {% endfor %}
+    {% if not ns.tiene_verificacion %}
+    <div class="alert alert-light border small py-2 mt-2 mb-0">
+      Aún no hay un trabajo posterior que haya comprobado este evento.
+    </div>
+    {% endif %}
+
+    {% if not compact %}
+    <details class="small mt-2">
+      <summary>Ver identidad técnica del evento</summary>
       <div class="mt-2">
-        <div><strong>Evento:</strong> {{ event_id or '—' }} · {{ episodio.source_id or '—' }}</div>
-        {% if caso and caso.local_source_id %}
-        <div><strong>Identidad local:</strong> {{ caso.local_source_id }} · {{ caso.local_source_event_id or '—' }}</div>
-        {% endif %}
-        {% if observacion %}
         <div>
-          <strong>Estado observado:</strong>
-          {{ etiquetas_observado.get(item.observed_status, item.observed_status|replace('_', ' ')|capitalize) }}
+          <strong>Evento:</strong> {{ event_id or '—' }} ·
+          {{ historia.source_id or 'Sin fuente' }}
         </div>
-        {% if item.evidence and item.evidence.get('motivo') %}
-        <div><strong>Motivo / evidencia:</strong> {{ item.evidence.get('motivo') }}</div>
+        {% if caso and caso.local_source_id %}
+        <div>
+          <strong>Identidad local:</strong>
+          {{ caso.local_source_id }} · {{ caso.local_source_event_id or '—' }}
+        </div>
         {% endif %}
-        {% if item.changes %}
-        <div class="mt-1"><strong>Cambios detectados:</strong></div>
-        <ul class="mb-0 ps-3">
-          {% for campo, cambio in item.changes.items() %}
-          <li>
-            <strong>{{ campo|replace('_', ' ') }}:</strong>
-            {% if cambio is mapping %}
-              {{ cambio.antes }}{% if cambio.despues is defined %} → {{ cambio.despues }}{% endif %}
-              {% if campo == 'distancia_km' %} km{% endif %}
-            {% else %}
-              {{ cambio }}
-            {% endif %}
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <div class="text-secondary">Sin cambios detectados entre la revisión y la observación posterior.</div>
-        {% endif %}
-        {% else %}
-        <div class="text-secondary">Sin comprobación posterior registrada.</div>
-        {% endif %}
+        <div>
+          <strong>Trabajos en la historia:</strong>
+          {{ historia.trabajos|length }}
+        </div>
       </div>
     </details>
     {% endif %}

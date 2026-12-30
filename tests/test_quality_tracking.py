@@ -907,28 +907,29 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert "Verificación" in html
     assert "#1054" in html
     assert "No coincide" in html
-    assert "Se pidió revisar este evento" in html
+    assert "pidió revisar este evento" in html
     assert "Respuesta del analista" in html
-    assert "Comprobación posterior" in html
+    assert "comprobó el evento" in html
+    assert "Trabajo actual" in html
     assert "#1005" not in html
     assert "Se muestran los primeros" not in html
 
     pagina1 = client.get(f"/jobs/{job.id}/seguimiento")
     assert pagina1.status_code == 200
     html1 = pagina1.get_data(as_text=True)
-    assert "55 registros" in html1
+    assert "55 eventos" in html1
     assert "¿Qué significan estos resultados?" in html1
     assert "Cómo leer esta información" in html1
     assert "Resultado informado" in html1
     assert "Verificación de calidad" in html1
     assert "Estado observado" in html1
     assert "Verificado por" in html1
-    assert "Se pidió revisar este evento" in html1
+    assert "pidió revisar este evento" in html1
     assert "Respuesta del analista" in html1
-    assert "Comprobación posterior" in html1
+    assert "comprobó el evento" in html1
     assert "Ver detalle técnico y cambios" in html1
     assert "Ver tabla técnica detallada" in html1
-    assert "Este trabajo" in html1
+    assert "Trabajo actual" in html1
     assert "1 / 2" in html1
     assert "#1054" in html1
     assert "#1005" not in html1
@@ -954,7 +955,7 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     )
     assert filtrado.status_code == 200
     html_filtrado = filtrado.get_data(as_text=True)
-    assert "1 registro" in html_filtrado
+    assert "1 evento" in html_filtrado
     assert "#1054" in html_filtrado
     assert "#1005" not in html_filtrado
 
@@ -1106,3 +1107,234 @@ def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(
     assert "Estado observado" in revision_html
     assert "Confirmado" in revision_html
     assert new_job.id[:8] in revision_html
+
+
+def _evento_revision_local(**kwargs):
+    evento = _evento_seiscomp(**kwargs)
+    evento["observation"] = (
+        "Evento actualizado en el catálogo local"
+    )
+    return evento
+
+
+def _escenario_cadena_cuatro_trabajos(admin: User, asignado: User):
+    job_a = _trabajo(
+        admin,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 15, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2026, 12, 15, 16, 11, tzinfo=UTC),
+        fuentes=("seiscomp",),
+    )
+    _local_seiscomp(job_a)
+    request_a = _solicitud(
+        job_a,
+        admin,
+        asignado,
+        [_evento_revision_local()],
+        status="cerrada",
+        closing_note="Actualizado",
+        closed_at=datetime(2026, 12, 15, 21, 42, tzinfo=UTC),
+        created_at=datetime(2026, 12, 15, 19, 59, tzinfo=UTC),
+    )
+    quality_tracking.registrar_episodio_solicitud(request_a)
+
+    job_b = _trabajo(
+        admin,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 16, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2026, 12, 16, 16, 49, tzinfo=UTC),
+        fuentes=("seiscomp",),
+    )
+    actualizado = _evento_seiscomp(
+        event_time="2026-12-09 00:27:54",
+        latitude=-18.272,
+        longitude=-69.176,
+        depth_km=95.2,
+        magnitude=2.6,
+        origin_id="NLL.new",
+    )
+    _local_seiscomp(job_b, actualizado)
+    resultado_b = quality_tracking.verificar_casos_trabajo(job_b.id)
+    assert resultado_b["confirmados"] == 1
+    observacion_b = db.session.execute(
+        db.select(EventCaseObservation).where(
+            EventCaseObservation.job_id == job_b.id
+        )
+    ).scalar_one()
+    observacion_b.observed_at = datetime(
+        2026, 12, 16, 17, 0, tzinfo=UTC
+    )
+    db.session.commit()
+
+    job_c = _trabajo(
+        admin,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 17, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2026, 12, 17, 9, 0, tzinfo=UTC),
+        fuentes=("seiscomp",),
+    )
+    _local_seiscomp(job_c, actualizado)
+    evento_c = {
+        **actualizado,
+        "observation": (
+            "Evento actualizado nuevamente en el catálogo local"
+        ),
+    }
+    request_c = _solicitud(
+        job_c,
+        admin,
+        asignado,
+        [evento_c],
+        status="cerrada",
+        closing_note="Actualizado nuevamente",
+        closed_at=datetime(2026, 12, 17, 12, 0, tzinfo=UTC),
+        created_at=datetime(2026, 12, 17, 10, 0, tzinfo=UTC),
+    )
+    quality_tracking.registrar_episodio_solicitud(request_c)
+
+    job_d = _trabajo(
+        admin,
+        period_start=datetime(2026, 12, 1, tzinfo=UTC),
+        period_end=datetime(2026, 12, 18, 23, 59, 59, tzinfo=UTC),
+        created_at=datetime(2026, 12, 18, 8, 0, tzinfo=UTC),
+        fuentes=("seiscomp",),
+    )
+    _local_seiscomp(job_d, actualizado)
+    resultado_d = quality_tracking.verificar_casos_trabajo(job_d.id)
+    assert resultado_d["discrepancias"] == 1
+    observacion_d = db.session.execute(
+        db.select(EventCaseObservation).where(
+            EventCaseObservation.job_id == job_d.id
+        )
+    ).scalar_one()
+    observacion_d.observed_at = datetime(
+        2026, 12, 18, 9, 0, tzinfo=UTC
+    )
+    db.session.commit()
+    return (
+        job_a,
+        request_a,
+        job_b,
+        job_c,
+        request_c,
+        job_d,
+    )
+
+
+def test_historia_completa_entre_cuatro_trabajos(app, client):
+    from flask import url_for
+
+    admin = User.query.filter_by(username="tester").one()
+    asignado = _analista()
+    (
+        job_a,
+        request_a,
+        job_b,
+        job_c,
+        request_c,
+        job_d,
+    ) = _escenario_cadena_cuatro_trabajos(admin, asignado)
+    supervisor = User(
+        username="supervisor",
+        role="supervisor",
+        analyst_code="sup",
+        email="supervisor@example.org",
+    )
+    supervisor.set_password("secret")
+    db.session.add(supervisor)
+    db.session.commit()
+
+    casos = db.session.execute(db.select(EventCase)).scalars().all()
+    episodios = (
+        db.session.execute(db.select(EventCaseEpisode)).scalars().all()
+    )
+    assert len(casos) == 1
+    assert len(episodios) == 2
+
+    listado = quality_tracking.listar_observaciones_trabajo(job_b.id)
+    assert listado["total"] == 1
+    historia = listado["items"][0]
+    assert [hito.tipo for hito in historia.hitos] == [
+        "solicitud",
+        "respuesta",
+        "verificacion",
+        "solicitud",
+        "respuesta",
+        "verificacion",
+    ]
+    assert [hito.job_id for hito in historia.hitos] == [
+        job_a.id,
+        job_a.id,
+        job_b.id,
+        job_c.id,
+        job_c.id,
+        job_d.id,
+    ]
+    assert historia.trabajos == [
+        job_a.id,
+        job_b.id,
+        job_c.id,
+        job_d.id,
+    ]
+    assert historia.verification_status == "discrepancia"
+    assert historia.observation.job_id == job_d.id
+    assert listado["resumen"]["total"] == 1
+    assert listado["resumen"]["discrepancia"] == 1
+    assert listado["resumen"]["de_este_trabajo"] == 1
+    assert len(listado["filas_tecnicas"]) == 2
+    assert quality_tracking.listar_observaciones_trabajo(
+        job_b.id, estado="confirmado"
+    )["total"] == 0
+    assert quality_tracking.listar_observaciones_trabajo(
+        job_b.id, estado="discrepancia"
+    )["total"] == 1
+    assert quality_tracking.listar_observaciones_trabajo(
+        job_b.id, q=job_d.id[:8]
+    )["total"] == 1
+    assert quality_tracking.listar_observaciones_trabajo(
+        job_b.id, q=str(request_c.id)
+    )["total"] == 1
+
+    historias_solicitud = quality_tracking.seguimiento_solicitud(
+        request_a.id, job_id_actual=job_a.id
+    )
+    assert len(historias_solicitud) == 1
+    historia_solicitud = next(iter(historias_solicitud.values()))
+    assert historia_solicitud.trabajos == [
+        job_a.id,
+        job_b.id,
+        job_c.id,
+        job_d.id,
+    ]
+
+    client.post("/logout")
+    client.post(
+        "/login",
+        data={"username": "supervisor", "password": "secret"},
+    )
+    html = client.get(f"/jobs/{job_b.id}/seguimiento").get_data(
+        as_text=True
+    )
+    for job in (job_a, job_b, job_c, job_d):
+        assert job.id[:8] in html
+    assert f"#{request_a.id}" in html
+    assert f"#{request_c.id}" in html
+    assert "Historia entre 4 trabajos" in html
+    assert "Trabajo actual" in html
+    assert "No coincide" in html
+    assert "Sin cambios detectados" in html
+
+    job_html = client.get(f"/jobs/{job_b.id}").get_data(as_text=True)
+    assert job_d.id[:8] in job_html
+    assert "Historia entre 4 trabajos" in job_html
+
+    with app.test_request_context():
+        revision_url = url_for(
+            "revisiones.detalle", request_id=request_a.id
+        )
+    revision_html = client.get(revision_url).get_data(as_text=True)
+    assert "Seguimiento posterior" in revision_html
+    assert f"#{request_c.id}" in revision_html
+    assert job_c.id[:8] in revision_html
+    assert job_d.id[:8] in revision_html
+    assert "Historia entre 4 trabajos" in revision_html

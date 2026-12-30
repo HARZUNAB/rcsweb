@@ -1,7 +1,7 @@
 {% from "_macros.html" import badge_estado %}
 {% from "components/ayuda.html" import panel as ayuda_panel with context %}
 {% from "components/cambio_preferencia.html" import fases_solucion with context %}
-{% from "jobs/_seguimiento_tarjetas.html" import tarjeta_trazabilidad %}
+{% from "jobs/_seguimiento_tarjetas.html" import tarjeta_historia %}
 <div id="job-page"
      {% if job.activo %}
        hx-get="{{ url_for('jobs.estado', job_id=job.id) }}"
@@ -406,10 +406,11 @@
       {% if seguimiento_muestra and seguimiento_muestra["items"] %}
       <div class="mt-3">
         <div class="small text-secondary mb-2">
-          Se muestran primero las discrepancias y los casos pendientes.
+          Se muestran primero las discrepancias y los casos pendientes. Cada
+          tarjeta incluye la historia completa del evento entre trabajos.
         </div>
-        {% for item in seguimiento_muestra["items"] %}
-        {{ tarjeta_trazabilidad(item, job.id, compact=True) }}
+        {% for historia in seguimiento_muestra["items"] %}
+        {{ tarjeta_historia(historia, job.id, compact=True) }}
         {% endfor %}
       </div>
       {% endif %}

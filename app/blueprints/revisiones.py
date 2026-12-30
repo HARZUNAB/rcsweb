@@ -471,7 +471,9 @@ def detalle(request_id: int):
     }
     puede_historial = tiene_rol(current_user, "supervisor")
     seguimiento_eventos = (
-        quality_tracking.seguimiento_solicitud(solicitud.id)
+        quality_tracking.seguimiento_solicitud(
+            solicitud.id, job_id_actual=solicitud.job_id
+        )
         if puede_historial
         else {}
     )
