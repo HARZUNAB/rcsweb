@@ -635,7 +635,9 @@ def test_aviso_cambio_preferente_en_trabajo_evaluacion_y_publicacion(
     detalle_trabajo = client.get(f"/jobs/{nuevo.id}")
     assert detalle_trabajo.status_code == 200
     html_trabajo = detalle_trabajo.get_data(as_text=True)
+    assert "Cambios respecto al trabajo anterior" in html_trabajo
     assert "Cambios de solución preferente" in html_trabajo
+    assert "Trazabilidad entre trabajos" not in html_trabajo
     assert "Jere" in html_trabajo
     assert "eatl" in html_trabajo
     assert "+3 fases" in html_trabajo
