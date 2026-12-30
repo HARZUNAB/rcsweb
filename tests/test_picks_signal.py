@@ -1758,6 +1758,13 @@ def test_confirma_p_s_espectral_rechaza_ruido_y_s_dominante():
     assert not picks_signal._confirma_p_s_espectral(
         {**validos, "ruido_pendiente_espectral_median": 1.9}
     )
+    assert picks_signal._confirma_p_s_espectral(
+        {
+            **validos,
+            "ruido_pendiente_espectral_median": 1.9,
+            "p_vertical_median": 2.5,
+        }
+    )
 
 
 def test_confirma_fase_espectral_exige_ambos_componentes():
