@@ -330,3 +330,28 @@ def test_coherencia_espectral_compara_referencia_y_ruido():
     assert sim_igual == pytest.approx(1.0, abs=1e-6)
     assert coh_ruido is not None and coh_ruido < 0.5
     assert sim_ruido is not None and sim_ruido < 0.9
+
+
+def test_leer_traza_reutiliza_cache_para_la_misma_ventana(monkeypatch):
+    correlacion.limpiar_cache_trazas()
+    llamadas = []
+    traza = object()
+
+    def falso_sds(stream, desde, hasta):
+        llamadas.append((stream, desde, hasta))
+        return traza
+
+    monkeypatch.setattr(correlacion, "_leer_sds", falso_sds)
+    try:
+        assert correlacion.leer_traza("CX.HMBCX..HHZ", 10.0, 20.0) is traza
+        assert (
+            correlacion.leer_traza("CX.HMBCX..HHZ", 10.0001, 20.0001)
+            is traza
+        )
+        assert len(llamadas) == 1
+
+        # Otra ventana sí requiere una lectura nueva.
+        correlacion.leer_traza("CX.HMBCX..HHZ", 30.0, 40.0)
+        assert len(llamadas) == 2
+    finally:
+        correlacion.limpiar_cache_trazas()

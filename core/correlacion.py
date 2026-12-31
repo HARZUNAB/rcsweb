@@ -14,7 +14,9 @@ from __future__ import annotations
 import io
 import math
 import subprocess
+import threading
 import time
+from collections import OrderedDict
 from datetime import UTC, datetime
 
 import numpy as np
@@ -171,12 +173,53 @@ def _leer_scart(stream: str, desde: float, hasta: float):
     return None
 
 
+_CACHE_TRAZAS: OrderedDict[tuple, tuple[float, object]] = OrderedDict()
+_CACHE_TRAZAS_LOCK = threading.Lock()
+_CACHE_TRAZAS_MAX = 64
+_CACHE_TRAZAS_TTL_S = 600.0
+
+
+def _clave_cache_traza(
+    stream: str, desde: float, hasta: float
+) -> tuple[str, float, float]:
+    return (stream, round(float(desde), 3), round(float(hasta), 3))
+
+
+def limpiar_cache_trazas() -> None:
+    """Vacía la caché de trazas; útil en pruebas o tras cambiar parámetros."""
+    with _CACHE_TRAZAS_LOCK:
+        _CACHE_TRAZAS.clear()
+
+
 def leer_traza(stream: str, desde: float, hasta: float):
-    """Lee una traza del SDS y, si falla, del recordstream."""
-    st = _leer_sds(stream, desde, hasta)
-    if st is None:
-        st = _leer_scart(stream, desde, hasta)
-    return st
+    """Lee una traza del SDS o del recordstream, con caché temporal.
+
+    Las distintas bandas y ventanas de un mismo análisis repiten la misma
+    lectura de referencia y candidatas. La caché evita volver a consultar
+    SDS/recordstream para la misma ventana durante pocos minutos. El llamador
+    no debe modificar el Stream devuelto; ``preparar_traza`` trabaja sobre una
+    copia.
+    """
+    clave = _clave_cache_traza(stream, desde, hasta)
+    ahora = time.monotonic()
+    with _CACHE_TRAZAS_LOCK:
+        guardado = _CACHE_TRAZAS.get(clave)
+        if guardado is not None:
+            creado, traza = guardado
+            if ahora - creado <= _CACHE_TRAZAS_TTL_S:
+                _CACHE_TRAZAS.move_to_end(clave)
+                return traza
+            _CACHE_TRAZAS.pop(clave, None)
+    traza = _leer_sds(stream, desde, hasta)
+    if traza is None:
+        traza = _leer_scart(stream, desde, hasta)
+    if traza is not None:
+        with _CACHE_TRAZAS_LOCK:
+            _CACHE_TRAZAS[clave] = (time.monotonic(), traza)
+            _CACHE_TRAZAS.move_to_end(clave)
+            while len(_CACHE_TRAZAS) > _CACHE_TRAZAS_MAX:
+                _CACHE_TRAZAS.popitem(last=False)
+    return traza
 
 
 def preparar_traza(st, *, fs: float, banda: tuple[float, float]):

@@ -3152,6 +3152,20 @@ que la correlación falla aunque los datos existan en tiempo real. El cambio est
 en `core/`, que se copia a la imagen del servicio auxiliar: después de
 modificarlo hay que reconstruir `disponibilidad`.
 
+`core.correlacion.leer_traza()` mantiene una caché en memoria acotada a 64
+trazas durante 600 s, con clave `(stream, desde, hasta)` redondeada a
+milisegundos. Las bandas y ventanas impulsiva/emergente del mismo análisis
+reutilizan la lectura de referencia y candidatas en vez de repetir SDS o
+recordstream. La caché se limpia al reiniciar el servicio o con
+`limpiar_cache_trazas()`.
+
+En el navegador, las tareas cortas de análisis de señal (`senal_acciones.js` y
+`senal_picks.js`) guardan el `task_id` en `sessionStorage` y siguen consultando
+el estado sin el límite fijo de 600 intentos. Si se recarga la misma página,
+retoman el seguimiento de la tarea guardada; al terminar o fallar borran la
+clave. El intervalo se vuelve más espaciado en tareas largas y los errores
+transitorios de red reintentan en vez de cerrar el seguimiento.
+
 API interna, sin puerto publicado:
 
 | Método | Ruta | Uso |

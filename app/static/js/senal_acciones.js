@@ -3,6 +3,43 @@
   "use strict";
 
   var enCurso = false;
+  var eventoActivo = "";
+  var CLAVE_TAREA = "rcs:senal-tarea:";
+
+  function claveTarea(evento) {
+    return CLAVE_TAREA + window.location.pathname + ":" + evento;
+  }
+
+  function leerTarea(evento) {
+    try {
+      return window.sessionStorage.getItem(claveTarea(evento)) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function guardarTarea(evento, taskId) {
+    try {
+      window.sessionStorage.setItem(claveTarea(evento), String(taskId || ""));
+    } catch (error) {
+      // Sin almacenamiento la tarea sigue, pero no se puede retomar al recargar.
+    }
+  }
+
+  function borrarTarea(evento) {
+    try {
+      window.sessionStorage.removeItem(claveTarea(evento));
+    } catch (error) {
+      // Sin almacenamiento no hay nada que borrar.
+    }
+  }
+
+  function olvidarTareaActiva() {
+    if (eventoActivo) {
+      borrarTarea(eventoActivo);
+    }
+    eventoActivo = "";
+  }
 
   function csrfToken() {
     var meta = document.querySelector('meta[name="csrf-token"]');
@@ -42,6 +79,7 @@
   }
 
   function mostrarError(mensaje) {
+    olvidarTareaActiva();
     var componente = progreso();
     if (componente) {
       componente.error(mensaje || "No se pudo analizar la señal.");
@@ -82,6 +120,7 @@
     var resultado = (datos && datos.resultado) || {};
     var mensaje = resumen(resultado);
     var componente = progreso();
+    olvidarTareaActiva();
     if (Number(resultado.eventos || 0) > 0) {
       if (componente) {
         componente.recargar(mensaje, { segundos: 3 });
@@ -132,18 +171,24 @@
             );
           }
         }
-        if (intentos >= 600) {
-          mostrarError(
-            "El análisis sigue en curso. Recargue la página más tarde."
+        var siguiente = intentos + 1;
+        var espera =
+          siguiente < 120 ? 1500 : siguiente < 300 ? 3000 : 5000;
+        window.setTimeout(function () {
+          consultar(url, taskId, siguiente);
+        }, espera);
+      })
+      .catch(function () {
+        var componente = progreso();
+        if (componente) {
+          componente.actualizar(
+            0,
+            "Sin conexión con el servidor; reintentando el estado…"
           );
-          return;
         }
         window.setTimeout(function () {
           consultar(url, taskId, intentos + 1);
-        }, 1500);
-      })
-      .catch(function () {
-        mostrarError("No se pudo consultar el estado del análisis.");
+        }, 3000);
       });
   }
 
@@ -199,11 +244,50 @@
           mostrarError("El análisis no devolvió una tarea.");
           return;
         }
+        eventoActivo = evento;
+        guardarTarea(evento, contenido.task_id);
         consultar(urlEstado, contenido.task_id, 0);
       })
       .catch(function () {
         mostrarError("No se pudo encolar el análisis de señal.");
       });
+  }
+
+  function restaurarTareaActiva() {
+    if (enCurso) {
+      return;
+    }
+    var botonesAnalisis = document.querySelectorAll(
+      "[data-analizar-senal]"
+    );
+    for (var i = 0; i < botonesAnalisis.length; i += 1) {
+      var boton = botonesAnalisis[i];
+      var evento = boton.dataset.senalEvento || "";
+      if (!evento) {
+        continue;
+      }
+      var taskId = leerTarea(evento);
+      if (!taskId) {
+        continue;
+      }
+      var contenedor = boton.closest("[data-senal-url]");
+      var urlEstado = contenedor
+        ? contenedor.getAttribute("data-senal-estado-url") || ""
+        : "";
+      if (!urlEstado) {
+        continue;
+      }
+      eventoActivo = evento;
+      marcarAnalizando(boton);
+      var componente = progreso();
+      if (componente) {
+        componente.iniciar(
+          "Recuperando análisis de señal en curso…"
+        );
+      }
+      consultar(urlEstado, taskId, 0);
+      return;
+    }
   }
 
   document.addEventListener("click", function (evento) {
@@ -214,4 +298,10 @@
     evento.preventDefault();
     analizar(boton);
   });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", restaurarTareaActiva);
+  } else {
+    restaurarTareaActiva();
+  }
 })();

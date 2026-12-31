@@ -518,16 +518,43 @@
   var temporizador = null;
   var runTimer = null;
   var runActual = "";
-  var intentos = 0;
   var enCurso = false;
-  var MAX_INTENTOS = 600;
   var SCROLL_KEY = "rcs:senal-scroll";
+  var CLAVE_TAREA = "rcs:senal-tarea-lista:";
   var avisoFlotante = null;
   var recargaTimer = null;
 
   function csrfToken() {
     var meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute("content") || "" : "";
+  }
+
+  function claveTareaLista() {
+    return CLAVE_TAREA + window.location.pathname;
+  }
+
+  function guardarTareaLista(taskId) {
+    try {
+      window.sessionStorage.setItem(claveTareaLista(), String(taskId || ""));
+    } catch (error) {
+      // Sin almacenamiento la tarea sigue, pero no se retoma al recargar.
+    }
+  }
+
+  function leerTareaLista() {
+    try {
+      return window.sessionStorage.getItem(claveTareaLista()) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function borrarTareaLista() {
+    try {
+      window.sessionStorage.removeItem(claveTareaLista());
+    } catch (error) {
+      // Sin almacenamiento no hay nada que borrar.
+    }
   }
 
   function texto(mensaje, clase) {
@@ -697,6 +724,7 @@
       window.clearInterval(runTimer);
       runTimer = null;
     }
+    borrarTareaLista();
     enCurso = false;
     bloquearBotones(false);
   }
@@ -804,15 +832,6 @@
           terminar();
           return;
         }
-        intentos += 1;
-        if (intentos > MAX_INTENTOS) {
-          var aviso =
-            "El análisis sigue en curso. Recargue la página más tarde.";
-          texto(aviso, "text-warning");
-          mostrarAviso(aviso, "alert-warning");
-          terminar();
-          return;
-        }
         var total = datos.total || 0;
         var procesados = datos.procesados || 0;
         var paso = datos.paso || 0;
@@ -835,20 +854,23 @@
         }
       })
       .catch(function () {
-        var error = "No se pudo consultar el estado del análisis.";
-        texto(error, "text-danger");
-        mostrarAviso(error, "alert-danger");
-        terminar();
+        texto(
+          "Sin conexión con el servidor; reintentando el estado…",
+          "text-warning"
+        );
       });
   }
 
   function iniciar(url) {
-    intentos = 0;
+    if (temporizador) {
+      window.clearInterval(temporizador);
+      temporizador = null;
+    }
     progreso(0, "Analizando señal…");
     consultar(url);
     temporizador = window.setInterval(function () {
       consultar(url);
-    }, 1500);
+    }, 2000);
   }
 
   function enviar(datos) {
@@ -885,6 +907,7 @@
           terminar();
           return;
         }
+        guardarTareaLista(contenido.task_id);
         var plantilla = raiz.dataset.estadoUrl || "";
         iniciar(plantilla.replace("__TASK__", contenido.task_id));
       })
@@ -1246,8 +1269,15 @@
   window.setTimeout(actualizarBotonRevision, 0);
 
   var corridaInicial = raiz.dataset.runId || "";
+  var tareaGuardada = !corridaInicial ? leerTareaLista() : "";
+  var plantillaEstado = raiz.dataset.estadoUrl || "";
   if (corridaInicial) {
     iniciarCorrida(corridaInicial);
+  } else if (tareaGuardada && plantillaEstado) {
+    enCurso = true;
+    bloquearBotones(true);
+    iniciarAviso("Recuperando análisis de señal en curso…");
+    iniciar(plantillaEstado.replace("__TASK__", tareaGuardada));
   } else {
     actualizarBotonSeleccionados();
   }

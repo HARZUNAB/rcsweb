@@ -416,7 +416,10 @@ señal** o **Reanalizar señal** y el estado actual: pendiente, N con señal P+S
 N solo P, N débiles, sin datos o sin candidatas. El análisis usa las formas de
 onda de la fuente local y muestra la tarjeta flotante de progreso con la
 referencia, la banda y el tiempo transcurrido. Al terminar, la página se
-recarga conservando la posición.
+recarga conservando la posición. Si el análisis tarda varios minutos, la
+interfaz sigue consultando el estado en segundo plano y no muestra un corte
+artificial; si se recarga la página, retoma el seguimiento de la misma tarea
+cuando el navegador conserva la sesión.
 
 En Revisión, la leyenda **Colores de señal** y el término **Colores de la señal**
 de la ayuda explican que **verde** corresponde a P+S (señal clara), **amarillo**
