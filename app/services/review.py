@@ -13,6 +13,7 @@ from ..domain.catalogs import canonical
 from ..domain.catalogs import manifest as fuentes_manifest
 from ..extensions import db
 from ..models import (
+    Job,
     ReviewRequest,
     ReviewRequestEvent,
     ReviewRequestNotification,
@@ -105,6 +106,148 @@ def copias_unicas(correos, excluir: str = "") -> list[str]:
     return salida
 
 
+def _trabajos_para_actualizaciones() -> list[Job]:
+    return list(
+        db.session.execute(
+            db.select(Job)
+            .options(selectinload(Job.sources))
+            .where(Job.status == "done")
+            .order_by(Job.created_at.desc(), Job.id.desc())
+        )
+        .scalars()
+        .all()
+    )
+
+
+def _fuentes_disponibles_trabajo(trabajo: Job) -> set[str]:
+    return {
+        _texto(fuente.kind)
+        for fuente in (trabajo.sources or [])
+        if _texto(fuente.status) == "ok"
+    }
+
+
+def _trabajo_cubre_fecha_evento(
+    trabajo: Job, event_time
+) -> bool:
+    fecha = _fecha_hora_utc(event_time)
+    inicio = _fecha_hora_utc(trabajo.period_start)
+    fin = _fecha_hora_utc(trabajo.period_end)
+    if fecha is None or inicio is None or fin is None:
+        return True
+    return inicio.date() <= fecha.date() <= fin.date()
+
+
+def _es_trabajo_posterior(origen, trabajo: Job) -> bool:
+    if origen is None:
+        return True
+    if trabajo.id == origen.id:
+        return False
+    origen_creado = _fecha_hora_utc(origen.created_at)
+    creado = _fecha_hora_utc(trabajo.created_at)
+    if origen_creado is not None and creado is not None:
+        return creado > origen_creado
+    return True
+
+
+def actualizaciones_solicitud(
+    solicitud: ReviewRequest,
+    *,
+    trabajos_posteriores: list[Job] | None = None,
+) -> dict:
+    """Cambios detectados en trabajos posteriores para una solicitud."""
+    eventos = list(solicitud.events or [])
+    base = {
+        "datos_cambiados": False,
+        "eventos": len(eventos),
+        "eventos_cambiados": 0,
+        "trabajos_actualizados": [],
+        "trabajo_actualizado_id": None,
+        "cambios": [],
+        "resumen_cambios": "",
+        "detalle_eventos": [],
+    }
+    if not eventos:
+        return base
+    if trabajos_posteriores is None:
+        trabajos_posteriores = _trabajos_para_actualizaciones()
+    origen = solicitud.job
+    candidatos = [
+        trabajo
+        for trabajo in trabajos_posteriores
+        if _es_trabajo_posterior(origen, trabajo)
+    ]
+    if not candidatos:
+        return base
+    fuentes_por_trabajo = {
+        trabajo.id: _fuentes_disponibles_trabajo(trabajo)
+        for trabajo in candidatos
+    }
+    detalle_eventos: list[dict] = []
+    trabajos: list[str] = []
+    cambios_todos: list[dict] = []
+    for evento in eventos:
+        datos = _datos_evento_solicitud(evento, solicitud)
+        fuente = _texto(datos.get("fuente"))
+        if not fuente:
+            continue
+        for trabajo in candidatos:
+            if fuente not in fuentes_por_trabajo.get(trabajo.id, set()):
+                continue
+            if not _trabajo_cubre_fecha_evento(
+                trabajo, datos.get("event_time")
+            ):
+                continue
+            indice = _indice_eventos_trabajo(trabajo.id)
+            resueltos = _resolver_evento_otro_trabajo(datos, indice)
+            if not resueltos:
+                continue
+            cambios = []
+            for _clave, meta in resueltos:
+                cambios = _cambios_evento(datos, meta)
+                break
+            if cambios:
+                event_id = _texto(datos.get("event_id"))
+                detalle_eventos.append(
+                    {
+                        "evento": event_id,
+                        "evento_id": event_id,
+                        "fuente": fuente,
+                        "job_id": trabajo.id,
+                        "trabajo_creado": trabajo.created_at,
+                        "cambios": cambios,
+                    }
+                )
+                if trabajo.id not in trabajos:
+                    trabajos.append(trabajo.id)
+                for cambio in cambios:
+                    cambios_todos.append(
+                        {
+                            **cambio,
+                            "evento": event_id,
+                            "job_id": trabajo.id,
+                        }
+                    )
+            break
+    if not detalle_eventos:
+        return base
+    resumen = " · ".join(
+        f"{cambio['evento']}: {cambio['campo']}: "
+        f"{cambio['anterior']} → {cambio['actual']}"
+        for cambio in cambios_todos
+    )
+    return {
+        **base,
+        "datos_cambiados": True,
+        "eventos_cambiados": len(detalle_eventos),
+        "trabajos_actualizados": trabajos,
+        "trabajo_actualizado_id": trabajos[0] if trabajos else None,
+        "cambios": cambios_todos,
+        "resumen_cambios": resumen,
+        "detalle_eventos": detalle_eventos,
+    }
+
+
 def alertas_perfil(usuario) -> list[dict]:
     """Solicitudes activas notificadas al analista o enviadas por el usuario."""
     if usuario is None or getattr(usuario, "id", None) is None:
@@ -135,7 +278,10 @@ def alertas_perfil(usuario) -> list[dict]:
     solicitudes = (
         db.session.execute(
             db.select(ReviewRequest)
-            .options(selectinload(ReviewRequest.events))
+            .options(
+                selectinload(ReviewRequest.events),
+                joinedload(ReviewRequest.job),
+            )
             .where(ReviewRequest.status.in_(ESTADOS_ALERTA_PERFIL))
             .where(or_(asignada, remitente))
             .order_by(
@@ -146,8 +292,12 @@ def alertas_perfil(usuario) -> list[dict]:
         .scalars()
         .all()
     )
-    alertas = [
-        {
+    trabajos_posteriores = (
+        _trabajos_para_actualizaciones() if solicitudes else []
+    )
+    alertas = []
+    for solicitud in solicitudes:
+        alerta = {
             "id": solicitud.id,
             "estado": solicitud.status,
             "etiqueta_estado": ETIQUETAS_ESTADO.get(
@@ -158,8 +308,13 @@ def alertas_perfil(usuario) -> list[dict]:
             ),
             "eventos": len(solicitud.events),
         }
-        for solicitud in solicitudes
-    ]
+        alerta.update(
+            actualizaciones_solicitud(
+                solicitud,
+                trabajos_posteriores=trabajos_posteriores,
+            )
+        )
+        alertas.append(alerta)
     if cache is not None:
         cache[usuario.id] = alertas
     return alertas

@@ -507,10 +507,16 @@ def detalle(request_id: int):
         if puede_historial
         else {}
     )
+    actualizacion_solicitud = (
+        review.actualizaciones_solicitud(solicitud)
+        if solicitud.status in review.ESTADOS_ALERTA_PERFIL
+        else {"datos_cambiados": False}
+    )
     return render_template(
         "revisiones/detail.html",
         solicitud=solicitud,
         minas_eventos=minas_eventos,
+        actualizacion_solicitud=actualizacion_solicitud,
         seguimiento_eventos=seguimiento_eventos,
         etiqueta_estado=ESTADOS_ETIQUETA.get(
             solicitud.status, solicitud.status

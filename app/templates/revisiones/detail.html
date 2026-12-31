@@ -56,6 +56,42 @@
   </div>
 </div>
 
+{% if actualizacion_solicitud and actualizacion_solicitud.datos_cambiados %}
+<div class="alert alert-danger border shadow-sm mb-3" role="alert"
+     id="solicitud-datos-actualizados">
+  <div class="fw-semibold mb-1">
+    ⚠ Los datos del evento cambiaron en un trabajo posterior
+  </div>
+  <p class="small mb-2">
+    La solicitud se envió con datos anteriores.
+    {% if actualizacion_solicitud.eventos_cambiados == 1 and actualizacion_solicitud.eventos == 1 %}
+    El evento cambió
+    {% else %}
+    {{ actualizacion_solicitud.eventos_cambiados }} de
+    {{ actualizacion_solicitud.eventos }}
+    evento{{ '' if actualizacion_solicitud.eventos == 1 else 's' }}
+    cambiaron
+    {% endif %}
+    {% if actualizacion_solicitud.trabajos_actualizados|length == 1 %}
+    en el trabajo {{ actualizacion_solicitud.trabajo_actualizado_id[:8] }}.
+    {% else %}
+    en {{ actualizacion_solicitud.trabajos_actualizados|length }} trabajos.
+    {% endif %}
+  </p>
+  <ul class="small mb-0 ps-3">
+    {% for cambio in actualizacion_solicitud.cambios %}
+    <li>
+      {{ cambio.evento }} · {{ cambio.campo }}:
+      {{ cambio.anterior }} → {{ cambio.actual }}
+      {% if cambio.job_id %}
+      (trabajo {{ cambio.job_id[:8] }})
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
 {{ ayuda_panel("¿Qué debo hacer al cerrar?", [
   "correo_analista", "evidencia_cierre", "url_actualizada_evento",
   "evento_despublicado", "observacion_evento", "parametros_actualizados"

@@ -3001,6 +3001,17 @@ activa; si la solicitud ya está en proceso, el cuerpo del correo lo advierte.
   durante la petición.
   `templates/base.html` muestra un botón con contador y menú de solicitudes
   activas en todas las páginas; el mismo contador aparece en **Mi perfil**.
+- `review.actualizaciones_solicitud()` compara los eventos de una solicitud
+  activa con el trabajo terminado más reciente que los contiene. Recorre los
+  trabajos `done` posteriores al trabajo de origen, exige la fuente en estado
+  `ok`, descarta trabajos cuyo período no cubre la fecha del evento y reutiliza
+  `_datos_evento_solicitud`, `_indice_eventos_trabajo`,
+  `_resolver_evento_otro_trabajo` y `_cambios_evento`. Devuelve
+  `datos_cambiados`, `eventos_cambiados`, `trabajos_actualizados`, `cambios`,
+  `resumen_cambios` y `detalle_eventos`. `alertas_perfil()` adjunta ese
+  resultado a cada alerta; el globo, **Mi perfil** y el detalle de la solicitud
+  muestran el aviso. Los índices de eventos por trabajo se cachean por petición
+  en `_rcs_review_eventos_cache`, igual que en `estados_eventos()`.
 - `RCS_NOTIFICACION_COPIAS_OBLIGATORIAS=0` permite notificar sin copias;
   `1` vuelve a exigir las copias disponibles.
 - `email_attach_report` indica si el informe fue adjuntado. El archivo se lee

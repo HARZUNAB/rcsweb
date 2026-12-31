@@ -2200,6 +2200,17 @@ de eventos y enlaces para **Ver solicitud** o abrir la alerta en **Mi perfil**.
 El contador también aparece junto a **Mi perfil** en el menú de usuario y
 desaparece cuando todas las solicitudes están cerradas.
 
+Si un trabajo posterior contiene alguno de los eventos con datos distintos a
+los que se enviaron en la solicitud, la alerta se refuerza: el botón de
+notificación pasa a rojo, el menú indica cuántas solicitudes tienen datos
+actualizados y cada solicitud afectada muestra el badge **⚠ Datos
+actualizados**, el trabajo donde se detectó el cambio y el detalle de los
+campos modificados (hora, ubicación, profundidad, magnitud o tipo de
+magnitud). La misma advertencia aparece en **Mi perfil** y en el detalle de la
+solicitud activa, con un aviso **Los datos del evento cambiaron en un trabajo
+posterior**. Si el trabajo más reciente vuelve a coincidir con los datos
+enviados, la advertencia desaparece.
+
 ![Alertas de revisión en Mi perfil](img/perfil_alertas.png "Mi perfil con solicitudes de revisión notificadas y contador en la barra superior")
 
 ![Mi perfil](img/perfil.png "Mi perfil y cambio de contraseña")

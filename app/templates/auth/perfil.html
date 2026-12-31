@@ -5,18 +5,46 @@
 <div class="row justify-content-center">
   <div class="col-12 col-md-8 col-lg-6">
     {% if alertas_revision %}
-    <div class="alert alert-warning border shadow-sm mb-3" role="alert"
+    {% set alertas_cambiadas_perfil = alertas_revision|selectattr('datos_cambiados')|list %}
+    <div class="alert {{ 'alert-danger' if alertas_cambiadas_perfil else 'alert-warning' }} border shadow-sm mb-3" role="alert"
          id="alertas-revision-perfil">
-      <h2 class="h6 text-uppercase mb-2">Solicitudes de revisión notificadas</h2>
+      <h2 class="h6 text-uppercase mb-2">
+        Solicitudes de revisión notificadas
+        {% if alertas_cambiadas_perfil %}
+        · {{ alertas_cambiadas_perfil|length }} con datos actualizados
+        {% endif %}
+      </h2>
       <div class="d-grid gap-2">
         {% for alerta in alertas_revision %}
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-2 small">
           <div>
             <strong>Solicitud #{{ alerta.id }}</strong>
             <span class="badge {{ alerta.badge_estado }}">{{ alerta.etiqueta_estado }}</span>
+            {% if alerta.datos_cambiados %}
+            <span class="badge text-bg-danger">⚠ Datos actualizados</span>
+            {% endif %}
             <div class="text-secondary">
               {{ alerta.eventos }} evento{{ '' if alerta.eventos == 1 else 's' }}
             </div>
+            {% if alerta.datos_cambiados %}
+            <div class="small text-danger-emphasis fw-semibold mt-1">
+              {{ alerta.eventos_cambiados }} de {{ alerta.eventos }}
+              evento{{ '' if alerta.eventos == 1 else 's' }} con cambios
+              {% if alerta.trabajos_actualizados|length == 1 %}
+              en el trabajo {{ alerta.trabajo_actualizado_id[:8] }}
+              {% else %}
+              en {{ alerta.trabajos_actualizados|length }} trabajos
+              {% endif %}
+            </div>
+            <ul class="small text-secondary mb-0 mt-1 ps-3">
+              {% for cambio in alerta.cambios %}
+              <li>
+                {{ cambio.evento }} · {{ cambio.campo }}:
+                {{ cambio.anterior }} → {{ cambio.actual }}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
           </div>
           <a class="btn btn-sm btn-outline-primary"
              href="{{ url_for('revisiones.detalle', request_id=alerta.id) }}">
