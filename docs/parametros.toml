@@ -518,17 +518,6 @@ descripcion = "Activa el criterio espectral para confirmar o descartar fases P, 
 seccion = "D.1"
 
 [[parametros]]
-nombre = "RCS_TIMEZONE"
-tipo = "entorno"
-modulo = "app/config.py"
-simbolo = "RCS_TIMEZONE"
-defecto = "America/Santiago"
-ambito = "regla"
-grupo = "Cobertura de picks"
-descripcion = "Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC."
-seccion = "D.1"
-
-[[parametros]]
 nombre = "RCS_DISPONIBILIDAD_PORT"
 tipo = "entorno"
 modulo = "app/services/availability_service.py"

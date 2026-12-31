@@ -182,9 +182,6 @@ class Config:
     RCS_SENAL_ESPECTRAL = (
         os.environ.get("RCS_SENAL_ESPECTRAL", "1") or "1"
     ).lower() not in ("0", "false", "no")
-    RCS_TIMEZONE = (
-        os.environ.get("RCS_TIMEZONE") or "America/Santiago"
-    )
 
 
 class TestConfig(Config):

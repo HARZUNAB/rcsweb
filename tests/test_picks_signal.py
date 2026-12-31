@@ -378,14 +378,22 @@ def test_analizar_evento_sin_s_horizontal_queda_solo_p():
     assert "C1.BO02" not in resultado["detalle"]["claras"]
 
 
-def test_timezone_convierte_horas_locales_de_catalogo(app):
+def test_timezone_normaliza_horas_utc_sin_desplazarlas(app):
     assert (
         picks_signal._a_utc_texto("2026-12-03 15:53:29")
-        == "2026-12-03T18:53:29+00:00"
+        == "2026-12-03T15:53:29+00:00"
     )
     assert (
         picks_signal._a_utc_texto("2026-12-03 15:53:39.365741")
-        == "2026-12-03T18:53:39.365741+00:00"
+        == "2026-12-03T15:53:39.365741+00:00"
+    )
+    assert (
+        picks_signal._a_utc_texto("2026-12-31 14:47:24.860000")
+        == "2026-12-31T14:47:24.860000+00:00"
+    )
+    assert (
+        picks_signal._a_utc_texto("2026-12-03T12:53:29-03:00")
+        == "2026-12-03T15:53:29+00:00"
     )
 
 
@@ -408,11 +416,11 @@ def test_payload_usa_utc_en_referencia_y_candidatas(app):
         (0.5, 5.0),
     )
     assert payload["reference"]["pick_time"] == (
-        "2026-12-03T18:53:39.365741+00:00"
+        "2026-12-03T15:53:39.365741+00:00"
     )
     candidata = payload["candidates"][0]
-    assert candidata["expected_time"] == "2026-12-03T18:53:41+00:00"
-    assert candidata["expected_s_time"] == "2026-12-03T18:53:54+00:00"
+    assert candidata["expected_time"] == "2026-12-03T15:53:41+00:00"
+    assert candidata["expected_s_time"] == "2026-12-03T15:53:54+00:00"
 
 
 def test_payload_permite_parametros_emergentes(app):

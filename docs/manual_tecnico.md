@@ -2376,8 +2376,9 @@ reconstruye desde los archivos canónicos y no reutiliza el detalle antiguo de
 una estación presente en `arribos` o `estaciones_sin_arribos`; así se aplican
 las horizontales y los picks nuevos al reanalizar. Para una estación sin picar
 se usa el ajuste `t = a + b·distancia` de los picks usados. Las horas del
-catálogo son locales y se convierten a UTC con `RCS_TIMEZONE` (por defecto
-`America/Santiago`) al construir el payload del sidecar.
+catálogo ya están en UTC; al construir el payload del sidecar se normalizan a
+UTC sin desplazarlas (si una hora trae un offset explícito, se convierte el
+instante a UTC).
 
 La regla incluye una banda baja `0.5–5 Hz` y conserva `senal_debil` en
 `detalle["debiles"]` cuando la correlación es aceptable pero STA/LTA no

@@ -18,7 +18,7 @@ La columna **Módulo** muestra el archivo y la línea actual donde se define el 
 
 > Las páginas se resuelven al actualizar el índice en el DOCX. En Markdown no existe paginación.
 
-Resumen: 82 variables de entorno, 120 constantes y 32 parámetros de scripts.
+Resumen: 81 variables de entorno, 120 constantes y 32 parámetros de scripts.
 
 ### D.1 Variables de entorno
 
@@ -114,7 +114,6 @@ Se leen al arrancar la aplicación o el servicio. Cambiarlas requiere reiniciar 
 | `RCS_SENAL_SP_TOLERANCIA_S` | `app/config.py:173` | `6` | regla | Tolerancia en segundos entre S-P observado y esperado. |
 | `RCS_SENAL_SP_VERIFICAR` | `app/config.py:176` | `1` | regla | Exige coherencia P+S para contar una estación como señal clara. |
 | `RCS_SENAL_VP_VS` | `app/config.py:170` | `1.73` | regla | Relación Vp/Vs usada para estimar el tiempo S esperado. |
-| `RCS_TIMEZONE` | `app/config.py:185` | `America/Santiago` | regla | Zona horaria de las horas de catálogo; las formas de onda se consultan en UTC. |
 
 **Disponibilidad de ondas**
 

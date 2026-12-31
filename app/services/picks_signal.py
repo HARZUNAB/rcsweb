@@ -18,7 +18,6 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import numpy as np
 from flask import current_app, has_app_context
@@ -545,20 +544,13 @@ def _fusionar_respuestas(
     return {"resultados": list(por_stream.values())}
 
 
-def _zona_local() -> ZoneInfo:
-    nombre = "America/Santiago"
-    if has_app_context():
-        nombre = str(
-            current_app.config.get("RCS_TIMEZONE", nombre) or nombre
-        )
-    try:
-        return ZoneInfo(nombre)
-    except Exception:  # noqa: BLE001 - zona horaria inválida
-        return ZoneInfo("America/Santiago")
-
-
 def _a_utc_texto(valor) -> str:
-    """Convierte una hora local de catálogo al ISO UTC que usa el sidecar."""
+    """Normaliza una hora de catálogo al ISO UTC que usa el sidecar.
+
+    Las horas de los catálogos ya vienen en UTC; solo se les agrega el offset
+    cuando no lo traen. Si ya tienen zona horaria, se respeta el instante y se
+    convierte a UTC.
+    """
     limpio = " ".join(
         str(valor or "").strip().replace("Z", "+00:00").split()
     )
@@ -569,7 +561,7 @@ def _a_utc_texto(valor) -> str:
     except ValueError:
         return _texto(valor)
     if instante.tzinfo is None:
-        instante = instante.replace(tzinfo=_zona_local())
+        instante = instante.replace(tzinfo=UTC)
     return instante.astimezone(UTC).isoformat()
 
 
@@ -2243,8 +2235,11 @@ def analizar(
                 correlacionar_fn=correlacionar_fn,
                 progreso=avisar_fase,
             )
-        except availability.AvailabilityError:
+        except availability.AvailabilityError as exc:
             # No se marca el evento: queda pendiente para reintentar.
+            LOG.warning(
+                "No se pudo analizar señal de %s: %s", event_id, exc
+            )
             errores += 1
             continue
         guardar_resultado(fuente, fila, resultado)
