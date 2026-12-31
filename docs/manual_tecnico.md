@@ -1022,7 +1022,10 @@ hito puede ser una solicitud (trabajo origen), una respuesta del analista o una
 comprobación (trabajo verificador); el trabajo actual se marca con
 `es_trabajo_actual`. La identidad visible usa `episodio_contexto`, mientras que
 `item_relacionado` conserva la relación con el trabajo consultado para los
-conteos de verificación propia o previa. `listar_observaciones_trabajo()`
+conteos de verificación propia o previa. Si no existe observación posterior,
+`HistoriaCaso.verification_status` queda en `pendiente` y la interfaz lo
+etiqueta como **Pendiente de comprobación posterior**, no como una revisión
+pendiente del analista. `listar_observaciones_trabajo()`
 agrupa por caso, acepta `desde`/`hasta` por fecha del evento, la ruta
 `GET /jobs/<job_id>/seguimiento` pide páginas de 20 eventos, prioriza
 discrepancias, pendientes, ambiguos y luego confirmados, y usa el resultado de

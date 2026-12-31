@@ -8,7 +8,7 @@
 {% set estados = {
   'confirmado': {'texto': 'Coincide', 'clase': 'text-bg-success'},
   'discrepancia': {'texto': 'No coincide', 'clase': 'text-bg-danger'},
-  'pendiente': {'texto': 'Aún no se revisa', 'clase': 'text-bg-warning text-dark'},
+  'pendiente': {'texto': 'Pendiente de comprobación posterior', 'clase': 'text-bg-warning text-dark'},
   'ambiguo': {'texto': 'No se puede confirmar (ambiguo)', 'clase': 'text-bg-secondary'},
   'no_verificable': {'texto': 'No se puede confirmar', 'clase': 'text-bg-secondary'}
 } %}
@@ -125,7 +125,7 @@
     No coinciden: {{ datos.resumen.get('discrepancia', 0) }}
   </span>
   <span class="badge text-bg-warning text-dark">
-    Aún no se revisa: {{ datos.resumen.get('pendiente', 0) }}
+    Pendientes de comprobación: {{ datos.resumen.get('pendiente', 0) }}
   </span>
   <span class="badge text-bg-secondary">
     No se puede confirmar:

@@ -57,7 +57,7 @@
   <ul class="mb-0 ps-3">
     <li><strong>Respuesta del analista</strong>: lo que se informó al cerrar la solicitud.</li>
     <li><strong>Comprobación posterior</strong>: si un trabajo posterior encontró ese cambio en los datos.</li>
-    <li><strong>Resultado</strong>: <em>Coincide</em>, <em>No coincide</em>, <em>Aún no se revisa</em> o <em>No se puede confirmar</em>.</li>
+    <li><strong>Resultado</strong>: <em>Coincide</em>, <em>No coincide</em>, <em>Pendiente de comprobación posterior</em> o <em>No se puede confirmar</em>.</li>
     <li><strong>Historia del evento</strong>: todos los trabajos que participaron, en orden, marcando el trabajo actual.</li>
   </ul>
 </div>
@@ -73,7 +73,7 @@
     Discrepancias: {{ datos.resumen.get('discrepancia', 0) }}
   </span>
   <span class="badge text-bg-warning text-dark">
-    Pendientes: {{ datos.resumen.get('pendiente', 0) }}
+    Pendientes de comprobación: {{ datos.resumen.get('pendiente', 0) }}
   </span>
   <span class="badge text-bg-secondary">
     Ambiguos / no verificables:
@@ -106,7 +106,7 @@
   </a>
   <a class="btn btn-sm {{ 'btn-warning' if filtros.estado == 'pendiente' else 'btn-outline-warning text-dark' }}"
      href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='pendiente', desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
-    Aún no se revisa
+    Pendiente de comprobación
   </a>
   <a class="btn btn-sm {{ 'btn-success' if filtros.estado == 'confirmado' else 'btn-outline-success' }}"
      href="{{ url_for('jobs.seguimiento', job_id=job.id, estado='confirmado', desde=filtros.desde, hasta=filtros.hasta, fuente=filtros.fuente, analista=filtros.analista, revisor=filtros.revisor, q=filtros.q) }}">
@@ -139,7 +139,7 @@
           {% for clave, etiqueta in [
             ('confirmado', 'Coincide'),
             ('discrepancia', 'No coincide'),
-            ('pendiente', 'Aún no se revisa'),
+            ('pendiente', 'Pendiente de comprobación posterior'),
             ('ambiguo', 'No se puede confirmar (ambiguo)'),
             ('no_verificable', 'No se puede confirmar')
           ] %}

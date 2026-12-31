@@ -900,7 +900,7 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert f"/jobs/{job.id}/seguimiento" in html
     assert "Total: 55" in html
     assert "Discrepancias: 10" in html
-    assert "Pendientes: 8" in html
+    assert "Pendientes de comprobación: 8" in html
     assert "Verificado en este trabajo: 55" in html
     assert "Verificación previa en otro trabajo: 0" in html
     assert "¿Qué significa el seguimiento de calidad?" in html
@@ -926,6 +926,8 @@ def test_trabajo_pagina_y_filtra_solicitudes_relacionadas(app, client):
     assert "Verificación de calidad" in html1
     assert "Estado observado" in html1
     assert "Verificado por" in html1
+    assert "Pendiente de comprobación posterior" in html1
+    assert "Aún no se revisa" not in html1
     assert "pidió revisar este evento" in html1
     assert "Respuesta del analista" in html1
     assert "comprobó el evento" in html1
@@ -1047,7 +1049,7 @@ def test_trabajo_de_otro_supervisor_muestra_verificacion_previa(
     assert "Trazabilidad de revisiones anteriores" in job_html
     assert "Total: 2" in job_html
     assert "Confirmados: 1" in job_html
-    assert "Pendientes: 1" in job_html
+    assert "Pendientes de comprobación: 1" in job_html
     assert "Verificado en este trabajo: 0" in job_html
     assert "Verificación previa en otro trabajo: 1" in job_html
     assert "Ver pendientes (1)" in job_html
@@ -1063,6 +1065,12 @@ def test_trabajo_de_otro_supervisor_muestra_verificacion_previa(
     assert "Previo" in seguimiento_html
     assert "Sin observación" in seguimiento_html
     assert "Pendiente" in seguimiento_html
+    assert "Pendiente de comprobación posterior" in seguimiento_html
+    assert "Aún no se revisa" not in seguimiento_html
+    assert (
+        "La solicitud está cerrada. Aún no hay un trabajo posterior "
+        "que haya comprobado este evento."
+    ) in " ".join(seguimiento_html.split())
 
     with app.test_request_context():
         revision_url = url_for(
@@ -1071,6 +1079,22 @@ def test_trabajo_de_otro_supervisor_muestra_verificacion_previa(
     revision_html = client.get(revision_url).get_data(as_text=True)
     assert "Seguimiento posterior" in revision_html
     assert "Confirmado" in revision_html
+
+    with app.test_request_context():
+        pendiente_url = url_for(
+            "revisiones.detalle", request_id=pendiente.id
+        )
+    revision_pendiente_html = client.get(pendiente_url).get_data(
+        as_text=True
+    )
+    texto_pendiente = " ".join(revision_pendiente_html.split())
+    assert "Seguimiento posterior" in revision_pendiente_html
+    assert "Pendiente de comprobación posterior" in texto_pendiente
+    assert "Aún no se revisa" not in revision_pendiente_html
+    assert (
+        "La solicitud está cerrada. Aún no hay un trabajo posterior "
+        "que haya comprobado este evento."
+    ) in texto_pendiente
 
 
 def test_trabajo_y_solicitud_muestran_seguimiento_supervisor(

@@ -1642,12 +1642,15 @@ comprobación. La **historia completa entre trabajos** se abre con **Ver
 historia entre trabajos** y ordena los pasos: solicitud creada y trabajo
 origen, respuesta del analista, trabajo que comprobó el evento y cualquier
 nueva solicitud o comprobación posterior sobre el mismo evento. El trabajo
-actual se resalta dentro de la historia. Cada comprobación tiene un detalle
-desplegable con evidencia y cambios detectados; la tabla técnica se conserva
-en **Ver tabla técnica detallada**. La vista permite filtrar por **fecha del
-evento** (Desde/Hasta), resultado más reciente, fuente, analista original,
-revisor y texto, y prioriza discrepancias y pendientes; también permite buscar
-por cualquier trabajo o solicitud de la historia.
+actual se resalta dentro de la historia. Si la solicitud ya fue respondida y
+cerrada, pero todavía no hay un trabajo posterior que compruebe el evento, la
+tarjeta se muestra como **Pendiente de comprobación posterior**. Cada
+comprobación tiene un detalle desplegable con evidencia y cambios detectados;
+la tabla técnica se conserva en **Ver tabla técnica detallada**. La vista
+permite filtrar por **fecha del evento** (Desde/Hasta), resultado más reciente,
+fuente, analista original, revisor y texto, y prioriza discrepancias y
+pendientes; también permite buscar por cualquier trabajo o solicitud de la
+historia.
 
 Además, en **Revisiones → Seguimiento → Trazabilidad de eventos** existe una
 vista global, también solo para supervisores, que reúne los eventos de todos
